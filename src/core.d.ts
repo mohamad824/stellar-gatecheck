@@ -30,9 +30,19 @@ export interface VerdictReceipt {
   status: VerdictStatus;
   payment: Required<PaymentInput>;
   codes: string[];
+  ledgerSequence: number | null;
+  ledgerClosedAt: string | null;
+  source: string | null;
   /** SHA-256 of the canonical JSON of the receipt body (tamper-evident). */
   digest: string;
 }
+export interface Provenance {
+  network: string; source: string;
+  ledgerSequence: number | null; ledgerClosedAt: string | null; checkedAt: string;
+  validity: { basis: string; recommendedRecheckAfterSeconds: number; warning: string };
+}
+export const GO_NOT_A_GUARANTEE: string;
+export function buildProvenance(args: { network: string; horizonBase?: string; ledger: { sequence: number; closedAt: string } | null; checkedAt: string; source?: string }): Provenance;
 export type VerdictStatus = "GO" | "RISKY" | "WILL_FAIL" | "ERROR";
 export interface Verdict {
   status: VerdictStatus;
@@ -40,6 +50,7 @@ export interface Verdict {
   findings: Finding[];
   checkedAt: string;
   feeEstimate?: FeeEstimate;
+  provenance?: Provenance;
   receipt?: VerdictReceipt;
 }
 export const KNOWN_ISSUERS: Record<string, { issuer: string; name: string }>;
@@ -57,6 +68,7 @@ export class HorizonClient {
   baseReserve(): Promise<number>;
   feeStats(): Promise<Record<string, unknown> | null>;
   feeEstimate(): Promise<FeeEstimate | null>;
+  latestLedger(): Promise<{ sequence: number; closedAt: string; baseReserveInStroops: number } | null>;
 }
 export function preflightOne(input: PaymentInput, client: HorizonClient, opts?: Record<string, unknown>): Promise<Verdict>;
 export function preflightBatch(inputs: PaymentInput[], client: HorizonClient, opts?: { concurrency?: number; onProgress?: (done: number, total: number) => void }): Promise<Verdict[]>;

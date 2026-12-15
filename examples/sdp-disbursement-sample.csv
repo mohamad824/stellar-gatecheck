@@ -1,0 +1,3 @@
+email,id,amount,verification,paymentID,walletAddress
+ready@example.org,1,25,1990-01-01,pay-001,GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH
+unregistered@example.org,2,25,1990-01-01,pay-002,

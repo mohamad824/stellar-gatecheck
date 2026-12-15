@@ -320,10 +320,14 @@ export class HorizonClient {
     return p;
   }
   account(id) { return this.get(`/accounts/${id}`); }
-  async baseReserve() {
+  async latestLedger() {
     const d = await this.get("/ledgers?order=desc&limit=1");
     const rec = d && d._embedded && d._embedded.records[0];
-    return rec ? rec.base_reserve_in_stroops / 1e7 : 0.5;
+    return rec ? { sequence: rec.sequence, closedAt: rec.closed_at, baseReserveInStroops: rec.base_reserve_in_stroops } : null;
+  }
+  async baseReserve() {
+    const l = await this.latestLedger();
+    return l ? l.baseReserveInStroops / 1e7 : 0.5;
   }
   async feeStats() { return this.get("/fee_stats"); }
   // Fee estimate from Horizon fee_stats: mode + p90 of fees actually charged
@@ -340,12 +344,36 @@ export class HorizonClient {
 
 const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"]);
 
+// Accuracy/transparency provenance attached to EVERY verdict on every
+// surface (web/CLI/MCP/SDK all return this object): which ledger the data
+// was read at, when, from where, and how long the verdict may be relied on.
+// GO is a statement about ledger state at check time, never a guarantee:
+// balances, trustlines, limits and flags can change before submission.
+export const GO_NOT_A_GUARANTEE = "GO is not a guarantee of success: it describes ledger state at the checked ledger sequence. Balances, trustlines, limits, authorization and fees can change before the transaction is submitted; re-run pre-flight immediately before signing/sending.";
+export function buildProvenance({ network, horizonBase, ledger, checkedAt, source }) {
+  return {
+    network, source: source || `Horizon ${network} (${horizonBase})`,
+    ledgerSequence: ledger ? ledger.sequence : null,
+    ledgerClosedAt: ledger ? ledger.closedAt : null,
+    checkedAt,
+    validity: {
+      basis: ledger ? `ledger ${ledger.sequence} closed ${ledger.closedAt}` : "local validation only; no ledger read",
+      recommendedRecheckAfterSeconds: 60,
+      warning: GO_NOT_A_GUARANTEE,
+    },
+  };
+}
+
 export async function preflightOne(input, client, opts = {}) {
   const checkedAt = new Date().toISOString();
   // Locally invalid input is WILL_FAIL without touching the network, so an
   // offline Horizon can never turn a format error into a vague ERROR.
   const local = evaluatePayment(input, { account: null, baseReserve: 0.5, network: client.network, checkedAt, registry: opts.registry });
-  if (local.findings.some((f) => LOCAL_FAIL.has(f.code))) return local;
+  if (local.findings.some((f) => LOCAL_FAIL.has(f.code))) {
+    local.provenance = buildProvenance({ network: client.network, horizonBase: client.base, ledger: null, checkedAt, source: "local validation (no network read)" });
+    local.receipt = await verdictReceipt(local, client.network);
+    return local;
+  }
   const v = validateAddress((input.destination || "").trim());
   const baseId = v.kind === "muxed" ? muxedBaseAccount(input.destination.trim()) : input.destination.trim();
   const issuerId = input.assetIssuer && validateAddress(input.assetIssuer.trim()).kind === "account" ? input.assetIssuer.trim() : null;
@@ -357,18 +385,23 @@ export async function preflightOne(input, client, opts = {}) {
     // Persistent 429/5xx/timeout/network failure is an explicit ERROR
     // verdict, never a crash and never a silent GO (batch already did this;
     // single checks via CLI/MCP/web/SDK now match).
-    return { status: "ERROR", input, checkedAt,
+    const err = { status: "ERROR", input, checkedAt,
+      provenance: buildProvenance({ network: client.network, horizonBase: client.base, ledger: null, checkedAt, source: "Horizon client (read failed; no ledger state obtained)" }),
       findings: [{ severity: "fail", code: "horizon_error", message: String(e.message || e), fix: "Retry; Horizon may be rate-limiting or unreachable. No verdict was reached.", source: "Horizon client", checkedAt }] };
+    err.receipt = await verdictReceipt(err, client.network);
+    return err;
   }
-  const [issuerAccount, baseReserve, sourceAccount, fee] = await Promise.all([
+  const [issuerAccount, baseReserve, sourceAccount, fee, ledger] = await Promise.all([
     issuerId ? client.account(issuerId).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
     client.baseReserve().catch(() => 0.5),
     sourceId ? client.account(sourceId).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
     client.feeEstimate().catch(() => null),
+    client.latestLedger().catch(() => null),
   ]);
   const result = evaluatePayment(input, { account, issuerAccount, issuerFlagsUnavailable, sourceAccount, sourceUnavailable, feeStroops: fee ? fee.p90Stroops : null, baseReserve, network: client.network, checkedAt, registry: opts.registry });
   if (opts.includeContext) result.context = { account, issuerAccount, sourceAccount, baseReserve, network: client.network };
   if (fee) result.feeEstimate = fee;
+  result.provenance = buildProvenance({ network: client.network, horizonBase: client.base, ledger, checkedAt });
   result.receipt = await verdictReceipt(result, client.network);
   return result;
 }
@@ -484,6 +517,9 @@ export async function verdictReceipt(result, network) {
     v: 1, network, checkedAt: result.checkedAt, status: result.status,
     payment: { destination: i.destination || "", amount: String(i.amount ?? ""), assetCode: i.assetCode || "XLM", assetIssuer: i.assetIssuer || "", memo: i.memo || "", source: i.source || "" },
     codes: result.findings.map((f) => f.code),
+    ledgerSequence: result.provenance ? result.provenance.ledgerSequence : null,
+    ledgerClosedAt: result.provenance ? result.provenance.ledgerClosedAt : null,
+    source: result.provenance ? result.provenance.source : null,
   };
   return { ...body, digest: await sha256Hex(canonicalJson(body)) };
 }

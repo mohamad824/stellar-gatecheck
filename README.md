@@ -152,11 +152,76 @@ CORS-open, so the browser talks to Horizon directly — no proxy, no API key.
 
 ### MCP (agents must pre-flight before paying)
 
-Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`, `claimable_audit`. Example client config:
+Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`, `preflight_propose`, `preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`, `claimable_audit`. Example client config:
 
 ```json
 { "mcpServers": { "stellar-preflight": { "command": "node", "args": ["mcp.mjs"] } } }
 ```
+
+## Integration: SDK, wallet, payment gateway, SDP
+
+One-command install (`npm install stellar-preflight` once published; today
+`git clone` + `npm install`). Subpath exports so apps embed validation
+instead of writing their own: `stellar-preflight` (core, dependency-free),
+`/repair`, `/claimable`, `/savings`, `/approval`, `/sdp`, `/tracking`, `/xdr`.
+Runnable examples in `examples/`: payment-gateway middleware gate
+(check → block with repair plan, or send), wallet handoff (SEP-7 link +
+digest-bound proposal for wallet `signTransaction`, SEP-43-style; signing
+stays in the wallet), and an SDP gate (below).
+
+### Stellar Disbursement Platform adapter (example, not official)
+
+Pre-Flight as the automatic check before an SDP batch is approved/sent:
+import the SDP instruction CSV (columns subset of
+`phone,email,id,amount,verification,paymentID,walletAddress` per SDP API
+docs), rows with a `walletAddress` are pre-flighted against the
+distribution account + asset, rows without one are `NEEDS_REGISTRATION`
+(SDP invites the receiver first), and the operator gets an
+`APPROVE_TO_SEND` / `HOLD_DO_NOT_APPROVE_YET` decision, repair steps grouped
+by signer, and a manifest CSV. Run:
+`node cli.mjs sdp-gate disbursement.csv USDC:<issuer> --source <distribution G...> --manifest out.csv`
+or `node examples/sdp-gate.mjs ...`. **Honest boundary: this is an example
+adapter, not an official SDF plugin, and it has no access to any
+production SDP instance** — wiring it into SDP's approve/start flow is the
+operator's integration step.
+
+## Accuracy & transparency provenance
+
+Every verdict on every surface (web/CLI/MCP/SDK) carries `provenance`:
+ledger sequence, ledger close time, checked-at timestamp, data source
+(Horizon network + base URL, or "local validation" when no ledger was
+read), and a validity block (basis, recommended re-check after 60 s).
+The verdict receipt digest binds the ledger sequence. **GO is not a
+guarantee of success**: it describes ledger state at the checked ledger;
+balances, trustlines, limits, authorization and fees can change before
+submission — re-run pre-flight immediately before signing/sending. This
+warning is printed by the CLI, shown on every web verdict card, and
+returned in MCP/SDK JSON.
+
+## Cost-saving simulation (honest model)
+
+`node cli.mjs simulate-savings --preset sdp_operator_illustrative`, MCP
+`savings_simulation`, `simulateSavings()` SDK, and a calculator on the web
+demo. Inputs are explicit assumptions (payments/batch, batches/month,
+failure rate, prevention rate, retry minutes, operator cost); outputs are
+expected failures avoided, retry hours and operator cost saved, fees saved.
+Anchors stated with bias: measured mainnet sample floor 0.161% of Payment
+ops failed recipient-readiness codes (bot-dominated; off-chain-prevented
+failures never reach the ledger), SDP manual-retry troubleshooting, SDP
+Q3 2026 volume $4.5M/13,484 payments. **Simulation, not proven savings** —
+measure your own failure rate before quoting any figure.
+
+## Agent approval flow (MCP)
+
+`preflight_propose` (check + repair → digest-bound proposal
+`PENDING_HUMAN_APPROVAL`, 15-min expiry) → human reviews →
+`preflight_signing_handoff` verifies the human approval record against the
+proposal digest/expiry (altered, mismatched or expired proposals are
+refused) and returns SEP-7 link + unsigned XDR per step for the human's
+wallet → `preflight_confirm` checks the submitted tx hash on Horizon.
+No custody, no secret, never signs. The host must gate the approval step
+to a human; the digest proves the approval matches this exact proposal,
+not who produced the approval record.
 
 ## Claim → evidence
 

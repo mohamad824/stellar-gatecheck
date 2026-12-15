@@ -13,7 +13,7 @@
 .trust-strip{list-style:none;padding:0}.hero-stats strong{display:block}
 .footer-in{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
 </style>
-<link rel="stylesheet" href="styles.css?v=20261216e">
+<link rel="stylesheet" href="styles.css?v=20261216f">
 </head>
 <body>
 <a class="skip" href="#checker">Skip to checker</a>
@@ -207,6 +207,18 @@
     <p class="sub">Honest limits: memo <em>content</em> correctness cannot be proven on-chain; a RISKY verdict flags
     evidence, it does not prove a destination wrong; large unique batches take minutes at public Horizon rates.</p>
   </section>
+<section class="panel" id="savings"><h2>Cost-saving simulation (honest model)</h2>
+<p class="sub">Simulation on stated assumptions — not proven savings. Measured anchor: 0.161% of sampled mainnet Payment ops failed recipient-readiness codes (bot-dominated floor); SDP operators retry failures manually.</p>
+<label>Payments per batch <input id="savPayments" type="number" value="100"></label>
+<label>Batches / month <input id="savBatches" type="number" value="4"></label>
+<label>Failure-rate scenario <select id="savPreset">
+<option value="measured_sample_floor">Measured mainnet floor 0.161%</option>
+<option value="sdp_operator_illustrative">SDP operator illustrative 5%</option>
+<option value="new_recipient_batch">New-recipient batch illustrative 10%</option></select></label>
+<label>Retry minutes / failure <input id="savRetry" type="number" value="15"></label>
+<label>Operator cost USD/hour <input id="savCost" type="number" value="25"></label>
+<button type="button" class="btn" id="savingsRun">Simulate</button>
+<div id="savingsOut" aria-live="polite"></div></section>
 </main>
 
 <footer>
@@ -216,6 +228,6 @@
   </div>
 </footer>
 
-<script type="module" src="app.js?v=20261216e"></script>
+<script type="module" src="app.js?v=20261216f"></script>
 </body>
 </html>

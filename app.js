@@ -1,8 +1,8 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216e";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216e";
-import { buildStepXdr } from "./src/xdr.js?v=20261216e";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216e";
-import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216e";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216f";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216f";
+import { buildStepXdr } from "./src/xdr.js?v=20261216f";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216f";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216f";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -81,6 +81,8 @@ function render(results, { scroll = true } = {}) {
         <div class="source">Source: ${esc(f.source)} · checked ${esc(f.checkedAt)}</div>
       </div>`).join("")}
       ${r.feeEstimate ? `<div class="source">Fee estimate: mode ${esc(r.feeEstimate.modeXlm)} XLM · p90 ${esc(r.feeEstimate.p90Xlm)} XLM</div>` : ""}
+      ${r.provenance ? `<div class="source">Provenance: ledger ${esc(r.provenance.ledgerSequence ?? "n/a (local)")} closed ${esc(r.provenance.ledgerClosedAt ?? "-")} · checked ${esc(r.provenance.checkedAt)} · ${esc(r.provenance.source)}</div>
+      <div class="source">Validity: re-check after ${esc(r.provenance.validity.recommendedRecheckAfterSeconds)}s. ${esc(r.provenance.validity.warning)}</div>` : ""}
       ${r.receipt ? `<div class="source">Receipt sha256: ${truncCopy(r.receipt.digest, "receipt digest")}</div>` : ""}
       ${lastPlans[i] && lastPlans[i].status !== "GO" ? `
       <div class="repair">
@@ -322,3 +324,19 @@ $("auditXdrBtn").addEventListener("click", async () => {
   } catch (err) { $("auditXdrOut").textContent = `XDR build failed: ${err.message}`; }
   finally { setBusy($("auditXdrBtn"), false); }
 });
+
+// Savings simulation calculator (honest model, assumptions shown).
+import("./src/savings.js?v=20261216f").then(({ simulateSavings }) => {
+  const btn = $("savingsRun"); if (!btn) return;
+  btn.addEventListener("click", () => {
+    const out = simulateSavings({ paymentsPerBatch: Number($("savPayments").value) || 100,
+      batchesPerMonth: Number($("savBatches").value) || 4, preset: $("savPreset").value,
+      retryMinutesPerFailure: Number($("savRetry").value) || 15,
+      operatorCostPerHourUsd: Number($("savCost").value) || 25 });
+    $("savingsOut").innerHTML = `<p><strong>Simulation, not proven savings.</strong> ${esc(out.preset)}</p>
+      <p>Per month: ${out.perMonth.payments} payments · expected recipient failures ${out.perMonth.expectedRecipientFailures} ·
+      avoided ${out.perMonth.failuresAvoided} · retry time saved ${out.perMonth.retryHoursSaved} h ·
+      operator cost saved $${out.perMonth.operatorCostSavedUsd} · fees saved ${out.perMonth.feesSavedXlm} XLM</p>
+      <p class="sub">${esc(out.disclaimer)}</p><p class="sub">${out.anchors.map(esc).join("<br>")}</p>`;
+  });
+}).catch(() => {});

@@ -22,6 +22,7 @@ function print(results) {
     console.log(`\n${r.status}  ${i.amount} ${i.assetCode} -> ${i.destination}`);
     for (const f of r.findings) console.log(`  [${f.severity}] ${f.code}: ${f.message}\n         fix: ${f.fix}\n         source: ${f.source} @ ${f.checkedAt}`);
     if (r.feeEstimate) console.log(`  fee estimate: mode ${r.feeEstimate.modeXlm} XLM, p90 ${r.feeEstimate.p90Xlm} XLM (${r.feeEstimate.source})`);
+    if (r.provenance) console.log(`  provenance: ledger ${r.provenance.ledgerSequence ?? "n/a (local)"} closed ${r.provenance.ledgerClosedAt ?? "-"} · checked ${r.provenance.checkedAt} · source ${r.provenance.source}\n  validity: re-check after ${r.provenance.validity.recommendedRecheckAfterSeconds}s — ${r.provenance.validity.warning}`);
     if (r.receipt) console.log(`  receipt: sha256:${r.receipt.digest}`);
     if (r.status === "GO") console.log(`  SEP-7: ${sep7PayLink(i)}`);
   }
@@ -113,6 +114,27 @@ if (cmd === "check") {
     { destination: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "5", assetCode: "XLM", assetIssuer: "", memo: "" },
   ];
   print(await preflightBatch(rows, new HorizonClient("mainnet")));
+} else if (cmd === "simulate-savings") {
+  const { simulateSavings } = await import("./src/savings.js");
+  console.log(JSON.stringify(simulateSavings({ paymentsPerBatch: Number(opt("--payments")) || 100, batchesPerMonth: Number(opt("--batches")) || 4,
+    preset: opt("--preset") || undefined, failureRate: opt("--failure-rate") ? Number(opt("--failure-rate")) : undefined,
+    preventionRate: opt("--prevention") ? Number(opt("--prevention")) : undefined,
+    retryMinutesPerFailure: opt("--retry-minutes") ? Number(opt("--retry-minutes")) : undefined,
+    operatorCostPerHourUsd: opt("--operator-usd") ? Number(opt("--operator-usd")) : undefined }), null, 2));
+} else if (cmd === "sdp-gate") {
+  const { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv } = await import("./src/sdp.js");
+  const [file, asset] = [args[1], args[2]];
+  if (!file) { console.error("usage: node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv] [--testnet]"); process.exit(2); }
+  const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
+  const entries = sdpRowsToPayments(parseSdpCsv(readFileSync(file, "utf8")), { assetCode, assetIssuer: assetIssuer || "", source: opt("--source") });
+  const payable = entries.filter((e) => e.payment);
+  const results = await preflightBatch(payable.map((e) => e.payment), client, { includeContext: true });
+  let i = 0; const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null), { holdOnNeedsRegistration: args.includes("--hold-unregistered") });
+  const repair = buildBatchRepairPlan(results, repairOpts());
+  if (opt("--manifest")) { const { writeFileSync } = await import("node:fs"); writeFileSync(opt("--manifest"), sdpManifestCsv(gate)); console.error(`manifest written: ${opt("--manifest")}`); }
+  console.log(JSON.stringify({ decision: gate.decision, summary: gate.summary, rows: gate.rows,
+    repairGroupedBySigner: Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])), operatorNote: gate.operatorNote }, null, 2));
+  process.exitCode = gate.decision.startsWith("HOLD") ? 1 : 0;
 } else {
   console.log(`Stellar Pre-Flight — check a payment before you send it.
 

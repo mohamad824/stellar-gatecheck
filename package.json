@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -36,7 +36,14 @@
     ".": {
       "types": "./src/core.d.ts",
       "default": "./src/core.js"
-    }
+    },
+    "./repair": "./src/repair.js",
+    "./claimable": "./src/claimable.js",
+    "./savings": "./src/savings.js",
+    "./approval": "./src/approval.js",
+    "./sdp": "./src/sdp.js",
+    "./tracking": "./src/tracking.js",
+    "./xdr": "./src/xdr.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -51,7 +58,11 @@
     "src/repair.js",
     "src/xdr.js",
     "src/tracking.js",
-    "src/claimable.js"
+    "src/claimable.js",
+    "src/savings.js",
+    "src/approval.js",
+    "src/sdp.js",
+    "examples"
   ],
   "engines": {
     "node": ">=20"

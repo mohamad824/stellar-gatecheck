@@ -5,7 +5,7 @@ Stellar Pre-Flight: recipient-readiness checks before Stellar payments.
 - Run demo: `npm install && npm run demo`
 - Tests: `npm test`
 - Batch: `node cli.mjs batch payments.csv --json` (exit 1 if any WILL FAIL)
-- MCP server: `npm run mcp` (tools: preflight_check, preflight_batch, preflight_repair, preflight_batch_repair, claimable_audit)
+- MCP server: `npm run mcp` (tools: preflight_check, preflight_batch, preflight_repair, preflight_batch_repair, preflight_propose, preflight_signing_handoff, preflight_confirm, savings_simulation, claimable_audit)
 - Repair: `node cli.mjs check <dest> <amt> CODE:ISSUER --from G... --repair --xdr`; batch `--repair --manifest repair.csv`
 - Repair ground truth: `npm run validate-repair` (12 scenarios, writes data/repair-validation.json)
 - Fresh testnet validation: `npm run seed` (25 scenarios, writes data/validation.json)
@@ -14,3 +14,7 @@ Stellar Pre-Flight: recipient-readiness checks before Stellar payments.
 - No secret keys in product code. Seeding keys are in-memory only.
 - Claimable audit: `node cli.mjs audit-claimable <G...> [--role claimant] [--xdr]` (src/claimable.js, isolated from core)
 - Claimable ground truth: `npm run validate-claimable` (12 scenarios); mainnet scan: `npm run scan-claimable`
+- Provenance: every verdict carries ledgerSequence/ledgerClosedAt/checkedAt/source/validity (GO is not a guarantee; re-check before signing)
+- Savings simulation (honest model, not proven): `node cli.mjs simulate-savings --preset sdp_operator_illustrative` (src/savings.js)
+- SDP adapter example (not official SDF plugin): `node cli.mjs sdp-gate file.csv CODE:ISSUER --source G... --manifest out.csv` (src/sdp.js, examples/)
+- Agent approval flow: src/approval.js (propose -> human approval -> signing handoff -> confirm)
