@@ -467,3 +467,73 @@ not as an SDP replacement and not as anti-scam screening (Blockaid owns
 that). Honest limits: correct memo content and look-alike addresses need
 a trusted off-chain reference; Guardian flags risk, it does not prove a
 destination wrong.
+
+## 10. Is there a bigger gap? (15 Dec 2026, Zul asked)
+
+Method: gap size = users affected x frequency x loss per event x absence
+of solution. Three research passes (payments, infra/operator,
+security/data + new gaps), Horizon mainnet sampled 15 Dec 2026
+12:48-12:54 UTC, dated public sources. Scores are estimates against
+judge criteria (working 30 / innovation 25 / market 25 / code 20),
+buildable read-only/no-custody in ~2 weeks unless noted.
+
+Key context that caps several claims: Blockworks Q3 2026 payment volume
+$29.22B (USDC 76.5%), 462M tx, 22.6% tx failure, but only 70,304 daily
+active addresses and Soroban = 42.9% of tx / 96.0% of fees — the failure
+rate is mostly bot/Soroban activity and must NOT be claimed as
+preventable retail payment failure. SDP batch volume Q2 2026 was only
+$0.6M / 2,050 payments: the batch market outside SDP is real but
+unmeasured. Horizon samples 15 Dec: failure 21.7-26.1% across windows,
+median fee = base fee 100 stroops, capacity usage 0.44-0.52.
+
+### Ranked gaps (estimate)
+
+| Gap | Size evidence (dated) | Competition | 2 wks? | Judge est. |
+|---|---|---|---|---|
+| **Pre-flight batch payment** | Atomic 100-op tx: one bad row fails batch; SDP docs op_no_trust/op_no_destination + manual retry; users est. hundreds-thousands of orgs, weekly/monthly, loss per event high (irreversible look-alike send) | Blockaid single in-wallet; SDP/BatchPay/U.CASH execute without recipient audit | Yes | **86-87** |
+| Oracle & collateral market-quality monitor | Proven loss: YieldBlox/Blend 22 Feb 2026, $10.97M drained via $0.50 trade moving Reflector VWAP $1.06->$106.74; TVL DeFi ~$141-189M Dec 2026 | Damper (Nov 2026, direct), Blockaid reactive | Yes (monitor+backtest) | **85** (88 if Blend coverage complete) |
+| Freeze/clawback issuer monitor | 97.8% of $1.16B classic RWA clawback-enabled (16 Oct 2026); RWA $4.12B, 15,956 wallets; 11 real clawbacks in 12 mo to 30 Sep 2026; USDC 2.65M trustlines freeze-capable | Static flag tables only; no event alerting found | Yes | **85** |
+| Asset-risk registry (look-alike + issuer flags) | Horizon 15 Dec: USDC 584 issuers, 113,590 trustlines on non-Circle USDC; XLM-code 859 issuers/174k trustlines; EURC/AQUA/yXLM/BENJI/PYUSD all 64-119 issuers | Blockaid closed/paid, StellarExpert, StellarScan, StellarChain checker | Yes | **81-85** combined |
+| Anchor SEP + settlement monitor | 74 anchors (5 Oct 2026); scan 8 Sep: 63/108 anchor accounts no settlement >30d; 7 Dec probes: Anclap TLS cert expired, PeraHub 403 streak 28 (MoneyGram failure likely wrong-domain false positive — corrected) | Plumbline (conformance), stellar-intel (6 anchors), Landfall (settlement, no alerts) | Yes | **82** |
+| Memo/muxed reconciliation | 107 memo-required accounts in public directory; Kraken inbound sample 15 Dec: 2/100 no memo no muxed (2%; StellarScan 14 Dec: 2/41 = 4.9%); ~9 exceptions/day at Kraken alone (estimate) | Internal exchange systems, spreadsheets | Yes | **82** |
+| Signer/threshold recovery-readiness auditor | >10M accounts, mostly single-signer (estimate); loss = whole balance; SEP-30 adoption minimal | LOBSTR Vault/multisig (not cross-wallet auditor) | Yes | **81** |
+| Claimable-balance spam/dead scanner | 7.56M claimable entries (ledger 48.9M example); sample 15 Dec: 398/400 newest from 3 token families, 74/400 oldest dead-predicate; pending Circle USDC only 1,970 / $32,785 — clutter/phishing, not locked billions | LumenWipe (closure), wallet pending lists | Yes | **80** |
+| Soroban TTL/rent ops | 5,584 WASM mainnet (8 Nov 2026); rent $30,596/quarter +47% QoQ; TTL min ~120d; temporary entries deleted permanently | Evergreen, Rent-Keeper, Archguard — crowded; Protocol 23 auto-restore cut the loss | Yes read-only | **80** |
+| Bridge/wrapped-asset risk monitor | CCTP live on Stellar (wrapped-USDC risk shrinking); LayerZero USDT0 47,630 trustlines/$4.40M, DVN config unmonitored; yXLM ~$18M redemption promise | None public found | Yes | **80** |
+| Accounting/tax reconciliation (Soroban-aware) | Koinly: custom Soroban tokens not imported; 717k USDC accounts; seasonal frequency | Koinly, CoinTracker | Partial | **78** |
+| Horizon EOL -> RPC migration auditor | Horizon nearing EOL, no SDF public mainnet RPC, RPC retention ~7d; EOL date unannounced | SDF migration guides | Yes | **78** |
+| Sponsorship/reserve manager | 13,562 new addresses/day (8 Dec); sponsor lockup est. ~2,000 XLM/day if 10% sponsored (unverified); revoke-to-empty impossible (LowReserve) | SDF calculator, LumenWipe | Yes | **75** |
+| SEP-7/SEP-10 conformance tester | 74-82 anchors + wallets; loss = account takeover | SDK validation partial | Yes | **74** |
+| Path-payment routing auditor | Majors already tight: 100k XLM->USDC rate only 0.059% worse than 100 XLM (15 Dec quotes); long-tail unmeasured | Soroswap, LumAgg aggregators | Auditor only | **72** |
+| Claimable/memo spam filter | Phishing via claimable+memo; loss 0.5 XLM + phishing risk | Blockaid warnings, StellarPrune | Yes | **72** |
+| Trustline onboarding retail | 2.65M USDC trustlines; pain real but Authline SCF RFP + Soroswap gasless trustline already building it; read-only version weak | Authline, Soroswap | Partial | **69** |
+| SEP-1 stellar.toml validator | Hundreds of domains; failures observed Dec 2026 | Plumbline + Anchor Doctor + SEP Helper + SDF anchor-tests — saturated | Yes | **69** |
+| Fee-bump/surge advisor | Total network fees Q3 only $124,975; median fee = base fee | SDK fee_stats built in | Yes | **64** |
+| Dormant/reserve recovery planner | ~$0.9M XLM scenario locked, but lost keys unfixable | LumenWipe + Account Demolisher complete | Yes | **63** |
+| Muxed tooling standalone | Muxed destination 1/133 payment ops sampled; SDK encode/decode exists | StellarScan memo checker | Yes | **62** |
+| MEV/sandwich protection | Rejected on evidence: pseudo-random ordering, no documented sandwiching on Stellar | — | — | **55** |
+
+### Verdict
+
+**No single gap clearly beats pre-flight batch.** Two are larger in
+raw value-at-risk but weaker as hackathon entries: oracle/collateral
+market-quality (one proven $10.97M loss, but users = a handful of
+lending protocols, Damper already there, market-fit score capped) and
+freeze/clawback monitoring ($1.16B+ clawback-enabled RWA, but events
+are rare — 11 clawbacks/year — so the demo is undramatic). Both score
+~85 vs pre-flight 86-87, within estimate error, but pre-flight wins on
+frequency (every batch), demo concreteness (CSV in, verdicts out,
+testnet-reproducible failures), and named users.
+
+The strongest realistic build is therefore **pre-flight batch with the
+asset-risk registry inside it**: look-alike dataset (584 USDC issuers,
+113,590 trustlines on fake USDC — hard, dated evidence) + issuer
+freeze/clawback flags as the risk module, memo-required directory and
+trustline-limit checks as the eligibility module. That folds the #3/#4
+gaps into the #1 product instead of competing with it. Honest pitch
+limits: do not claim the 22.6% network failure rate, do not claim SDP
+volume, memo-content correctness is unprovable on-chain.
+
+Best alternative if Zul prefers a different risk profile: oracle
+market-quality monitor with the 22 Feb 2026 incident backtest as the
+demo (higher innovation, narrower market, Damper competition).
