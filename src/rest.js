@@ -1,12 +1,43 @@
 #!/usr/bin/env node
 // REST API (node:http, no framework): same engines as SDK/CLI/MCP.
-// Read-only Horizon calls; never signs. Run: node src/rest.js [port]
+// Read-only ledger calls; never signs. Run: node src/rest.js [port]
 // P2 hardening: stable route schema (GET /v1/schema), argument validation,
 // per-IP rate limit, body-size cap, additive error codes. Success bodies
 // keep their pre-P2 shape for compatibility; schema version is also sent
 // as the X-Preflight-Schema header.
+//
+// P3 LedgerProvider injection (schema stays stellar-preflight/rest@1;
+// everything below is additive within rest@1):
+// - createRestServer({ provider })         one injected LedgerProvider
+//   (or legacy client) used for every ledger route.
+// - createRestServer({ providerFactory })  (network, requestedKind) =>
+//   provider, called per request (may return a promise). The first
+//   argument is the network ("mainnet"|"testnet"); the second is the
+//   body's requested provider kind or null. Factories written for the
+//   one-argument form keep working.
+// - createRestServer({ client })           legacy alias, unchanged.
+// - Body { provider: "horizon" | "rpc" } selects the provider kind per
+//   request. With no injection the server constructs that kind itself
+//   (RPC via the bundled @stellar/stellar-sdk, imported lazily). With
+//   an injected provider/factory the selection is honoured or refused
+//   explicitly — never silently served by the other kind.
+// - Capability-unavailable is explicit: when the selected provider does
+//   not support a route (PROVIDER_CAPABILITIES in provider.js; e.g.
+//   asset holder stats / issuer enumeration on Stellar RPC), the route
+//   returns 501 { code: "capability_unavailable", provider, route,
+//   capabilities: [...missing], schema } instead of partial data.
+//   ProviderError CAPABILITY_UNAVAILABLE thrown mid-route maps the same.
+// - An injected provider bound to one network refuses an explicit body
+//   network that differs (400 provider_network_mismatch) rather than
+//   answering for the wrong network.
+// - Bind host defaults to 127.0.0.1 (opts.host overrides). The default
+//   is applied even when the caller does server.listen(port, cb), so
+//   `node cli.mjs rest` / `node src/rest.js` are loopback-only unless
+//   the operator explicitly opts into another host.
+// - Default version is 0.8.0 (opts.version overrides).
 import { createServer } from "node:http";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./core.js";
+import { RpcProvider, PROVIDER_CAPABILITIES, ProviderError } from "./provider.js";
 import { buildRepairPlan, buildBatchRepairPlan } from "./repair.js";
 import { analyzeBatch } from "./intelligence.js";
 import { optimizeBatch } from "./batch-optimizer.js";
@@ -16,25 +47,127 @@ import { validateUnsignedXdr, verifyReceipt, validateToolArguments,
   createRateLimiter } from "./guardian.js";
 
 export const REST_SCHEMA = "stellar-preflight/rest@1";
+export const REST_DEFAULT_HOST = "127.0.0.1";
+export const REST_DEFAULT_VERSION = "0.8.0";
+export const REST_PROVIDER_KINDS = ["horizon", "rpc"];
 export const REST_ROUTES = [
   { method: "GET", path: "/health", description: "liveness + version" },
   { method: "GET", path: "/v1/schema", description: "this route schema" },
-  { method: "POST", path: "/v1/check", body: "{destination, amount, assetCode?, assetIssuer?, memo?, source?, network?}" },
+  { method: "POST", path: "/v1/check", body: "{destination, amount, assetCode?, assetIssuer?, memo?, source?, network?, provider?: horizon|rpc}" },
   { method: "POST", path: "/v1/repair", body: "same as /v1/check -> {result, plan}" },
-  { method: "POST", path: "/v1/batch", body: "{payments[<=500], network?} -> {summary, results, repair, intelligence}" },
-  { method: "POST", path: "/v1/batch-optimize", body: "{payments[<=500], network?} -> batch optimizer report" },
-  { method: "POST", path: "/v1/asset", body: "{assetCode, assetIssuer?, network?}" },
+  { method: "POST", path: "/v1/batch", body: "{payments[<=500], network?, provider?} -> {summary, results, repair, intelligence}" },
+  { method: "POST", path: "/v1/batch-optimize", body: "{payments[<=500], network?, provider?} -> batch optimizer report (incl. sequential simulation)" },
+  { method: "POST", path: "/v1/asset", body: "{assetCode, assetIssuer?, network?, provider?} (asset holder stats: horizon only; rpc -> 501 capability_unavailable)" },
   { method: "POST", path: "/v1/failure-classify", body: "{code} or {extras:{result_codes:{transaction,operations}}}" },
   { method: "POST", path: "/v1/validate-xdr", body: "{xdr, expectedSource?, network?}" },
   { method: "POST", path: "/v1/verify-receipt", body: "{receipt}" },
 ];
 const ROUTE_PATHS = REST_ROUTES.map((r) => r.path);
+// Ledger capabilities each route needs from the selected provider.
+// Routes absent here need no ledger provider at all. A capability whose
+// PROVIDER_CAPABILITIES value is a string is supported with the stated
+// limitation; only `false` is unavailable.
+const ROUTE_CAPABILITIES = {
+  "/v1/check": ["account", "latestLedger", "baseReserve", "feeEstimate"],
+  "/v1/repair": ["account", "latestLedger", "baseReserve", "feeEstimate"],
+  "/v1/batch": ["account", "latestLedger", "baseReserve", "feeEstimate"],
+  "/v1/batch-optimize": ["account", "latestLedger", "baseReserve", "feeEstimate"],
+  "/v1/asset": ["assetStats", "assetIssuersByCode"],
+};
+
+class RestProviderError extends Error {
+  constructor(status, code, message, extra = {}) {
+    super(message); this.status = status; this.code = code; this.extra = extra;
+  }
+}
+const capabilityUnavailable = (providerKind, route, missing, message) =>
+  new RestProviderError(501, "capability_unavailable",
+    message || `provider "${providerKind}" does not support ${route} (missing capability: ${missing.join(", ")}); no partial data is returned`,
+    { provider: providerKind, route, capabilities: missing });
+
+function providerKindOf(provider, fallback = null) {
+  const k = provider && provider.kind;
+  return REST_PROVIDER_KINDS.includes(k) ? k : fallback;
+}
+function missingCapabilities(provider, route, body) {
+  let required = ROUTE_CAPABILITIES[route] || [];
+  // Native XLM asset identity needs no holder stats/issuer enumeration.
+  if (route === "/v1/asset" && body.assetCode === "XLM" && !body.assetIssuer)
+    required = [];
+  if (!required.length) return [];
+  const caps = provider.capabilities
+    || PROVIDER_CAPABILITIES[providerKindOf(provider)] || null;
+  // A capability is missing when the table says false OR the method the
+  // route will actually call is absent (a table must not mask a
+  // provider object that cannot serve the route).
+  const has = (m) => typeof provider[m] === "function";
+  const methodFor = { account: () => has("getAccount") || has("account"),
+    latestLedger: () => has("getLatestLedger") || has("latestLedger"),
+    baseReserve: () => has("getBaseReserveStroops") || has("baseReserve"),
+    feeEstimate: () => has("getFeeEstimate") || has("feeEstimate"),
+    assetStats: () => has("getAssetStats") || has("get"),
+    assetIssuersByCode: () => has("listAssetsByCode") || has("get") };
+  return required.filter((c) => (caps && caps[c] === false)
+    || (methodFor[c] && !methodFor[c]()));
+}
 
 export function createRestServer(opts = {}) {
   const limiter = opts.rateLimiter || createRateLimiter(
     { maxPerMinute: opts.maxPerMinute ?? 120 });
   const maxBody = opts.maxBodyBytes ?? 1e6;
-  return createServer(async (req, res) => {
+  const host = opts.host || REST_DEFAULT_HOST;
+  const version = opts.version || REST_DEFAULT_VERSION;
+  const defaultKind = REST_PROVIDER_KINDS.includes(opts.defaultProvider)
+    ? opts.defaultProvider
+    : typeof opts.provider === "string" && REST_PROVIDER_KINDS.includes(opts.provider)
+      ? opts.provider : "horizon";
+  const injected = (opts.provider && typeof opts.provider === "object")
+    ? opts.provider : (opts.client || null);
+
+  async function resolveProvider(body, route) {
+    const network = body.network || "mainnet";
+    const requested = body.provider || null; // validated horizon|rpc|null
+    let provider = null;
+    if (typeof opts.providerFactory === "function") {
+      provider = await opts.providerFactory(network, requested);
+      if (!provider) throw capabilityUnavailable(requested || defaultKind, route,
+        ROUTE_CAPABILITIES[route] || [],
+        `providerFactory returned no provider for network "${network}"${requested ? ` / provider "${requested}"` : ""}`);
+    } else if (injected) provider = injected;
+    else {
+      const kind = requested || defaultKind;
+      if (kind === "rpc") {
+        const sdk = opts.sdk || await import("@stellar/stellar-sdk").catch((e) => {
+          throw capabilityUnavailable("rpc", route, ROUTE_CAPABILITIES[route] || [],
+            `Stellar RPC provider requires @stellar/stellar-sdk, which could not be loaded: ${e.message || e}`);
+        });
+        provider = new RpcProvider(network, { sdk, rpcServer: opts.rpcServer,
+          url: opts.rpcUrl, ...(opts.providerOpts || {}) });
+      } else provider = new HorizonClient(network, opts.fetchFn, opts.providerOpts || {});
+    }
+    const kind = providerKindOf(provider,
+      injected && provider === injected && !opts.providerFactory ? "horizon" : null);
+    if (requested && kind && requested !== kind)
+      throw capabilityUnavailable(requested, route, ROUTE_CAPABILITIES[route] || [],
+        `provider "${requested}" was requested but this server is configured with a "${kind}" provider; refusing to answer with the other provider kind`);
+    if (body.network && ["mainnet", "testnet"].includes(provider.network)
+      && provider.network !== body.network)
+      throw new RestProviderError(400, "provider_network_mismatch",
+        `injected provider is bound to network "${provider.network}" but the request asked for "${body.network}"; refusing to answer for the wrong network`,
+        { provider: kind, providerNetwork: provider.network, network: body.network, route });
+    // An RpcProvider constructed without an injected SDK/rpc.Server
+    // cannot serve any ledger route; say so as capability_unavailable
+    // instead of letting it surface as a vague ERROR verdict.
+    if (provider.kind === "rpc" && "server" in provider && !provider.server)
+      throw capabilityUnavailable("rpc", route, ROUTE_CAPABILITIES[route] || [],
+        "Stellar RPC provider has no injected @stellar/stellar-sdk or rpc.Server (opts.sdk / opts.rpcServer); it cannot serve this route");
+    const missing = missingCapabilities(provider, route, body);
+    if (missing.length) throw capabilityUnavailable(kind || requested || "custom",
+      route, missing);
+    return provider;
+  }
+
+  const server = createServer(async (req, res) => {
     const send = (code, obj, headers = {}) => {
       res.writeHead(code, { "content-type": "application/json",
         "x-preflight-schema": REST_SCHEMA, ...headers });
@@ -46,11 +179,21 @@ export function createRestServer(opts = {}) {
       const url = new URL(req.url, "http://localhost");
       if (req.method === "GET" && url.pathname === "/health")
         return send(200, { ok: true, service: "stellar-preflight",
-          version: opts.version || "0.7.0", schema: REST_SCHEMA });
+          version, schema: REST_SCHEMA, host,
+          provider: providerKindOf(injected, defaultKind),
+          providers: REST_PROVIDER_KINDS });
       if (req.method === "GET" && url.pathname === "/v1/schema")
-        return send(200, { schema: REST_SCHEMA, routes: REST_ROUTES,
+        return send(200, { schema: REST_SCHEMA, version, routes: REST_ROUTES,
           limits: { maxPaymentsPerBatch: 500, maxBodyBytes: maxBody,
             rateLimitPerMinutePerIp: opts.maxPerMinute ?? 120 },
+          bind: { host, defaultHost: REST_DEFAULT_HOST,
+            note: "Loopback by default; opts.host explicitly overrides." },
+          providers: { supported: REST_PROVIDER_KINDS, default: defaultKind,
+            selection: "body.provider (\"horizon\"|\"rpc\") per request; opts.provider / opts.providerFactory(network, requestedKind) inject a LedgerProvider",
+            capabilities: PROVIDER_CAPABILITIES,
+            routeCapabilities: ROUTE_CAPABILITIES,
+            capabilityUnavailable: { status: 501, code: "capability_unavailable",
+              note: "Returned instead of partial data when the selected provider cannot serve a route (e.g. asset holder stats on rpc)." } },
           note: "Read-only; never signs. Success bodies are stable within rest@1; additive fields may appear." });
       if (req.method !== "POST" || !ROUTE_PATHS.includes(url.pathname))
         return fail(404, "not_found", "not found", { routes: ROUTE_PATHS });
@@ -70,6 +213,8 @@ export function createRestServer(opts = {}) {
         return fail(400, "invalid_body", "request body must be a JSON object");
       if (a.network && !["mainnet", "testnet"].includes(a.network))
         return fail(400, "invalid_network", "network must be mainnet or testnet");
+      if (a.provider !== undefined && !REST_PROVIDER_KINDS.includes(a.provider))
+        return fail(400, "invalid_provider", "provider must be horizon or rpc");
       const toolForRoute = { "/v1/check": "preflight_check", "/v1/repair": "preflight_repair",
         "/v1/batch": "preflight_batch", "/v1/batch-optimize": "batch_optimize",
         "/v1/asset": "asset_verify", "/v1/failure-classify": "failure_risk",
@@ -77,22 +222,27 @@ export function createRestServer(opts = {}) {
       const validation = validateToolArguments(toolForRoute[url.pathname], a);
       if (!validation.valid) return fail(400, "invalid_arguments",
         validation.problems.join("; "), { problems: validation.problems });
-      const client = opts.client || new HorizonClient(a.network || "mainnet");
+      // Field validation precedes provider resolution/capability checks.
+      if ((url.pathname === "/v1/check" || url.pathname === "/v1/repair")
+        && (!a.destination || a.amount === undefined))
+        return fail(400, "missing_fields", "destination and amount required");
+      if ((url.pathname === "/v1/batch" || url.pathname === "/v1/batch-optimize")
+        && !Array.isArray(a.payments))
+        return fail(400, "missing_fields", "payments array required");
+      if (url.pathname === "/v1/asset" && !a.assetCode)
+        return fail(400, "missing_fields", "assetCode required");
+      // Non-ledger routes never resolve (or fail on) a provider.
+      const needsProvider = url.pathname in ROUTE_CAPABILITIES;
+      const client = needsProvider ? await resolveProvider(a, url.pathname) : null;
       if (url.pathname === "/v1/check") {
-        if (!a.destination || a.amount === undefined)
-          return fail(400, "missing_fields", "destination and amount required");
         return send(200, await preflightOne(a, client));
       }
       if (url.pathname === "/v1/repair") {
-        if (!a.destination || a.amount === undefined)
-          return fail(400, "missing_fields", "destination and amount required");
         const result = await preflightOne(a, client, { includeContext: true });
         const { context, ...pub } = result;
         return send(200, { result: pub, plan: buildRepairPlan(result, a) });
       }
       if (url.pathname === "/v1/batch" || url.pathname === "/v1/batch-optimize") {
-        if (!Array.isArray(a.payments))
-          return fail(400, "missing_fields", "payments array required");
         const results = await preflightBatch(a.payments, client, { includeContext: true });
         const batch = buildBatchRepairPlan(results, a);
         if (url.pathname === "/v1/batch-optimize")
@@ -102,7 +252,6 @@ export function createRestServer(opts = {}) {
           intelligence: analyzeBatch(results, batch.plans) });
       }
       if (url.pathname === "/v1/asset") {
-        if (!a.assetCode) return fail(400, "missing_fields", "assetCode required");
         return send(200, await assetIntelligence(client, a.assetCode, a.assetIssuer));
       }
       if (url.pathname === "/v1/failure-classify") {
@@ -115,10 +264,37 @@ export function createRestServer(opts = {}) {
       }
       if (url.pathname === "/v1/verify-receipt") return send(200, await verifyReceipt(a.receipt));
       return fail(404, "not_found", "not found", { routes: ROUTE_PATHS });
-    } catch (e) { return fail(400, "request_failed", String(e.message || e)); }
+    } catch (e) {
+      if (e instanceof RestProviderError)
+        return fail(e.status, e.code, e.message, e.extra);
+      if (e instanceof ProviderError && e.code === "CAPABILITY_UNAVAILABLE")
+        return fail(501, "capability_unavailable", e.message,
+          { route: (() => { try { return new URL(req.url, "http://localhost").pathname; }
+            catch { return null; } })() });
+      if (e instanceof ProviderError && e.code === "INVALID_NETWORK")
+        return fail(400, "invalid_network", e.message);
+      return fail(400, "request_failed", String(e.message || e));
+    }
   });
+  // Default loopback bind even for server.listen(port, cb) callers.
+  const originalListen = server.listen.bind(server);
+  server.listen = (...args) => {
+    if (typeof args[0] === "number") {
+      if (typeof args[1] === "function" || args[1] === undefined)
+        return originalListen(args[0], host, args[1]);
+      return originalListen(...args); // explicit host/path wins
+    }
+    if (args[0] && typeof args[0] === "object" && !args[0].host && !args[0].path)
+      return originalListen({ ...args[0], host }, ...args.slice(1));
+    return originalListen(...args);
+  };
+  server.preflightHost = host;
+  server.preflightVersion = version;
+  return server;
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.argv[2] || 8787);
-  createRestServer().listen(port, () => console.log(`stellar-preflight REST on :${port}`));
+  const host = process.env.HOST || REST_DEFAULT_HOST;
+  createRestServer({ host }).listen(port, host,
+    () => console.log(`stellar-preflight REST on ${host}:${port}`));
 }
