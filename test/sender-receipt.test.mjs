@@ -5,7 +5,7 @@ import { evaluatePayment, parseCsv, canonicalJson, verdictReceipt, HorizonClient
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const SRC = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
-const ctx = (account, extra = {}) => ({ account, baseReserve: 0.5, network: "mainnet", checkedAt: "2026-12-16T00:00:00Z", ...extra });
+const ctx = (account, extra = {}) => ({ account, baseReserve: 0.5, feeStroops: 100, network: "mainnet", checkedAt: "2026-12-16T00:00:00Z", ...extra });
 const acct = (balances, extra = {}) => ({ balances, subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
 const native = (balance, over = {}) => ({ asset_type: "native", balance, selling_liabilities: "0.0000000", ...over });
 const tl = (over = {}) => ({ asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC, balance: "100.0000000", limit: "1000.0000000", buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", is_authorized: true, ...over });
@@ -81,7 +81,7 @@ test("preflightOne attaches fee estimate + receipt (mock Horizon)", async () => 
     const body = url.includes("/fee_stats")
       ? { fee_charged: { mode: "100", p90: "200" } }
       : url.includes("/ledgers")
-        ? { _embedded: { records: [{ base_reserve_in_stroops: 5000000 }] } }
+        ? { _embedded: { records: [{ sequence: 100, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } }
         : { ...destAcct(), flags: {} };
     return { status: 200, ok: true, json: async () => body };
   };

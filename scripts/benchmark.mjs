@@ -452,7 +452,7 @@ function mockClient(scenario) {
       return { modeStroops: scenario.feeStroops, p90Stroops: scenario.feeStroops,
         source: "mock fee estimate (fixture)" };
     },
-    async latestLedger() { return { sequence: 1, closedAt: "1970-01-01T00:00:00Z" }; },
+    async latestLedger() { return { sequence: 1, closedAt: new Date().toISOString(), baseReserveInStroops: 5000000 }; },
   };
 }
 

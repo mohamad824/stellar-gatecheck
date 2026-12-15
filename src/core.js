@@ -1,5 +1,14 @@
-// Stellar Pre-Flight core: pure verdict logic + keyless Horizon client.
-// Works in Node 20+ and the browser. No keys, no signing, no custody.
+// Stellar Pre-Flight core: pure verdict logic over normalized ledger
+// records. All network access goes through src/provider.js
+// (LedgerProvider: Horizon or Stellar RPC); this module never builds a
+// Horizon path or RPC call. Works in Node 20+ and the browser.
+// No keys, no signing, no custody.
+import { HorizonProvider, asProvider, assessFreshness, UNCERTAINTY, NETWORKS } from "./provider.js";
+export { NETWORKS, UNCERTAINTY, assessFreshness };
+export { HorizonProvider, RpcProvider, createProvider, asProvider, ProviderError,
+  PROVIDER_CAPABILITIES, resolveNetworkPassphrase, RPC_NETWORKS, NETWORK_PASSPHRASES } from "./provider.js";
+// Back-compat alias: pre-P0 name for the Horizon provider.
+export const HorizonClient = HorizonProvider;
 
 // Known-issuer registry. Verified 15 Dec 2026 against Horizon mainnet
 // /assets: each issuer below is the dominant holder-count issuer for its
@@ -31,11 +40,6 @@ export function lookupKnownIssuer(registry, code) {
     if (knownCode.toLowerCase() === lower) return { code: knownCode, ...entry, exactCase: false };
   return null;
 }
-
-export const NETWORKS = {
-  mainnet: "https://horizon.stellar.org",
-  testnet: "https://horizon-testnet.stellar.org",
-};
 
 // --- StrKey validation (base32 + CRC16-XModem), no SDK needed ---
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -178,7 +182,7 @@ export function evaluatePayment(input, ctx) {
 
   const acct = ctx.account;
   if (!acct) {
-    add("fail", "op_no_destination", "Destination account does not exist on-chain; a payment operation to it fails with op_no_destination.", native ? "Fund/create the account first (minimum 1 XLM), or send a claimable balance." : "Ask the receiver to create and fund the account and open a trustline, or send a claimable balance.", `Horizon ${ctx.network} GET /accounts/${v.kind === "muxed" ? muxedBaseAccount(dest) : dest} -> 404`);
+    add("fail", "op_no_destination", "Destination account does not exist on-chain; a payment operation to it fails with op_no_destination.", native ? "Fund/create the account first (minimum 1 XLM), or send a claimable balance." : "Ask the receiver to create and fund the account and open a trustline, or send a claimable balance.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account ${v.kind === "muxed" ? muxedBaseAccount(dest) : dest} -> not found`);
     return verdict(findings, input, checkedAt);
   }
 
@@ -187,29 +191,63 @@ export function evaluatePayment(input, ctx) {
   let memoRequired = false;
   if (memoReq) { try { memoRequired = atob(memoReq) === "1"; } catch { memoRequired = false; } }
   if (memoRequired && !memo && v.kind !== "muxed") {
-    add("fail", "memo_required_missing", "Destination sets config.memo_required (SEP-29) but no memo is provided; funds would arrive uncredited at a pooled account.", "Add the exact memo the receiver issued, or use their muxed address.", `Horizon ${ctx.network} account data config.memo_required`);
+    add("fail", "memo_required_missing", "Destination sets config.memo_required (SEP-29) but no memo is provided; funds would arrive uncredited at a pooled account.", "Add the exact memo the receiver issued, or use their muxed address.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account data config.memo_required`);
   } else if (memoRequired) {
-    add("info", "memo_required_satisfied", "Destination requires a memo and one is provided (content correctness cannot be proven on-chain).", "Double-check the memo value against the receiver's instructions.", `Horizon ${ctx.network} account data config.memo_required`);
+    add("info", "memo_required_satisfied", "Destination requires a memo and one is provided (content correctness cannot be proven on-chain).", "Double-check the memo value against the receiver's instructions.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account data config.memo_required`);
+  }
+
+  // Uncertainty gate (P0): data a verdict depends on must have been
+  // READ. Unknown base reserve / fee / ledger freshness downgrades GO
+  // to RISKY with an explicit finding — never a silent assumed value.
+  const baseReserveStroops = ctx.baseReserveStroops != null ? BigInt(ctx.baseReserveStroops)
+    : ctx.baseReserve != null ? BigInt(Math.round(Number(ctx.baseReserve) * 1e7)) : null;
+  const reserveRelevant = native || Boolean((input.source || "").trim());
+  if (baseReserveStroops === null && reserveRelevant) {
+    findings.push({ severity: "risk", code: "base_reserve_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
+      message: "Base reserve could not be read from the ledger provider, so reserve-dependent checks (minimum balance, sender spendable XLM) are unverified. No default reserve was assumed.",
+      fix: "Retry when the provider can read the latest ledger; do not treat this as reserve-checked.",
+      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} latest ledger`, checkedAt });
+  }
+  if (ctx.ledgerUnavailable) {
+    findings.push({ severity: "risk", code: "ledger_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
+      message: "Latest ledger sequence/close time could not be read, so the freshness of this verdict cannot be established.",
+      fix: "Retry before sending; a GO requires a readable, fresh ledger.",
+      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} latest ledger`, checkedAt });
+  } else if (ctx.freshness && ctx.freshness.state === UNCERTAINTY.STALE) {
+    findings.push({ severity: "risk", code: "stale_ledger_data", uncertainty: UNCERTAINTY.STALE,
+      message: `Latest ledger is stale (${ctx.freshness.reason}); account state may have moved since it closed.`,
+      fix: "Retry against a caught-up provider before sending.",
+      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} latest ledger`, checkedAt });
+  }
+  if (ctx.snapshotInconsistent) {
+    findings.push({ severity: "risk", code: "snapshot_inconsistent", uncertainty: UNCERTAINTY.STALE,
+      message: `Reads for this verdict spanned ledgers ${ctx.snapshotInconsistent.from}..${ctx.snapshotInconsistent.to}; the accounts were not read at one ledger state.`,
+      fix: "Re-run pre-flight; if it persists the provider is too slow/lagging to trust for GO.",
+      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} read window`, checkedAt });
   }
 
   if (native) {
     const bal = acct.balances.find((b) => b.asset_type === "native");
-    const minBal = (2 + (acct.subentry_count || 0) + (acct.num_sponsoring || 0) - (acct.num_sponsored || 0)) * (ctx.baseReserve || 0.5);
-    add("info", "native_payment", `Native XLM payment; destination balance ${bal ? bal.balance : "?"} XLM, minimum reserve ${minBal.toFixed(7)} XLM.`, "No trustline needed for XLM.", `Horizon ${ctx.network} account balances`);
-    if (bal && num(bal.balance) < minBal) add("info", "destination_below_min_reserve", "Destination balance is below its minimum reserve; receiving still succeeds, but the account cannot send or add subentries until topped up.", "Consider topping up above the minimum reserve.", `Horizon ${ctx.network} account balances/subentries`);
+    if (baseReserveStroops === null) {
+      add("info", "native_payment", `Native XLM payment; destination balance ${bal ? bal.balance : "?"} XLM, minimum reserve unverified (base reserve unreadable).`, "No trustline needed for XLM.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances`);
+    } else {
+      const minBalStroops = BigInt(2 + (acct.subentry_count || 0) + (acct.num_sponsoring || 0) - (acct.num_sponsored || 0)) * baseReserveStroops;
+      add("info", "native_payment", `Native XLM payment; destination balance ${bal ? bal.balance : "?"} XLM, minimum reserve ${fmtStroops(minBalStroops)} XLM.`, "No trustline needed for XLM.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances`);
+      if (bal && (toStroops(bal.balance) ?? 0n) < minBalStroops) add("info", "destination_below_min_reserve", "Destination balance is below its minimum reserve; receiving still succeeds, but the account cannot send or add subentries until topped up.", "Consider topping up above the minimum reserve.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances/subentries`);
+    }
   } else {
     const tl = acct.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
     if (!tl) {
-      add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `Horizon ${ctx.network} account balances`);
+      add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances`);
     } else {
       if (tl.is_authorized === false) {
-        add("fail", "op_not_authorized", `Trustline for ${code} exists but is not authorized by the issuer; the payment fails.`, "The issuer must authorize this trustline first (auth_required asset).", `Horizon ${ctx.network} trustline is_authorized=false`);
+        add("fail", "op_not_authorized", `Trustline for ${code} exists but is not authorized by the issuer; the payment fails.`, "The issuer must authorize this trustline first (auth_required asset).", `${ctx.providerLabel || "ledger provider"} ${ctx.network} trustline is_authorized=false`);
       }
       const remaining = (toStroops(tl.limit) ?? 0n) - (toStroops(tl.balance) ?? 0n) - (toStroops(tl.buying_liabilities || "0") ?? 0n);
       if (amountStroops !== null && amountStroops > remaining) {
-        add("fail", "op_line_full", `Amount ${fmtStroops(amountStroops)} exceeds remaining trustline capacity ${fmtStroops(remaining)} ${code} (limit ${tl.limit}, balance ${tl.balance}); the payment fails with op_line_full.`, "Ask the receiver to raise the trustline limit, or split/reduce the payment.", `Horizon ${ctx.network} trustline limit/balance`);
+        add("fail", "op_line_full", `Amount ${fmtStroops(amountStroops)} exceeds remaining trustline capacity ${fmtStroops(remaining)} ${code} (limit ${tl.limit}, balance ${tl.balance}); the payment fails with op_line_full.`, "Ask the receiver to raise the trustline limit, or split/reduce the payment.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} trustline limit/balance`);
       } else {
-        add("info", "trustline_ok", `Trustline present and authorized; remaining capacity ${fmtStroops(remaining)} ${code}.`, "None.", `Horizon ${ctx.network} account balances`);
+        add("info", "trustline_ok", `Trustline present and authorized; remaining capacity ${fmtStroops(remaining)} ${code}.`, "None.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances`);
       }
     }
     // Look-alike native: an issued asset named XLM is not native XLM.
@@ -230,21 +268,21 @@ export function evaluatePayment(input, ctx) {
       add("info", "known_issuer", `Issuer matches the known ${known.name} issuer.`, "None.", "known-issuer registry");
     }
     if ("issuerAccount" in ctx && ctx.issuerAccount === null) {
-      add("fail", "issuer_not_found", `Issuer account ${issuer.slice(0, 8)}…${issuer.slice(-4)} does not exist on ${ctx.network}; this asset cannot have trustlines or be received.`, "Check the issuer address and network — testnet issuers do not exist on mainnet and vice versa.", `Horizon ${ctx.network} GET /accounts/${issuer} -> 404`);
+      add("fail", "issuer_not_found", `Issuer account ${issuer.slice(0, 8)}…${issuer.slice(-4)} does not exist on ${ctx.network}; this asset cannot have trustlines or be received.`, "Check the issuer address and network — testnet issuers do not exist on mainnet and vice versa.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer account ${issuer} -> not found`);
     }
     if (ctx.issuerFlagsUnavailable) {
-      add("risk", "issuer_flags_unavailable", "Issuer account could not be read, so freeze/clawback flags are unverified for this verdict.", "Retry before sending; do not treat this GO/RISKY as flag-checked.", `Horizon ${ctx.network} issuer fetch failed`);
+      findings.push({ severity: "risk", code: "issuer_flags_unavailable", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE, message: "Issuer account could not be read, so freeze/clawback flags are unverified for this verdict.", fix: "Retry before sending; do not treat this GO/RISKY as flag-checked.", source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer fetch failed`, checkedAt });
     }
     const flags = ctx.issuerAccount && ctx.issuerAccount.flags;
     if (flags) {
       const tlClawback = tl && tl.is_clawback_enabled;
-      if (flags.auth_clawback_enabled && tlClawback !== false) add("risk", "issuer_clawback", "Issuer has clawback enabled and this trustline is clawback-enabled: the issuer can take back the balance.", "Accept only if you trust this issuer's clawback policy.", `Horizon ${ctx.network} issuer flags + trustline is_clawback_enabled`);
-      else if (flags.auth_clawback_enabled) add("info", "issuer_clawback_not_on_trustline", "Issuer enabled clawback, but this trustline predates it and is not clawback-enabled.", "None for this trustline; new trustlines would be clawback-enabled.", `Horizon ${ctx.network} trustline is_clawback_enabled=false`);
-      if (flags.auth_revocable) add("info", "issuer_revocable", "Issuer can freeze (revoke authorization of) holder trustlines.", "Standard for regulated stablecoins; note it in your risk register.", `Horizon ${ctx.network} issuer flags`);
-      if (flags.auth_required) add("info", "issuer_auth_required", "Issuer requires authorization for each holder trustline.", "New receivers must be authorized before they can receive.", `Horizon ${ctx.network} issuer flags`);
+      if (flags.auth_clawback_enabled && tlClawback !== false) add("risk", "issuer_clawback", "Issuer has clawback enabled and this trustline is clawback-enabled: the issuer can take back the balance.", "Accept only if you trust this issuer's clawback policy.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer flags + trustline is_clawback_enabled`);
+      else if (flags.auth_clawback_enabled) add("info", "issuer_clawback_not_on_trustline", "Issuer enabled clawback, but this trustline predates it and is not clawback-enabled.", "None for this trustline; new trustlines would be clawback-enabled.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} trustline is_clawback_enabled=false`);
+      if (flags.auth_revocable) add("info", "issuer_revocable", "Issuer can freeze (revoke authorization of) holder trustlines.", "Standard for regulated stablecoins; note it in your risk register.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer flags`);
+      if (flags.auth_required) add("info", "issuer_auth_required", "Issuer requires authorization for each holder trustline.", "New receivers must be authorized before they can receive.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer flags`);
     }
   }
-  evaluateSender(input, ctx, add, native, code, issuer, amountStroops);
+  evaluateSender(input, ctx, add, native, code, issuer, amountStroops, findings);
   return verdict(findings, input, checkedAt);
 }
 
@@ -252,52 +290,71 @@ export function evaluatePayment(input, ctx) {
 // and ctx carries sourceAccount (object), null (404), or sourceUnavailable.
 // Predicts op_underfunded / op_src_no_trust / op_src_not_authorized and the
 // native fee+reserve headroom, using exact stroop arithmetic.
-function evaluateSender(input, ctx, add, native, code, issuer, amountStroops) {
+function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, findings) {
   const source = (input.source || "").trim();
   if (!source) return;
+  const checkedAt = ctx.checkedAt || new Date().toISOString();
   if (validateAddress(source).kind !== "account") {
     add("fail", "invalid_source", `Source "${source}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
     return;
   }
   if (ctx.sourceUnavailable) {
-    add("risk", "source_unavailable", "Sender account could not be read, so sender readiness is unverified for this verdict.", "Retry before sending; do not treat this as sender-checked.", `Horizon ${ctx.network} source fetch failed`);
+    findings.push({ severity: "risk", code: "source_unavailable", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE,
+      message: "Sender account could not be read, so sender readiness is unverified for this verdict.",
+      fix: "Retry before sending; do not treat this as sender-checked.",
+      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} source fetch failed`, checkedAt });
     return;
   }
   if (!("sourceAccount" in ctx)) return;
   const src = ctx.sourceAccount;
   if (!src) {
-    add("fail", "source_not_found", "Sender account does not exist on-chain; it cannot fund any payment.", "Fund/create the sender account first, or check the network.", `Horizon ${ctx.network} GET /accounts/${source} -> 404`);
+    add("fail", "source_not_found", "Sender account does not exist on-chain; it cannot fund any payment.", "Fund/create the sender account first, or check the network.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source account ${source} -> not found`);
     return;
   }
-  const feeStroops = ctx.feeStroops != null ? BigInt(ctx.feeStroops) : 100n; // base fee fallback
+  // P0: unknown fee / unknown base reserve are uncertainty, never an
+  // assumed 100 stroops / 0.5 XLM. Checks that need the missing value
+  // are skipped and the verdict is downgraded to RISKY.
+  const feeStroops = ctx.feeStroops != null ? BigInt(ctx.feeStroops) : null;
+  if (feeStroops === null) {
+    findings.push({ severity: "risk", code: "fee_estimate_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
+      message: "Network fee estimate could not be read, so sender fee headroom is unverified. No default fee was assumed.",
+      fix: "Retry when the provider can read fee statistics; do not treat this as fee-checked.",
+      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} fee statistics`, checkedAt });
+  }
+  const baseReserveStroops = ctx.baseReserveStroops != null ? BigInt(ctx.baseReserveStroops)
+    : ctx.baseReserve != null ? BigInt(Math.round(Number(ctx.baseReserve) * 1e7)) : null;
   const nativeBal = src.balances.find((b) => b.asset_type === "native");
   const nativeStroops = nativeBal ? (toStroops(nativeBal.balance) ?? 0n) : 0n;
-  const reserveStroops = BigInt(Math.round((2 + (src.subentry_count || 0) + (src.num_sponsoring || 0) - (src.num_sponsored || 0)) * (ctx.baseReserve || 0.5) * 1e7));
+  const reserveStroops = baseReserveStroops === null ? null
+    : BigInt(2 + (src.subentry_count || 0) + (src.num_sponsoring || 0) - (src.num_sponsored || 0)) * baseReserveStroops;
   const sellingNative = nativeBal ? (toStroops(nativeBal.selling_liabilities || "0") ?? 0n) : 0n;
-  const spendableNative = nativeStroops - reserveStroops - sellingNative;
+  const spendableNative = reserveStroops === null ? null : nativeStroops - reserveStroops - sellingNative;
   if (native) {
-    if (amountStroops !== null && amountStroops + feeStroops > spendableNative) {
-      add("fail", "op_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} (balance ${fmtStroops(nativeStroops)} - reserve ${fmtStroops(reserveStroops)} - selling liabilities) does not cover amount + fee ${fmtStroops(amountStroops + feeStroops)}; the payment fails with op_underfunded.`, "Top up the sender, reduce the amount, or free subentries/reserve.", `Horizon ${ctx.network} source balances/subentries + fee estimate`);
-    } else {
-      add("info", "sender_funded", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + estimated fee ${fmtStroops(feeStroops)} XLM.`, "None.", `Horizon ${ctx.network} source balances + fee estimate`);
+    if (spendableNative !== null && feeStroops !== null && amountStroops !== null && amountStroops + feeStroops > spendableNative) {
+      add("fail", "op_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} (balance ${fmtStroops(nativeStroops)} - reserve ${fmtStroops(reserveStroops)} - selling liabilities) does not cover amount + fee ${fmtStroops(amountStroops + feeStroops)}; the payment fails with op_underfunded.`, "Top up the sender, reduce the amount, or free subentries/reserve.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source balances/subentries + fee estimate`);
+    } else if (spendableNative !== null && feeStroops !== null) {
+      add("info", "sender_funded", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + estimated fee ${fmtStroops(feeStroops)} XLM.`, "None.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source balances + fee estimate`);
+    } else if (amountStroops !== null && amountStroops > nativeStroops - sellingNative) {
+      // Even without reserve/fee knowledge this is provably underfunded.
+      add("fail", "op_underfunded", `Sender XLM balance ${fmtStroops(nativeStroops)} (minus selling liabilities) is below amount ${fmtStroops(amountStroops)} before reserve and fee; the payment fails with op_underfunded.`, "Top up the sender or reduce the amount.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source balances`);
     }
     return;
   }
   const tl = src.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
   if (!tl) {
-    add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `Horizon ${ctx.network} source balances`);
+    add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source balances`);
   } else if (tl.is_authorized === false) {
-    add("fail", "op_src_not_authorized", `Sender trustline for ${code} is not authorized by the issuer; the payment fails with op_src_not_authorized.`, "The issuer must authorize the sender trustline first.", `Horizon ${ctx.network} source trustline is_authorized=false`);
+    add("fail", "op_src_not_authorized", `Sender trustline for ${code} is not authorized by the issuer; the payment fails with op_src_not_authorized.`, "The issuer must authorize the sender trustline first.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source trustline is_authorized=false`);
   } else {
     const spendable = (toStroops(tl.balance) ?? 0n) - (toStroops(tl.selling_liabilities || "0") ?? 0n);
     if (amountStroops !== null && amountStroops > spendable) {
-      add("fail", "op_underfunded", `Sender spendable ${code} ${fmtStroops(spendable)} (balance ${tl.balance} - selling liabilities ${tl.selling_liabilities || "0"}) is below amount ${fmtStroops(amountStroops)}; the payment fails with op_underfunded.`, "Top up the sender with this asset or reduce the amount.", `Horizon ${ctx.network} source trustline balance/liabilities`);
+      add("fail", "op_underfunded", `Sender spendable ${code} ${fmtStroops(spendable)} (balance ${tl.balance} - selling liabilities ${tl.selling_liabilities || "0"}) is below amount ${fmtStroops(amountStroops)}; the payment fails with op_underfunded.`, "Top up the sender with this asset or reduce the amount.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source trustline balance/liabilities`);
     } else {
-      add("info", "sender_funded", `Sender spendable ${code} ${fmtStroops(spendable)} covers the amount.`, "None.", `Horizon ${ctx.network} source trustline balance`);
+      add("info", "sender_funded", `Sender spendable ${code} ${fmtStroops(spendable)} covers the amount.`, "None.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source trustline balance`);
     }
   }
-  if (spendableNative < feeStroops) {
-    add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} does not cover the estimated network fee ${fmtStroops(feeStroops)} XLM above its minimum reserve.`, "Top up sender XLM for fees/reserve.", `Horizon ${ctx.network} source native balance/reserve + fee estimate`);
+  if (spendableNative !== null && feeStroops !== null && spendableNative < feeStroops) {
+    add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} does not cover the estimated network fee ${fmtStroops(feeStroops)} XLM above its minimum reserve.`, "Top up sender XLM for fees/reserve.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source native balance/reserve + fee estimate`);
   }
 }
 
@@ -305,66 +362,6 @@ function verdict(findings, input, checkedAt) {
   const status = findings.some((f) => f.severity === "fail") ? "WILL_FAIL"
     : findings.some((f) => f.severity === "risk") ? "RISKY" : "GO";
   return { status, input, findings, checkedAt };
-}
-
-export class HorizonClient {
-  constructor(network = "mainnet", fetchFn = (...a) => fetch(...a), opts = {}) {
-    if (!NETWORKS[network] && !/^https:\/\//.test(network)) throw new Error(`unknown network "${network}" (use mainnet or testnet)`);
-    this.network = network;
-    this.base = NETWORKS[network] || network;
-    this.fetchFn = fetchFn;
-    this.timeoutMs = opts.timeoutMs || 10000;
-    this.cache = new Map();
-  }
-  async get(path) {
-    if (this.cache.has(path)) return this.cache.get(path);
-    const p = (async () => {
-      let lastErr;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
-          let res;
-          try { res = await this.fetchFn(this.base + path, { signal: ctrl.signal }); }
-          finally { clearTimeout(timer); }
-          if (res.status === 404) return null;
-          if (res.status === 429 || res.status >= 500) { lastErr = new Error(`Horizon ${res.status} for ${path}`); }
-          else if (!res.ok) throw new Error(`Horizon ${res.status} for ${path}`);
-          else return await res.json();
-        } catch (e) {
-          if (/^Horizon 4/.test(e.message)) throw e;
-          lastErr = e.name === "AbortError" ? new Error(`Horizon timeout after ${this.timeoutMs}ms for ${path}`) : e;
-        }
-        if (attempt < 2) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
-      }
-      throw lastErr || new Error(`Horizon unavailable for ${path} after retries`);
-    })();
-    this.cache.set(path, p);
-    // A failed fetch must not poison the cache: later checks retry fresh.
-    p.catch(() => { if (this.cache.get(path) === p) this.cache.delete(path); });
-    return p;
-  }
-  account(id) { return this.get(`/accounts/${id}`); }
-  async latestLedger() {
-    const d = await this.get("/ledgers?order=desc&limit=1");
-    const rec = d && d._embedded && d._embedded.records[0];
-    return rec ? { sequence: rec.sequence, closedAt: rec.closed_at, baseReserveInStroops: rec.base_reserve_in_stroops } : null;
-  }
-  async baseReserve() {
-    const l = await this.latestLedger();
-    return l ? l.baseReserveInStroops / 1e7 : 0.5;
-  }
-  async feeStats() { return this.get("/fee_stats"); }
-  // Fee estimate from Horizon fee_stats: mode + p90 of fees actually charged
-  // in recent ledgers (stroops). Cached per client like every GET.
-  async feeEstimate() {
-    const d = await this.feeStats();
-    const fc = d && d.fee_charged;
-    if (!fc) return null;
-    const mode = Number(fc.mode), p90 = Number(fc.p90);
-    if (!Number.isFinite(mode) || !Number.isFinite(p90)) return null;
-    return { modeStroops: mode, p90Stroops: p90, modeXlm: fmtStroops(BigInt(mode)), p90Xlm: fmtStroops(BigInt(p90)), source: `Horizon ${this.network} GET /fee_stats fee_charged` };
-  }
 }
 
 const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"]);
@@ -375,12 +372,19 @@ const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_as
 // GO is a statement about ledger state at check time, never a guarantee:
 // balances, trustlines, limits and flags can change before submission.
 export const GO_NOT_A_GUARANTEE = "GO is not a guarantee of success: it describes ledger state at the checked ledger sequence. Balances, trustlines, limits, authorization and fees can change before the transaction is submitted; re-run pre-flight immediately before signing/sending.";
-export function buildProvenance({ network, horizonBase, ledger, checkedAt, source }) {
+export function buildProvenance({ network, horizonBase, ledger, checkedAt, source, provider, freshness, snapshot, uncertainty }) {
+  const fresh = freshness || assessFreshness(ledger, checkedAt);
   return {
-    network, source: source || `Horizon ${network} (${horizonBase})`,
+    network, source: source || `${provider === "rpc" ? "Stellar RPC" : "Horizon"} ${network}${horizonBase ? ` (${horizonBase})` : ""}`,
+    provider: provider || "horizon",
     ledgerSequence: ledger ? ledger.sequence : null,
     ledgerClosedAt: ledger ? ledger.closedAt : null,
     checkedAt,
+    // Internal uncertainty state (public status unchanged): FRESH only
+    // when a fresh ledger was actually read.
+    freshness: fresh,
+    snapshot: snapshot || null,
+    uncertainty: uncertainty || (fresh.state === UNCERTAINTY.FRESH ? [] : [fresh.state]),
     validity: {
       basis: ledger ? `ledger ${ledger.sequence} closed ${ledger.closedAt}` : "local validation only; no ledger read",
       recommendedRecheckAfterSeconds: 60,
@@ -390,67 +394,136 @@ export function buildProvenance({ network, horizonBase, ledger, checkedAt, sourc
 }
 
 export async function preflightOne(input, client, opts = {}) {
+  const provider = asProvider(client);
+  const providerLabel = provider.kind === "rpc" ? "Stellar RPC" : "Horizon";
   const checkedAt = new Date().toISOString();
   // Locally invalid input is WILL_FAIL without touching the network, so an
-  // offline Horizon can never turn a format error into a vague ERROR.
-  const local = evaluatePayment(input, { account: null, baseReserve: 0.5, network: client.network, checkedAt, registry: opts.registry });
+  // offline provider can never turn a format error into a vague ERROR.
+  const local = evaluatePayment(input, { account: null, baseReserve: 0.5, network: provider.network, checkedAt, registry: opts.registry });
   if (local.findings.some((f) => LOCAL_FAIL.has(f.code))) {
-    local.provenance = buildProvenance({ network: client.network, horizonBase: client.base, ledger: null, checkedAt, source: "local validation (no network read)" });
-    local.receipt = await verdictReceipt(local, client.network);
+    local.provenance = buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
+      provider: provider.kind, source: "local validation (no network read)",
+      freshness: { state: UNCERTAINTY.INSUFFICIENT_DATA, ageSeconds: null, maxAgeSeconds: 60, reason: "local validation only; no ledger read" } });
+    local.receipt = await verdictReceipt(local, provider.network);
     return local;
   }
   const v = validateAddress((input.destination || "").trim());
   const baseId = v.kind === "muxed" ? muxedBaseAccount(input.destination.trim()) : input.destination.trim();
   const issuerId = input.assetIssuer && validateAddress(input.assetIssuer.trim()).kind === "account" ? input.assetIssuer.trim() : null;
-  let issuerFlagsUnavailable = false, sourceUnavailable = false;
   const sourceId = input.source && validateAddress(String(input.source).trim()).kind === "account" ? String(input.source).trim() : null;
+  const assetHint = issuerId ? { code: String(input.assetCode || "").trim(), issuer: issuerId } : undefined;
+  // Snapshot window: read the latest ledger before and after the account
+  // reads (fresh, bypassing cache) so a verdict never silently mixes
+  // account state from far-apart ledgers. Batch runs share one window.
+  const sharedWindow = opts._snapshotWindow || null;
+  let ledgerBefore = sharedWindow ? sharedWindow.before : undefined;
+  let ledgerError = null;
+  if (!sharedWindow) {
+    try { ledgerBefore = await provider.getLatestLedger({ fresh: true }); }
+    catch (e) { ledgerBefore = null; ledgerError = e; }
+  }
   let account;
-  try { account = await client.account(baseId); }
+  try { account = await provider.getAccount(baseId, { asset: assetHint }); }
   catch (e) {
     // Persistent 429/5xx/timeout/network failure is an explicit ERROR
-    // verdict, never a crash and never a silent GO (batch already did this;
-    // single checks via CLI/MCP/web/SDK now match).
+    // verdict, never a crash and never a silent GO.
     const err = { status: "ERROR", input, checkedAt,
-      provenance: buildProvenance({ network: client.network, horizonBase: client.base, ledger: null, checkedAt, source: "Horizon client (read failed; no ledger state obtained)" }),
-      findings: [{ severity: "fail", code: "horizon_error", message: String(e.message || e), fix: "Retry; Horizon may be rate-limiting or unreachable. No verdict was reached.", source: "Horizon client", checkedAt }] };
-    err.receipt = await verdictReceipt(err, client.network);
+      provenance: buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
+        provider: provider.kind, source: `${providerLabel} provider (read failed; no ledger state obtained)`,
+        freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: String(e.message || e) } }),
+      findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE,
+        message: String(e.message || e), fix: "Retry; the ledger provider may be rate-limiting or unreachable. No verdict was reached.",
+        source: `${providerLabel} provider`, checkedAt }] };
+    err.receipt = await verdictReceipt(err, provider.network);
     return err;
   }
-  const [issuerAccount, baseReserve, sourceAccount, fee, ledger] = await Promise.all([
-    issuerId ? client.account(issuerId).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
-    client.baseReserve().catch(() => 0.5),
-    sourceId ? client.account(sourceId).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
-    client.feeEstimate().catch(() => null),
-    client.latestLedger().catch(() => null),
+  let issuerFlagsUnavailable = false, sourceUnavailable = false;
+  const [issuerAccount, baseReserveStroops, sourceAccount, fee] = await Promise.all([
+    issuerId ? provider.getAccount(issuerId, { asset: assetHint }).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
+    // Base reserve: from the snapshot ledger when present, else a
+    // dedicated read. Failure -> null (uncertainty), NEVER 0.5 assumed.
+    (async () => {
+      if (ledgerBefore && ledgerBefore.baseReserveInStroops != null) return Number(ledgerBefore.baseReserveInStroops);
+      try { return await provider.getBaseReserveStroops(); } catch { return null; }
+    })(),
+    sourceId ? provider.getAccount(sourceId, { asset: assetHint }).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
+    provider.getFeeEstimate().catch(() => null),
   ]);
-  const result = evaluatePayment(input, { account, issuerAccount, issuerFlagsUnavailable, sourceAccount, sourceUnavailable, feeStroops: fee ? fee.p90Stroops : null, baseReserve, network: client.network, checkedAt, registry: opts.registry });
-  if (opts.includeContext) result.context = { account, issuerAccount, sourceAccount, baseReserve, network: client.network };
+  let ledgerAfter = sharedWindow ? sharedWindow.after : undefined;
+  if (!sharedWindow) {
+    try { ledgerAfter = await provider.getLatestLedger({ fresh: true }); }
+    catch { ledgerAfter = null; }
+  }
+  const ledger = ledgerAfter || ledgerBefore || null;
+  const freshness = assessFreshness(ledger, checkedAt, { maxAgeSeconds: opts.maxLedgerAgeSeconds });
+  const span = ledgerBefore && ledgerAfter ? ledgerAfter.sequence - ledgerBefore.sequence : null;
+  const snapshot = { ledgerBefore: ledgerBefore ? ledgerBefore.sequence : null,
+    ledgerAfter: ledgerAfter ? ledgerAfter.sequence : null, spanLedgers: span,
+    consistent: span !== null && span <= (opts.maxSnapshotSpanLedgers ?? 2) };
+  const result = evaluatePayment(input, {
+    account, issuerAccount, issuerFlagsUnavailable, sourceAccount, sourceUnavailable,
+    feeStroops: fee ? fee.p90Stroops : null,
+    baseReserveStroops, baseReserve: baseReserveStroops == null ? null : baseReserveStroops / 1e7,
+    network: provider.network, providerLabel, checkedAt, registry: opts.registry,
+    ledgerUnavailable: !ledger, freshness,
+    snapshotInconsistent: span !== null && span > (opts.maxSnapshotSpanLedgers ?? 2)
+      ? { from: ledgerBefore.sequence, to: ledgerAfter.sequence } : null,
+  });
+  if (opts.includeContext) result.context = { account, issuerAccount, sourceAccount,
+    baseReserve: baseReserveStroops == null ? null : baseReserveStroops / 1e7,
+    baseReserveStroops, feeStroops: fee ? fee.p90Stroops : null, network: provider.network };
   if (fee) result.feeEstimate = fee;
-  result.provenance = buildProvenance({ network: client.network, horizonBase: client.base, ledger, checkedAt });
-  result.receipt = await verdictReceipt(result, client.network);
+  const uncertainty = [...new Set(result.findings.map((f) => f.uncertainty).filter(Boolean))];
+  result.provenance = buildProvenance({ network: provider.network, horizonBase: provider.base, ledger, checkedAt,
+    provider: provider.kind, freshness, snapshot, uncertainty });
+  result.receipt = await verdictReceipt(result, provider.network);
   return result;
 }
 
 export async function preflightBatch(inputs, client, opts = {}) {
+  const provider = asProvider(client);
   const concurrency = opts.concurrency || 8;
+  // One snapshot window for the whole batch: ledger before/after, so
+  // rows are judged against a bounded read window instead of each row
+  // silently drifting. Account reads dedupe through the provider TTL
+  // cache inside the window.
+  let windowBefore = null, windowAfter = null;
+  try { windowBefore = await provider.getLatestLedger({ fresh: true }); } catch { windowBefore = null; }
   const results = new Array(inputs.length);
   let next = 0, done = 0;
   async function worker() {
     while (next < inputs.length) {
       const i = next++;
-      try { results[i] = await preflightOne(inputs[i], client, { ...opts, includeContext: true }); }
+      try { results[i] = await preflightOne(inputs[i], provider, { ...opts, includeContext: true,
+        _snapshotWindow: { before: windowBefore, after: windowBefore } }); }
       catch (e) {
         results[i] = { status: "ERROR", input: inputs[i], checkedAt: new Date().toISOString(),
-          findings: [{ severity: "fail", code: "horizon_error", message: String(e.message || e), fix: "Retry; Horizon may be rate-limiting.", source: "Horizon client", checkedAt: new Date().toISOString() }] };
+          findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE, message: String(e.message || e), fix: "Retry; the ledger provider may be rate-limiting.", source: "ledger provider", checkedAt: new Date().toISOString() }] };
       }
       done++; if (opts.onProgress) opts.onProgress(done, inputs.length);
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, inputs.length || 1) }, worker));
+  try { windowAfter = await provider.getLatestLedger({ fresh: true }); } catch { windowAfter = null; }
+  const batchSpan = windowBefore && windowAfter ? windowAfter.sequence - windowBefore.sequence : null;
+  for (const r of results) {
+    if (!r.provenance) continue;
+    r.provenance.snapshot = { ledgerBefore: windowBefore ? windowBefore.sequence : null,
+      ledgerAfter: windowAfter ? windowAfter.sequence : null, spanLedgers: batchSpan,
+      consistent: batchSpan !== null && batchSpan <= (opts.maxSnapshotSpanLedgers ?? 2) };
+    if (batchSpan !== null && batchSpan > (opts.maxSnapshotSpanLedgers ?? 2) && r.status === "GO") {
+      r.findings.push({ severity: "risk", code: "snapshot_inconsistent", uncertainty: UNCERTAINTY.STALE,
+        message: `Batch reads spanned ledgers ${windowBefore.sequence}..${windowAfter.sequence}; rows were not read at one ledger state.`,
+        fix: "Re-run the batch; if it persists the provider is too slow/lagging to trust for GO.",
+        source: "ledger provider read window", checkedAt: r.checkedAt });
+      r.status = "RISKY"; r._batchChanged = true;
+      r.provenance.uncertainty = [...new Set([...(r.provenance.uncertainty || []), UNCERTAINTY.STALE])];
+    }
+  }
   aggregateBatchCapacity(results);
   flagDuplicatePayments(results);
   if (!opts.includeContext) for (const r of results) delete r.context;
-  for (const r of results) if (r._aggregateChanged || r._batchChanged) { delete r._aggregateChanged; delete r._batchChanged; r.receipt = await verdictReceipt(r, client.network); }
+  for (const r of results) if (r._aggregateChanged || r._batchChanged) { delete r._aggregateChanged; delete r._batchChanged; r.receipt = await verdictReceipt(r, provider.network); }
   return results;
 }
 
@@ -488,7 +561,9 @@ export function aggregateBatchCapacity(results) {
       let spendable = null;
       if (native) {
         const bal = src.balances.find((b) => b.asset_type === "native");
-        if (bal) spendable = (toStroops(bal.balance) ?? 0n) - BigInt(Math.round((2 + (src.subentry_count || 0) + (src.num_sponsoring || 0) - (src.num_sponsored || 0)) * (r.context.baseReserve || 0.5) * 1e7)) - (toStroops(bal.selling_liabilities || "0") ?? 0n);
+        // Reserve unknown -> spendable unknown; row already RISKY, do
+        // not fabricate an aggregate capacity from an assumed reserve.
+        if (bal && r.context.baseReserveStroops != null) spendable = (toStroops(bal.balance) ?? 0n) - (r.context.baseReserveStroops != null ? BigInt(2 + (src.subentry_count || 0) + (src.num_sponsoring || 0) - (src.num_sponsored || 0)) * BigInt(r.context.baseReserveStroops) : 0n) - (toStroops(bal.selling_liabilities || "0") ?? 0n);
       } else {
         const tl = src.balances.find((b) => b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
         if (tl) spendable = (toStroops(tl.balance) ?? 0n) - (toStroops(tl.selling_liabilities || "0") ?? 0n);

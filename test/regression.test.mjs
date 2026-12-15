@@ -112,8 +112,11 @@ test("resilience: single check persistent Horizon failure is ERROR verdict, neve
 
 // --- benchmark gaps closed 2026-12-16: exact duplicates, code casing, XLM look-alike ---
 const FAKE_ISSUER = "GAVU7F5JQFKGWNJXAEML466TBS6J6APVWRWOVN5KWOTPBPMRFJF2NX5Y";
-const batchClient = () => new HorizonClient("mainnet", async () =>
-  jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }, tl({ balance: "500.0000000", limit: "1000.0000000" })])));
+const ledgerBody = () => ({ _embedded: { records: [{ sequence: 100, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } });
+const batchClient = () => new HorizonClient("mainnet", async (url) =>
+  url.includes("/ledgers") ? jsonRes(200, ledgerBody())
+  : url.includes("/fee_stats") ? jsonRes(200, { fee_charged: { mode: "100", p90: "100" } })
+  : jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }, tl({ balance: "500.0000000", limit: "1000.0000000" })])));
 const batchRow = (over = {}) => pay({ amount: "5", memo: "invoice-42", source: DEST, ...over });
 
 test("regression: exact duplicate batch rows are RISKY duplicate_payment, first row unchanged", async () => {
@@ -127,8 +130,10 @@ test("regression: exact duplicate batch rows are RISKY duplicate_payment, first 
   }
   // Native duplicates flag the same way.
   const nat = { destination: DEST, amount: "1", assetCode: "XLM", assetIssuer: "", memo: "", source: DEST };
-  const natClient = new HorizonClient("mainnet", async () =>
-    jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }])));
+  const natClient = new HorizonClient("mainnet", async (url) =>
+    url.includes("/ledgers") ? jsonRes(200, ledgerBody())
+    : url.includes("/fee_stats") ? jsonRes(200, { fee_charged: { mode: "100", p90: "100" } })
+    : jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }])));
   const natRows = await preflightBatch([nat, { ...nat }], natClient);
   assert.deepEqual(natRows.map((r) => r.status), ["GO", "RISKY"]);
 });

@@ -75,7 +75,7 @@ test("repair simulation: no-trustline plan simulates to GO, labelled local", () 
       issuerAccount: { flags: {} }, sourceAccount: { balances: [
         { asset_type: "native", balance: "10" },
         { asset_code: "USDC", asset_issuer: KNOWN_ISSUERS.USDC.issuer, balance: "100", limit: "1000", is_authorized: true, selling_liabilities: "0" }],
-        subentry_count: 1, data: {}, flags: {} }, baseReserve: 0.5, network: "mainnet" } };
+        subentry_count: 1, data: {}, flags: {} }, baseReserve: 0.5, feeStroops: 100, network: "mainnet" } };
   const plan = buildRepairPlan(result, {});
   const sim = simulateRepair(result, plan);
   assert.equal(sim.simulated, true);
