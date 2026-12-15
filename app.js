@@ -1,7 +1,7 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216c";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216c";
-import { buildStepXdr } from "./src/xdr.js?v=20261216c";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216c";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216d";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216d";
+import { buildStepXdr } from "./src/xdr.js?v=20261216d";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216d";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -80,7 +80,7 @@ function render(results, { scroll = true } = {}) {
         <div class="source">Source: ${esc(f.source)} · checked ${esc(f.checkedAt)}</div>
       </div>`).join("")}
       ${r.feeEstimate ? `<div class="source">Fee estimate: mode ${esc(r.feeEstimate.modeXlm)} XLM · p90 ${esc(r.feeEstimate.p90Xlm)} XLM</div>` : ""}
-      ${r.receipt ? `<div class="source">Receipt sha256:${truncCopy(r.receipt.digest, "receipt digest")}</div>` : ""}
+      ${r.receipt ? `<div class="source">Receipt sha256: ${truncCopy(r.receipt.digest, "receipt digest")}</div>` : ""}
       ${lastPlans[i] && lastPlans[i].status !== "GO" ? `
       <div class="repair">
         <div class="repair-head"><strong>Repair plan: ${esc(lastPlans[i].status.replaceAll("_", " "))}</strong><span>${esc(lastPlans[i].note)}</span></div>
@@ -110,7 +110,7 @@ function render(results, { scroll = true } = {}) {
       <div class="verdict-actions">
         <button type="button" class="btn btn-ghost btn-sm copy-sep7" data-i="${i}">Copy SEP-7 link</button>
         <button type="button" class="btn btn-ghost btn-sm xdr" data-i="${i}">Build unsigned XDR</button>
-        <span class="sep7 mono trunc" title="${esc(sep7PayLink(r.input))}">${esc(short(sep7PayLink(r.input), 42, 8))}</span>
+        <span class="sep7 mono trunc" title="${esc(sep7PayLink(r.input))}">${esc(short(sep7PayLink(r.input), 72, 10))}</span>
       </div>
       <div class="mono xdrOut" aria-live="polite"></div>` : ""}
     </article>`).join("")

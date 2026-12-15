@@ -185,7 +185,7 @@ export function evaluatePayment(input, ctx) {
   } else {
     const tl = acct.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
     if (!tl) {
-      add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `Horizon ${ctx.network} account balances`);
+      add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `Horizon ${ctx.network} account balances`);
     } else {
       if (tl.is_authorized === false) {
         add("fail", "op_not_authorized", `Trustline for ${code} exists but is not authorized by the issuer; the payment fails.`, "The issuer must authorize this trustline first (auth_required asset).", `Horizon ${ctx.network} trustline is_authorized=false`);
@@ -200,12 +200,12 @@ export function evaluatePayment(input, ctx) {
     // Look-alike + issuer flags
     const known = registry[code];
     if (known && known.issuer !== issuer) {
-      add("risk", "lookalike_issuer", `${code} from issuer ${issuer.slice(0, 8)}… is NOT ${known.name} (known issuer ${known.issuer.slice(0, 8)}…). Anyone can issue an asset with this code; the payment would succeed but deliver a different asset.`, `Use the known ${known.name} issuer, or confirm this issuer with the receiver out-of-band.`, "known-issuer registry (Horizon /assets holder dominance, 15 Dec 2026)");
+      add("risk", "lookalike_issuer", `${code} from issuer ${issuer.slice(0, 8)}…${issuer.slice(-4)} is NOT ${known.name} (known issuer ${known.issuer.slice(0, 8)}…${known.issuer.slice(-4)}). Anyone can issue an asset with this code; the payment would succeed but deliver a different asset.`, `Use the known ${known.name} issuer, or confirm this issuer with the receiver out-of-band.`, "known-issuer registry (Horizon /assets holder dominance, 15 Dec 2026)");
     } else if (known) {
       add("info", "known_issuer", `Issuer matches the known ${known.name} issuer.`, "None.", "known-issuer registry");
     }
     if ("issuerAccount" in ctx && ctx.issuerAccount === null) {
-      add("fail", "issuer_not_found", `Issuer account ${issuer.slice(0, 8)}… does not exist on ${ctx.network}; this asset cannot have trustlines or be received.`, "Check the issuer address and network — testnet issuers do not exist on mainnet and vice versa.", `Horizon ${ctx.network} GET /accounts/${issuer} -> 404`);
+      add("fail", "issuer_not_found", `Issuer account ${issuer.slice(0, 8)}…${issuer.slice(-4)} does not exist on ${ctx.network}; this asset cannot have trustlines or be received.`, "Check the issuer address and network — testnet issuers do not exist on mainnet and vice versa.", `Horizon ${ctx.network} GET /accounts/${issuer} -> 404`);
     }
     if (ctx.issuerFlagsUnavailable) {
       add("risk", "issuer_flags_unavailable", "Issuer account could not be read, so freeze/clawback flags are unverified for this verdict.", "Retry before sending; do not treat this GO/RISKY as flag-checked.", `Horizon ${ctx.network} issuer fetch failed`);
@@ -260,7 +260,7 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops) {
   }
   const tl = src.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
   if (!tl) {
-    add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `Horizon ${ctx.network} source balances`);
+    add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `Horizon ${ctx.network} source balances`);
   } else if (tl.is_authorized === false) {
     add("fail", "op_src_not_authorized", `Sender trustline for ${code} is not authorized by the issuer; the payment fails with op_src_not_authorized.`, "The issuer must authorize the sender trustline first.", `Horizon ${ctx.network} source trustline is_authorized=false`);
   } else {
@@ -351,8 +351,16 @@ export async function preflightOne(input, client, opts = {}) {
   const issuerId = input.assetIssuer && validateAddress(input.assetIssuer.trim()).kind === "account" ? input.assetIssuer.trim() : null;
   let issuerFlagsUnavailable = false, sourceUnavailable = false;
   const sourceId = input.source && validateAddress(String(input.source).trim()).kind === "account" ? String(input.source).trim() : null;
-  const [account, issuerAccount, baseReserve, sourceAccount, fee] = await Promise.all([
-    client.account(baseId),
+  let account;
+  try { account = await client.account(baseId); }
+  catch (e) {
+    // Persistent 429/5xx/timeout/network failure is an explicit ERROR
+    // verdict, never a crash and never a silent GO (batch already did this;
+    // single checks via CLI/MCP/web/SDK now match).
+    return { status: "ERROR", input, checkedAt,
+      findings: [{ severity: "fail", code: "horizon_error", message: String(e.message || e), fix: "Retry; Horizon may be rate-limiting or unreachable. No verdict was reached.", source: "Horizon client", checkedAt }] };
+  }
+  const [issuerAccount, baseReserve, sourceAccount, fee] = await Promise.all([
     issuerId ? client.account(issuerId).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
     client.baseReserve().catch(() => 0.5),
     sourceId ? client.account(sourceId).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,

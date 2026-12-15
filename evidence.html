@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stellar Pre-Flight — Evidence</title>
 <meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Pre-Flight.">
-<link rel="stylesheet" href="styles.css?v=20261216c">
+<link rel="stylesheet" href="styles.css?v=20261216d">
 </head>
 <body>
 <header class="topbar">
@@ -36,7 +36,8 @@
 </main>
 <script>
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const shortHash = (h) => h && h.length > 18 ? h.slice(0, 10) + "…" + h.slice(-6) : h;
+const shortHash = (h) => h && h.length > 15 ? h.slice(0, 8) + "…" + h.slice(-6) : h;
+const breakable = (s) => esc(s).replace(/_/g, "_<wbr>").replace(/\//g, "/<wbr>");
 function hashCell(h) {
   if (!h) return "—";
   return `<span class="mono trunc" title="${esc(h)}">${esc(shortHash(h))}</span><button type="button" class="btn btn-ghost btn-sm copy-val" data-copy="${esc(h)}" aria-label="Copy tx hash">Copy</button>`;
@@ -48,15 +49,15 @@ function attemptText(r) {
   return a || (r.attemptOk ? "succeeded" : "failed");
 }
 function chips(codes) {
-  return (codes || []).map((c) => `<code class="chip">${esc(c)}</code>`).join("") || "—";
+  return (codes || []).map((c) => `<code class="chip">${breakable(c)}</code>`).join("") || "—";
 }
 function detailText(d) {
-  return esc(d).replace(/\b[0-9a-f]{64}\b/g, (h) => `<span class="mono" title="${h}">${shortHash(h)}</span>`);
+  return breakable(d).replace(/\b[0-9a-f]{64}\b/g, (h) => `<span class="mono hash-inline" title="${h}">${shortHash(h)}</span>`);
 }
 async function load(path) { const r = await fetch(path); if (!r.ok) throw new Error(path + " " + r.status); return r.json(); }
 function table(title, rows) {
   return `<h2>${esc(title)}</h2><div class="tablewrap"><table>
-    <colgroup><col style="width:23%"><col style="width:15%"><col style="width:12%"><col style="width:22%"><col style="width:19%"><col style="width:9%"></colgroup>
+    <colgroup><col style="width:21%"><col style="width:14%"><col style="width:11%"><col style="width:27%"><col style="width:20%"><col style="width:7%"></colgroup>
     <thead><tr>
     <th>Scenario</th><th>Verdict before attempt</th><th>Attempt</th><th>Chain result</th><th>Tx hash</th><th>Correct</th>
     </tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -71,14 +72,14 @@ document.addEventListener("click", async (e) => {
   try {
     const [v, s, st, rp] = await Promise.all([load("data/validation.json"), load("data/sender-validation.json"), load("data/stress.json"), load("data/repair-validation.json").catch(() => null)]);
     const vRows = (v.results || v.scenarios || []).map((r) => `<tr>
-      <td>${esc(r.name || r.scenario)}</td><td>${esc(r.verdictBeforeAttempt || r.verdict)}</td>
-      <td>${esc(attemptText(r))}</td>
-      <td>${chips(r.findingCodes)}</td>
+      <td class="scenario">${breakable(r.name || r.scenario)}</td><td class="nowrap">${esc(r.verdictBeforeAttempt || r.verdict)}</td>
+      <td class="nowrap">${esc(attemptText(r))}</td>
+      <td class="chaincell">${chips(r.findingCodes)}</td>
       <td class="hashcell">${hashCell(r.attemptHash || r.txHash)}</td><td>${r.correct ? "✓" : "✗"}</td></tr>`).join("");
     const sRows = s.results.map((r) => `<tr>
-      <td>${esc(r.name)}</td><td>${esc(r.verdictBeforeAttempt)}</td>
-      <td>${r.attemptOk ? "succeeded" : "failed"}</td>
-      <td>${chips(r.chainResultCodes?.operations || r.findingCodes)}</td>
+      <td class="scenario">${breakable(r.name)}</td><td class="nowrap">${esc(r.verdictBeforeAttempt)}</td>
+      <td class="nowrap">${r.attemptOk ? "succeeded" : "failed"}</td>
+      <td class="chaincell">${chips(r.chainResultCodes?.operations || r.findingCodes)}</td>
       <td class="hashcell">${hashCell(r.txHash)}</td><td>${r.correct ? "✓" : "✗"}</td></tr>`).join("");
     const b = st.batch50?.summary || {};
     const stat = (label, val) => `<span class="stat"><strong>${esc(val)}</strong> ${esc(label)}</span>`;
@@ -93,8 +94,8 @@ document.addEventListener("click", async (e) => {
       `</div>`;
     const rpRows = rp ? rp.results.map((r) => {
       const hashes = String(r.detail || "").match(/\b[0-9a-f]{64}\b/g) || [];
-      return `<tr><td>${esc(r.name)}</td><td>verdict → plan</td>
-      <td>${r.pass ? "repaired" : "failed"}</td><td>${detailText(r.detail)}</td>
+      return `<tr><td class="scenario">${breakable(r.name)}</td><td class="nowrap">verdict → plan</td>
+      <td class="nowrap">${r.pass ? "repaired" : "failed"}</td><td class="chaincell">${detailText(r.detail)}</td>
       <td class="hashcell">${hashCell(hashes[0])}</td>
       <td>${r.pass ? "✓" : "✗"}</td></tr>`;
     }).join("") : "";

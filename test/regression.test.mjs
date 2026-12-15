@@ -93,3 +93,19 @@ test("resilience: issuer fetch failure yields RISKY; baseReserve failure still v
   const r = await preflightOne(pay(), client);
   assert.equal(r.status, "RISKY");
 });
+
+test("resilience: single check persistent Horizon failure is ERROR verdict, never crash/GO", async () => {
+  for (const fetchFn of [
+    async () => jsonRes(429, {}),
+    async () => jsonRes(503, {}),
+    async () => { throw new Error("network down"); },
+    async () => ({ status: 200, ok: true, json: async () => { throw new Error("bad json"); } }),
+  ]) {
+    const r = await preflightOne(pay(), new HorizonClient("mainnet", fetchFn));
+    assert.equal(r.status, "ERROR");
+    assert.equal(r.findings[0].code, "horizon_error");
+  }
+  // Local format error still WILL_FAIL without network, even when Horizon is down.
+  const r = await preflightOne(pay({ amount: "-1" }), new HorizonClient("mainnet", async () => { throw new Error("down"); }));
+  assert.equal(r.status, "WILL_FAIL");
+});
