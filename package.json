@@ -78,7 +78,8 @@
     "src/failure-intelligence.js",
     "src/guardian.js",
     "src/repair-simulation.js",
-    "src/rest.js"
+    "src/rest.js",
+    "data/failure-intelligence.json"
   ],
   "engines": {
     "node": ">=20"

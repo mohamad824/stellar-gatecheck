@@ -173,15 +173,15 @@ async function callTool(name, a) {
 const rl = createInterface({ input: process.stdin });
 for await (const line of rl) {
   if (!line.trim()) continue;
-  let msg; try { msg = JSON.parse(line); } catch { continue; }
+  let msg; try { msg = JSON.parse(line); } catch { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }) + "\n"); continue; }
   const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n");
   try {
-    if (msg.method === "initialize") reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "stellar-preflight", version: "0.3.0" } });
+    if (msg.method === "initialize") reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "stellar-preflight", version: "0.6.0" } });
     else if (msg.method === "tools/list") reply({ tools: TOOLS });
     else if (msg.method === "tools/call") {
       const out = await callTool(msg.params.name, msg.params.arguments || {});
       reply({ content: [{ type: "text", text: JSON.stringify(out, null, 2) }] });
-    } else if (msg.id !== undefined) reply({});
+    } else if (msg.id !== undefined) process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "method not found" } }) + "\n");
   } catch (e) {
     process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: String(e.message || e) } }) + "\n");
   }

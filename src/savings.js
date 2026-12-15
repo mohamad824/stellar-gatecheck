@@ -54,11 +54,11 @@ export function simulateSavings(opts = {}) {
   return {
     kind: "simulation_not_proven_savings",
     disclaimer: "Simulation on stated assumptions only. No saving is proven; measure your own failure rate and retry handling time before quoting any figure.",
-    preset: preset ? preset.label : "custom failureRate",
+    preset: preset ? preset.label : (opts.failureRate !== undefined ? "custom failureRate" : SAVINGS_PRESETS.measured_sample_floor.label),
     assumptions: { paymentsPerBatch, batchesPerMonth, paymentsPerMonth, monthlyVolumeSource: monthlyVolumeOverride !== null ? "caller-supplied monthly volume" : "paymentsPerBatch x batchesPerMonth", failureRate, preventionRate, retryMinutesPerFailure, recoveryMinutesPerFailure: retryMinutesPerFailure, operatorCostPerHourUsd, costPerFailureUsd: round(costPerFailureUsd), costPerFailureSource, feePerFailedTxXlm, xlmPriceUsd },
     assumptionLabels: [
       "Monthly volume and batch size: caller assumption (replace with your disbursement volume).",
-      "Failure rate: " + (preset && opts.failureRate === undefined ? preset.label : "caller-supplied assumption — measure your own recipient-failure rate."),
+      "Failure rate: " + (opts.failureRate !== undefined ? "caller-supplied assumption — measure your own recipient-failure rate." : (preset || SAVINGS_PRESETS.measured_sample_floor).label),
       "Prevention rate: assumption — share of recipient failures pre-flight catches/repairs before send; not measured in production.",
       "Cost per failed payment: " + costPerFailureSource + ".",
       "Recovery time per failure: assumption — manual retry/support handling minutes.",

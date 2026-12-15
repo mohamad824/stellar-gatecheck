@@ -17,9 +17,10 @@ export function createRestServer() {
       const url = new URL(req.url, "http://localhost");
       if (req.method === "GET" && url.pathname === "/health")
         return send(200, { ok: true, service: "stellar-preflight", version: "0.6.0" });
-      if (req.method !== "POST") return send(404, { error: "not found" });
+      if (req.method !== "POST") return send(404, { error: "not found", routes: ["/health", "/v1/check", "/v1/repair", "/v1/batch", "/v1/asset", "/v1/failure-classify", "/v1/validate-xdr", "/v1/verify-receipt"] });
       let body = ""; for await (const c of req) { body += c; if (body.length > 1e6) throw new Error("body too large"); }
       const a = body ? JSON.parse(body) : {};
+      if (a.network && !["mainnet", "testnet"].includes(a.network)) return send(400, { error: "network must be mainnet or testnet" });
       const client = new HorizonClient(a.network || "mainnet");
       if (url.pathname === "/v1/check") return send(200, await preflightOne(a, client));
       if (url.pathname === "/v1/repair") {

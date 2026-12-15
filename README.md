@@ -1,6 +1,6 @@
 # Stellar Pre-Flight
 
-**The check a Stellar payment must pass before it is sent — the mandatory pre-flight before an agent pays, in the 2026 agent-payments stack.**
+**The check a Stellar payment should pass before it is sent — a pre-flight layer for disbursements and agents that pay.**
 
 Paste a destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason, before
@@ -30,8 +30,8 @@ failures surface only when money should move:
 Batch executors validate CSV format, not recipients (Stellar Disbursement
 Platform documents `op_no_trust`/`op_no_destination` failures retried
 manually). Wallet anti-scam screening is single-transaction and in-wallet.
-Nobody offered a public, no-account, batch recipient pre-flight. This is that
-layer — independent of any wallet or executor, and it never touches keys.
+No public, no-account tool we found combined batch recipient pre-flight with
+ordered repair plans (see docs/competitor-comparison.md). This is that layer — independent of any wallet or executor, and it never touches keys.
 
 ## What it checks
 
@@ -153,7 +153,7 @@ CORS-open, so the browser talks to Horizon directly — no proxy, no API key.
 
 ### MCP (agents must pre-flight before paying)
 
-Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`, `preflight_propose`, `preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`, `claimable_audit`. Example client config:
+Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`, `preflight_propose`, `preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`, `claimable_audit`, `asset_verify`, `failure_risk`, `batch_intelligence`, `validate_xdr`, `verify_receipt`. Example client config:
 
 ```json
 { "mcpServers": { "stellar-preflight": { "command": "node", "args": ["mcp.mjs"] } } }

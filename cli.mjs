@@ -162,7 +162,11 @@ if (cmd === "check") {
   node cli.mjs batch payments.csv [--testnet] [--json] [--repair] [--manifest repair.json|repair.csv]
   node cli.mjs audit-claimable <G...> [--role sponsor|claimant] [--limit N] [--xdr] [--json] [--testnet]
   node cli.mjs demo
+  node cli.mjs simulate-savings [--preset measured_sample_floor|sdp_operator_illustrative|new_recipient_batch_illustrative] [--failure-rate 0.05]
+  node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv]
+  node cli.mjs asset CODE:ISSUER | intelligence payments.csv | failures | rest [port]
 
 CSV columns: destination,asset_code,asset_issuer,amount,memo,source (source optional)
 No keys, no signing, no custody. Horizon reads are keyless.`);
+  if (cmd && cmd !== "--help" && cmd !== "help") process.exitCode = 2;
 }

@@ -94,7 +94,8 @@ npm run mcp   # stdio MCP server
 Tools: `preflight_check`, `preflight_batch`, `preflight_repair`,
 `preflight_batch_repair`, `preflight_propose`,
 `preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`,
-`claimable_audit`. Client config and the safe agent loop (propose →
+`claimable_audit`, `asset_verify`, `failure_risk`,
+`batch_intelligence`, `validate_xdr`, `verify_receipt`. Client config and the safe agent loop (propose →
 **human** approval → handoff → confirm; the host must gate approval to a
 human — the digest binds approval to the exact proposal, it does not
 prove who approved) are in `examples/mcp-agent/`.

@@ -2,8 +2,15 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.5.0 at the integration milestone). Metrics below are
+`package.json` (0.6.0 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 0.6.0 — market validation + competitive defensibility (2026-12-15)
+
+- 154-row public benchmark (94.2% accuracy vs 54.5% SDK build-only baseline),
+  market/competitor/target-customer research, pilot program (zero pilots yet),
+  payment/failure/asset intelligence, SDP middleware policies, AI Agent
+  Payment Guardian (14 MCP tools), REST API, security/reliability report.
 
 ## Unreleased — adoption deliverables
 
