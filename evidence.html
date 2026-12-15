@@ -5,14 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stellar Pre-Flight — Evidence</title>
 <meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Pre-Flight.">
-<link rel="stylesheet" href="styles.css?v=20261216b">
+<link rel="stylesheet" href="styles.css?v=20261216c">
 </head>
 <body>
-<header class="topbar"><nav class="topnav" aria-label="Primary">
-  <a href="index.html">← Stellar Pre-Flight</a>
-  <a class="nav-cta" href="https://github.com/mohamad824/stellar-preflight" rel="noopener">GitHub</a>
-</nav></header>
-<main class="wrap">
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="index.html">← Stellar <strong>Pre-Flight</strong></a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="index.html#checker">Checker</a>
+      <a class="nav-cta" href="https://github.com/mohamad824/stellar-preflight" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap evidence-main">
   <h1>Evidence, not claims</h1>
   <p class="lede">Every verdict below was computed <strong>before</strong> the payment was attempted on
   Stellar testnet, then compared with the actual chain result. Reproduce with
@@ -31,33 +36,68 @@
 </main>
 <script>
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const shortHash = (h) => h && h.length > 18 ? h.slice(0, 10) + "…" + h.slice(-6) : h;
+function hashCell(h) {
+  if (!h) return "—";
+  return `<span class="mono trunc" title="${esc(h)}">${esc(shortHash(h))}</span><button type="button" class="btn btn-ghost btn-sm copy-val" data-copy="${esc(h)}" aria-label="Copy tx hash">Copy</button>`;
+}
+function attemptText(r) {
+  const a = String(r.actual || "");
+  if (a.startsWith("payment succeeded")) return "succeeded";
+  if (a.startsWith("payment failed")) return "failed";
+  return a || (r.attemptOk ? "succeeded" : "failed");
+}
+function chips(codes) {
+  return (codes || []).map((c) => `<code class="chip">${esc(c)}</code>`).join("") || "—";
+}
+function detailText(d) {
+  return esc(d).replace(/\b[0-9a-f]{64}\b/g, (h) => `<span class="mono" title="${h}">${shortHash(h)}</span>`);
+}
 async function load(path) { const r = await fetch(path); if (!r.ok) throw new Error(path + " " + r.status); return r.json(); }
 function table(title, rows) {
-  return `<h2>${esc(title)}</h2><div class="tablewrap"><table><thead><tr>
+  return `<h2>${esc(title)}</h2><div class="tablewrap"><table>
+    <colgroup><col style="width:23%"><col style="width:15%"><col style="width:12%"><col style="width:22%"><col style="width:19%"><col style="width:9%"></colgroup>
+    <thead><tr>
     <th>Scenario</th><th>Verdict before attempt</th><th>Attempt</th><th>Chain result</th><th>Tx hash</th><th>Correct</th>
     </tr></thead><tbody>${rows}</tbody></table></div>`;
 }
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest(".copy-val"); if (!btn) return;
+  try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Copy failed"; }
+  setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+});
 (async () => {
   try {
     const [v, s, st, rp] = await Promise.all([load("data/validation.json"), load("data/sender-validation.json"), load("data/stress.json"), load("data/repair-validation.json").catch(() => null)]);
     const vRows = (v.results || v.scenarios || []).map((r) => `<tr>
       <td>${esc(r.name || r.scenario)}</td><td>${esc(r.verdictBeforeAttempt || r.verdict)}</td>
-      <td>${esc(r.actual || (r.attemptOk ? "succeeded" : "failed"))}</td>
-      <td><code>${esc((r.findingCodes || []).join(", "))}</code></td>
-      <td class="mono">${esc(r.attemptHash || r.txHash || "—")}</td><td>${r.correct ? "✓" : "✗"}</td></tr>`).join("");
+      <td>${esc(attemptText(r))}</td>
+      <td>${chips(r.findingCodes)}</td>
+      <td class="hashcell">${hashCell(r.attemptHash || r.txHash)}</td><td>${r.correct ? "✓" : "✗"}</td></tr>`).join("");
     const sRows = s.results.map((r) => `<tr>
       <td>${esc(r.name)}</td><td>${esc(r.verdictBeforeAttempt)}</td>
       <td>${r.attemptOk ? "succeeded" : "failed"}</td>
-      <td><code>${esc(JSON.stringify(r.chainResultCodes?.operations || ""))}</code></td>
-      <td class="mono">${esc(r.txHash || "—")}</td><td>${r.correct ? "✓" : "✗"}</td></tr>`).join("");
-    document.getElementById("summary").innerHTML =
-      `<p><strong>Recipient ground truth: ${v.correct}/${v.total}</strong> · ` +
-      `<strong>Sender ground truth: ${s.correct}/${s.total}</strong> · ` +
-      (rp ? `<strong>Repair ground truth: ${rp.passed}/${rp.total}</strong> · ` : "") +
-      `Mainnet stress batch50: ${esc(JSON.stringify(st.batch50 || {}))}</p>`;
-    const rpRows = rp ? rp.results.map((r) => `<tr><td>${esc(r.name)}</td><td>verdict → plan</td>
-      <td>${r.pass ? "repaired" : "failed"}</td><td class="mono">${esc(r.detail)}</td><td class="mono">see detail</td>
-      <td>${r.pass ? "✓" : "✗"}</td></tr>`).join("") : "";
+      <td>${chips(r.chainResultCodes?.operations || r.findingCodes)}</td>
+      <td class="hashcell">${hashCell(r.txHash)}</td><td>${r.correct ? "✓" : "✗"}</td></tr>`).join("");
+    const b = st.batch50?.summary || {};
+    const stat = (label, val) => `<span class="stat"><strong>${esc(val)}</strong> ${esc(label)}</span>`;
+    document.getElementById("summary").innerHTML = `<div class="summary-stats">` +
+      stat("recipient ground truth", `${v.correct}/${v.total}`) +
+      stat("sender ground truth", `${s.correct}/${s.total}`) +
+      (rp ? stat("repair ground truth", `${rp.passed}/${rp.total}`) : "") +
+      stat("mainnet stress rows", b.total ?? "—") +
+      stat("GO", b.GO ?? "—") + stat("WILL FAIL", b.WILL_FAIL ?? "—") +
+      stat("errors", b.ERROR ?? "—") +
+      (st.batch50?.elapsedMs ? stat("batch time", `${st.batch50.elapsedMs} ms`) : "") +
+      `</div>`;
+    const rpRows = rp ? rp.results.map((r) => {
+      const hashes = String(r.detail || "").match(/\b[0-9a-f]{64}\b/g) || [];
+      return `<tr><td>${esc(r.name)}</td><td>verdict → plan</td>
+      <td>${r.pass ? "repaired" : "failed"}</td><td>${detailText(r.detail)}</td>
+      <td class="hashcell">${hashCell(hashes[0])}</td>
+      <td>${r.pass ? "✓" : "✗"}</td></tr>`;
+    }).join("") : "";
     document.getElementById("tables").innerHTML =
       table("Recipient scenarios (testnet)", vRows) + table("Sender scenarios (testnet)", sRows) +
       (rp ? table("Repair scenarios (testnet): verdict → plan → sign XDR → re-verdict → payment", rpRows) : "");

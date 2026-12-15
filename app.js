@@ -1,7 +1,7 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216b";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216b";
-import { buildStepXdr } from "./src/xdr.js?v=20261216b";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216b";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216c";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216c";
+import { buildStepXdr } from "./src/xdr.js?v=20261216c";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216c";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -10,6 +10,17 @@ let trackers = {};
 const repairOpts = () => ({ sponsor: $("sponsor").value.trim(), correctedMemo: $("correctedMemo").value.trim(), preferClaimable: $("preferClaimable").checked });
 
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function short(v, head = 10, tail = 6) { const s = String(v ?? ""); return s.length > head + tail + 1 ? `${s.slice(0, head)}…${s.slice(-tail)}` : s; }
+function truncCopy(v, label) { return `<span class="mono trunc" title="${esc(v)}">${esc(short(v))}</span><button type="button" class="btn btn-ghost btn-sm copy-val" data-copy="${esc(v)}" aria-label="Copy ${esc(label)}">Copy</button>`; }
+function shortenAddrs(s) { return String(s ?? "").replace(/\b[GM][A-Z2-7]{55}\b/g, (a) => short(a)); }
+function stepBuildNote(st) {
+  if (st.kind === "top_up_sender") return "Instruction only — no XDR exists for funds that do not exist yet.";
+  if (!st.signer) return st.signerRole.includes("sponsor")
+    ? "Enter a sponsor address above and re-run to build this XDR."
+    : "Enter the sender address above and re-run to build this XDR.";
+  if (st.kind === "claim_balance") return "Needs the claimable balance id from the confirmed create transaction.";
+  return "";
+}
 
 const ICONS = {
   GO: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -56,7 +67,7 @@ function render(results, { scroll = true } = {}) {
       <div class="verdict-top">
         <span class="badge">${ICONS[r.status] || ""}${r.status.replace("_", " ")}</span>
         <span class="verdict-amount">${esc(r.input.amount)} ${esc(r.input.assetCode)}</span>
-        <span class="verdict-dest">→ <span class="mono">${esc(r.input.destination)}</span></span>
+        <span class="verdict-dest">→ ${truncCopy(r.input.destination, "destination")}</span>
       </div>
       ${r.findings.map((f) => `
       <div class="finding">
@@ -69,7 +80,7 @@ function render(results, { scroll = true } = {}) {
         <div class="source">Source: ${esc(f.source)} · checked ${esc(f.checkedAt)}</div>
       </div>`).join("")}
       ${r.feeEstimate ? `<div class="source">Fee estimate: mode ${esc(r.feeEstimate.modeXlm)} XLM · p90 ${esc(r.feeEstimate.p90Xlm)} XLM</div>` : ""}
-      ${r.receipt ? `<div class="source mono">Receipt sha256:${esc(r.receipt.digest)}</div>` : ""}
+      ${r.receipt ? `<div class="source">Receipt sha256:${truncCopy(r.receipt.digest, "receipt digest")}</div>` : ""}
       ${lastPlans[i] && lastPlans[i].status !== "GO" ? `
       <div class="repair">
         <div class="repair-head"><strong>Repair plan: ${esc(lastPlans[i].status.replaceAll("_", " "))}</strong><span>${esc(lastPlans[i].note)}</span></div>
@@ -79,15 +90,18 @@ function render(results, { scroll = true } = {}) {
           <li>
             <div><span class="pill">${esc(st.signerRole)}</span> <strong>${esc(st.title)}</strong>
             <span class="track-status" id="track-${i}-${j}">unsigned</span></div>
-            <div>${esc(st.detail)}</div>
+            <div title="${esc(st.detail)}">${esc(shortenAddrs(st.detail))}</div>
             ${st.warning ? `<div class="fix"><strong>Warning:</strong> ${esc(st.warning)}</div>` : ""}
-            ${st.signer && st.kind !== "top_up_sender" ? `
             <div class="verdict-actions">
+              ${st.signer && st.kind !== "top_up_sender" ? `
               <button type="button" class="btn btn-ghost btn-sm step-xdr" data-i="${i}" data-j="${j}">Build unsigned XDR</button>
               <button type="button" class="btn btn-ghost btn-sm step-mark" data-i="${i}" data-j="${j}">Mark submitted (tx hash)</button>
               <button type="button" class="btn btn-ghost btn-sm step-check" data-i="${i}" data-j="${j}">Check confirmation</button>
+              ${stepBuildNote(st) ? `<span class="step-note">${esc(stepBuildNote(st))}</span>` : ""}` : `
+              <button type="button" class="btn btn-ghost btn-sm" disabled aria-disabled="true">Build unsigned XDR</button>
+              <span class="step-note">${esc(stepBuildNote(st))}</span>`}
             </div>
-            <div class="mono xdrOut" id="xdr-${i}-${j}" aria-live="polite"></div>` : ""}
+            <div class="mono xdrOut" id="xdr-${i}-${j}" aria-live="polite"></div>
           </li>`).join("")}
         </ol>
         <div class="source">Sign in your own wallet — Pre-Flight never signs or submits. Rebuild XDR after any sequence change; re-run pre-flight after each confirmed step.</div>
@@ -96,12 +110,17 @@ function render(results, { scroll = true } = {}) {
       <div class="verdict-actions">
         <button type="button" class="btn btn-ghost btn-sm copy-sep7" data-i="${i}">Copy SEP-7 link</button>
         <button type="button" class="btn btn-ghost btn-sm xdr" data-i="${i}">Build unsigned XDR</button>
-        <span class="sep7 mono">${esc(sep7PayLink(r.input))}</span>
+        <span class="sep7 mono trunc" title="${esc(sep7PayLink(r.input))}">${esc(short(sep7PayLink(r.input), 42, 8))}</span>
       </div>
       <div class="mono xdrOut" aria-live="polite"></div>` : ""}
     </article>`).join("")
     : `<div class="empty"><p><strong>No rows to check.</strong></p><p class="sub">Add a destination or paste CSV rows, then run again.</p></div>`;
 
+  document.querySelectorAll(".copy-val").forEach((btn) => btn.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; }
+    catch { btn.textContent = "Copy failed"; }
+    setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+  }));
   document.querySelectorAll(".xdr").forEach((btn) => btn.addEventListener("click", async () => {
     const out = btn.closest(".verdict").querySelector(".xdrOut");
     setBusy(btn, true, "Building…");
@@ -125,7 +144,10 @@ function render(results, { scroll = true } = {}) {
     const out = $(`xdr-${i}-${j}`); setBusy(btn, true, "Building…");
     try {
       const SDK = await import("https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm");
-      out.textContent = await buildStepXdr(lastPlans[i].steps[j], lastResults[i].input, new HorizonClient($("network").value), SDK);
+      const step = lastPlans[i].steps[j];
+      const opts = step.kind === "claim_balance" ? { balanceId: (prompt("Paste the claimable balance id from the confirmed create transaction:") || "").trim() } : {};
+      if (step.kind === "claim_balance" && !opts.balanceId) throw new Error("balance id required — take it from the confirmed createClaimableBalance transaction");
+      out.textContent = await buildStepXdr(step, lastResults[i].input, new HorizonClient($("network").value), SDK, opts);
       btn.textContent = "Rebuild unsigned XDR";
     } catch (e) { out.textContent = `XDR build failed: ${e.message}`; }
     finally { btn.disabled = false; }
