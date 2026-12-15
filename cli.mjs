@@ -122,7 +122,7 @@ if (cmd === "check") {
     retryMinutesPerFailure: opt("--retry-minutes") ? Number(opt("--retry-minutes")) : undefined,
     operatorCostPerHourUsd: opt("--operator-usd") ? Number(opt("--operator-usd")) : undefined }), null, 2));
 } else if (cmd === "sdp-gate") {
-  const { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv } = await import("./src/sdp.js");
+  const { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv, sdpWorkflowState } = await import("./src/sdp.js");
   const [file, asset] = [args[1], args[2]];
   if (!file) { console.error("usage: node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv] [--testnet]"); process.exit(2); }
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
@@ -132,7 +132,10 @@ if (cmd === "check") {
   let i = 0; const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null), { holdOnNeedsRegistration: args.includes("--hold-unregistered") });
   const repair = buildBatchRepairPlan(results, repairOpts());
   if (opt("--manifest")) { const { writeFileSync } = await import("node:fs"); writeFileSync(opt("--manifest"), sdpManifestCsv(gate)); console.error(`manifest written: ${opt("--manifest")}`); }
-  console.log(JSON.stringify({ decision: gate.decision, summary: gate.summary, rows: gate.rows,
+  const workflow = sdpWorkflowState(entries, gate,
+    Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])),
+    opt("--policy") || "balanced");
+  console.log(JSON.stringify({ decision: gate.decision, summary: gate.summary, rows: gate.rows, workflow,
     repairGroupedBySigner: Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])), operatorNote: gate.operatorNote }, null, 2));
   process.exitCode = gate.decision.startsWith("HOLD") ? 1 : 0;
 } else if (cmd === "asset") {

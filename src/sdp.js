@@ -89,3 +89,59 @@ export function sdpReconcile(gate, outcomes) {
   return { rows, driftCount: rows.filter((r) => r.drift).length,
     note: "Drift means ledger state changed between gate and execution, or outcomes came from another path; investigate, do not auto-retry blindly." };
 }
+
+// --- P2: SDP workflow prototype (operator-side, not an SDP plugin) ---
+// Stages: batch -> analysis -> repair -> review -> revalidation -> decision.
+// The wrapper must NOT call SDP READY until review approves AND a fresh
+// revalidation (immediately before approving) still passes policy.
+export const SDP_WORKFLOW_STAGES = ["batch", "analysis", "repair", "review",
+  "revalidation", "decision"];
+export function sdpWorkflowState(entries, gate, repairSummary, policyName = "balanced") {
+  const decision = sdpMiddlewareDecision(gate, policyName);
+  return { schema: "stellar-preflight/sdp-workflow@1",
+    stage: "review", stages: SDP_WORKFLOW_STAGES,
+    rows: entries.length, gateSummary: gate.summary,
+    repairGroupedBySigner: repairSummary || {},
+    policy: policyName, provisionalDecision: decision,
+    reviewChecklist: [
+      "HOLD rows reviewed: fix data, complete receiver registration, or accept exclusion",
+      "Repair steps grouped by signer assigned to sender/recipient/issuer owners",
+      "Manifest + verdict receipts attached to the Approver review package",
+      "Revalidation scheduled immediately before PATCH status READY (ledger state moves)"],
+    nextStage: "revalidation",
+    endorsement: "Independent example adapter; not an official SDF plugin, no production SDP access." };
+}
+// Full prototype run with injected preflight (keeps this module network-
+// free and testable): preflightFn(payments) -> results; buildRepairFn
+// (results) -> {plans, groupedBySigner}; reviewFn(state) -> {approved,
+// reviewer} (human/operator decision, never auto-approved here).
+export async function runSdpWorkflow({ rows, asset, policyName = "balanced",
+    preflightFn, buildRepairFn, reviewFn }) {
+  const entries = sdpRowsToPayments(rows, asset);
+  const payable = entries.filter((e) => e.payment);
+  const runGate = async () => {
+    const results = await preflightFn(payable.map((e) => e.payment));
+    let i = 0;
+    const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null),
+      SDP_POLICIES[policyName] || {});
+    return { results, gate };
+  };
+  const first = await runGate();
+  const repair = buildRepairFn ? buildRepairFn(first.results) : null;
+  const repairSummary = repair ? Object.fromEntries(
+    Object.entries(repair.groupedBySigner || {}).map(([k, v]) => [k, v.length])) : {};
+  const state = sdpWorkflowState(entries, first.gate, repairSummary, policyName);
+  const review = reviewFn ? await reviewFn(state) : { approved: false,
+    reviewer: null, note: "no reviewFn supplied: held for human review" };
+  if (!review.approved) return { ...state, stage: "review", review,
+    finalDecision: "HOLD_AWAITING_REVIEW", revalidated: false };
+  // Revalidation: fresh preflight immediately before the READY decision.
+  const second = await runGate();
+  const decision = sdpMiddlewareDecision(second.gate, policyName);
+  return { ...state, stage: "decision", review, revalidated: true,
+    revalidationGateSummary: second.gate.summary,
+    drift: sdpReconcile(first.gate, second.gate.rows.map((r) => ({
+      paymentID: r.paymentID, status: r.gate.startsWith("READY") ? "SUCCESS" : "FAILED" }))),
+    finalDecision: decision.action, decision,
+    manifestCsv: sdpManifestCsv(second.gate) };
+}

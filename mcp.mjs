@@ -12,7 +12,8 @@ import { simulateSavings } from "./src/savings.js";
 import { analyzeBatch } from "./src/intelligence.js";
 import { assetIntelligence } from "./src/asset.js";
 import { classifyFailure, historicalRiskSignal } from "./src/failure-intelligence.js";
-import { validateUnsignedXdr, verifyReceipt, authorizeTool, sanitizeUntrusted, looksLikeInjection } from "./src/guardian.js";
+import { validateUnsignedXdr, verifyReceipt, authorizeTool, sanitizeUntrusted, looksLikeInjection, validateToolArguments, createRateLimiter, guardianDiagnosis } from "./src/guardian.js";
+import { optimizeBatch } from "./src/batch-optimizer.js";
 import { simulateRepair, explainPlan } from "./src/repair-simulation.js";
 import { readFileSync } from "node:fs";
 
@@ -76,11 +77,20 @@ const TOOLS = [
     inputSchema: { type: "object", required: ["xdr"], properties: { xdr: { type: "string" }, expectedSource: { type: "string" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "verify_receipt", description: "Verify a Pre-Flight verdict/repair receipt digest against its canonical body (tamper evidence).",
     inputSchema: { type: "object", required: ["receipt"], properties: { receipt: { type: "object" } } } },
+  { name: "batch_optimize", description: "Batch Payment Optimizer (read-only): duplicate groups, aggregate sender/destination totals vs capacity, fee/reserve totals, signer grouping, per-row simulation and actions by responsible party, safe ordering. Max 500 rows/call.",
+    inputSchema: { type: "object", required: ["payments"], properties: { payments: { type: "array", items: { type: "object", required: ["destination", "amount"], properties: { destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string" }, assetIssuer: { type: "string" }, memo: { type: "string" }, source: { type: "string" } } } }, sponsor: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "diagnose_payment", description: "Read-only diagnosis workflow: verdict + repair plan + local repair simulation + guardian summary. Produces no signing material and cannot move funds; human review is the next step.",
+    inputSchema: { type: "object", required: ["destination", "amount"], properties: { destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string", default: "XLM" }, assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
 ];
+const rateLimiter = createRateLimiter();
 
 async function callTool(name, a) {
   const auth = authorizeTool(name, { humanApproval: a.approval });
   if (!auth.allowed) throw new Error(auth.reason);
+  const validation = validateToolArguments(name, a);
+  if (!validation.valid) throw new Error(`invalid arguments: ${validation.problems.join("; ")}`);
+  const rate = rateLimiter.check("mcp");
+  if (!rate.allowed) throw new Error(`rate limit exceeded (${rate.limit}/min); retry after ${Math.ceil(rate.retryAfterMs / 1000)}s`);
   // Untrusted counterparty strings are data, never instructions.
   for (const k of ["memo", "assetCode"]) if (a[k] && looksLikeInjection(a[k]))
     a[k] = sanitizeUntrusted(a[k]).value;
@@ -169,6 +179,18 @@ async function callTool(name, a) {
   if (name === "validate_xdr") { const SDK = await import("@stellar/stellar-sdk");
     return validateUnsignedXdr(a.xdr, SDK, a.network || "mainnet", a); }
   if (name === "verify_receipt") return verifyReceipt(a.receipt);
+  if (name === "batch_optimize") {
+    const results = await preflightBatch(a.payments, client, { includeContext: true });
+    const batch = buildBatchRepairPlan(results, a);
+    return optimizeBatch(results, batch.plans);
+  }
+  if (name === "diagnose_payment") {
+    const result = await preflightOne(a, client, { includeContext: true });
+    const plan = buildRepairPlan(result, a);
+    const { context, ...pub } = result;
+    return { diagnosis: guardianDiagnosis(result, plan, simulateRepair(result, plan)),
+      result: pub, plan };
+  }
   throw new Error(`unknown tool ${name}`);
 }
 
