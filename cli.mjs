@@ -113,7 +113,9 @@ if (cmd === "check") {
     { destination: "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH", amount: "25", assetCode: "USDC", assetIssuer: "GAVU7F5JQFKGWNJXAEML466TBS6J6APVWRWOVN5KWOTPBPMRFJF2NX5Y", memo: "" },
     { destination: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "5", assetCode: "XLM", assetIssuer: "", memo: "" },
   ];
-  print(await preflightBatch(rows, new HorizonClient("mainnet")));
+  const demoResults = await preflightBatch(rows, new HorizonClient("mainnet"));
+  print(demoResults);
+  process.exitCode = demoResults.some((r) => r.status === "WILL_FAIL" || r.status === "ERROR") ? 1 : 0;
 } else if (cmd === "simulate-savings") {
   const { simulateSavings } = await import("./src/savings.js");
   console.log(JSON.stringify(simulateSavings({ paymentsPerBatch: Number(opt("--payments")) || 100, batchesPerMonth: Number(opt("--batches")) || 4,
@@ -122,22 +124,27 @@ if (cmd === "check") {
     retryMinutesPerFailure: opt("--retry-minutes") ? Number(opt("--retry-minutes")) : undefined,
     operatorCostPerHourUsd: opt("--operator-usd") ? Number(opt("--operator-usd")) : undefined }), null, 2));
 } else if (cmd === "sdp-gate") {
-  const { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv, sdpWorkflowState } = await import("./src/sdp.js");
+  const { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv, sdpWorkflowState, sdpMiddlewareDecision, SDP_POLICIES } = await import("./src/sdp.js");
   const [file, asset] = [args[1], args[2]];
   if (!file) { console.error("usage: node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv] [--testnet]"); process.exit(2); }
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
-  const entries = sdpRowsToPayments(parseSdpCsv(readFileSync(file, "utf8")), { assetCode, assetIssuer: assetIssuer || "", source: opt("--source") });
+  const policyName = opt("--policy") || "balanced";
+  if (!SDP_POLICIES[policyName]) { console.error(`ERROR: unknown --policy "${policyName}" (strict|balanced|warn_only); failing closed.`); process.exit(2); }
+  const sdpRows = parseSdpCsv(readFileSync(file, "utf8"));
+  if (!sdpRows.length) { console.error("ERROR: empty disbursement CSV; failing closed (HOLD_EMPTY_BATCH)."); process.exit(2); }
+  const entries = sdpRowsToPayments(sdpRows, { assetCode, assetIssuer: assetIssuer || "", source: opt("--source") });
   const payable = entries.filter((e) => e.payment);
   const results = await preflightBatch(payable.map((e) => e.payment), client, { includeContext: true });
-  let i = 0; const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null), { holdOnNeedsRegistration: args.includes("--hold-unregistered") });
+  let i = 0; const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null), { ...SDP_POLICIES[policyName], holdOnNeedsRegistration: args.includes("--hold-unregistered") || SDP_POLICIES[policyName].holdOnNeedsRegistration });
   const repair = buildBatchRepairPlan(results, repairOpts());
   if (opt("--manifest")) { const { writeFileSync } = await import("node:fs"); writeFileSync(opt("--manifest"), sdpManifestCsv(gate)); console.error(`manifest written: ${opt("--manifest")}`); }
   const workflow = sdpWorkflowState(entries, gate,
     Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])),
-    opt("--policy") || "balanced");
-  console.log(JSON.stringify({ decision: gate.decision, summary: gate.summary, rows: gate.rows, workflow,
+    policyName);
+  const policyDecision = sdpMiddlewareDecision(gate, policyName);
+  console.log(JSON.stringify({ decision: policyDecision.action === "HOLD_DO_NOT_CALL_READY" ? "HOLD_DO_NOT_APPROVE_YET" : gate.decision, policyDecision, summary: gate.summary, rows: gate.rows, workflow,
     repairGroupedBySigner: Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])), operatorNote: gate.operatorNote }, null, 2));
-  process.exitCode = gate.decision.startsWith("HOLD") ? 1 : 0;
+  process.exitCode = policyDecision.action.startsWith("HOLD") || gate.decision.startsWith("HOLD") ? 1 : 0;
 } else if (cmd === "asset") {
   const { assetIntelligence } = await import("./src/asset.js");
   const [code, issuer] = (args[1] || "").split(":");

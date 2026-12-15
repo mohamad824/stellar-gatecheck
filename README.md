@@ -401,3 +401,42 @@ roadmap (in `docs/`).
   verdict layout.
 - Docs: `docs/architecture.md`, `docs/provider-matrix.md`,
   `docs/api.md`, `docs/mcp.md`, `docs/metrics.md`.
+
+## v0.8.0 hardening (16 Dec 2026)
+
+Baseline before: 110/110 tests. After: **174/174 tests** (`npm test`).
+
+- **CSV (P1)** — one RFC4180 parser (`src/csv.js`) for payment + SDP CSV:
+  quoted commas/quotes, multiline fields, BOM, `;` auto-detect, malformed
+  input throws with line number; CSV output is formula-injection-safe.
+- **Approval (P2)** — a bare `approvedBy` label is refused: approval must
+  carry a host attestation (or pass a caller `trustedVerifier`), bind
+  proposal digest + network + payment/steps digests + nonce, resist replay,
+  and signing handoff requires a fresh pre-flight (≤120 s) that has not
+  worsened. The host-identity boundary is explicit: this module cannot
+  prove a human approved; the host must gate approval to an authenticated
+  human. No keys, no automatic signing.
+- **REST (P3)** — LedgerProvider injection (`provider`/`providerFactory`),
+  body `provider:"horizon"|"rpc"` honored or refused with explicit
+  `501 capability_unavailable`; schema `rest@1` unchanged; binds
+  127.0.0.1 by default.
+- **Batch simulation (P4)** — sequential shared-balance/trustline-capacity
+  consumption, duplicate/idempotency handling, fee/reserve only from
+  recorded data (unknown stays `uncertain`/`null`, never invented),
+  ordering never changes payment semantics.
+- **Benchmark v2 (P5)** — `npm run benchmark:v2` → `data/benchmark-v2.json`:
+  mock (128 rows, accuracy 93.75%), testnet ground truth (26 rows, 96.15%),
+  mainnet observational failures, SDK baseline, and RPC preflight baseline
+  separated by provenance/date. `rpc.preflightPayment` is documented by the
+  official SDK but not exported by SDK 17.5.0, so no RPC baseline numbers
+  are claimed.
+- **SDP demo (P6)** — `npm run sdp-demo` reproducible prototype workflow
+  CSV → preflight → HOLD/READY → repair → review → revalidation → decision;
+  not an official SDP plugin. CLI `sdp-gate --policy` is fail-closed
+  (unknown policy / empty batch refuse).
+- **False-GO closure** — two-sided freshness (future/garbage ledger times,
+  sequence regression, closing-ledger failure), account cache cannot
+  outrank a fresher ledger, malformed provider data degrades to
+  RISKY/INSUFFICIENT_DATA (never GO, never crash), per-chunk batch
+  snapshots, secret redaction in verdicts, XDR validator refuses signed /
+  expired / foreign-op-source envelopes.

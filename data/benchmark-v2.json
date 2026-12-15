@@ -1,0 +1,234 @@
+{
+  "schema": "stellar-preflight/benchmark@2",
+  "generatedAt": "2026-12-15T23:09:40.402Z",
+  "reproducibility": {
+    "sdkVersion": "17.5.0",
+    "sourceBenchmarkGeneratedAt": "2026-12-15T22:02:22.917Z",
+    "mockRunAt": "2026-12-15T22:02:22.917Z",
+    "testnetRunAt": "2026-12-15T21:58:54.866Z",
+    "testnetPreserved": true,
+    "note": "Sections keep their original run dates; do not combine across dates without labelling."
+  },
+  "mockFixtures": {
+    "provenance": "designed rows vs in-memory mock Horizon fixtures; ground truth = protocol result-code semantics, not a live attempt",
+    "runAt": "2026-12-15T22:02:22.917Z",
+    "rows": 128,
+    "preflight": {
+      "n": 128,
+      "tp": 66,
+      "fp": 7,
+      "tn": 54,
+      "fn": 1,
+      "accuracy": 0.9375,
+      "precision": 0.9041,
+      "recall": 0.9851,
+      "falsePositiveRate": 0.1148,
+      "falseNegativeRate": 0.0149,
+      "latency": {
+        "n": 128,
+        "medianMs": 0.328,
+        "p95Ms": 0.619,
+        "minMs": 0.195,
+        "maxMs": 8.876
+      },
+      "providerRequestCounts": null,
+      "providerRequestNote": "null = not recorded in the source run; never estimated"
+    },
+    "sdkBuildBaseline": {
+      "n": 128,
+      "tp": 13,
+      "fp": 1,
+      "tn": 60,
+      "fn": 54,
+      "accuracy": 0.5703,
+      "precision": 0.9286,
+      "recall": 0.194,
+      "falsePositiveRate": 0.0164,
+      "falseNegativeRate": 0.806,
+      "latency": {
+        "n": 128,
+        "medianMs": 0.397,
+        "p95Ms": 0.701,
+        "minMs": 0.022,
+        "maxMs": 0.979
+      }
+    }
+  },
+  "testnetGroundTruth": {
+    "provenance": "real testnet payment attempts; verdict computed before each attempt",
+    "runAt": "2026-12-15T21:58:54.866Z",
+    "preserved": true,
+    "rows": 26,
+    "preflight": {
+      "n": 26,
+      "tp": 17,
+      "fp": 0,
+      "tn": 8,
+      "fn": 1,
+      "accuracy": 0.9615,
+      "precision": 1,
+      "recall": 0.9444,
+      "falsePositiveRate": 0,
+      "falseNegativeRate": 0.0556,
+      "latency": {
+        "n": 26,
+        "medianMs": 1023.949,
+        "p95Ms": 2784.72,
+        "minMs": 0.184,
+        "maxMs": 3055.457
+      },
+      "providerRequestCounts": null,
+      "providerRequestNote": "null = not recorded in the source run; never estimated"
+    },
+    "sdkBuildBaseline": {
+      "n": 26,
+      "tp": 3,
+      "fp": 0,
+      "tn": 8,
+      "fn": 15,
+      "accuracy": 0.4231,
+      "precision": 1,
+      "recall": 0.1667,
+      "falsePositiveRate": 0,
+      "falseNegativeRate": 0.8333,
+      "latency": {
+        "n": 26,
+        "medianMs": 0.56,
+        "p95Ms": 2.242,
+        "minMs": 0.137,
+        "maxMs": 21.543
+      }
+    },
+    "sdkMemoGuardBaseline": {
+      "n": 26,
+      "tp": 1,
+      "fp": 0,
+      "tn": 8,
+      "fn": 17,
+      "accuracy": 0.3462,
+      "precision": 1,
+      "recall": 0.0556,
+      "falsePositiveRate": 0,
+      "falseNegativeRate": 0.9444,
+      "note": "sdkBuild + Horizon checkMemoRequired; testnet rows only"
+    }
+  },
+  "mainnetObservational": {
+    "provenance": "observed mainnet failures classified after the fact; NOT a detection benchmark, no counterfactual",
+    "sampleSize": 1292,
+    "byCode": [
+      {
+        "code": "op_under_destmin",
+        "known": true,
+        "rootCause": "Path payment below destinationMin (slippage)",
+        "responsibleParty": "unknown",
+        "repairability": "market_dependent",
+        "preflightDetectable": false,
+        "count": 495,
+        "sharePct": 38.3
+      },
+      {
+        "code": "op_no_trust",
+        "known": true,
+        "rootCause": "Recipient has no trustline for the asset",
+        "responsibleParty": "recipient",
+        "repairability": "recipient_blocked",
+        "preflightDetectable": true,
+        "count": 444,
+        "sharePct": 34.4
+      },
+      {
+        "code": "op_not_found",
+        "known": true,
+        "rootCause": "Referenced offer/entry not found (often stale DEX state)",
+        "responsibleParty": "unknown",
+        "repairability": "market_dependent",
+        "preflightDetectable": false,
+        "count": 186,
+        "sharePct": 14.4
+      },
+      {
+        "code": "op_over_sendmax",
+        "known": true,
+        "rootCause": "Path payment exceeded sendMax (slippage)",
+        "responsibleParty": "unknown",
+        "repairability": "market_dependent",
+        "preflightDetectable": false,
+        "count": 98,
+        "sharePct": 7.6
+      },
+      {
+        "code": "op_underfunded",
+        "known": true,
+        "rootCause": "Sender spendable balance below amount",
+        "responsibleParty": "sender",
+        "repairability": "sender_repairable",
+        "preflightDetectable": true,
+        "count": 49,
+        "sharePct": 3.8
+      },
+      {
+        "code": "op_line_full",
+        "known": true,
+        "rootCause": "Recipient trustline capacity exhausted",
+        "responsibleParty": "recipient",
+        "repairability": "recipient_blocked",
+        "preflightDetectable": true,
+        "count": 7,
+        "sharePct": 0.5
+      },
+      {
+        "code": "op_invalid_limit",
+        "known": true,
+        "rootCause": "Trustline limit invalid (below balance or malformed)",
+        "responsibleParty": "unknown",
+        "repairability": "recipient_blocked",
+        "preflightDetectable": true,
+        "count": 5,
+        "sharePct": 0.4
+      },
+      {
+        "code": "op_not_authorized",
+        "known": true,
+        "rootCause": "Recipient trustline not authorized by issuer",
+        "responsibleParty": "issuer",
+        "repairability": "issuer_blocked",
+        "preflightDetectable": true,
+        "count": 5,
+        "sharePct": 0.4
+      },
+      {
+        "code": "op_too_few_offers",
+        "known": true,
+        "rootCause": "Path payment found insufficient offers",
+        "responsibleParty": "unknown",
+        "repairability": "market_dependent",
+        "preflightDetectable": false,
+        "count": 2,
+        "sharePct": 0.2
+      },
+      {
+        "code": "op_sell_no_trust",
+        "known": true,
+        "rootCause": "Seller has no trustline for the asset being sold",
+        "responsibleParty": "unknown",
+        "repairability": "sender_repairable",
+        "preflightDetectable": true,
+        "count": 1,
+        "sharePct": 0.1
+      }
+    ],
+    "preflightDetectableSharePct": null
+  },
+  "rpcPreflightBaseline": {
+    "available": false,
+    "note": "rpc.preflightPayment is documented by the official SDK but NOT exported by the installed SDK version; no baseline numbers are claimed until it can be measured."
+  },
+  "providerConsistency": null,
+  "limitations": [
+    "Mock ground truth is designed protocol semantics, not live attempts.",
+    "Testnet rows may be preserved from an earlier run date (see reproducibility).",
+    "Mainnet observational data cannot prove prevention; it classifies failures that already happened.",
+    "Provider request counts are null where the source run did not record them."
+  ]
+}

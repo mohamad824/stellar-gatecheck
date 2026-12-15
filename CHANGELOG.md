@@ -2,8 +2,16 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.7.0 currently). Metrics below are
+`package.json` (0.8.0 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 0.8.0 — hardening (2026-12-16)
+
+- RFC4180 CSV, host-attested digest-bound approval + anti-replay + fresh
+  pre-flight handoff, provider-injected REST with capability errors,
+  sequential batch simulation, benchmark v2 provenance separation, SDP
+  workflow demo, false-GO freshness/cache/malformed-data closure, XDR
+  validator tightening, secret redaction. Tests 110 → 174, all passing.
 
 ## 0.7.0 — P1–P3 intelligence, guardian, metrics (2026-12-16)
 

@@ -773,3 +773,7 @@ Next phase candidates: benchmark baseline with rpc.preflightPayment
 once an SDK exports it, per-row request-count recording in benchmark
 runs, wider verified-issuer registry, SAC/SEP-41 coverage, pilot
 validation with real operators. See docs/metrics.md, docs/roadmap.md.
+
+## v0.8.0 hardening (16 Dec 2026) — done
+
+P1 CSV RFC4180, P2 approval security, P3 provider-independent REST, P4 batch simulation, P5 benchmark v2 provenance separation, P6 SDP workflow demo, plus 8-direction simulation P0 closure (false GO, XDR validator, SDP CLI policy, secret redaction, per-chunk snapshots, form default, evidence/version alignment). Baseline 110/110 → 174/174 tests.

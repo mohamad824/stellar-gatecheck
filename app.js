@@ -1,10 +1,10 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216g";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216g";
-import { buildStepXdr } from "./src/xdr.js?v=20261216g";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216g";
-import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216g";
-import { responsibleParty } from "./src/intelligence.js?v=20261216g";
-import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216g";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216h";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216h";
+import { buildStepXdr } from "./src/xdr.js?v=20261216h";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216h";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216h";
+import { responsibleParty } from "./src/intelligence.js?v=20261216h";
+import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216h";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -366,7 +366,7 @@ $("auditXdrBtn").addEventListener("click", async () => {
 });
 
 // Savings simulation calculator (honest model, assumptions shown).
-import("./src/savings.js?v=20261216g").then(({ simulateSavings }) => {
+import("./src/savings.js?v=20261216h").then(({ simulateSavings }) => {
   const btn = $("savingsRun"); if (!btn) return;
   btn.addEventListener("click", () => {
     const numOrUndef = (id) => { const v = $(id).value.trim(); return v === "" ? undefined : Number(v); };

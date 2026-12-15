@@ -195,3 +195,15 @@ fresh mock rows above, not re-run on testnet.
   2026-12-15T21:58:54.866Z. Combined metrics average the two; testnet verdicts
   predate detector changes made after that run and were not recomputed.
 - Latencies are from the machine/conditions of each tier's own run.
+
+## Benchmark v2 (v0.8.0)
+
+`npm run benchmark:v2` writes `data/benchmark-v2.json`, separating mock
+fixtures (128 rows, run 2026-12-15), testnet ground truth (26 rows,
+preserved run 2026-12-15), mainnet observational failures (classified
+after the fact, not a detection benchmark), the native SDK build/memo-guard
+baseline, and the RPC preflight baseline. Precision/recall/FPR/FNR and
+median+p95 latency are reported per section; provider request counts are
+`null` where the source run did not record them. `rpc.preflightPayment`
+is documented by the official SDK but not exported by the installed SDK
+17.5.0, so the RPC baseline is explicitly unavailable, not estimated.
