@@ -210,3 +210,82 @@ Working name: **Stellar Account Beres** (final name is Zul's call).
    submission; creation is an external action, needs his word).
 3. DoraHacks registration timing (proposed 28 Dec, or earlier to lock the
    account in; winners need ID check + W-8BEN, only if we place).
+
+## 7. Ecosystem research (15 Dec 2026, before concept lock)
+
+### 7.1 Ecosystem map 2026
+Sources: RiseIn Full Orbit page (2026 year-in-review framing), SDF-cited
+figures via secondary summaries, Horizon mainnet reads 15 Dec 2026 12:38 UTC.
+- RWA/tokenized funds: largest growth story; RiseIn cites RWA $785M -> >$5B
+  in 2026, tokenized funds/treasuries >$5B (SAFO, SWEEP, JQQQ launches;
+  Franklin BENJI, WisdomTree, Spiko earlier). DTCC tokenization planned 2027
+  (secondary sources).
+- Stablecoins/payments: USDC/EURC (Circle), PYUSD, plus 2026 additions
+  USDT0, USDe, MGUSD (MoneyGram), YLDS; monthly payment volume cited
+  $1.8B Jan -> $18.5B Oct 2026 (RiseIn). Anchors/ramps: MoneyGram Ramps.
+- Soroban DeFi: Blend (lending, v2.1), Soroswap, Aquarius, Phoenix, plus
+  2026 Curve/Sushi/AXIS/Zenex/Templar; oracles Reflector + RedStone/Pyth/
+  Chainlink. TVL still modest vs Solana/EVM (secondary estimate ~$220M,
+  Jun 2026).
+- Wallets: Varial (ex-Freighter, renamed Oct 2026), LOBSTR, xBull, Albedo,
+  Hana; MetaMask added Stellar as default network (RiseIn).
+- Agents/cross-chain/ZK: x402 + MPP agent payments live mainnet; Axelar,
+  Circle CCTP, LayerZero live; ZK cryptography upgrades in 2026 protocols.
+- Horizon mainnet snapshot 15 Dec 2026 12:38 UTC: ledger 66,009,397,
+  169 successful tx / 359 ops in that ledger, base reserve 0.5 XLM.
+  Look-alike scale (Horizon /assets, first 100 issuers per code):
+  USDC >=100 issuers — real Circle issuer 2,649,309 authorized accounts /
+  307.9M USDC, next issuers 1,952 and 1,323 accounts claiming 9.8B and
+  11.5B supply. EURC, AQUA, yXLM each >=100 issuers; BENJI 64 issuers.
+  Fake/look-alike issuance is rampant and measurable keyless.
+
+### 7.2 What wins Stellar hackathons
+- Stellar Hacks: Agents (Apr 2026, $10k): Cards402 (agent wallets + virtual
+  Visa), CleverCon (agent marketplace, Soroban USDC), RenderGate, x402 MCP
+  template, TollPay — agent payments saturated.
+- Stellar Hacks: Swaps & Vaults / PaltaLabs (2025): 124 registered, 27
+  submissions; winners DeFi Quest (passkey onboarding), Verbex (AI DeFi
+  assistant + MCP), Soroswap Pro Trader (bot) — DeFi UX/agent layer wins,
+  raw DeFi protocols do not.
+- Hack Pera (Jun 2025, 72 projects): Kale Predict, Luminate, BrainOn,
+  Riskon (credit scoring), PayStream (payroll), Steptions (options),
+  FlashPerp — consumer novelty + clear user story beats infra clones.
+- ZK Gaming editions: games with ZK verification win their themed rounds.
+- Pattern: working demo with a named user and a twist; themed categories
+  (agents, ZK games, DeFi bots) are crowded; safety/data/read-only tools
+  are absent from winner lists.
+
+### 7.3 Gaps found
+- Reserve-reclaim/account-closure is TAKEN: LumenWipe and Account
+  Demolisher (both live, mainnet) unwind trustlines/offers/signers, exit
+  DeFi, merge accounts, and include Soroban allowance inspectors
+  (revoke.cash-style). A pure "reclaim your reserve" pitch would read as a
+  clone. Differentiation must be read-only safety reporting, not draining.
+- No winner/incumbent found for: plain-language account safety report
+  (signer/threshold risk, issuer freeze/clawback exposure, frozen
+  trustlines), look-alike asset detection with labeled validation, or
+  issuer-risk panel for held assets. Varial has Blockaid transaction
+  screening, which validates demand but is wallet-embedded, not a public
+  check-any-address/asset tool.
+- Look-alike assets are a real, quantified Stellar-specific hazard
+  (>=100 USDC issuers on Horizon) with no labeled public dataset found.
+
+### 7.4 Concept re-score (judge criteria, estimate)
+- A Account Beres as-is: Working 26/30, Innovation 14/25 (reclaim taken),
+  Market 20/25, Code 16/20 = ~76. Viable but clone-adjacent headline.
+- B SDEX Zombie Census: ~64. Data plumbing heavy, narrow market.
+- C Asset DD alone: ~72. Innovation high, ground truth hard.
+- D (new, recommended) "Stellar Trust Check" = A reframed safety-first +
+  C's look-alike/issuer panel as headline: paste any G-address or
+  CODE:ISSUER, get a plain-language trust report — look-alike verdict vs
+  known issuers with evidence (holder count, supply sanity, home domain,
+  flags), issuer freeze/clawback exposure, signer/threshold risks, frozen
+  trustlines, reserve lockup as a secondary section, risk-ordered actions,
+  every finding sourced+timestamped, zero signing/connect. Validation:
+  labeled look-alike set built from Horizon (real vs look-alike issuers of
+  USDC/EURC/AQUA/yXLM/BENJI) + seeded testnet safety scenarios,
+  precision/recall in README. Estimate: Working 26, Innovation 20,
+  Market 22, Code 16 = ~84. Same build as A+, different headline and
+  dataset; avoids the LumenWipe/Demolisher clone problem and rides the
+  quantified look-alike hazard.
+- Final name is Zul's call (working name: Stellar Trust Check).
