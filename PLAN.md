@@ -289,3 +289,96 @@ figures via secondary summaries, Horizon mainnet reads 15 Dec 2026 12:38 UTC.
   dataset; avoids the LumenWipe/Demolisher clone problem and rides the
   quantified look-alike hazard.
 - Final name is Zul's call (working name: Stellar Trust Check).
+
+## 8. Must-use research (15 Dec 2026, Zul asked for a concept people must use)
+
+Question: not "a good tool" but a flow people are forced to repeat.
+Three research passes: mandatory-flow map, demand evidence, competitors.
+
+### 8.1 Strongest mandatory flows (ranked)
+1. **Payment destination readiness** — every non-XLM payment must pass:
+   trustline exists (op_no_trust), issuer authorization, trustline limit
+   (op_line_full), memo required SEP-29, muxed/memo consistency, reserve,
+   path availability, fee. Failures are concrete, reproducible on testnet,
+   and happen at the moment money should move. Market context: Blockworks
+   Q3 2026 — Stellar payment volume $29.22B, USDC 76.5% of it, 462M tx,
+   22.6% overall tx failure (not attributable to one cause).
+2. **Pooled-account reconciliation** — exchanges/merchants/anchors must
+   match every inbound payment to a customer via memo/muxed ID daily;
+   missing/wrong memo = funds on-chain but uncredited, manual recovery
+   (Kraken documents this explicitly).
+3. **Soroban TTL/rent upkeep** — every contract team must extend TTL
+   before archival, weekly-monthly forever; no auto-extension on read/write.
+4. **Anchor SEP health** — wallets routing to anchors must know which are
+   healthy now; live failures observed Dec 2026 (MoneyGram missing
+   TRANSFER_SERVER_SEP0024, Anclap expired TLS, PeraHub 403s).
+5. Sponsorship audit (CAP-33), issuer monitoring, recovery readiness —
+   real but monthly/rare or narrow-operator flows.
+
+### 8.2 Demand evidence (strongest, dated)
+- GitHub issue 15 Dec 2026 (anchor-tools/stellar-toml-lint #703): pooled
+  accounts without on-chain config.memo_required leave wallets unable to
+  warn before a memo-less send — explicit tool need, catastrophic-loss risk.
+- Wallet proposal (Edge): retail stablecoin on Stellar is hard — issuer
+  knowledge, trustline, XLM reserve, DEX choice; many assets share code
+  USDT/USDT0, only issuer distinguishes real from fake; users quit or move
+  to custodial exchanges. Their fix: issuer-pinning + pre-flight checks.
+- Anchor degradation measured hourly, 7 Dec 2026 (stellar-intel #16).
+- Protocol 30 mainnet 23 Nov 2026: W... muxed contract addresses break old
+  SDK decode; memo forbidden on Soroban tx; Horizon nearing EOL (docs
+  11 Nov 2026), RPC retention ~7 days — forced adaptation, timely now.
+- TTL: explicit CLI feature request 15 Dec 2026; rent-keeper exists.
+- Weak/anecdotal, not to oversell: reserve confusion alone, claimable
+  spam, freeze/clawback dashboard demand. No usable StackExchange/Discord
+  frequency data found — do not claim it.
+
+### 8.3 Competitors in must-use categories
+- Explorers saturated; StellarExpert API paid since Nov 2026. NEW: 
+  StellarChain added an Account Trust Checker Q3 2026 — Trust Check's
+  84 estimate is probably optimistic on innovation/market.
+- Account closure taken (LumenWipe, Account Demolisher), once-per-account.
+- Blockaid in LOBSTR/Varial since Oct 2024: in-wallet, single tx, at
+  signing. Does not serve batch senders, CSV ops, other wallets, or
+  pre-build checks (trustline/memo/reserve/look-alike), no exportable report.
+- Anchor monitoring: Plumbline (15-min scans), Anchor Doctor (early),
+  AnchorMock; SDF anchor-tests is operator-side at integration time.
+- TTL: Evergreen (testnet, alerts not on), Rent-Keeper (key-holding
+  daemon), Archguard (custodial prepaid). Mainnet read-only + real alerts open.
+- Tax: Koinly/CoinTracker (no custom Soroban tokens); seasonal anyway.
+- Sponsorship: docs + calculator only, no manager.
+
+### 8.4 Must-use candidates (estimates, working/innovation/market/code)
+1. **Pre-Flight Payment Guardian** ~87 (27/19-20/23-24/17): paste
+   destination+asset+amount or upload CSV batch -> per-row verdict
+   GO / WILL FAIL (exact reason+fix) / RISKY (look-alike, memo-required,
+   new account), path+fee quote, claimable-balance fallback suggestion,
+   exportable report, unsigned XDR/SEP-7. Trust Check becomes its risk
+   module. Frequency: every payment/batch — highest. Users: disbursement
+   ops, payroll, NGO/aid, merchants, DAO treasury, anyone paying many
+   addresses, individuals before large exchange deposits. Competition:
+   Blockaid partial only. Risk: low-medium, Horizon rate limits on batch.
+2. **Memo/Muxed Reconciliation** ~85 (27/20/22/16): pooled account + CSV
+   of expected invoices -> match inbound payments, flag unknown memo,
+   under/overpay, duplicates, unpaid; exception export, browser-only
+   processing. Daily for operators; competition ~empty (spreadsheets).
+   Narrower market than #1.
+3. **Soroban TTL/Rent Ops Console** ~82-84: contract watchlist, TTL days
+   left, rent projection, 14/7/1-day alerts that actually send, unsigned
+   extend XDR. Mandatory for every Soroban team; storage-key enumeration
+   incomplete must be stated.
+4. **Anchor SEP Continuous Monitor (deep)** ~79-83: SEP-10 challenge
+   cryptographic verification, cert expiry, /info drift, SEP-29 pooled
+   check, degradation history. Demand strong but Plumbline is right there.
+5. **Sponsorship & Reserve Manager** ~78: who sponsors whom, locked XLM,
+   revoke simulation, onboarding cost planner. Innovation high, users few.
+
+### 8.5 Verdict vs Stellar Trust Check (~84, likely optimistic)
+Yes — there is a more must-use concept. Trust Check is checked when
+suspicious (low frequency) and now overlaps StellarChain's checker.
+Pre-Flight Guardian moves the same safety core to the moment of payment,
+adds eligibility checks (trustline/memo/reserve/path) and batch CSV,
+raising frequency to every send and giving judges a concrete wajib-pakai
+story: disbursement teams must run this before a batch or payments fail
+mid-run. Recommendation: build #1 with Trust Check inside it; #2 is the
+best alternative if Zul prefers an empty-competition operator tool.
+Final name is Zul's call.
