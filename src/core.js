@@ -17,6 +17,21 @@ export const KNOWN_ISSUERS = {
   USDT0: { issuer: "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q", name: "USDT0 (LayerZero OFT)" },
 };
 
+// Case-insensitive registry lookup. Stellar asset codes are case-sensitive,
+// so "usdc" is a different asset from "USDC" even from the same issuer —
+// but a code that differs from a known code only by case is exactly the
+// look-alike shape an operator can fat-finger or an impersonator can issue.
+// Returns { code (registry casing), issuer, name, exactCase } or null.
+export function lookupKnownIssuer(registry, code) {
+  if (!registry || !code) return null;
+  if (Object.prototype.hasOwnProperty.call(registry, code))
+    return { code, ...registry[code], exactCase: true };
+  const lower = String(code).toLowerCase();
+  for (const [knownCode, entry] of Object.entries(registry))
+    if (knownCode.toLowerCase() === lower) return { code: knownCode, ...entry, exactCase: false };
+  return null;
+}
+
 export const NETWORKS = {
   mainnet: "https://horizon.stellar.org",
   testnet: "https://horizon-testnet.stellar.org",
@@ -197,11 +212,21 @@ export function evaluatePayment(input, ctx) {
         add("info", "trustline_ok", `Trustline present and authorized; remaining capacity ${fmtStroops(remaining)} ${code}.`, "None.", `Horizon ${ctx.network} account balances`);
       }
     }
-    // Look-alike + issuer flags
-    const known = registry[code];
+    // Look-alike native: an issued asset named XLM is not native XLM.
+    if (code.toUpperCase() === "XLM") {
+      add("risk", "lookalike_native", `${code} with issuer ${issuer.slice(0, 8)}…${issuer.slice(-4)} is NOT native XLM: native XLM has no issuer. The payment would succeed but deliver an issued look-alike asset, not XLM.`, "Remove the issuer to pay native XLM, or confirm this issued asset with the receiver out-of-band.", "Stellar native asset semantics (code XLM + issuer = issued asset)");
+    }
+    // Look-alike + issuer flags. Registry lookup is case-insensitive so a
+    // lowercase "usdc" from a fake issuer cannot slip past the USDC entry;
+    // the casing difference itself is flagged because codes are
+    // case-sensitive ("usdc" != "USDC" even from the known issuer).
+    const known = lookupKnownIssuer(registry, code);
+    if (known && !known.exactCase) {
+      add("risk", "asset_code_casing", `Asset code "${code}" differs only by case from the known code "${known.code}" (${known.name}). Stellar asset codes are case-sensitive, so ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)} is a different asset from ${known.code}:${known.issuer.slice(0, 8)}…${known.issuer.slice(-4)}.`, `Use the exact code "${known.code}" with the known ${known.name} issuer, or confirm this differently-cased asset with the receiver out-of-band.`, "known-issuer registry (case-insensitive code match)");
+    }
     if (known && known.issuer !== issuer) {
-      add("risk", "lookalike_issuer", `${code} from issuer ${issuer.slice(0, 8)}…${issuer.slice(-4)} is NOT ${known.name} (known issuer ${known.issuer.slice(0, 8)}…${known.issuer.slice(-4)}). Anyone can issue an asset with this code; the payment would succeed but deliver a different asset.`, `Use the known ${known.name} issuer, or confirm this issuer with the receiver out-of-band.`, "known-issuer registry (Horizon /assets holder dominance, 15 Dec 2026)");
-    } else if (known) {
+      add("risk", "lookalike_issuer", `${code} from issuer ${issuer.slice(0, 8)}…${issuer.slice(-4)} is NOT ${known.name} (known issuer ${known.issuer.slice(0, 8)}…${known.issuer.slice(-4)}). Anyone can issue an asset with this code; the payment would succeed but deliver a different asset.`, `Use the known ${known.name} issuer${known.exactCase ? "" : ` with the exact code "${known.code}"`}, or confirm this issuer with the receiver out-of-band.`, "known-issuer registry (Horizon /assets holder dominance, 15 Dec 2026)");
+    } else if (known && known.exactCase) {
       add("info", "known_issuer", `Issuer matches the known ${known.name} issuer.`, "None.", "known-issuer registry");
     }
     if ("issuerAccount" in ctx && ctx.issuerAccount === null) {
@@ -423,8 +448,9 @@ export async function preflightBatch(inputs, client, opts = {}) {
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, inputs.length || 1) }, worker));
   aggregateBatchCapacity(results);
+  flagDuplicatePayments(results);
   if (!opts.includeContext) for (const r of results) delete r.context;
-  for (const r of results) if (r._aggregateChanged) { delete r._aggregateChanged; r.receipt = await verdictReceipt(r, client.network); }
+  for (const r of results) if (r._aggregateChanged || r._batchChanged) { delete r._aggregateChanged; delete r._batchChanged; r.receipt = await verdictReceipt(r, client.network); }
   return results;
 }
 
@@ -481,6 +507,41 @@ export function aggregateBatchCapacity(results) {
       }
     }
   }
+  return results;
+}
+
+// Exact-duplicate payments inside one batch: same source, destination,
+// amount (compared in stroops, so "10" duplicates "10.0"), asset code +
+// issuer, and memo. Stellar has no payment idempotency — both copies can
+// succeed on-chain — so every repeat after the first is flagged RISKY
+// (duplicate_payment). The first occurrence's verdict is never changed,
+// and a repeat that already WILL_FAIL stays WILL_FAIL (the finding is
+// added, the failure is not downgraded). Rows from a different source are
+// not duplicates of each other. Unparseable amounts / ERROR rows are
+// skipped: they already carry their own failure.
+export function flagDuplicatePayments(results) {
+  const seen = new Map();
+  results.forEach((r, idx) => {
+    if (!r || r.status === "ERROR" || !r.input) return;
+    const i = r.input;
+    const amt = toStroops(i.amount);
+    if (amt === null || amt <= 0n) return;
+    const issuer = (i.assetIssuer || "").trim();
+    const rawCode = i.assetCode == null ? "" : String(i.assetCode).trim();
+    const code = rawCode === "" && !issuer ? "XLM" : rawCode;
+    const key = [
+      (i.source || "").trim(), (i.destination || "").trim(), String(amt),
+      code, issuer, (i.memo || "").trim(),
+    ].join("|");
+    if (!seen.has(key)) { seen.set(key, idx); return; }
+    if (r.findings.some((f) => f.code === "duplicate_payment")) return;
+    r.findings.push({ severity: "risk", code: "duplicate_payment",
+      message: `Exact duplicate of batch row ${seen.get(key) + 1}: same source, destination, amount ${fmtStroops(amt)} ${code || "XLM"}, asset issuer and memo. Stellar has no payment idempotency, so both copies can succeed on-chain and the receiver is paid twice.`,
+      fix: "Remove the duplicate row, or confirm with the receiver that two identical payments are intended (e.g. change the memo per instalment).",
+      source: "batch duplicate detection (exact row match)", checkedAt: r.checkedAt });
+    if (r.status === "GO") r.status = "RISKY";
+    r._batchChanged = true;
+  });
   return results;
 }
 

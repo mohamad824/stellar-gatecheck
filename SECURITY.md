@@ -1,0 +1,53 @@
+# Security policy — Stellar Pre-Flight
+
+## What Pre-Flight never does
+
+- It never asks for, stores, or transmits secret keys. There is no
+  secret-key code path in the product; all XDR output is **unsigned**,
+  and signing/submission stay in your wallet or signer. Anyone asking
+  for your secret key in this project's name is an impostor.
+- It holds no custody and submits no transactions.
+- It installs no analytics or tracking. Adoption data is collected only
+  through the consent-based pilot program (`docs/pilot-validation.md`).
+
+## Reporting a vulnerability
+
+Please report security issues privately first — via a GitHub security
+advisory on this repository if available, otherwise a GitHub issue
+**without** exploit details or secrets, asking for a private channel.
+Include: affected surface (web / CLI / SDK / MCP), version or commit,
+network, and a minimal reproduction using testnet or read-only mainnet
+data. Do not include secret keys or other people's personal data.
+
+We will acknowledge, investigate, and credit reporters who want credit.
+There is no bug-bounty program and no reward is promised.
+
+## Security-relevant design notes
+
+- **GO is not a guarantee.** Verdicts describe ledger state at the
+  checked ledger sequence (see `provenance` on every verdict). Re-run
+  pre-flight immediately before signing; balances, trustlines, limits,
+  authorization, and fees can change.
+- **Receipts are digests, not signatures.** A verdict/plan receipt is a
+  SHA-256 over canonical JSON: tamper-evident evidence of what was
+  checked, not proof of who checked it.
+- **Agent approval flow:** the proposal digest binds a human approval
+  record to the exact proposal; it does not prove who produced the
+  record. Hosts must gate the approval step to a human.
+- **Repair XDR goes stale** when the source sequence moves; rebuild
+  before signing (stale XDR is rejected `tx_bad_seq`, proven in ground
+  truth). Claimable-balance fallbacks lock reserve and are public
+  on-chain; sponsor reserve stays locked until revoked.
+- **Known-issuer registry** covers seven verified codes; unregistered
+  codes get no look-alike verdict either way. RISKY is evidence, not
+  proof an asset is a scam.
+- **Dependencies:** core is dependency-free; the only runtime dependency
+  is `@stellar/stellar-sdk` (unsigned-XDR building). Horizon access is
+  keyless and read-only, isolated behind `HorizonClient`.
+- **Validation keys** used by testnet seeding scripts are generated in
+  memory and never written to disk.
+
+## Supported versions
+
+Pre-1.0: only the latest commit on the default branch is supported.
+Pin a commit if you embed the SDK, and re-run `npm test` after updating.

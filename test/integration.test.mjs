@@ -42,6 +42,20 @@ test("savings simulation arithmetic + honest labelling", () => {
   assert.match(s.disclaimer, /not proven|No saving is proven/i);
   const floor = simulateSavings({});
   assert.ok(floor.perMonth.expectedRecipientFailures < 1);
+  // Brief inputs: monthly volume override, custom failure rate, cost per
+  // failure, recovery time, prevention rate -> failures, loss, savings, time.
+  const b = simulateSavings({ paymentsPerMonth: 10000, paymentsPerBatch: 500, failureRate: 0.05, costPerFailureUsd: 12, preventionRate: 0.9, retryMinutesPerFailure: 20 });
+  assert.equal(b.perMonth.payments, 10000);
+  assert.equal(b.perMonth.expectedRecipientFailures, 500);
+  assert.equal(b.perMonth.expectedFailuresPerBatch, 25);
+  assert.equal(b.perMonth.residualFailures, 50);
+  assert.equal(b.perMonth.expectedLossUsd, 6000);
+  assert.equal(b.perMonth.residualLossUsd, 600);
+  assert.equal(b.perMonth.totalSavingsUsd, 5400);
+  assert.equal(b.perMonth.recoveryHoursSaved, 150);
+  assert.equal(b.perYear.totalSavingsUsd, 64800);
+  assert.ok(b.assumptionLabels.length >= 5);
+  assert.equal(simulateSavings({ failureRate: 2, preventionRate: 5 }).assumptions.failureRate, 1);
 });
 test("approval flow: digest-bound, refuses without/mismatched/expired approval, confirms tx", async () => {
   const client = mockClient();

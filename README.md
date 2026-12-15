@@ -144,6 +144,7 @@ npm run validate-repair                  # repair ground truth (12 scenarios, ~6
 npm run stress                           # mainnet consistency 5x + 50-row batch timing
 npm run validate-claimable               # claimable audit ground truth (12 scenarios)
 npm run scan-claimable                   # mainnet stranded scan (oldest 5000 + newest 1000)
+npm run benchmark                        # 154-row public benchmark vs native SDK baseline (docs/benchmark.md)
 ```
 
 Web UI is static (`index.html` + `app.js` + `src/core.js`); serve the folder
@@ -202,9 +203,13 @@ returned in MCP/SDK JSON.
 
 `node cli.mjs simulate-savings --preset sdp_operator_illustrative`, MCP
 `savings_simulation`, `simulateSavings()` SDK, and a calculator on the web
-demo. Inputs are explicit assumptions (payments/batch, batches/month,
-failure rate, prevention rate, retry minutes, operator cost); outputs are
-expected failures avoided, retry hours and operator cost saved, fees saved.
+demo. Inputs are explicit assumptions (monthly volume or batch size x
+batches/month, failure rate — preset or your measured %, prevention rate,
+cost per failed payment, recovery minutes, operator cost); outputs are
+expected failures, loss without pre-flight, residual failures/loss,
+savings and recovery hours saved (monthly + yearly), every assumption
+labelled. CLI: `--monthly-volume --payments --failure-rate
+--cost-per-failure --prevention`.
 Anchors stated with bias: measured mainnet sample floor 0.161% of Payment
 ops failed recipient-readiness codes (bot-dominated; off-chain-prevented
 failures never reach the ledger), SDP manual-retry troubleshooting, SDP
@@ -280,6 +285,45 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - Sender-side checks run only when `source` is provided (CLI `--from`, CSV
   `source` column, MCP/UI field); recipient-only rows can still fail if the
   sender cannot fund them. Fee estimate is recent-ledger mode/p90, not a quote.
+
+## Adoption: onboarding, examples, pilots, evidence
+
+- [Market research](docs/market-research.md) ·
+  [Competitor comparison](docs/competitor-comparison.md) ·
+  [Target customers](docs/target-customers.md) ·
+  [Market validation report](docs/market-validation-report.md):
+  sourced research with verified facts, measurements and inference
+  labelled separately; demand is proven for pre-flight capability inside
+  payout workflows, not yet for a standalone paid product.
+
+- [Developer onboarding](docs/developer-onboarding.md) ·
+  [Integration guide](docs/integration-guide.md) (JS/TS SDK, gateway,
+  wallet, SDP, CLI/CI-CD, MCP agent) · runnable
+  [examples/](examples/README.md) for each surface.
+- [Pilot validation program](docs/pilot-validation.md): ethical,
+  consent-based program with **targets** (10 interviews / 5 developer
+  evaluations / 3 pilot batches / 2 SDK integrations / 1 documented
+  pilot) — goals, not claimed results; today zero pilots, validation is
+  the ground truth below. Templates in `docs/templates/`. No analytics
+  or tracking installed; consent-only design documented there.
+- [Public benchmark](docs/benchmark.md): 154 designed payment rows
+  (128 mock-Horizon re-run 2026-12-15T22:02:22.917Z + 26 live testnet rows
+  preserved verbatim from 2026-12-15T21:58:54.866Z, ground truth confirmed
+  26/26 by real attempts in that run; combined totals mix the two dates)
+  vs the native SDK baseline (build-only, plus SEP-29 memo guard on
+  testnet rows). Combined: Pre-Flight accuracy 94.2%, detection 97.7%,
+  FPR 10.1%, FNR 2.4%; mock-only accuracy 93.8%, detection 98.5%; SDK
+  build-only detection 18.8%. Exact duplicates, lowercase look-alike codes
+  and issued-`XLM` look-alikes are flagged RISKY; remaining misses are
+  published in the report, not hidden. Raw rows: `data/benchmark.json`;
+  reproduce with `npm run benchmark`.
+- [Evidence dashboard](evidence.html): ground-truth tables, benchmark
+  slot (renders `data/benchmark.json`),
+  supported features, limitations, SDK compatibility, integration
+  examples, reproducible-evidence commands, release history
+  ([CHANGELOG.md](CHANGELOG.md)), security policy
+  ([SECURITY.md](SECURITY.md)). Only metrics recorded in `data/*.json`
+  are quoted.
 
 ## Architecture
 

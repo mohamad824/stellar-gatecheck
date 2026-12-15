@@ -31,6 +31,48 @@
   <a href="data/claimable-scan.json">claimable-scan.json</a>.</p>
   <section id="summary" aria-live="polite"><p class="sub">Loading evidence…</p></section>
   <section id="tables"></section>
+
+  <section id="benchmark"><h2>Benchmark</h2><p class="sub" id="benchmarkBody">Checking for published benchmark data…</p></section>
+  <section id="features"><h2>Supported features</h2>
+  <p class="sub">Recipient + sender readiness verdicts (GO / RISKY / WILL FAIL / ERROR) with provenance and
+  receipt digests; Repair Plan Engine (8 repair kinds, unsigned XDR per signer, batch dedupe/manifest,
+  execution tracking); claimable-balance stranded audit with reclaim XDR; honest cost-saving simulation;
+  agent approval flow over MCP; SDP gate adapter example. Surfaces: web UI, CLI, MCP server, JS/TS SDK
+  (subpath exports <code>/repair</code> <code>/claimable</code> <code>/savings</code> <code>/approval</code>
+  <code>/sdp</code> <code>/tracking</code> <code>/xdr</code>). No keys, no custody, never signs.</p></section>
+  <section id="limitations"><h2>Limitations</h2>
+  <p class="sub">Seeded testnet ground truth, not wild-account accuracy. GO is readiness at the checked
+  ledger, not a guarantee — re-check before signing. Memo <em>content</em> correctness cannot be proven
+  on-chain. Look-alike detection covers seven verified issuer codes; unregistered codes get no verdict
+  either way. Sender checks run only when a source is provided. Large unique batches take minutes at
+  public Horizon rates (~2–3 req/s observed). Savings figures are labelled simulation on stated
+  assumptions, never proven savings. Pilot program targets are goals, not achieved results
+  (see <a href="docs/pilot-validation.md">docs/pilot-validation.md</a>).</p></section>
+  <section id="compatibility"><h2>SDK compatibility</h2>
+  <p class="sub">Node ≥20; core is dependency-free ESM and also runs in the browser. Only runtime
+  dependency: <code>@stellar/stellar-sdk</code> ^17.5.0 (unsigned-XDR building, injected). TypeScript
+  declarations ship for the core entry (<code>src/core.d.ts</code>); subpath modules are plain ESM.
+  Networks: Stellar mainnet + testnet via keyless Horizon, isolated behind one client module for a
+  future RPC migration. Package version 0.5.0 (pre-1.0; pin a commit).</p></section>
+  <section id="examples"><h2>Integration examples</h2>
+  <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
+  wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
+  gate, MCP agent approval loop. Guides:
+  <a href="docs/developer-onboarding.md">developer onboarding</a> ·
+  <a href="docs/integration-guide.md">integration guide</a>.</p></section>
+  <section id="reproduce"><h2>Reproducible evidence</h2>
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (unit tests, offline) ·
+  <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
+  <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
+  <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
+  <code>npm run scan-claimable</code> (mainnet stranded scan). Verified totals: 25/25 + 5/5 + 12/12 +
+  12/12 = <strong>54/54 ground truth</strong>; mainnet oldest-5,000 claimable scan 2,780 PROVABLY_DEAD /
+  1,889.5 XLM reserve locked; 50-row mainnet stress batch 0 ERROR. Only metrics recorded in
+  <code>data/*.json</code> are quoted here.</p></section>
+  <section id="releases"><h2>Release history &amp; security</h2>
+  <p class="sub">See <a href="CHANGELOG.md">CHANGELOG.md</a> for milestones grouped from git history and
+  <a href="SECURITY.md">SECURITY.md</a> for the security policy (no secret-key code path, unsigned XDR
+  only, no tracking, private vulnerability reporting). MIT licensed.</p></section>
   <p class="sub">Honest limits: seeded testnet ground truth, not wild-account accuracy. Failed-payment
   scenarios return result codes from Horizon, not always a tx hash. A GO verdict is recipient (and,
   with a source, sender) readiness at check time — chain state can change before sending, and a
@@ -120,6 +162,12 @@ document.addEventListener("click", async (e) => {
     document.getElementById("summary").innerHTML = `<p>Evidence failed to load (${esc(e.message)}). Raw JSON links above still work.</p>`;
   }
 })();
+fetch("data/benchmark.json").then(async (r) => {
+  const el = document.getElementById("benchmarkBody");
+  if (!r.ok) { el.textContent = "No benchmark published yet (data/benchmark.json not present). This slot will render measured batch timings only when a reproducible benchmark file is committed — no figures are estimated here. Current measured timing on record: the mainnet stress batch above (data/stress.json)."; return; }
+  const b = await r.json();
+  el.textContent = "Benchmark (data/benchmark.json): " + JSON.stringify(b.summary || b).slice(0, 600);
+}).catch(() => { document.getElementById("benchmarkBody").textContent = "Benchmark data unavailable."; });
 </script>
 </body>
 </html>

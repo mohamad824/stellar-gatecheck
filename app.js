@@ -329,14 +329,26 @@ $("auditXdrBtn").addEventListener("click", async () => {
 import("./src/savings.js?v=20261216f").then(({ simulateSavings }) => {
   const btn = $("savingsRun"); if (!btn) return;
   btn.addEventListener("click", () => {
+    const numOrUndef = (id) => { const v = $(id).value.trim(); return v === "" ? undefined : Number(v); };
+    const customPct = numOrUndef("savFailurePct");
     const out = simulateSavings({ paymentsPerBatch: Number($("savPayments").value) || 100,
-      batchesPerMonth: Number($("savBatches").value) || 4, preset: $("savPreset").value,
+      batchesPerMonth: Number($("savBatches").value) || 4,
+      paymentsPerMonth: numOrUndef("savMonthly"),
+      preset: customPct === undefined ? $("savPreset").value : undefined,
+      failureRate: customPct === undefined ? undefined : customPct / 100,
+      preventionRate: (Number($("savPrevention").value) || 90) / 100,
+      costPerFailureUsd: numOrUndef("savCostPerFailure"),
       retryMinutesPerFailure: Number($("savRetry").value) || 15,
       operatorCostPerHourUsd: Number($("savCost").value) || 25 });
+    const m = out.perMonth, y = out.perYear;
     $("savingsOut").innerHTML = `<p><strong>Simulation, not proven savings.</strong> ${esc(out.preset)}</p>
-      <p>Per month: ${out.perMonth.payments} payments · expected recipient failures ${out.perMonth.expectedRecipientFailures} ·
-      avoided ${out.perMonth.failuresAvoided} · retry time saved ${out.perMonth.retryHoursSaved} h ·
-      operator cost saved $${out.perMonth.operatorCostSavedUsd} · fees saved ${out.perMonth.feesSavedXlm} XLM</p>
+      <p>Per month: ${m.payments} payments (${m.expectedFailuresPerBatch} expected failures per batch) ·
+      expected recipient failures ${m.expectedRecipientFailures} · avoided ${m.failuresAvoided} ·
+      residual failures ${m.residualFailures}</p>
+      <p>Loss without pre-flight $${m.expectedLossUsd}/month · residual loss $${m.residualLossUsd} ·
+      <strong>savings $${m.totalSavingsUsd}/month</strong> ($${y.totalSavingsUsd}/year; operator-time portion $${m.operatorCostSavedUsd}, fees saved ${m.feesSavedXlm} XLM${m.feesSavedUsd === null ? ", not monetized — no XLM price assumption" : " = $" + m.feesSavedUsd})</p>
+      <p>Recovery time: ${m.totalRecoveryHours} h/month without pre-flight · saved ${m.recoveryHoursSaved} h · residual ${m.residualRecoveryHours} h</p>
+      <p class="sub">Assumptions (all labelled, replace with your measured values):<br>${out.assumptionLabels.map(esc).join("<br>")}</p>
       <p class="sub">${esc(out.disclaimer)}</p><p class="sub">${out.anchors.map(esc).join("<br>")}</p>`;
   });
 }).catch(() => {});

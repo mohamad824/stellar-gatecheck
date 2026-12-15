@@ -54,6 +54,9 @@ export interface Verdict {
   receipt?: VerdictReceipt;
 }
 export const KNOWN_ISSUERS: Record<string, { issuer: string; name: string }>;
+export function lookupKnownIssuer(registry: Record<string, { issuer: string; name: string }>, code: string): { code: string; issuer: string; name: string; exactCase: boolean } | null;
+export function aggregateBatchCapacity(results: Verdict[]): Verdict[];
+export function flagDuplicatePayments(results: Verdict[]): Verdict[];
 export const NETWORKS: Record<string, string>;
 export function validateAddress(addr: string): { ok: boolean; kind: "account" | "muxed" | null };
 export function muxedBaseAccount(addr: string): string | null;

@@ -1,0 +1,39 @@
+# EXAMPLE GitHub issue template — not active as shipped.
+# To activate, copy this file to .github/ISSUE_TEMPLATE/pilot-feedback.yml
+# in your fork/repo. Share aggregates only; no keys, no recipient data.
+name: Pilot feedback
+description: Report measured results from a pilot batch or developer evaluation
+title: "[pilot feedback] "
+labels: ["pilot", "feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Measured results only — simulation outputs are not pilot results.
+        Negative findings (misses, false alarms, friction) are wanted.
+  - type: input
+    id: surface
+    attributes:
+      label: Surface + network used
+      placeholder: "e.g. CLI batch gate, mainnet read-only shadow"
+    validations: { required: true }
+  - type: input
+    id: verdicts
+    attributes:
+      label: Verdict counts (GO / RISKY / WILL FAIL / ERROR) and batch size
+  - type: textarea
+    id: comparison
+    attributes:
+      label: Predicted vs actual chain outcomes (hits, misses, false alarms, repairs)
+  - type: textarea
+    id: friction
+    attributes:
+      label: What was confusing, slow, or did not fit your workflow?
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Consent for reporting
+      options:
+        - label: Quote anonymously (role + batch-size band)
+        - label: Include my measured numbers in aggregate program reporting
+        - label: Contact me for follow-up

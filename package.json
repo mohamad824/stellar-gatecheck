@@ -16,7 +16,9 @@
     "validate-sender": "node scripts/validate-sender.mjs",
     "validate-repair": "node scripts/validate-repair.mjs",
     "validate-claimable": "node scripts/validate-claimable.mjs",
-    "scan-claimable": "node scripts/scan-claimable-mainnet.mjs"
+    "scan-claimable": "node scripts/scan-claimable-mainnet.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "benchmark:mock": "node scripts/benchmark.mjs --mock-only"
   },
   "keywords": [
     "stellar",

@@ -117,7 +117,7 @@ if (cmd === "check") {
 } else if (cmd === "simulate-savings") {
   const { simulateSavings } = await import("./src/savings.js");
   console.log(JSON.stringify(simulateSavings({ paymentsPerBatch: Number(opt("--payments")) || 100, batchesPerMonth: Number(opt("--batches")) || 4,
-    preset: opt("--preset") || undefined, failureRate: opt("--failure-rate") ? Number(opt("--failure-rate")) : undefined,
+    paymentsPerMonth: opt("--monthly-volume") ? Number(opt("--monthly-volume")) : undefined, costPerFailureUsd: opt("--cost-per-failure") ? Number(opt("--cost-per-failure")) : undefined, preset: opt("--preset") || undefined, failureRate: opt("--failure-rate") ? Number(opt("--failure-rate")) : undefined,
     preventionRate: opt("--prevention") ? Number(opt("--prevention")) : undefined,
     retryMinutesPerFailure: opt("--retry-minutes") ? Number(opt("--retry-minutes")) : undefined,
     operatorCostPerHourUsd: opt("--operator-usd") ? Number(opt("--operator-usd")) : undefined }), null, 2));

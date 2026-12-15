@@ -14,6 +14,18 @@ import { createProposal, signingHandoff, confirmTransaction } from "stellar-pref
 import { parseSdpCsv, sdpGate } from "stellar-preflight/sdp";
 ```
 
-- `payment-gateway.mjs` — middleware gate in front of a gateway send function: check → block with repair plan, or send.
-- `wallet-handoff.mjs` — SEP-7 link + digest-bound proposal for wallet `signTransaction` (SEP-43-style); signing stays in the wallet.
-- `sdp-gate.mjs` + `sdp-disbursement-sample.csv` — Stellar Disbursement Platform adapter example: import SDP instruction CSV, gate approve/send, repair grouping, operator manifest. **Example adapter, not an official SDF plugin; no production SDP instance access.**
+Full walkthrough: [`docs/developer-onboarding.md`](../docs/developer-onboarding.md)
+and [`docs/integration-guide.md`](../docs/integration-guide.md).
+
+| Example | Surface | What it shows |
+|---|---|---|
+| `js-sdk.mjs` | JavaScript SDK | Single check, repair plan, batch summary, savings simulation |
+| `typescript/preflight.ts` | TypeScript SDK | Typed core usage (`src/core.d.ts`); subpath typing limits noted |
+| `payment-gateway.mjs` | Payment gateway | Middleware gate: check → block with repair plan, or send |
+| `wallet-handoff.mjs` | Wallet | SEP-7 link + digest-bound proposal for wallet `signTransaction` (SEP-43-style); signing stays in the wallet |
+| `sdp-gate.mjs` + `sdp-disbursement-sample.csv` | SDP disbursement | Import SDP instruction CSV, gate approve/send, repair grouping, operator manifest. **Example adapter, not an official SDF plugin; no production SDP instance access.** |
+| `ci-cd/` | CLI / CI-CD | Batch gate (exit 1 on WILL FAIL) + GitHub Actions **example** workflow file (copy into your repo to activate; not active here) |
+| `mcp-agent/` | MCP agent | Client config + propose → human approval → signing handoff → confirm loop |
+
+Every surface follows the same rule: pre-flight before signing, re-check
+if time passes, never treat `ERROR` as GO, signing stays in your wallet.

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluatePayment, parseCsv, validateAddress, toStroops, HorizonClient, preflightOne, preflightBatch, KNOWN_ISSUERS } from "../src/core.js";
+import { evaluatePayment, parseCsv, validateAddress, toStroops, HorizonClient, preflightOne, preflightBatch, KNOWN_ISSUERS, lookupKnownIssuer } from "../src/core.js";
 
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
@@ -108,4 +108,78 @@ test("resilience: single check persistent Horizon failure is ERROR verdict, neve
   // Local format error still WILL_FAIL without network, even when Horizon is down.
   const r = await preflightOne(pay({ amount: "-1" }), new HorizonClient("mainnet", async () => { throw new Error("down"); }));
   assert.equal(r.status, "WILL_FAIL");
+});
+
+// --- benchmark gaps closed 2026-12-16: exact duplicates, code casing, XLM look-alike ---
+const FAKE_ISSUER = "GAVU7F5JQFKGWNJXAEML466TBS6J6APVWRWOVN5KWOTPBPMRFJF2NX5Y";
+const batchClient = () => new HorizonClient("mainnet", async () =>
+  jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }, tl({ balance: "500.0000000", limit: "1000.0000000" })])));
+const batchRow = (over = {}) => pay({ amount: "5", memo: "invoice-42", source: DEST, ...over });
+
+test("regression: exact duplicate batch rows are RISKY duplicate_payment, first row unchanged", async () => {
+  const rows = await preflightBatch([batchRow(), batchRow(), batchRow({ amount: "5.0" })], batchClient());
+  assert.deepEqual(rows.map((r) => r.status), ["GO", "RISKY", "RISKY"]);
+  assert.ok(!rows[0].findings.some((f) => f.code === "duplicate_payment"));
+  for (const r of rows.slice(1)) {
+    const f = r.findings.find((x) => x.code === "duplicate_payment");
+    assert.ok(f && f.severity === "risk" && f.fix && f.source);
+    assert.ok(r.receipt.codes.includes("duplicate_payment"));
+  }
+  // Native duplicates flag the same way.
+  const nat = { destination: DEST, amount: "1", assetCode: "XLM", assetIssuer: "", memo: "", source: DEST };
+  const natClient = new HorizonClient("mainnet", async () =>
+    jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }])));
+  const natRows = await preflightBatch([nat, { ...nat }], natClient);
+  assert.deepEqual(natRows.map((r) => r.status), ["GO", "RISKY"]);
+});
+
+test("regression: near-duplicates are not duplicates (memo, amount, source, destination)", async () => {
+  const rows = await preflightBatch([
+    batchRow(), batchRow({ memo: "invoice-43" }), batchRow({ amount: "6" }),
+    batchRow({ source: USDC }), batchRow({ destination: USDC }),
+  ], batchClient());
+  assert.ok(rows.every((r) => !r.findings.some((f) => f.code === "duplicate_payment")));
+  assert.ok(rows.every((r) => r.status === "GO"));
+});
+
+test("regression: duplicate of a failing row stays WILL_FAIL, finding still added", async () => {
+  const rows = await preflightBatch([batchRow({ amount: "2000" }), batchRow({ amount: "2000" })], batchClient());
+  assert.deepEqual(rows.map((r) => r.status), ["WILL_FAIL", "WILL_FAIL"]);
+  assert.ok(rows[1].findings.some((f) => f.code === "duplicate_payment"));
+  assert.ok(!rows[0].findings.some((f) => f.code === "duplicate_payment"));
+});
+
+test("regression: lowercase usdc from fake issuer is look-alike + casing RISKY", () => {
+  const a = acct([tl({ asset_code: "usdc", asset_issuer: FAKE_ISSUER, balance: "100.0000000", limit: "1000.0000000" })]);
+  const r = evaluatePayment(pay({ assetCode: "usdc", assetIssuer: FAKE_ISSUER, amount: "5" }), ctx(a));
+  assert.equal(r.status, "RISKY");
+  assert.ok(r.findings.some((f) => f.code === "lookalike_issuer"));
+  assert.ok(r.findings.some((f) => f.code === "asset_code_casing"));
+  // Same lowercase code from the known issuer is still a different asset.
+  const a2 = acct([tl({ asset_code: "usdc", balance: "100.0000000", limit: "1000.0000000" })]);
+  const r2 = evaluatePayment(pay({ assetCode: "usdc", amount: "5" }), ctx(a2));
+  assert.equal(r2.status, "RISKY");
+  assert.ok(r2.findings.some((f) => f.code === "asset_code_casing"));
+  assert.ok(!r2.findings.some((f) => f.code === "known_issuer"));
+  // Exact code + known issuer stays GO; unknown lowercase code is not flagged.
+  assert.equal(evaluatePayment(pay({ amount: "5" }), ctx(acct([tl({ balance: "100.0000000", limit: "1000.0000000" })]))).status, "GO");
+  const a3 = acct([tl({ asset_code: "xyz", asset_issuer: FAKE_ISSUER, balance: "100.0000000", limit: "1000.0000000" })]);
+  assert.equal(evaluatePayment(pay({ assetCode: "xyz", assetIssuer: FAKE_ISSUER, amount: "5" }), ctx(a3)).status, "GO");
+  assert.equal(lookupKnownIssuer(KNOWN_ISSUERS, "usdc").code, "USDC");
+  assert.equal(lookupKnownIssuer(KNOWN_ISSUERS, "USDC").exactCase, true);
+  assert.equal(lookupKnownIssuer(KNOWN_ISSUERS, "yxlm").code, "yXLM");
+  assert.equal(lookupKnownIssuer(KNOWN_ISSUERS, "xyz"), null);
+});
+
+test("regression: non-native asset named XLM (with issuer) is look-alike native RISKY", () => {
+  for (const assetCode of ["XLM", "xlm"]) {
+    const a = acct([tl({ asset_code: assetCode, asset_issuer: FAKE_ISSUER, balance: "100.0000000", limit: "1000.0000000" })]);
+    const r = evaluatePayment(pay({ assetCode, assetIssuer: FAKE_ISSUER, amount: "5" }), ctx(a));
+    assert.equal(r.status, "RISKY", assetCode);
+    assert.ok(r.findings.some((f) => f.code === "lookalike_native" && f.severity === "risk"), assetCode);
+  }
+  const nat = evaluatePayment({ destination: DEST, amount: "5", assetCode: "XLM", assetIssuer: "", memo: "" },
+    ctx(acct([{ asset_type: "native", balance: "10.0000000" }])));
+  assert.equal(nat.status, "GO");
+  assert.ok(!nat.findings.some((f) => f.code === "lookalike_native"));
 });

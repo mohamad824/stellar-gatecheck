@@ -51,7 +51,7 @@ const TOOLS = [
       txHash: { type: "string" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "savings_simulation", description: "Honest cost-saving SIMULATION on stated assumptions (failure-rate presets incl. measured mainnet floor, prevention rate, retry minutes, operator cost). Not proven savings.",
     inputSchema: { type: "object", properties: {
-      paymentsPerBatch: { type: "number" }, batchesPerMonth: { type: "number" },
+      paymentsPerBatch: { type: "number" }, batchesPerMonth: { type: "number" }, paymentsPerMonth: { type: "number", description: "monthly volume; overrides batch x batches" }, costPerFailureUsd: { type: "number", description: "all-in USD cost of one failed payment (assumption)" },
       preset: { type: "string", enum: ["measured_sample_floor", "sdp_operator_illustrative", "new_recipient_batch"] },
       failureRate: { type: "number" }, preventionRate: { type: "number" },
       retryMinutesPerFailure: { type: "number" }, operatorCostPerHourUsd: { type: "number" }, xlmPriceUsd: { type: "number" } } } },

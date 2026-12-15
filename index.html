@@ -209,13 +209,17 @@
   </section>
 <section class="panel" id="savings"><h2>Cost-saving simulation (honest model)</h2>
 <p class="sub">Simulation on stated assumptions — not proven savings. Measured anchor: 0.161% of sampled mainnet Payment ops failed recipient-readiness codes (bot-dominated floor); SDP operators retry failures manually.</p>
-<label>Payments per batch <input id="savPayments" type="number" value="100"></label>
+<label>Monthly payment volume (optional; overrides batch × batches) <input id="savMonthly" type="number" min="0" placeholder="e.g. 10000"></label>
+<label>Batch size (payments per batch) <input id="savPayments" type="number" value="100"></label>
 <label>Batches / month <input id="savBatches" type="number" value="4"></label>
 <label>Failure-rate scenario <select id="savPreset">
 <option value="measured_sample_floor">Measured mainnet floor 0.161%</option>
 <option value="sdp_operator_illustrative">SDP operator illustrative 5%</option>
 <option value="new_recipient_batch">New-recipient batch illustrative 10%</option></select></label>
-<label>Retry minutes / failure <input id="savRetry" type="number" value="15"></label>
+<label>Custom failure rate % (optional; overrides scenario) <input id="savFailurePct" type="number" min="0" max="100" step="0.01" placeholder="your measured %"></label>
+<label>Prevention rate % (share pre-flight catches — assumption) <input id="savPrevention" type="number" min="0" max="100" value="90"></label>
+<label>Cost per failed payment USD (optional; blank = derived from recovery time × operator cost) <input id="savCostPerFailure" type="number" min="0" step="0.01" placeholder="all-in cost"></label>
+<label>Recovery time minutes / failure <input id="savRetry" type="number" value="15"></label>
 <label>Operator cost USD/hour <input id="savCost" type="number" value="25"></label>
 <button type="button" class="btn" id="savingsRun">Simulate</button>
 <div id="savingsOut" aria-live="polite"></div></section>

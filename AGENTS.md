@@ -14,6 +14,7 @@ Stellar Pre-Flight: recipient-readiness checks before Stellar payments.
 - No secret keys in product code. Seeding keys are in-memory only.
 - Claimable audit: `node cli.mjs audit-claimable <G...> [--role claimant] [--xdr]` (src/claimable.js, isolated from core)
 - Claimable ground truth: `npm run validate-claimable` (12 scenarios); mainnet scan: `npm run scan-claimable`
+- Public benchmark: `npm run benchmark` (128 mock rows + 26 live testnet rows vs native SDK build/memo-guard baseline; writes data/benchmark.json + docs/benchmark.md; `--mock-only` offline; `--mock-only --preserve-testnet` fresh mock + previous testnet rows verbatim, dates labelled)
 - Provenance: every verdict carries ledgerSequence/ledgerClosedAt/checkedAt/source/validity (GO is not a guarantee; re-check before signing)
 - Savings simulation (honest model, not proven): `node cli.mjs simulate-savings --preset sdp_operator_illustrative` (src/savings.js)
 - SDP adapter example (not official SDF plugin): `node cli.mjs sdp-gate file.csv CODE:ISSUER --source G... --manifest out.csv` (src/sdp.js, examples/)

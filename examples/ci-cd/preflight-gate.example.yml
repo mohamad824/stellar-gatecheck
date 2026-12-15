@@ -1,0 +1,41 @@
+# EXAMPLE GitHub Actions workflow — deliberately NOT an active workflow
+# in this repo. To use it, copy this file into YOUR repo as
+# .github/workflows/preflight-gate.yml and adjust paths/branch names.
+# It gates a payout CSV: the job fails (exit 1) if any row WILL FAIL,
+# before the file can be released to your signer/executor.
+name: Pre-flight payout gate (example)
+on:
+  pull_request:
+    paths: ["payouts/*.csv"]
+  workflow_dispatch:
+    inputs:
+      csv:
+        description: Payout CSV to pre-flight
+        required: true
+        default: payouts/payments.csv
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Once published: npm install --no-save stellar-preflight, then run
+      # npx stellar-preflight batch ... From a clone (today):
+      - name: Install Stellar Pre-Flight (from source)
+        run: |
+          git clone --depth 1 https://github.com/mohamad824/stellar-preflight /tmp/preflight
+          cd /tmp/preflight && npm install --omit=dev
+      - name: Pre-flight payout CSV (fails the job on any WILL FAIL)
+        run: |
+          CSV="${{ github.event.inputs.csv || 'payouts/payments.csv' }}"
+          node /tmp/preflight/cli.mjs batch "$CSV" --json > preflight-report.json
+      - name: Upload verdict report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preflight-report
+          path: preflight-report.json
+      # Optional: also emit a repair manifest for blocked rows.
+      # - run: node /tmp/preflight/cli.mjs batch "$CSV" --repair --manifest repair.csv

@@ -2,7 +2,7 @@
 // signer-labelled repair plan. No keys, no signing, no execution — every
 // step is an unsigned-XDR specification (built in src/xdr.js) or an
 // explicit instruction when no transaction can fix it.
-import { KNOWN_ISSUERS, toStroops, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex } from "./core.js";
+import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex } from "./core.js";
 
 const MAX_LIMIT = "922337203685.4775807";
 let seq = 0;
@@ -29,7 +29,7 @@ export function buildRepairPlan(result, opts = {}) {
   const destBase = validateAddress(dest).kind === "muxed" ? muxedBaseAccount(dest) : dest;
   const source = (input.source || opts.source || "").trim();
   const sponsor = (opts.sponsor || source || "").trim();
-  const code = input.assetCode || "XLM";
+  const code = (input.assetCode || "XLM").trim() || "XLM";
   const issuer = (input.assetIssuer || "").trim();
   const native = code === "XLM" && !issuer;
   const amount = toStroops(input.amount) ?? 0n;
@@ -138,17 +138,33 @@ export function buildRepairPlan(result, opts = {}) {
     }
   }
 
-  // --- Look-alike issuer: replace with known issuer, before/after ---
-  if (codes.has("lookalike_issuer")) {
-    const known = (opts.registry || KNOWN_ISSUERS)[code];
+  // --- Look-alike issuer / code casing: replace with known asset ---
+  // Registry lookup is case-insensitive (a lowercase "usdc" look-alike must
+  // repair to the exact "USDC" code + known issuer, not keep the casing).
+  if (codes.has("lookalike_issuer") || codes.has("asset_code_casing")) {
+    const known = lookupKnownIssuer(opts.registry || KNOWN_ISSUERS, code);
     if (!known) blockers.push(`Look-alike flagged for ${code} but no known issuer is registered; confirm the issuer out-of-band.`);
     else {
     steps.push(step("replace_issuer", "sender", source, `Replace look-alike with known ${known.name} issuer`,
-      `Before: ${code}:${issuer} (not ${known.name}). After: ${code}:${known.issuer}. Requires sender to hold the known asset and recipient to trust it; re-pre-flight the corrected payment before signing.`,
-      { params: { destination: dest, amount: String(input.amount), assetCode: code, assetIssuer: known.issuer, beforeIssuer: issuer, afterIssuer: known.issuer, memo: input.memo || "" },
+      `Before: ${code}:${issuer} (not ${known.name}). After: ${known.code}:${known.issuer}. Requires sender to hold the known asset and recipient to trust it; re-pre-flight the corrected payment before signing.`,
+      { params: { destination: dest, amount: String(input.amount), assetCode: known.code, assetIssuer: known.issuer, beforeIssuer: issuer, afterIssuer: known.issuer, memo: input.memo || "" },
         warning: "If the look-alike was intentional, confirm the issuer out-of-band instead of replacing it.",
-        idempotencyKey: idem(["replace-issuer", dest, code, known.issuer, String(input.amount)]) }));
+        idempotencyKey: idem(["replace-issuer", dest, known.code, known.issuer, String(input.amount)]) }));
     }
+  }
+
+  // --- Look-alike native: issued "XLM" -> native XLM (no issuer) ---
+  if (codes.has("lookalike_native")) {
+    steps.push(step("replace_issuer", "sender", source, "Replace issued XLM look-alike with native XLM",
+      `Before: ${code}:${issuer} (an issued asset, not native XLM). After: native XLM (no issuer, no trustline needed). Requires sender to hold native XLM above its reserve; re-pre-flight the corrected payment before signing.`,
+      { params: { destination: dest, amount: String(input.amount), assetCode: "XLM", assetIssuer: "", beforeIssuer: issuer, afterIssuer: "", memo: input.memo || "" },
+        warning: "If the issued asset was intentional, confirm it with the receiver out-of-band instead of replacing it.",
+        idempotencyKey: idem(["replace-lookalike-native", dest, String(input.amount)]) }));
+  }
+
+  // --- Exact duplicate row in batch: no transaction fixes a double pay ---
+  if (codes.has("duplicate_payment")) {
+    blockers.push("Exact duplicate of an earlier batch row (duplicate_payment): remove this row or change its memo/amount if two identical payments are intended. No repair transaction exists; sending both pays the receiver twice.");
   }
 
   // --- Sender underfunded / fee ---

@@ -1,0 +1,43 @@
+# EXAMPLE GitHub issue template — not active as shipped.
+# To activate, copy this file to .github/ISSUE_TEMPLATE/pilot-request.yml
+# in your fork/repo. Never include secret keys or recipient personal data.
+name: Pilot request
+description: Ask to join the Stellar Pre-Flight pilot validation program
+title: "[pilot] "
+labels: ["pilot"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pilots are testnet or read-only shadow first, consent-based, and
+        never need secret keys. See docs/pilot-validation.md.
+  - type: dropdown
+    id: role
+    attributes:
+      label: Your role
+      options: [SDP operator, Payroll, NGO / aid, Payment gateway, Wallet, Developer, Other]
+    validations: { required: true }
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface you want to try
+      options: [Web, CLI, SDK (JS/TS), Payment gateway gate, SDP gate, CI/CD gate, MCP agent]
+    validations: { required: true }
+  - type: input
+    id: batch
+    attributes:
+      label: Typical batch size and frequency (band is fine)
+      placeholder: "e.g. 200-500 payments, monthly"
+  - type: textarea
+    id: failures
+    attributes:
+      label: Recipient failures you actually hit, and rough frequency
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Consent
+      options:
+        - label: You may store these answers for pilot program reporting
+          required: true
+        - label: You may quote me anonymously (role + batch-size band)
+        - label: You may contact me about a follow-up interview
