@@ -20,3 +20,18 @@ forecast a specific batch. Taxonomy maps each code to root cause,
 responsible party, repairability, and preflight-detectability; unknown
 codes stay unknown. Privacy: only public ledger result codes and timestamps
 are stored, no account identifiers in the dataset records.
+
+## Stratified historical study (independent measurement, 16 Dec 2026)
+84 ledgers across 7 date strata (Dec 2025–Dec 2026, 12 ledgers/day at
+2-hour targets), complete enumeration with include_failed=true, counts
+matched ledger metadata 84/84: 23,919 transactions, 5,974 failed (24.98%;
+cluster-bootstrap 95% CI 20.99–29.62%). Market/liquidity path-payment
+failures dominate: 4,600/5,974 (77.0%) underDestmin/overSendmax/tooFewOffers;
+Soroban trapped 388 (6.5%, concentrated in few contracts); statically
+preflight-detectable classes 768 (12.9%). Path-payment transactions failed
+86.1% vs non-path 5.9% vs single payment 6.5% — different populations, never
+quote the network-wide rate as a retail payment failure rate. Pure-payment
+subset: 226 failures, all statically detectable in principle, 70.8%
+recipient-side (mostly paymentNoTrust). No monotone time trend supported
+(Spearman -0.04, 7 strata). Full method, per-stratum table, patterns and
+confidence limits were reported with the study; this section is its summary.
