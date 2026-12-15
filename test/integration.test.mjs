@@ -68,13 +68,13 @@ test("approval flow: digest-bound, refuses without/mismatched/expired approval, 
   const tampered = { ...proposal, payment: { ...proposal.payment, amount: "500" } };
   const nowIso = new Date().toISOString();
   const good = { decision: "approved", approvedBy: "Zul", approvedAt: nowIso, proposalDigest: proposal.proposalDigest,
-    network: proposal.network, paymentDigest: proposal.paymentDigest, stepsDigest: proposal.stepsDigest, nonce: proposal.nonce,
+    network: proposal.network, paymentDigest: proposal.paymentDigest, stepsDigest: proposal.stepsDigest, xdrDigest: proposal.xdrDigest, nonce: proposal.nonce,
     hostAttestation: { method: "host_session", attestedBy: "test-host", attestedAt: nowIso } };
   assert.equal((await verifyApproval(tampered, good)).ok, false);
   const h = await signingHandoff(proposal, good, { unsignedSteps: [], network: "mainnet", freshPreflight: { status: result.status, checkedAt: new Date().toISOString() } });
   assert.equal(h.ok, true); assert.match(h.sep7PayLink, /^web\+stellar:pay/);
   const expired = await createProposal(result, { status: "GO", steps: [] }, "mainnet", { ttlSeconds: -1 });
-  assert.equal((await verifyApproval(expired, { ...good, proposalDigest: expired.proposalDigest, nonce: expired.nonce, paymentDigest: expired.paymentDigest, stepsDigest: expired.stepsDigest })).ok, false);
+  assert.equal((await verifyApproval(expired, { ...good, proposalDigest: expired.proposalDigest, nonce: expired.nonce, paymentDigest: expired.paymentDigest, stepsDigest: expired.stepsDigest, xdrDigest: expired.xdrDigest })).ok, false);
   assert.equal((await confirmTransaction(client, "a".repeat(64))).status, "CONFIRMED");
   assert.equal((await confirmTransaction(client, "xyz")).status, "INVALID_HASH");
 });

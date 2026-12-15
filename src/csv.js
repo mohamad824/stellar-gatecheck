@@ -67,6 +67,12 @@ export function parseCsvRows(text, opts = {}) {
     throw new TypeError(`parseCsvRows: text must be a string, got ${typeof text}`);
   const src = text.replace(/^\uFEFF+/, "");
   if (!src) return [];
+  // Resource caps (v0.8.1): oversized input is refused, never parsed
+  // into unbounded memory. Callers may raise/lower via opts.
+  const maxBytes = opts?.maxBytes ?? 10_000_000;
+  const maxRows = opts?.maxRows ?? 100_000;
+  if (src.length > maxBytes)
+    throw new RangeError(`parseCsvRows: input ${src.length} chars exceeds maxBytes ${maxBytes}`);
   let delimiter = opts && opts.delimiter;
   if (delimiter === undefined || delimiter === null) delimiter = detectDelimiter(src);
   else if (typeof delimiter !== "string" || delimiter.length !== 1 ||
@@ -82,6 +88,8 @@ export function parseCsvRows(text, opts = {}) {
   const endRecord = () => {
     if (!started) return; // empty line: skip
     endField(); rows.push(row); row = []; started = false;
+    if (rows.length > maxRows)
+      throw new RangeError(`parseCsvRows: more than maxRows ${maxRows} rows`);
   };
   // Consume a row terminator at src[i] (CRLF counts once); returns next index.
   const consumeTerminator = (i) => (src[i] === "\r" && src[i + 1] === "\n" ? i + 2 : i + 1);

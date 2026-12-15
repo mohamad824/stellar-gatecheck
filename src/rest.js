@@ -34,7 +34,7 @@
 //   is applied even when the caller does server.listen(port, cb), so
 //   `node cli.mjs rest` / `node src/rest.js` are loopback-only unless
 //   the operator explicitly opts into another host.
-// - Default version is 0.8.0 (opts.version overrides).
+// - Default version is src/version.js VERSION (opts.version overrides).
 import { createServer } from "node:http";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./core.js";
 import { RpcProvider, PROVIDER_CAPABILITIES, ProviderError } from "./provider.js";
@@ -43,12 +43,13 @@ import { analyzeBatch } from "./intelligence.js";
 import { optimizeBatch } from "./batch-optimizer.js";
 import { assetIntelligence } from "./asset.js";
 import { classifyFailure, parseResultCodes } from "./failure-intelligence.js";
+import { VERSION } from "./version.js";
 import { validateUnsignedXdr, verifyReceipt, validateToolArguments,
   createRateLimiter } from "./guardian.js";
 
 export const REST_SCHEMA = "stellar-preflight/rest@1";
 export const REST_DEFAULT_HOST = "127.0.0.1";
-export const REST_DEFAULT_VERSION = "0.8.0";
+export const REST_DEFAULT_VERSION = VERSION;
 export const REST_PROVIDER_KINDS = ["horizon", "rpc"];
 export const REST_ROUTES = [
   { method: "GET", path: "/health", description: "liveness + version" },

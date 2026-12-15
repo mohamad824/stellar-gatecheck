@@ -59,7 +59,7 @@ There is no bug-bounty program and no reward is promised.
 Pre-1.0: only the latest commit on the default branch is supported.
 Pin a commit if you embed the SDK, and re-run `npm test` after updating.
 
-## Approval & host identity (v0.8.0)
+## Approval & host identity (v0.8.1)
 
 An `approvedBy` label alone is never accepted. Approval requires a host
 attestation (`host_session`/`host_signature`) or a caller-supplied
@@ -68,3 +68,8 @@ and signing handoff requires a fresh, non-worsened pre-flight. This
 library cannot prove a human approved anything: the host application must
 gate approval to an authenticated human session/signature and must not let
 an agent create attestation records. REST binds 127.0.0.1 by default.
+v0.8.1 adds exact-XDR digest binding (modified XDR refused at handoff)
+and `createSignatureApprovalVerifier` for host/wallet signatures over
+the canonical approval payload; the signing key stays outside
+Pre-Flight, and proving that key belongs to an authenticated human
+remains the host's responsibility.

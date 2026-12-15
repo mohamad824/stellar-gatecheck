@@ -8,9 +8,11 @@ import { readFileSync } from "node:fs";
 import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairManifestCsv, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
+import { VERSION } from "./src/version.js";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
 
 const args = process.argv.slice(2);
+if (args[0] === "--version" || args[0] === "version") { console.log(VERSION); process.exit(0); }
 const testnet = args.includes("--testnet");
 const json = args.includes("--json");
 const client = new HorizonClient(testnet ? "testnet" : "mainnet");

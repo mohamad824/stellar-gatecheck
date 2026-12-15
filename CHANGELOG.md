@@ -2,8 +2,22 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.8.0 currently). Metrics below are
+`package.json` (0.8.1 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 0.8.1 — final hardening (2026-12-16)
+
+- Single version source (`src/version.js`) wired into REST /health, MCP
+  serverInfo (was stale 0.7.0) and CLI `--version`, with an automated
+  consistency test across package/lock/docs/evidence.
+- Approval: exact-XDR digest binding (modified XDR refused at handoff),
+  canonical approval payload + WebCrypto signature verifier
+  (`createSignatureApprovalVerifier`, Ed25519/ECDSA; private key stays
+  with the host). `approvedBy` alone still refused.
+- REST/provider/security test coverage: Horizon+RPC injected-provider
+  parity, capability 501, outage/timeout/stale never GO, malicious MCP
+  arguments, oversized REST body (413) and CSV caps (maxBytes/maxRows).
+  Tests 174 → 180, all passing.
 
 ## 0.8.0 — hardening (2026-12-16)
 

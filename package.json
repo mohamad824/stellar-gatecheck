@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -76,7 +76,8 @@
     "./batch-optimizer": "./src/batch-optimizer.js",
     "./metrics": "./src/metrics.js",
     "./csv": "./src/csv.js",
-    "./benchmark-v2": "./src/benchmark-v2.js"
+    "./benchmark-v2": "./src/benchmark-v2.js",
+    "./version": "./src/version.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -112,6 +113,7 @@
     "src/batch-optimizer.js",
     "src/metrics.js",
     "src/csv.js",
+    "src/version.js",
     "src/benchmark-v2.js",
     "data/benchmark-v2.json"
   ],

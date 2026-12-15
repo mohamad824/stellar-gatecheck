@@ -1,3 +1,4 @@
+import { VERSION } from "./version.js";
 // Benchmark v2: evidence separated by provenance, never combined silently.
 // Mock fixtures, testnet ground truth, and mainnet observational data are
 // reported in separate sections with their own dates. The native SDK
@@ -26,11 +27,15 @@ export function latencyStats(values) {
 }
 // benchmark: parsed data/benchmark.json; failures: parsed
 // data/failure-intelligence.json; sdk: @stellar/stellar-sdk module (or stub).
-export function buildBenchmarkV2({ benchmark, failures, sdk, sdkVersion, generatedAt }) {
+export function buildBenchmarkV2({ benchmark, failures, sdk, sdkVersion, generatedAt, nodeVersion }) {
   const rows = benchmark.rows || [];
   const section = (evidence) => {
     const rs = rows.filter((r) => r.evidence === evidence);
     return { rows: rs.length,
+      falsePositives: rs.filter((r) => r.expected === "GO" && r.verdict !== "GO")
+        .map((r) => ({ id: r.id ?? null, verdict: r.verdict })),
+      falseNegatives: rs.filter((r) => r.expected !== "GO" && r.verdict === "GO")
+        .map((r) => ({ id: r.id ?? null, expected: r.expected })),
       preflight: { ...confusion(rs, (r) => r.verdict !== "GO"),
         latency: latencyStats(rs.map((r) => r.preflightLatencyMs)),
         providerRequestCounts: rs.every((r) => Number.isFinite(r.providerRequests))
@@ -43,7 +48,10 @@ export function buildBenchmarkV2({ benchmark, failures, sdk, sdkVersion, generat
   return {
     schema: "stellar-preflight/benchmark@2",
     generatedAt: generatedAt || new Date().toISOString(),
-    reproducibility: { sdkVersion: sdkVersion || benchmark.sdkVersion || null,
+    reproducibility: { packageVersion: VERSION,
+      nodeVersion: nodeVersion || null,
+      command: "npm run benchmark:v2",
+      sdkVersion: sdkVersion || benchmark.sdkVersion || null,
       sourceBenchmarkGeneratedAt: benchmark.generatedAt || null,
       mockRunAt: benchmark.mockRunAt || null,
       testnetRunAt: benchmark.testnetRunAt || null,

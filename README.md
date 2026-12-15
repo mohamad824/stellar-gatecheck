@@ -402,6 +402,20 @@ roadmap (in `docs/`).
 - Docs: `docs/architecture.md`, `docs/provider-matrix.md`,
   `docs/api.md`, `docs/mcp.md`, `docs/metrics.md`.
 
+## v0.8.1 final hardening (16 Dec 2026)
+
+- **Version consistency** — `src/version.js` is the single source for
+  package, REST `/health`, MCP serverInfo and CLI `--version`; an
+  automated test keeps package/lock/README/CHANGELOG/evidence in sync.
+- **Approval authentication** — exact-XDR digest binding (a modified
+  XDR is refused at signing handoff) plus
+  `createSignatureApprovalVerifier`: a host/wallet signature (Ed25519 or
+  ECDSA, WebCrypto) over the canonical approval payload. The private
+  key never enters Pre-Flight; `approvedBy` alone is still refused.
+- **Provider/security tests** — Horizon+RPC REST parity, explicit
+  `501 capability_unavailable`, outage/timeout/stale never GO, malicious
+  MCP arguments, oversized REST body and CSV input refused.
+
 ## v0.8.0 hardening (16 Dec 2026)
 
 Baseline before: 110/110 tests. After: **174/174 tests** (`npm test`).

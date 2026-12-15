@@ -1,7 +1,10 @@
 {
   "schema": "stellar-preflight/benchmark@2",
-  "generatedAt": "2026-12-15T23:09:40.402Z",
+  "generatedAt": "2026-12-15T23:37:18.587Z",
   "reproducibility": {
+    "packageVersion": "0.8.1",
+    "nodeVersion": "v24.22.1",
+    "command": "npm run benchmark:v2",
     "sdkVersion": "17.5.0",
     "sourceBenchmarkGeneratedAt": "2026-12-15T22:02:22.917Z",
     "mockRunAt": "2026-12-15T22:02:22.917Z",
@@ -13,6 +16,42 @@
     "provenance": "designed rows vs in-memory mock Horizon fixtures; ground truth = protocol result-code semantics, not a live attempt",
     "runAt": "2026-12-15T22:02:22.917Z",
     "rows": 128,
+    "falsePositives": [
+      {
+        "id": "R12",
+        "verdict": "WILL_FAIL"
+      },
+      {
+        "id": "B02.2",
+        "verdict": "RISKY"
+      },
+      {
+        "id": "B03.2",
+        "verdict": "RISKY"
+      },
+      {
+        "id": "B08.2",
+        "verdict": "WILL_FAIL"
+      },
+      {
+        "id": "F04",
+        "verdict": "WILL_FAIL"
+      },
+      {
+        "id": "F05",
+        "verdict": "WILL_FAIL"
+      },
+      {
+        "id": "F06",
+        "verdict": "WILL_FAIL"
+      }
+    ],
+    "falseNegatives": [
+      {
+        "id": "M12",
+        "expected": "RISKY"
+      }
+    ],
     "preflight": {
       "n": 128,
       "tp": 66,
@@ -59,6 +98,13 @@
     "runAt": "2026-12-15T21:58:54.866Z",
     "preserved": true,
     "rows": 26,
+    "falsePositives": [],
+    "falseNegatives": [
+      {
+        "id": "L21.2",
+        "expected": "RISKY"
+      }
+    ],
     "preflight": {
       "n": 26,
       "tp": 17,

@@ -16,7 +16,7 @@ const att = (over = {}) => ({ method: "host_session", attestedBy: "Zul",
 async function goodApproval(proposal, over = {}) {
   return { decision: "approved", approvedBy: "Zul", approvedAt: new Date().toISOString(),
     proposalDigest: proposal.proposalDigest, network: proposal.network,
-    paymentDigest: proposal.paymentDigest, stepsDigest: proposal.stepsDigest,
+    paymentDigest: proposal.paymentDigest, stepsDigest: proposal.stepsDigest, xdrDigest: proposal.xdrDigest,
     nonce: proposal.nonce, hostAttestation: att(), ...over };
 }
 const fresh = (status = "GO", ageMs = 0) => ({ status, checkedAt: new Date(Date.now() - ageMs).toISOString() });

@@ -16,6 +16,7 @@ import { validateUnsignedXdr, verifyReceipt, authorizeTool, sanitizeUntrusted, l
 import { optimizeBatch } from "./src/batch-optimizer.js";
 import { simulateRepair, explainPlan } from "./src/repair-simulation.js";
 import { readFileSync } from "node:fs";
+import { VERSION } from "./src/version.js";
 
 const HANDOFF_SEEN = new Set(); // anti-replay within this MCP process
 const TOOLS = [
@@ -50,7 +51,7 @@ const TOOLS = [
       assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" },
       sponsor: { type: "string", default: "" }, preferClaimable: { type: "boolean", default: false },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
-  { name: "preflight_signing_handoff", description: "Agent flow step 3-4: verify a HUMAN approval record {decision:'approved', approvedBy, approvedAt, proposalDigest, network, paymentDigest, stepsDigest, nonce, hostAttestation:{method:'host_session'|'host_signature',attestedBy,attestedAt}} — a bare approvedBy label is refused; host must gate approval to an authenticated human against the proposal digest/expiry, then return SEP-7 link + unsigned XDR per repair step for the human's wallet to sign. Refuses without valid approval. Never signs; host must gate approval to a human.",
+  { name: "preflight_signing_handoff", description: "Agent flow step 3-4: verify a HUMAN approval record {decision:'approved', approvedBy, approvedAt, proposalDigest, network, paymentDigest, stepsDigest, xdrDigest, nonce, hostAttestation:{method:'host_session'|'host_signature',attestedBy,attestedAt}} — a bare approvedBy label is refused; host must gate approval to an authenticated human against the proposal digest/expiry, then return SEP-7 link + unsigned XDR per repair step for the human's wallet to sign. Refuses without valid approval. Never signs; host must gate approval to a human.",
     inputSchema: { type: "object", required: ["proposal", "approval"], properties: {
       proposal: { type: "object" }, approval: { type: "object" },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
@@ -201,7 +202,7 @@ for await (const line of rl) {
   let msg; try { msg = JSON.parse(line); } catch { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }) + "\n"); continue; }
   const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n");
   try {
-    if (msg.method === "initialize") reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "stellar-preflight", version: "0.7.0" } });
+    if (msg.method === "initialize") reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "stellar-preflight", version: VERSION } });
     else if (msg.method === "tools/list") reply({ tools: TOOLS });
     else if (msg.method === "tools/call") {
       const out = await callTool(msg.params.name, msg.params.arguments || {});

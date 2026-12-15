@@ -42,12 +42,91 @@ export async function paymentDigestFor(network, payment) {
 export async function stepsDigestFor(steps) {
   return sha256Hex(canonicalJson(steps ?? []));
 }
+// Exact-XDR binding (v0.8.1): each proposal step may carry the SHA-256
+// of the exact unsigned XDR the human approved; xdrDigest binds the
+// ordered [{id, xdrDigest}] list (null = no XDR bound for that step,
+// e.g. XDR rebuilt at handoff time from the approved payment/steps —
+// that rebuilt XDR is then NOT the exact approved bytes and hosts
+// wanting exact-byte approval must pass opts.unsignedSteps to
+// createProposal so the digests are bound before approval).
+export async function xdrDigestFor(steps) {
+  return sha256Hex(canonicalJson((steps ?? []).map((s) =>
+    ({ id: s.id, xdrDigest: s.xdrDigest ?? null }))));
+}
+export async function xdrBytesDigest(xdr) {
+  return typeof xdr === "string" && xdr ? sha256Hex(xdr) : null;
+}
+// Canonical payload a host/wallet signs to approve. Deterministic;
+// includes every bound field so a signature cannot be transplanted to
+// another proposal, network, payment, step set, XDR set or expiry.
+export function approvalCanonicalPayload(proposal, approval) {
+  return canonicalJson({
+    kind: "preflight_approval", v: 1,
+    proposalDigest: proposal?.proposalDigest ?? null,
+    network: proposal?.network ?? null,
+    paymentDigest: proposal?.paymentDigest ?? null,
+    stepsDigest: proposal?.stepsDigest ?? null,
+    xdrDigest: proposal?.xdrDigest ?? null,
+    nonce: proposal?.nonce ?? null,
+    expiresAt: proposal?.expiresAt ?? null,
+    decision: approval?.decision ?? null,
+    approvedBy: approval?.approvedBy ?? null,
+    approvedAt: approval?.approvedAt ?? null,
+  });
+}
+const b64ToBytes = (s) => {
+  if (typeof s !== "string" || !s) return null;
+  try {
+    const bin = typeof atob === "function" ? atob(s)
+      : Buffer.from(s, "base64").toString("binary");
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  } catch { return null; }
+};
+// Host-verifiable cryptographic approval: returns an opts.trustedVerifier
+// that checks approval.hostAttestation.signature (base64) over
+// approvalCanonicalPayload with a host-held public key. The private key
+// never enters Pre-Flight. algorithm: "Ed25519" (default) or
+// {name:"ECDSA", hash:"SHA-256"}. publicKey: CryptoKey or base64 SPKI DER.
+// This proves the holder of that key signed this exact approval; whether
+// that key belongs to an authenticated human is the host's responsibility.
+export function createSignatureApprovalVerifier({ publicKey, algorithm = "Ed25519" } = {}) {
+  const alg = typeof algorithm === "string" ? { name: algorithm } : algorithm;
+  let keyPromise = null;
+  const loadKey = () => {
+    if (!keyPromise) keyPromise = (async () => {
+      if (publicKey && typeof publicKey === "object" && publicKey.type === "public")
+        return publicKey;
+      const der = b64ToBytes(publicKey);
+      if (!der) throw new Error("publicKey must be a CryptoKey or base64 SPKI DER");
+      return globalThis.crypto.subtle.importKey("spki", der, alg, false, ["verify"]);
+    })();
+    return keyPromise;
+  };
+  return async (proposal, approval) => {
+    const sig = b64ToBytes(approval?.hostAttestation?.signature);
+    if (!sig) return { ok: false, reason: "approval carries no base64 hostAttestation.signature" };
+    try {
+      const key = await loadKey();
+      const data = new TextEncoder().encode(approvalCanonicalPayload(proposal, approval));
+      const ok = await globalThis.crypto.subtle.verify(alg, key, sig, data);
+      return ok ? true : { ok: false, reason: "approval signature does not verify for this proposal/approval" };
+    } catch (e) { return { ok: false, reason: `signature verification failed: ${e.message}` }; }
+  };
+}
 
 export async function createProposal(result, plan, network, opts = {}) {
   const now = toNow(opts.now);
   const createdAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + (opts.ttlSeconds ?? 900) * 1000).toISOString();
-  const steps = plan ? plan.steps.map((s) => ({ id: s.id, kind: s.kind, signerRole: s.signerRole, signer: s.signer, title: s.title, idempotencyKey: s.idempotencyKey })) : [];
+  const boundXdr = new Map((opts.unsignedSteps ?? []).map((s) =>
+    [s.step ?? s.id, s.unsignedXdr ?? s.xdr ?? null]));
+  const steps = [];
+  for (const s of plan ? plan.steps : []) {
+    const xdr = s.xdr ?? s.unsignedXdr ?? boundXdr.get(s.id) ?? null;
+    steps.push({ id: s.id, kind: s.kind, signerRole: s.signerRole, signer: s.signer,
+      title: s.title, idempotencyKey: s.idempotencyKey,
+      xdrDigest: await xdrBytesDigest(xdr) });
+  }
   const payment = result ? result.input : null;
   const body = {
     v: 2, kind: "preflight_proposal", network, createdAt, expiresAt,
@@ -61,6 +140,7 @@ export async function createProposal(result, plan, network, opts = {}) {
     steps,
     paymentDigest: await paymentDigestFor(network, payment),
     stepsDigest: await stepsDigestFor(steps),
+    xdrDigest: await xdrDigestFor(steps),
   };
   return { ...body, proposalDigest: await sha256Hex(canonicalJson(body)) };
 }
@@ -93,6 +173,9 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
         errors.push("proposal paymentDigest mismatch: payment/network altered after creation");
       if (proposal.stepsDigest !== await stepsDigestFor(proposal.steps))
         errors.push("proposal stepsDigest mismatch: steps altered after creation");
+      if (proposal.xdrDigest !== undefined &&
+          proposal.xdrDigest !== await xdrDigestFor(proposal.steps))
+        errors.push("proposal xdrDigest mismatch: bound XDR altered after creation");
     }
     if (!Number.isNaN(expires) && expires < now.getTime())
       errors.push("proposal expired: re-run pre-flight and create a fresh proposal");
@@ -116,6 +199,7 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
     bind("network", proposal?.network);
     bind("paymentDigest", expectedPaymentDigest);
     bind("stepsDigest", expectedStepsDigest);
+    if (proposal?.xdrDigest !== undefined) bind("xdrDigest", proposal.xdrDigest);
     // Anti-replay nonce.
     if (!nonBlank(approval.nonce)) errors.push("approval.nonce required (single-use anti-replay nonce)");
     else if (proposal?.v === 2 && approval.nonce !== proposal.nonce)
@@ -230,6 +314,17 @@ export async function signingHandoff(proposal, approval, opts = {}) {
         errors.push(`unsignedSteps[${i}] signer does not match proposal step signer`);
     });
   }
+  // Exact-XDR binding: a step approved with an XDR digest may only hand
+  // off those exact bytes; modified/rebuilt XDR is refused.
+  if (Array.isArray(unsignedSteps)) {
+    for (let i = 0; i < unsignedSteps.length; i++) {
+      const want = proposalSteps[i], s = unsignedSteps[i];
+      if (!want?.xdrDigest || !s || typeof s !== "object") continue;
+      const got = await xdrBytesDigest(s.unsignedXdr ?? s.xdr ?? null);
+      if (got !== want.xdrDigest)
+        errors.push(`unsignedSteps[${i}] XDR does not match the exact XDR approved in the proposal (xdrDigest mismatch)`);
+    }
+  }
   if (errors.length)
     return { ok: false, status: "BLOCKED_NO_VALID_APPROVAL", errors, warnings: v.warnings,
       hostIdentityBoundary: HOST_IDENTITY_BOUNDARY };
@@ -242,6 +337,7 @@ export async function signingHandoff(proposal, approval, opts = {}) {
     proposalDigest: proposal.proposalDigest,
     paymentDigest: proposal.paymentDigest ?? await paymentDigestFor(proposal.network, proposal.payment),
     stepsDigest: proposal.stepsDigest ?? await stepsDigestFor(proposal.steps),
+    xdrDigest: proposal.xdrDigest ?? null,
     network: proposal.network, nonce: approval.nonce,
     approvedBy: approval.approvedBy, approvedAt: approval.approvedAt,
     warnings: v.warnings, hostIdentityBoundary: HOST_IDENTITY_BOUNDARY,

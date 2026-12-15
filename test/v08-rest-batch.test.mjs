@@ -1,3 +1,4 @@
+import { VERSION } from "../src/version.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRestServer, REST_SCHEMA, REST_DEFAULT_HOST,
@@ -59,13 +60,13 @@ const post = async (base, path, body) => {
 const CHECK = { destination: DEST, amount: "5", assetCode: "USDC",
   assetIssuer: ISSUER, source: SRC };
 
-test("v08 REST: defaults loopback bind, version 0.8.0, rest@1 schema + providers", async () => {
+test("v08 REST: defaults loopback bind, version = src/version.js, rest@1 schema + providers", async () => {
   assert.equal(REST_DEFAULT_HOST, "127.0.0.1");
-  assert.equal(REST_DEFAULT_VERSION, "0.8.0");
+  assert.equal(REST_DEFAULT_VERSION, VERSION);
   await withServer({ provider: mockProvider() }, async (base, srv) => {
     assert.equal(srv.address().address, "127.0.0.1"); // listen(port, cb) still loopback
     const health = await (await fetch(base + "/health")).json();
-    assert.equal(health.version, "0.8.0"); assert.equal(health.schema, REST_SCHEMA);
+    assert.equal(health.version, VERSION); assert.equal(health.schema, REST_SCHEMA);
     const schemaRes = await fetch(base + "/v1/schema");
     assert.equal(schemaRes.headers.get("x-preflight-schema"), REST_SCHEMA);
     const schema = await schemaRes.json();

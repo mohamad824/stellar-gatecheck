@@ -10,6 +10,7 @@ const out = buildBenchmarkV2({
   failures: read("../data/failure-intelligence.json"),
   sdk: SDK,
   sdkVersion: read("../node_modules/@stellar/stellar-sdk/package.json").version,
+  nodeVersion: process.version,
 });
 writeFileSync(new URL("../data/benchmark-v2.json", import.meta.url),
   JSON.stringify(out, null, 2) + "\n");
