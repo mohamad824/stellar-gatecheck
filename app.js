@@ -1,7 +1,8 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216d";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216d";
-import { buildStepXdr } from "./src/xdr.js?v=20261216d";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216d";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216e";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216e";
+import { buildStepXdr } from "./src/xdr.js?v=20261216e";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216e";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216e";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -271,4 +272,53 @@ $("exportCsv").addEventListener("click", () => {
   const lines = ["destination,asset_code,asset_issuer,amount,memo,verdict,codes"];
   for (const r of lastResults) lines.push([r.input.destination, r.input.assetCode, r.input.assetIssuer, r.input.amount, r.input.memo, r.status, r.findings.map((f) => f.code).join(";")].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(","));
   download("preflight-report.csv", lines.join("\n"), "text/csv");
+});
+
+let lastAudit = null;
+$("claimableForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showError("auditError", "");
+  const address = $("auditAddress").value.trim();
+  if (!address) { showError("auditError", "Address is required."); return; }
+  setBusy($("auditBtn"), true, "Auditing…");
+  try {
+    const client = new HorizonClient($("auditNetwork").value);
+    lastAudit = await auditClaimable(client, { [$("auditRole").value]: address, limit: 200 });
+    const plan = buildReclaimPlan(lastAudit.rows, address);
+    const by = lastAudit.summary.byClass;
+    $("auditSummary").innerHTML = [
+      `<span class="stat"><strong>${lastAudit.summary.total}</strong> balances</span>`,
+      ...Object.entries(by).map(([k, v]) => `<span class="stat"><strong>${v}</strong> ${esc(k.replaceAll("_", " "))}</span>`),
+      `<span class="stat"><strong>${lastAudit.summary.reserveLockedXlm}</strong> XLM reserve locked</span>`,
+      `<span class="stat"><strong>${plan.eligibleCount}</strong> reclaimable by you now</span>`,
+    ].join("");
+    $("auditResults").innerHTML = lastAudit.rows.length ? lastAudit.rows.map((r) => `
+      <article class="verdict ${r.class === "PROVABLY_DEAD" ? "WILL_FAIL" : r.class === "CLAIMABLE_NOW" || r.class.startsWith("RECOVERABLE") ? "GO" : "RISKY"}">
+        <div class="verdict-top"><span class="badge">${esc(r.class.replaceAll("_", " "))}</span>
+        <span class="verdict-amount">${esc(r.amount)} ${esc(r.asset.split(":")[0])}</span>
+        <span class="verdict-dest">reserve ${r.reserveLockedXlm} XLM · id ${truncCopy(r.id, "balance id")}</span></div>
+        <div class="finding">${esc(r.reasons.join("; "))}</div>
+        ${r.claimants.map((c) => `<div class="source">${c.isSponsor ? "sponsor" : "claimant"} ${esc(short(c.destination))} · ${esc(c.predicate)} · now: ${c.trueNow} · ever: ${c.everTrue}${c.blockers.length ? ` · blocked: ${esc(c.blockers.join(", "))}` : ""}</div>`).join("")}
+      </article>`).join("")
+      : `<div class="empty"><p><strong>No claimable balances found for this address.</strong></p></div>`;
+    $("auditXdrBtn").disabled = !plan.chunks.length;
+    document.querySelectorAll("#auditResults .copy-val").forEach((btn) => btn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; }
+      catch { btn.textContent = "Copy failed"; }
+      setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+    }));
+  } catch (err) {
+    showError("auditError", `Audit failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
+  } finally { setBusy($("auditBtn"), false); }
+});
+$("auditXdrBtn").addEventListener("click", async () => {
+  if (!lastAudit) return;
+  const address = $("auditAddress").value.trim();
+  const plan = buildReclaimPlan(lastAudit.rows, address);
+  setBusy($("auditXdrBtn"), true, "Building…");
+  try {
+    const SDK = await import("https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm");
+    $("auditXdrOut").textContent = await buildReclaimXdr(plan.chunks[0], address, new HorizonClient($("auditNetwork").value), SDK);
+  } catch (err) { $("auditXdrOut").textContent = `XDR build failed: ${err.message}`; }
+  finally { setBusy($("auditXdrBtn"), false); }
 });

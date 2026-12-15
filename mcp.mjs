@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/core.js";
 import { buildRepairPlan, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
 
 const TOOLS = [
   { name: "preflight_check", description: "Check one Stellar payment destination before sending: trustline, remaining limit, issuer authorization, memo-required (SEP-29), look-alike issuer, freeze/clawback flags, and (with source) sender readiness. Returns GO / RISKY / WILL_FAIL with reasons, fixes, fee estimate, and a SHA-256 verdict receipt.",
@@ -32,6 +33,11 @@ const TOOLS = [
       payments: { type: "array", items: { type: "object", required: ["destination", "amount"], properties: {
         destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string" },
         assetIssuer: { type: "string" }, memo: { type: "string" }, source: { type: "string" } } } },
+      network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "claimable_audit", description: "Audit claimable balances for a sponsor or claimant address: conservative stranded classification (PROVABLY_DEAD only when every claimant predicate is provably unsatisfiable forever under every creation anchor and clawback is disabled; otherwise CLAIMABLE_NOW / RECOVERABLE_BY_SPONSOR / RECOVERABLE_BY_ISSUER / AT_RISK / UNKNOWN), reserve locked, claimant readiness blockers, and a reclaim plan with unsigned XDR on request. Never signs.",
+    inputSchema: { type: "object", required: ["address"], properties: {
+      address: { type: "string" }, role: { type: "string", enum: ["sponsor", "claimant"], default: "sponsor" },
+      limit: { type: "number", default: 200 }, includeXdr: { type: "boolean", default: false },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
 ];
 
@@ -62,6 +68,17 @@ async function callTool(name, a) {
   if (name === "preflight_batch") {
     const results = await preflightBatch(a.payments, client);
     return { summary: summarize(results), results };
+  }
+  if (name === "claimable_audit") {
+    const role = a.role || "sponsor";
+    const audit = await auditClaimable(client, { [role]: a.address, limit: a.limit || 200 });
+    const plan = buildReclaimPlan(audit.rows, a.address);
+    let reclaimXdr = null;
+    if (a.includeXdr && plan.chunks.length) {
+      const SDK = await import("@stellar/stellar-sdk");
+      reclaimXdr = await buildReclaimXdr(plan.chunks[0], a.address, client, SDK);
+    }
+    return { audit, reclaimPlan: plan, reclaimXdr };
   }
   throw new Error(`unknown tool ${name}`);
 }

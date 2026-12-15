@@ -2,11 +2,13 @@
 // Stellar Pre-Flight CLI. One command judges can run:
 //   node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet]
 //   node cli.mjs batch payments.csv [--testnet] [--json]
+//   node cli.mjs audit-claimable <G...> [--role sponsor|claimant] [--limit N] [--xdr] [--json] [--testnet]
 //   node cli.mjs demo
 import { readFileSync } from "node:fs";
 import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js";
 import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
 
 const args = process.argv.slice(2);
 const testnet = args.includes("--testnet");
@@ -81,6 +83,26 @@ if (cmd === "check") {
     else { print(results.map(({ context, ...r }) => r)); console.log(`\nBatch repair: ${batch.summary}`); for (const [role, steps] of Object.entries(batch.groupedBySigner)) console.log(`  ${role}: ${steps.length} unique steps`); }
   } else print(results.map(({ context, ...r }) => r));
   process.exitCode = results.some((r) => r.status === "WILL_FAIL" || r.status === "ERROR") ? 1 : 0;
+} else if (cmd === "audit-claimable") {
+  const address = args[1];
+  if (!address) { console.error("usage: node cli.mjs audit-claimable <G...> [--role sponsor|claimant] [--limit N] [--xdr] [--json] [--testnet]"); process.exit(2); }
+  const role = opt("--role") || "sponsor";
+  const audit = await auditClaimable(client, { [role]: address, limit: Number(opt("--limit")) || 200 });
+  const plan = buildReclaimPlan(audit.rows, address);
+  let xdr = null;
+  if (args.includes("--xdr") && plan.chunks.length) {
+    const SDK = await import("@stellar/stellar-sdk");
+    xdr = await buildReclaimXdr(plan.chunks[0], address, client, SDK);
+  }
+  if (json) console.log(JSON.stringify({ audit, reclaimPlan: plan, reclaimXdr: xdr }, null, 2));
+  else {
+    console.log(`Claimable audit (${role} ${address}, ${client.network}, ledger ${audit.ledger} @ ${audit.ledgerCloseTime})`);
+    for (const r of audit.rows) console.log(`  ${r.class}  ${r.amount} ${r.asset}  reserve ${r.reserveLockedXlm} XLM  id ${r.id.slice(0,12)}…\n    ${r.reasons.join("; ")}`);
+    console.log(`Summary: ${JSON.stringify(audit.summary.byClass)} total ${audit.summary.total}, reserve locked ${audit.summary.reserveLockedXlm} XLM, provably dead reserve ${audit.summary.provablyDeadReserveXlm} XLM`);
+    console.log(`Reclaimable by ${address} now: ${plan.eligibleCount} balances, ${plan.reserveRecoveredXlm} XLM reserve recovered`);
+    if (xdr) console.log(`Unsigned reclaim XDR (chunk 1/${plan.chunks.length}): ${xdr}`);
+  }
+  process.exitCode = audit.rows.some((r) => r.class === "PROVABLY_DEAD") ? 1 : 0;
 } else if (cmd === "demo") {
   // Live mainnet read-only demo rows: known-issuer USDC to its issuer account
   // (trustline exists), a look-alike USDC issuer, and XLM to a known account.
@@ -96,6 +118,7 @@ if (cmd === "check") {
 
   node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet] [--repair] [--xdr] [--sponsor G...] [--corrected-memo TEXT] [--muxed M...] [--claimable] [--claimable-days N] [--max-limit]
   node cli.mjs batch payments.csv [--testnet] [--json] [--repair] [--manifest repair.json|repair.csv]
+  node cli.mjs audit-claimable <G...> [--role sponsor|claimant] [--limit N] [--xdr] [--json] [--testnet]
   node cli.mjs demo
 
 CSV columns: destination,asset_code,asset_issuer,amount,memo,source (source optional)

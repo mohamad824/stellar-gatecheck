@@ -13,7 +13,7 @@
 .trust-strip{list-style:none;padding:0}.hero-stats strong{display:block}
 .footer-in{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
 </style>
-<link rel="stylesheet" href="styles.css?v=20261216d">
+<link rel="stylesheet" href="styles.css?v=20261216e">
 </head>
 <body>
 <a class="skip" href="#checker">Skip to checker</a>
@@ -26,6 +26,7 @@
     </a>
     <nav class="topnav" aria-label="Primary">
       <a href="#checker">Checker</a>
+      <a href="#claimable">Claimable audit</a>
       <a href="#how">How it works</a>
       <a href="#why">Why it exists</a>
       <a href="evidence.html">Evidence</a>
@@ -152,6 +153,41 @@
     </div>
   </section>
 
+
+  <section class="card" id="claimable" aria-labelledby="claimable-h">
+    <div class="card-head">
+      <h2 id="claimable-h">Claimable-balance stranded audit</h2>
+      <span class="pill">No false stranded</span>
+    </div>
+    <p class="sub">Audit claimable balances by sponsor or claimant. A balance is labelled
+    <strong>PROVABLY DEAD</strong> only when every claimant predicate is proven unsatisfiable forever —
+    exact threshold-interval evaluation over AND/OR/NOT + absolute/relative time, under every
+    creation-time anchor consistent with the data, with clawback disabled. Anything weaker is
+    CLAIMABLE NOW, RECOVERABLE, AT RISK, or UNKNOWN — never stranded by inference.</p>
+    <form id="claimableForm" novalidate>
+      <label for="auditAddress">Address <span class="hint">sponsor or claimant G address</span></label>
+      <input id="auditAddress" placeholder="G…" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <div>
+          <label for="auditRole">Role</label>
+          <select id="auditRole"><option value="sponsor">Sponsor</option><option value="claimant">Claimant</option></select>
+        </div>
+        <div>
+          <label for="auditNetwork">Network</label>
+          <select id="auditNetwork"><option value="mainnet">Mainnet</option><option value="testnet">Testnet</option></select>
+        </div>
+      </div>
+      <p class="form-error" id="auditError" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary" id="auditBtn">Run audit</button>
+        <button type="button" class="btn btn-ghost" id="auditXdrBtn" disabled>Build reclaim XDR</button>
+      </div>
+    </form>
+    <div id="auditSummary" class="summary" aria-live="polite"></div>
+    <div id="auditResults"></div>
+    <div class="mono xdrOut" id="auditXdrOut" aria-live="polite"></div>
+  </section>
+
   <section class="card" id="how" aria-labelledby="how-h">
     <h2 id="how-h">How it works</h2>
     <ol class="steps">
@@ -180,6 +216,6 @@
   </div>
 </footer>
 
-<script type="module" src="app.js?v=20261216d"></script>
+<script type="module" src="app.js?v=20261216e"></script>
 </body>
 </html>
