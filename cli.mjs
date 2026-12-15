@@ -148,6 +148,20 @@ if (cmd === "check") {
   const batch = buildBatchRepairPlan(results, repairOpts());
   console.log(JSON.stringify({ summary: summarize(results), intelligence: analyzeBatch(results, batch.plans), repairCounts: batch.counts }, null, 2));
   process.exitCode = results.some((r) => r.status === "WILL_FAIL") ? 1 : 0;
+} else if (cmd === "optimize") {
+  const { optimizeBatch, batchOptimizerCsv, batchManifest } = await import("./src/batch-optimizer.js");
+  if (!args[1]) { console.error("usage: node cli.mjs optimize payments.csv [--testnet] [--export-json out.json] [--export-csv out.csv] [--manifest out.json]"); process.exit(2); }
+  const inputs = parseCsv(readFileSync(args[1], "utf8"));
+  if (!inputs.length) { console.error("ERROR: no payment rows parsed from CSV."); process.exit(2); }
+  const results = await preflightBatch(inputs, client, { includeContext: true });
+  const batch = buildBatchRepairPlan(results, repairOpts());
+  const optResult = optimizeBatch(results, batch.plans);
+  const { writeFileSync } = await import("node:fs");
+  if (opt("--export-json")) writeFileSync(opt("--export-json"), JSON.stringify(optResult, null, 2));
+  if (opt("--export-csv")) writeFileSync(opt("--export-csv"), batchOptimizerCsv(optResult));
+  if (opt("--manifest")) writeFileSync(opt("--manifest"), JSON.stringify(batchManifest(optResult), null, 2));
+  console.log(JSON.stringify(optResult, null, 2));
+  process.exitCode = results.some((r) => r.status === "WILL_FAIL" || r.status === "ERROR") ? 1 : 0;
 } else if (cmd === "failures") {
   const data = JSON.parse(readFileSync(new URL("./data/failure-intelligence.json", import.meta.url), "utf8"));
   console.log(JSON.stringify(data.analysis, null, 2));
@@ -164,7 +178,7 @@ if (cmd === "check") {
   node cli.mjs demo
   node cli.mjs simulate-savings [--preset measured_sample_floor|sdp_operator_illustrative|new_recipient_batch_illustrative] [--failure-rate 0.05]
   node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv]
-  node cli.mjs asset CODE:ISSUER | intelligence payments.csv | failures | rest [port]
+  node cli.mjs asset CODE:ISSUER | intelligence payments.csv | optimize payments.csv [--export-json f] [--export-csv f] [--manifest f] | failures | rest [port]
 
 CSV columns: destination,asset_code,asset_issuer,amount,memo,source (source optional)
 No keys, no signing, no custody. Ledger reads are keyless (Horizon provider; Stellar RPC via SDK).`);

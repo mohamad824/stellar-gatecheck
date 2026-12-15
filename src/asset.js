@@ -62,11 +62,70 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
   if (known && !known.exactCase) signals.push({ code: "case_variant_code", severity: "high",
     explanation: `Code casing differs from known ${known.code}; Stellar codes are case-sensitive.`, checkedAt });
   const ledger = await provider.getLatestLedger().catch(() => null);
-  return { identity, assetStats, riskSignals: signals,
+  const registryClassification = classifyAssetRegistry({ assetCode: code, assetIssuer: issuer,
+    registry: opts.registry,
+    observed: issuerAccount || assetStats ? { source: `${provider.kind} ${provider.network}`,
+      timestamp: checkedAt, method: "issuer account + asset stats read from ledger provider",
+      confidence: "medium",
+      evidence: [issuerAccount ? "issuer account exists on-chain" : "issuer account not found",
+        assetStats ? `authorized holders ${assetStats.accountsAuthorized}` : "no asset stats"] } : null });
+  return { identity, registry: registryClassification, assetStats, riskSignals: signals,
     provenance: { network: provider.network, provider: provider.kind, checkedAt,
       ledgerSequence: ledger?.sequence ?? null, ledgerClosedAt: ledger?.closedAt ?? null,
       source: `${provider.kind === "rpc" ? "Stellar RPC" : "Horizon"} ${provider.network} account + asset stats` },
     limitations: ["Registry covers 7 verified issuers; UNREGISTERED is not proof of fraud.",
       "Issuer activity/history beyond current account state needs an indexer; not claimed here.",
       "Risk signals are explainable facts, not a safety score or investment advice."] };
+}
+
+// --- P1: registry classification with provenance per claim ---
+// VERIFIED = exact registry match (code casing + issuer). OBSERVED =
+// seen on-chain / in a supplied observation but not registry-verified.
+// UNKNOWN = no registry entry and no observation. None of these is a
+// safety label: a verified issuer can still freeze/claw back, and an
+// unknown asset is not thereby fraudulent.
+export function classifyAssetRegistry({ assetCode, assetIssuer, registry, observed } = {}) {
+  const code = String(assetCode || "").trim(), issuer = String(assetIssuer || "").trim();
+  const known = lookupKnownIssuer(registry || KNOWN_ISSUERS, code);
+  const native = code === "XLM" && !issuer;
+  const evidence = [];
+  let status, confidence, method;
+  if (native) { status = "VERIFIED"; confidence = "protocol"; method = "native asset semantics (XLM has no issuer)";
+    evidence.push("assetCode XLM with empty issuer"); }
+  else if (known && known.issuer === issuer && known.exactCase) {
+    status = "VERIFIED"; confidence = "high"; method = "exact match against verified known-issuer registry";
+    evidence.push(`registry entry ${known.name}: ${known.code}:${known.issuer}`); }
+  else if (known) { status = "OBSERVED"; confidence = "high";
+    method = "code collides with a verified registry code but issuer/casing differs";
+    evidence.push(`known ${known.name} issuer ${known.issuer}`, `presented issuer ${issuer || "(none)"}`,
+      known.exactCase ? "code casing exact" : `code casing differs from ${known.code}`); }
+  else if (observed) { status = "OBSERVED"; confidence = observed.confidence || "medium";
+    method = observed.method || "on-chain observation supplied by caller";
+    evidence.push(...(observed.evidence || ["issuer/asset observed on-chain"])); }
+  else { status = "UNKNOWN"; confidence = "none";
+    method = "no registry entry and no observation supplied";
+    evidence.push("registry lookup returned no entry"); }
+  return { status, assetCode: code, assetIssuer: issuer || null,
+    source: native ? "Stellar protocol" : known ? "stellar-preflight known-issuer registry (verified vs Horizon mainnet /assets, 2026-12-15)"
+      : observed?.source || "none",
+    timestamp: observed?.timestamp || new Date().toISOString(),
+    method, confidence, evidence,
+    safetyLabel: null,
+    note: "Registry status identifies the issuer claim only. It is never a 'safe' label and not investment advice." };
+}
+// Look-alike similarity between two asset codes: case-only, homoglyph-ish
+// substitutions (0/O, 1/l/I, rn/m), edit distance 1. Explainable, not a score.
+export function lookAlikeSimilarity(a, b) {
+  const x = String(a || ""), y = String(b || "");
+  const reasons = [];
+  if (x === y) reasons.push("identical code (issuer still decides identity)");
+  else if (x.toLowerCase() === y.toLowerCase()) reasons.push("differs only by case; Stellar codes are case-sensitive");
+  const norm = (s) => s.toLowerCase().replace(/0/g, "o").replace(/[1l]/g, "i").replace(/rn/g, "m");
+  if (x !== y && norm(x) === norm(y)) reasons.push("homoglyph-normalized codes collide (0/O, 1/l/I, rn/m)");
+  if (Math.abs(x.length - y.length) <= 1 && x !== y) {
+    let d = 0; const m = Math.max(x.length, y.length);
+    for (let i = 0; i < m; i++) if (x[i] !== y[i]) d++;
+    if (d === 1) reasons.push("single-character difference");
+  }
+  return { a: x, b: y, lookAlike: reasons.length > 0, reasons };
 }

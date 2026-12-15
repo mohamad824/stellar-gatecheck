@@ -69,7 +69,8 @@
     "./failure-intelligence": "./src/failure-intelligence.js",
     "./guardian": "./src/guardian.js",
     "./repair-simulation": "./src/repair-simulation.js",
-    "./rest": "./src/rest.js"
+    "./rest": "./src/rest.js",
+    "./batch-optimizer": "./src/batch-optimizer.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -101,7 +102,8 @@
     "src/repair.d.ts",
     "src/claimable.d.ts",
     "src/tracking.d.ts",
-    "src/xdr.d.ts"
+    "src/xdr.d.ts",
+    "src/batch-optimizer.js"
   ],
   "engines": {
     "node": ">=20"

@@ -72,7 +72,7 @@ export function batchDependencies(results, plans = []) {
     const plan = plans[i];
     if (plan?.steps?.length) {
       const siblings = results.map((r2, j) => j).filter((j) => j !== i &&
-        r2.input?.destination === r.input?.destination && (r2.input?.assetCode || "XLM") === (r.input?.assetCode || "XLM"));
+        results[j].input?.destination === r.input?.destination && (results[j].input?.assetCode || "XLM") === (r.input?.assetCode || "XLM"));
       if (siblings.length) edges.push({ type: "repair_unblocks_siblings", rows: [i + 1, ...siblings.map((j) => j + 1)],
         explanation: "This row's repair (e.g. recipient trustline) also unblocks sibling rows to the same destination+asset; dedupe before signing." });
     }
