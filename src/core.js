@@ -359,6 +359,7 @@ export async function preflightOne(input, client, opts = {}) {
     client.feeEstimate().catch(() => null),
   ]);
   const result = evaluatePayment(input, { account, issuerAccount, issuerFlagsUnavailable, sourceAccount, sourceUnavailable, feeStroops: fee ? fee.p90Stroops : null, baseReserve, network: client.network, checkedAt, registry: opts.registry });
+  if (opts.includeContext) result.context = { account, issuerAccount, sourceAccount, baseReserve, network: client.network };
   if (fee) result.feeEstimate = fee;
   result.receipt = await verdictReceipt(result, client.network);
   return result;
@@ -371,7 +372,7 @@ export async function preflightBatch(inputs, client, opts = {}) {
   async function worker() {
     while (next < inputs.length) {
       const i = next++;
-      try { results[i] = await preflightOne(inputs[i], client, opts); }
+      try { results[i] = await preflightOne(inputs[i], client, { ...opts, includeContext: true }); }
       catch (e) {
         results[i] = { status: "ERROR", input: inputs[i], checkedAt: new Date().toISOString(),
           findings: [{ severity: "fail", code: "horizon_error", message: String(e.message || e), fix: "Retry; Horizon may be rate-limiting.", source: "Horizon client", checkedAt: new Date().toISOString() }] };
@@ -380,6 +381,65 @@ export async function preflightBatch(inputs, client, opts = {}) {
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, inputs.length || 1) }, worker));
+  aggregateBatchCapacity(results);
+  if (!opts.includeContext) for (const r of results) delete r.context;
+  for (const r of results) if (r._aggregateChanged) { delete r._aggregateChanged; r.receipt = await verdictReceipt(r, client.network); }
+  return results;
+}
+
+
+// Batch capacity aggregation: rows to the same destination+asset share one
+// trustline capacity, and rows from the same sender+asset share one spendable
+// balance. Individually-GO rows can jointly fail (4+4 into remaining 5).
+// Rows are charged in order; rows that push the cumulative total over
+// capacity get an aggregate finding and WILL_FAIL.
+export function aggregateBatchCapacity(results) {
+  const destGroups = new Map(), srcGroups = new Map();
+  const key = (a, i) => `${a}|${i.assetCode || "XLM"}|${i.assetIssuer || ""}`;
+  for (const r of results) {
+    if (!r.context || r.status === "ERROR") continue;
+    const i = r.input, amt = toStroops(i.amount);
+    if (amt === null) continue;
+    const native = (i.assetCode || "XLM") === "XLM" && !i.assetIssuer;
+    if (!native && r.context.account) {
+      const tl = r.context.account.balances.find((b) => b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
+      if (tl) {
+        const k = key(i.destination, i);
+        if (!destGroups.has(k)) destGroups.set(k, { capacity: (toStroops(tl.limit) ?? 0n) - (toStroops(tl.balance) ?? 0n) - (toStroops(tl.buying_liabilities || "0") ?? 0n), used: 0n });
+        const g = destGroups.get(k); g.used += amt;
+        if (g.used > g.capacity && !r.findings.some((f) => f.code === "op_line_full")) {
+          r.findings.push({ severity: "fail", code: "aggregate_op_line_full",
+            message: `Batch rows to this destination total ${fmtStroops(g.used)} ${i.assetCode} so far, exceeding remaining trustline capacity ${fmtStroops(g.capacity)}; this row fails with op_line_full when the batch runs in order.`,
+            fix: "Raise the trustline limit for the batch total, split across time, or reduce rows.",
+            source: "batch capacity aggregation (shared trustline)", checkedAt: r.checkedAt });
+          r.status = "WILL_FAIL"; r._aggregateChanged = true;
+        }
+      }
+    }
+    if (i.source && r.context.sourceAccount) {
+      const src = r.context.sourceAccount;
+      let spendable = null;
+      if (native) {
+        const bal = src.balances.find((b) => b.asset_type === "native");
+        if (bal) spendable = (toStroops(bal.balance) ?? 0n) - BigInt(Math.round((2 + (src.subentry_count || 0) + (src.num_sponsoring || 0) - (src.num_sponsored || 0)) * (r.context.baseReserve || 0.5) * 1e7)) - (toStroops(bal.selling_liabilities || "0") ?? 0n);
+      } else {
+        const tl = src.balances.find((b) => b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
+        if (tl) spendable = (toStroops(tl.balance) ?? 0n) - (toStroops(tl.selling_liabilities || "0") ?? 0n);
+      }
+      if (spendable !== null) {
+        const k = key(i.source, i);
+        if (!srcGroups.has(k)) srcGroups.set(k, { capacity: spendable, used: 0n });
+        const g = srcGroups.get(k); g.used += amt;
+        if (g.used > g.capacity && !r.findings.some((f) => f.code === "op_underfunded")) {
+          r.findings.push({ severity: "fail", code: "aggregate_op_underfunded",
+            message: `Batch rows from this sender total ${fmtStroops(g.used)} ${i.assetCode || "XLM"} so far, exceeding sender spendable ${fmtStroops(g.capacity)}; this row fails with op_underfunded when the batch runs in order.`,
+            fix: "Top up the sender for the batch total or reduce rows.",
+            source: "batch capacity aggregation (shared sender balance)", checkedAt: r.checkedAt });
+          r.status = "WILL_FAIL"; r._aggregateChanged = true;
+        }
+      }
+    }
+  }
   return results;
 }
 

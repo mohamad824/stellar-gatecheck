@@ -1,0 +1,262 @@
+// Repair Plan Engine: pure planner. Turns a verdict into an ordered,
+// signer-labelled repair plan. No keys, no signing, no execution — every
+// step is an unsigned-XDR specification (built in src/xdr.js) or an
+// explicit instruction when no transaction can fix it.
+import { KNOWN_ISSUERS, toStroops, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex } from "./core.js";
+
+const MAX_LIMIT = "922337203685.4775807";
+let seq = 0;
+function step(kind, signerRole, signer, title, detail, extra = {}) {
+  return {
+    id: `${kind}-${++seq}`,
+    kind, signerRole, signer: signer || null, title, detail,
+    status: "unsigned", // unsigned -> submitted -> confirmed (tracking)
+    reserveLockedXlm: extra.reserveLockedXlm || "0",
+    feePayer: extra.feePayer || signerRole,
+    prerequisites: extra.prerequisites || [],
+    params: extra.params || {},
+    warning: extra.warning || null,
+    idempotencyKey: extra.idempotencyKey || null,
+  };
+}
+function idem(parts) { return parts.filter(Boolean).join("|"); }
+
+export function buildRepairPlan(result, opts = {}) {
+  seq = 0;
+  const input = result.input || {};
+  const ctx = result.context || {};
+  const dest = (input.destination || "").trim();
+  const destBase = validateAddress(dest).kind === "muxed" ? muxedBaseAccount(dest) : dest;
+  const source = (input.source || opts.source || "").trim();
+  const sponsor = (opts.sponsor || source || "").trim();
+  const code = input.assetCode || "XLM";
+  const issuer = (input.assetIssuer || "").trim();
+  const native = code === "XLM" && !issuer;
+  const amount = toStroops(input.amount) ?? 0n;
+  const codes = new Set(result.findings.map((f) => f.code));
+  const steps = [];
+  const blockers = [];
+  const windowDays = opts.claimableWindowDays || 30;
+  const baseReserve = ctx.baseReserve || 0.5;
+
+  if (result.status === "GO") {
+    return finish(result, "GO", steps, blockers, "Payment is ready; no repair needed.");
+  }
+  // Locally invalid input can never be repaired by a transaction.
+  const localBad = ["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"].filter((c) => codes.has(c));
+  if (localBad.length) {
+    blockers.push(`Input itself is invalid (${localBad.join(", ")}); fix the data first — no repair transaction exists.`);
+    return finish(result, "WILL_FAIL_NO_REPAIR", steps, blockers, "Unrepairable input.");
+  }
+  if (codes.has("issuer_not_found")) {
+    blockers.push("Issuer account does not exist on this network; check issuer/network. No transaction can create another issuer's asset.");
+    return finish(result, "WILL_FAIL_NO_REPAIR", steps, blockers, "Issuer does not exist.");
+  }
+
+  const acct = ctx.account;
+  const tl = acct && !native ? acct.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer) : null;
+
+  // --- Destination does not exist ---
+  if (codes.has("op_no_destination")) {
+    if (native) {
+      const start = amount >= 10000000n ? amount : 10000000n;
+      steps.push(step("create_account", "sender", source, "Create destination account",
+        `Create ${destBase} with ${fmtStroops(start)} XLM${amount >= 10000000n ? " (the payment itself)" : " (1 XLM minimum), then pay the remainder"}.`,
+        { params: { destination: destBase, startingBalance: fmtStroops(start) }, idempotencyKey: idem(["create", destBase]) }));
+      if (amount < 10000000n) steps.push(paymentStep(source, input, fmtStroops(amount), "Pay after account creation"));
+    } else if (opts.preferClaimable) {
+      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve));
+      steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims"));
+      steps.push(claimStep(destBase));
+    } else {
+      steps.push(step("sponsored_create_trustline", "sponsor+recipient", sponsor, "Sponsored create account + trustline (co-sign)",
+        `Sponsor ${sponsor || "(set sponsor)"} locks ${(3 * baseReserve).toFixed(7)} XLM reserve (account + trustline + sponsorship entries); new account starts at 0 XLM and co-signs its trustline. Reserve stays locked until revoked after the account is funded.`,
+        { reserveLockedXlm: (3 * baseReserve).toFixed(7), params: { destination: destBase, assetCode: code, assetIssuer: issuer, limit: opts.trustlineLimit || MAX_LIMIT },
+          warning: "Sponsor reserve is locked until sponsorship is revoked; revoking while the account holds 0 XLM fails op_low_reserve.",
+          idempotencyKey: idem(["sponsored-create", destBase, code, issuer]) }));
+      steps.push(paymentStep(source, input, input.amount, "Pay after sponsored setup confirms"));
+    }
+  }
+
+  // --- No trustline ---
+  if (codes.has("op_no_trust")) {
+    if (opts.preferClaimable || !destBase) {
+      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve));
+      steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims"));
+      steps.push(claimStep(destBase));
+    } else {
+      steps.push(changeTrustStep(destBase, code, issuer, opts.trustlineLimit || input.amount, "Recipient opens trustline"));
+      steps.push(paymentStep(source, input, input.amount, "Pay after trustline confirms"));
+      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, true));
+    }
+  }
+
+  // --- Trustline full: raise limit (recipient) and/or split (sender) ---
+  if (codes.has("op_line_full") || codes.has("aggregate_op_line_full")) {
+    const balance = tl ? (toStroops(tl.balance) ?? 0n) : 0n;
+    const buying = tl ? (toStroops(tl.buying_liabilities || "0") ?? 0n) : 0n;
+    const needed = balance + buying + amount + (opts.aggregateExtraStroops ? BigInt(opts.aggregateExtraStroops) : 0n);
+    steps.push(step("raise_limit", "recipient", destBase, "Recipient raises trustline limit",
+      `Raise ${code} limit to exactly ${fmtStroops(needed)} (balance + buying liabilities + amount)${opts.maxLimit ? ", or to the maximum if the recipient prefers" : ""}. Only the recipient can sign this; the sender may sponsor the reserve/fee.`,
+      { params: { assetCode: code, assetIssuer: issuer, limit: opts.maxLimit ? MAX_LIMIT : fmtStroops(needed), exactLimit: fmtStroops(needed) },
+        idempotencyKey: idem(["raise-limit", destBase, code, issuer, fmtStroops(needed)]) }));
+    // Split alternative: tranches bounded by current remaining capacity.
+    const remaining = tl ? (toStroops(tl.limit) ?? 0n) - balance - buying : 0n;
+    if (remaining > 0n && amount > remaining) {
+      const tranches = [];
+      let left = amount;
+      while (left > 0n && tranches.length < 100) { const t = left > remaining ? remaining : left; tranches.push(fmtStroops(t)); left -= t; }
+      steps.push(step("split_payment", "sender", source, "Alternative: split payment into tranches",
+        `Split into ${tranches.length} tranches of at most ${fmtStroops(remaining)} ${code} (current remaining capacity). Splitting does not create capacity: each later tranche only succeeds after the recipient's balance drops (spend/forward) or the limit is raised.`,
+        { params: { tranches, assetCode: code, assetIssuer: issuer, destination: dest },
+          warning: "Tranches after the first are conditional on recipient balance reduction between tranches.",
+          idempotencyKey: idem(["split", dest, code, issuer, String(input.amount)]) }));
+    }
+    steps.push(paymentStep(source, input, input.amount, "Pay after limit raise confirms"));
+  }
+
+  // --- Unauthorized trustline: issuer must authorize ---
+  if (codes.has("op_not_authorized") || codes.has("op_src_not_authorized")) {
+    const trustor = codes.has("op_not_authorized") ? destBase : source;
+    steps.push(step("issuer_authorize", "issuer", issuer, "Issuer authorizes trustline",
+      `Issuer signs setTrustLineFlags authorizing ${trustor} for ${code}. For regulated issuers (e.g. Circle) this is an instruction to request authorization through their process, not an XDR they will sign ad hoc; for corporate/small issuers the unsigned XDR is ready to sign.`,
+      { params: { trustor, assetCode: code, assetIssuer: issuer },
+        warning: "Blocked on issuer: no sender/recipient action can substitute.",
+        idempotencyKey: idem(["authorize", trustor, code, issuer]) }));
+    steps.push(paymentStep(source, input, input.amount, "Pay after authorization confirms"));
+  }
+
+  // --- Memo required missing: corrected payment from user-supplied data ---
+  if (codes.has("memo_required_missing")) {
+    if (opts.correctedMemo || opts.muxedDestination) {
+      steps.push(step("memo_correction", "sender", source, "Corrected payment with memo/muxed id",
+        opts.muxedDestination ? `Pay to muxed destination ${opts.muxedDestination} (embedded id replaces memo).` : `Pay with memo "${opts.correctedMemo}" exactly as issued by the receiver.`,
+        { params: { destination: opts.muxedDestination || dest, memo: opts.correctedMemo || "", amount: String(input.amount), assetCode: code, assetIssuer: issuer },
+          idempotencyKey: idem(["memo-fix", dest, opts.correctedMemo || opts.muxedDestination, String(input.amount)]) }));
+    } else {
+      blockers.push("Destination requires a memo (SEP-29) but no corrected memo/muxed address was supplied. The engine cannot invent the receiver's memo; supply correctedMemo or muxedDestination.");
+    }
+  }
+
+  // --- Look-alike issuer: replace with known issuer, before/after ---
+  if (codes.has("lookalike_issuer")) {
+    const known = KNOWN_ISSUERS[code];
+    steps.push(step("replace_issuer", "sender", source, `Replace look-alike with known ${known.name} issuer`,
+      `Before: ${code}:${issuer} (not ${known.name}). After: ${code}:${known.issuer}. Requires sender to hold the known asset and recipient to trust it; re-pre-flight the corrected payment before signing.`,
+      { params: { destination: dest, amount: String(input.amount), assetCode: code, assetIssuer: known.issuer, beforeIssuer: issuer, afterIssuer: known.issuer, memo: input.memo || "" },
+        warning: "If the look-alike was intentional, confirm the issuer out-of-band instead of replacing it.",
+        idempotencyKey: idem(["replace-issuer", dest, code, known.issuer, String(input.amount)]) }));
+  }
+
+  // --- Sender underfunded / fee ---
+  if (codes.has("sender_fee_underfunded") && !codes.has("op_underfunded")) {
+    steps.push(step("fee_bump", "sponsor", sponsor, "Fee-bump sponsored by third party",
+      `Sponsor ${sponsor || "(set sponsor)"} wraps the payment in a fee-bump transaction and pays the network fee; sender balance/reserve untouched. Inner transaction must be signed by the sender first.`,
+      { params: { innerDestination: dest, amount: String(input.amount), assetCode: code, assetIssuer: issuer, memo: input.memo || "" },
+        idempotencyKey: idem(["fee-bump", source, dest, String(input.amount)]) }));
+  }
+  if (codes.has("op_underfunded") || codes.has("op_src_no_trust") || codes.has("source_not_found")) {
+    blockers.push("Sender cannot fund this payment (balance/trustline). The engine cannot create funds: top up the sender with the exact asset (and XLM for fee/reserve), then re-pre-flight.");
+    steps.push(step("top_up_sender", "sender", source, "Top up sender (instruction, no XDR)",
+      "Fund the sender account with the payment asset plus XLM headroom above its minimum reserve, then re-run pre-flight. No repair transaction is generated for funds that do not exist.",
+      { params: {} }));
+  }
+  if (codes.has("muxed_plus_memo")) {
+    blockers.push("Both muxed id and memo are set; confirm with the receiver which identifier they reconcile on before sending.");
+  }
+
+  const signerRoles = new Set(steps.map((s) => s.signerRole));
+  let status;
+  if (blockers.length && !steps.some((s) => s.kind !== "top_up_sender")) status = "WILL_FAIL_NO_REPAIR";
+  else if ([...signerRoles].some((r) => r.includes("issuer"))) status = "BLOCKED_ON_ISSUER";
+  else if ([...signerRoles].some((r) => r.includes("recipient"))) status = "BLOCKED_ON_RECIPIENT";
+  else if (steps.length) status = "GO_AFTER_REPAIR";
+  else status = blockers.length ? "WILL_FAIL_NO_REPAIR" : "GO";
+  return finish(result, status, steps, blockers,
+    status === "GO_AFTER_REPAIR" ? "GO only after every repair step is confirmed on-chain and re-pre-flight passes."
+    : status.startsWith("BLOCKED") ? "Conditional: blocked on the named signer; not GO until their step confirms and re-pre-flight passes."
+    : "See blockers.");
+}
+
+function paymentStep(source, input, amount, title) {
+  return step("payment", "sender", source, title,
+    `Pay ${amount} ${input.assetCode || "XLM"} to ${input.destination} after prerequisites confirm.`,
+    { params: { destination: input.destination, amount: String(amount), assetCode: input.assetCode || "XLM", assetIssuer: input.assetIssuer || "", memo: input.memo || "" },
+      prerequisites: ["all prior repair steps confirmed on-chain", "re-pre-flight returns GO"],
+      idempotencyKey: idem(["pay", source, input.destination, input.assetCode, input.assetIssuer, String(amount), input.memo || ""]) });
+}
+function changeTrustStep(destBase, code, issuer, limit, title) {
+  return step("change_trust", "recipient", destBase, title,
+    `Recipient signs changeTrust for ${code}:${issuer} with limit ${limit}. Sender cannot open a trustline for someone else; sender may sponsor reserve/fee.`,
+    { reserveLockedXlm: "0.5", params: { assetCode: code, assetIssuer: issuer, limit: String(limit) },
+      idempotencyKey: idem(["change-trust", destBase, code, issuer]) });
+}
+function claimableStep(source, destBase, code, issuer, amount, windowDays, baseReserve, alternative = false) {
+  return step("claimable_fallback", "sender", source,
+    alternative ? "Alternative: claimable balance fallback (sender-only)" : "Claimable balance fallback (sender-only)",
+    `Sender creates a claimable balance of ${amount} ${code} for ${destBase}: recipient may claim for ${windowDays} days (after opening a trustline); after that only the sender may reclaim. Reserve locked: ${(2 * baseReserve).toFixed(7)} XLM (0.5 XLM per claimant) until claimed/reclaimed. No design gives the recipient an eternal right and the sender an exclusive reclaim right — the window is the explicit tradeoff.`,
+    { reserveLockedXlm: (2 * baseReserve).toFixed(7),
+      params: { destination: destBase, amount: String(amount), assetCode: code, assetIssuer: issuer, windowDays },
+      warning: "Claimable balances are public on-chain; memo per row does not carry into a claimable balance.",
+      idempotencyKey: idem(["claimable", source, destBase, code, issuer, String(amount)]) });
+}
+function claimStep(destBase) {
+  return step("claim_balance", "recipient", destBase, "Recipient claims the balance",
+    "After the trustline exists, recipient signs claimClaimableBalance with the balance id from the confirmed create transaction.",
+    { params: {}, prerequisites: ["claimable balance created", "recipient trustline open"] });
+}
+
+function finish(result, status, steps, blockers, note) {
+  // Idempotency: identical steps (same key) collapse to one.
+  const seen = new Set(); const deduped = [];
+  for (const s of steps) {
+    if (s.idempotencyKey && seen.has(s.idempotencyKey)) continue;
+    if (s.idempotencyKey) seen.add(s.idempotencyKey);
+    deduped.push(s);
+  }
+  return {
+    status, // GO | GO_AFTER_REPAIR | BLOCKED_ON_RECIPIENT | BLOCKED_ON_ISSUER | WILL_FAIL_NO_REPAIR
+    verdictStatus: result.status,
+    input: result.input,
+    steps: deduped, blockers, note,
+    signerSummary: summarizeSigners(deduped),
+    createdAt: new Date().toISOString(),
+  };
+}
+export function summarizeSigners(steps) {
+  const out = {};
+  for (const s of steps) out[s.signerRole] = (out[s.signerRole] || 0) + 1;
+  return out;
+}
+
+// Batch: dedupe identical repair steps across rows, group by signer.
+export function buildBatchRepairPlan(results, opts = {}) {
+  const plans = results.map((r) => buildRepairPlan(r, opts));
+  const byKey = new Map(); const grouped = {};
+  let dedupedCount = 0;
+  for (const p of plans) for (const s of p.steps) {
+    if (s.idempotencyKey && byKey.has(s.idempotencyKey)) { dedupedCount++; continue; }
+    if (s.idempotencyKey) byKey.set(s.idempotencyKey, s);
+    (grouped[s.signerRole] ||= []).push(s);
+  }
+  const counts = {};
+  for (const p of plans) counts[p.status] = (counts[p.status] || 0) + 1;
+  return { plans, groupedBySigner: grouped, dedupedSteps: dedupedCount, counts,
+    summary: `${plans.length} rows: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ")}; ${byKey.size} unique repair steps (${dedupedCount} duplicates removed)` };
+}
+
+export async function repairReceipt(plan, network) {
+  const body = { v: 1, network, createdAt: plan.createdAt, status: plan.status, verdictStatus: plan.verdictStatus,
+    payment: plan.input, steps: plan.steps.map((s) => ({ kind: s.kind, signerRole: s.signerRole, signer: s.signer, idempotencyKey: s.idempotencyKey, params: s.params })) };
+  return { ...body, digest: await sha256Hex(canonicalJson(body)) };
+}
+
+export function repairManifestCsv(batch) {
+  const lines = ["row,status,step,kind,signer_role,signer,reserve_locked_xlm,idempotency_key,title"];
+  batch.plans.forEach((p, i) => {
+    if (!p.steps.length) lines.push([i + 1, p.status, "", "", "", "", "", "", p.blockers.join(" ")].map(csvCell).join(","));
+    p.steps.forEach((s, j) => lines.push([i + 1, p.status, j + 1, s.kind, s.signerRole, s.signer || "", s.reserveLockedXlm, s.idempotencyKey || "", s.title].map(csvCell).join(",")));
+  });
+  return lines.join("\n");
+}
+const csvCell = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
