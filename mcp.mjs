@@ -200,7 +200,7 @@ for await (const line of rl) {
   let msg; try { msg = JSON.parse(line); } catch { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }) + "\n"); continue; }
   const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n");
   try {
-    if (msg.method === "initialize") reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "stellar-preflight", version: "0.6.0" } });
+    if (msg.method === "initialize") reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "stellar-preflight", version: "0.7.0" } });
     else if (msg.method === "tools/list") reply({ tools: TOOLS });
     else if (msg.method === "tools/call") {
       const out = await callTool(msg.params.name, msg.params.arguments || {});

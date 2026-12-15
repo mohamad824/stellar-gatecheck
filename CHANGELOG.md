@@ -2,8 +2,23 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.6.0 currently). Metrics below are
+`package.json` (0.7.0 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 0.7.0 — P1–P3 intelligence, guardian, metrics (2026-12-16)
+
+- P1: failure-intelligence records/patterns/repair stats (observed vs
+  prediction separated), Batch Payment Optimizer (CLI/MCP/REST +
+  JSON/CSV/manifest export), asset registry VERIFIED/OBSERVED/UNKNOWN.
+  Fixed a latent crash in batchDependencies (repair-unblocks-siblings).
+- P2: MCP Guardian argument validation + resource/rate limits, 16 tools
+  (batch_optimize, diagnose_payment), REST rest@1 schema + rate limit,
+  SDP workflow prototype with review + revalidation.
+- P3: publication metrics recomputed from recorded data (accuracy
+  94.16%, FPR 10.14%, FNR 2.35% on the 154-row suite; repair 12/12),
+  provider request stats, property-based + provider-consistency tests,
+  UX freshness/responsibility/batch-summary/retry/mobile, docs
+  api/mcp/architecture/provider-matrix/metrics.
 
 ## 0.6.0 — market validation + competitive defensibility (2026-12-15)
 

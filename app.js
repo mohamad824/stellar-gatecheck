@@ -3,6 +3,8 @@ import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/
 import { buildStepXdr } from "./src/xdr.js?v=20261216g";
 import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216g";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216g";
+import { responsibleParty } from "./src/intelligence.js?v=20261216g";
+import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216g";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -42,10 +44,24 @@ function setBusy(btn, busy, label) {
   }
 }
 
-function showError(id, message) {
+function showError(id, message, retryFn) {
   const el = $(id);
   el.textContent = message || "";
   el.hidden = !message;
+  if (message && retryFn) {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn btn-ghost btn-sm retry-btn";
+    btn.textContent = "Retry";
+    btn.addEventListener("click", () => { showError(id, ""); retryFn(); });
+    el.append(" ", btn);
+  }
+}
+function freshnessPill(r) {
+  const f = r.provenance && r.provenance.freshness;
+  if (!f) return "";
+  const age = f.ageSeconds == null ? "" : ` · ledger age ${f.ageSeconds}s`;
+  const cls = f.state === "FRESH" ? "fresh-ok" : "fresh-warn";
+  return `<span class="pill ${cls}" title="${esc(f.reason || "Ledger read was fresh at check time")}">freshness: ${esc(f.state)}${age}</span>`;
 }
 
 function render(results, { scroll = true } = {}) {
@@ -62,6 +78,20 @@ function render(results, { scroll = true } = {}) {
     s.ERROR ? `<span class="stat"><span class="dot dot-fail"></span><strong>${s.ERROR}</strong> ERROR</span>` : "",
   ].join("");
   $("exportJson").disabled = $("exportCsv").disabled = $("exportManifest").disabled = !results.length;
+  if (results.length > 1) {
+    try {
+      const opt = optimizeBatch(results, lastPlans);
+      const overCap = [...opt.aggregates.bySenderAsset, ...opt.aggregates.byDestinationAsset]
+        .filter((g) => g.fitsAggregate === false).length;
+      $("summary").innerHTML += [
+        `<span class="stat"><strong>${opt.duplicates.length}</strong> duplicate groups</span>`,
+        `<span class="stat"><strong>${overCap}</strong> aggregates over capacity</span>`,
+        `<span class="stat">signers: ${esc(opt.signerGroups.map((g) => `${g.signerRole} ${g.stepCount}`).join(", ") || "none")}</span>`,
+        `<span class="stat">safe order: ${esc(opt.ordering.recommendedOrder.join(" → "))}</span>`,
+        opt.fees.totalModeFeeXlm ? `<span class="stat">est. fees ${esc(opt.fees.totalModeFeeXlm)} XLM</span>` : "",
+      ].join("");
+    } catch { /* summary extras are best-effort; verdicts already rendered */ }
+  }
 
   $("results").innerHTML = results.length ? results.map((r, i) => `
     <article class="verdict ${r.status}">
@@ -69,12 +99,14 @@ function render(results, { scroll = true } = {}) {
         <span class="badge">${ICONS[r.status] || ""}${r.status.replace("_", " ")}</span>
         <span class="verdict-amount">${esc(r.input.amount)} ${esc(r.input.assetCode)}</span>
         <span class="verdict-dest">→ ${truncCopy(r.input.destination, "destination")}</span>
+        ${freshnessPill(r)}
       </div>
       ${r.findings.map((f) => `
       <div class="finding">
         <div class="finding-head">
           <span class="sev sev-${esc(String(f.severity).toLowerCase())}">${esc(f.severity)}</span>
           <code>${esc(f.code)}</code>
+          ${f.severity !== "info" ? `<span class="pill resp" title="Who must act to fix this">responsible: ${esc(responsibleParty(f.code))}</span>` : ""}
         </div>
         <div>${esc(f.message)}</div>
         ${f.fix ? `<div class="fix"><strong>Fix:</strong> ${esc(f.fix)}</div>` : ""}
@@ -206,7 +238,7 @@ $("single").addEventListener("submit", async (e) => {
   try {
     render([await preflightOne(input, new HorizonClient($("network").value), { includeContext: true })]);
   } catch (err) {
-    showError("singleError", `Check failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
+    showError("singleError", `Check failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`, () => $("single").requestSubmit());
   } finally { setBusy($("singleBtn"), false); }
 });
 
@@ -264,7 +296,7 @@ $("batchBtn").addEventListener("click", async () => {
     setProgress(inputs.length, inputs.length);
     render(results);
   } catch (err) {
-    showError("batchError", `Batch failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
+    showError("batchError", `Batch failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`, () => $("batchBtn").click());
   } finally {
     setBusy($("batchBtn"), false);
     setTimeout(() => { $("progressWrap").hidden = true; }, 900);

@@ -761,3 +761,15 @@ not published, so "why" below is labelled inference from artifacts)
      list (memo-content unprovable, batch latency) — honesty pattern.
   7. Mainnet read-only checks in demo (real destinations) with testnet
      seeded failures — mainnet differentiator without custody risk.
+
+## Status update 2026-12-16 (P0–P3, v0.7.0)
+
+P0 audit hardening shipped (LedgerProvider, freshness gate, XDR
+validation; docs/p0-audit.md). P1–P3 shipped in commits 50409e7 (P1
+failure/batch-optimizer/asset registry), 4d51e6f (P2 MCP Guardian,
+REST rest@1, SDP workflow), and the P3 commit (metrics publication,
+property/provider-consistency tests, UX, docs). Tests 110/110.
+Next phase candidates: benchmark baseline with rpc.preflightPayment
+once an SDK exports it, per-row request-count recording in benchmark
+runs, wider verified-issuer registry, SAC/SEP-41 coverage, pilot
+validation with real operators. See docs/metrics.md, docs/roadmap.md.

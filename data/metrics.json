@@ -1,0 +1,114 @@
+{
+  "schema": "stellar-preflight/metrics@1",
+  "generatedAt": "2026-12-15T22:56:58.736Z",
+  "source": {
+    "benchmarkGeneratedAt": "2026-12-15T22:02:22.917Z",
+    "mockRunAt": "2026-12-15T22:02:22.917Z",
+    "testnetRunAt": "2026-12-15T21:58:54.866Z",
+    "testnetPreserved": true,
+    "sdkVersion": "17.5.0"
+  },
+  "overall": {
+    "rows": 154,
+    "confusion": {
+      "n": 154,
+      "tp": 83,
+      "fp": 7,
+      "tn": 62,
+      "fn": 2,
+      "accuracy": 0.9416,
+      "exactVerdictMatch": 0.9416,
+      "precision": 0.9222,
+      "recall": 0.9765,
+      "falsePositiveRate": 0.1014,
+      "falseNegativeRate": 0.0235
+    },
+    "latency": {
+      "n": 154,
+      "medianMs": 0.362,
+      "p95Ms": 2016.065,
+      "meanMs": 181.115,
+      "minMs": 0.184,
+      "maxMs": 3055.457,
+      "throughputRowsPerSecSerial": 5.52
+    }
+  },
+  "byEvidence": {
+    "mock": {
+      "rows": 128,
+      "confusion": {
+        "n": 128,
+        "tp": 66,
+        "fp": 7,
+        "tn": 54,
+        "fn": 1,
+        "accuracy": 0.9375,
+        "exactVerdictMatch": 0.9375,
+        "precision": 0.9041,
+        "recall": 0.9851,
+        "falsePositiveRate": 0.1148,
+        "falseNegativeRate": 0.0149
+      },
+      "latency": {
+        "n": 128,
+        "medianMs": 0.328,
+        "p95Ms": 0.619,
+        "meanMs": 0.443,
+        "minMs": 0.195,
+        "maxMs": 8.876,
+        "throughputRowsPerSecSerial": 2255.86
+      }
+    },
+    "testnet": {
+      "rows": 26,
+      "confusion": {
+        "n": 26,
+        "tp": 17,
+        "fp": 0,
+        "tn": 8,
+        "fn": 1,
+        "accuracy": 0.9615,
+        "exactVerdictMatch": 0.9615,
+        "precision": 1,
+        "recall": 0.9444,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0.0556
+      },
+      "latency": {
+        "n": 26,
+        "medianMs": 1023.949,
+        "p95Ms": 2784.72,
+        "meanMs": 1070.575,
+        "minMs": 0.184,
+        "maxMs": 3055.457,
+        "throughputRowsPerSecSerial": 0.93
+      }
+    }
+  },
+  "requestCount": {
+    "recorded": false,
+    "total": null,
+    "note": "Per-row provider request counts were not recorded in this benchmark run; HorizonProvider.statsSnapshot() now records requests/cacheHits/retries/errors for future runs. No count is invented here."
+  },
+  "repairCorrectness": {
+    "passed": 12,
+    "total": 12,
+    "correctness": 1,
+    "ranAt": "2026-12-15T19:57:59.566Z",
+    "network": "testnet"
+  },
+  "claimableCorrectness": {
+    "passed": 12,
+    "total": 12,
+    "ranAt": "2026-12-15T21:36:25.120Z"
+  },
+  "rpcPreflightPayment": {
+    "note": "Official SDK docs document rpc.preflightPayment(server, request), an advisory classic-payment check. It is NOT exported by @stellar/stellar-sdk 17.5.0 (installed version at audit), so it is not yet a benchmark baseline. Do not claim the SDK has no classic-payment preflight.",
+    "inBaseline": false
+  },
+  "limitations": [
+    "Mock rows are designed fixtures; testnet rows preserved from their run date (see source).",
+    "Latency is single-run wall clock on the benchmark machine, not a guarantee.",
+    "Throughput is serial-equivalent from summed per-row latency."
+  ]
+}

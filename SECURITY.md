@@ -41,6 +41,13 @@ There is no bug-bounty program and no reward is promised.
 - **Known-issuer registry** covers seven verified codes; unregistered
   codes get no look-alike verdict either way. RISKY is evidence, not
   proof an asset is a scam.
+- **MCP/REST Guardian:** tools are read-only by default; argument
+  validation rejects secret-looking fields, oversized batches
+  (>500 rows) and unknown networks before any ledger read; rate limits
+  apply (MCP 120/min/process, REST 120/min/IP). Signing handoff still
+  requires a human approval record; agents cannot self-approve.
+- **Historical failure records** store classification fields only;
+  memos, addresses, emails and secret material are dropped on ingest.
 - **Dependencies:** core is dependency-free; the only runtime dependency
   is `@stellar/stellar-sdk` (unsigned-XDR building). Horizon access is
   keyless and read-only, isolated behind `HorizonClient`.

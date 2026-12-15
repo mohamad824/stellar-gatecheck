@@ -359,9 +359,45 @@ Payment Intelligence Engine (batch dependencies, ordering, explainable
 triage risk), Historical Failure Intelligence (1,292 classified mainnet
 operation failures, reproducible sample), Asset Intelligence API (identity
 separate from risk), advanced repair simulation + XDR validation, SDP
-middleware policies + reconciliation, AI Agent Payment Guardian (14 MCP
+middleware policies + reconciliation, AI Agent Payment Guardian (MCP
 tools, tool authorization, prompt-injection defenses), and a REST API
 (`node cli.mjs rest`). Docs: competitive-gap-analysis, payment-intelligence,
 historical-failure-intelligence, asset-intelligence, sdp-middleware,
 agent-payment-guardian, security-reliability, defensibility-assessment,
-roadmap (in `docs/`). Tests 71/71.
+roadmap (in `docs/`).
+
+## P1–P3 upgrade (16 Dec 2026, v0.7.0)
+
+- **Payment Failure Intelligence** — result-code taxonomy + Horizon
+  `result_codes` parsing, sanitized historical records (no memos,
+  addresses, or secret material), observed patterns/rates (explicit
+  denominator or no rate), repair-outcome stats with confidence
+  intervals; prediction explicitly not modeled.
+- **Batch Payment Optimizer** (`node cli.mjs optimize payments.csv
+  --export-json out.json --export-csv out.csv --manifest out.json`,
+  MCP `batch_optimize`, REST `POST /v1/batch-optimize`) — duplicate
+  groups, aggregate sender/destination totals vs capacity, fee/reserve
+  totals, signer grouping, per-row simulation, actions by responsible
+  party, safe ordering. Unknown capacity/fee stays null, never assumed.
+- **Asset & Issuer Intelligence** — registry status
+  VERIFIED/OBSERVED/UNKNOWN with source/timestamp/method/confidence/
+  evidence, look-alike similarity, clawback/freeze signals; never a
+  "safe" label.
+- **MCP Guardian** — 16 tools, read-only by default, argument
+  validation, resource limits (batch ≤500, 120 calls/min),
+  `diagnose_payment` workflow with no fund control. See `docs/mcp.md`.
+- **REST/SDK** — stable `stellar-preflight/rest@1` schema
+  (`GET /v1/schema`), validation, per-IP rate limit. See `docs/api.md`.
+- **SDP prototype** — batch→analysis→repair→review→revalidation→
+  decision workflow (example adapter, not an official SDF plugin).
+- **Benchmark publication** — `npm run metrics` recomputes
+  accuracy/FPR/FNR/latency/throughput/repair correctness from recorded
+  data only (`docs/metrics.md`, `data/metrics.json`), including the
+  `rpc.preflightPayment` note (documented in SDK docs, not exported by
+  SDK 17.5.0, not yet a baseline). Property-based + provider-consistency
+  tests in `test/p3-metrics-property.test.mjs`.
+- **UX** — freshness pill, responsible-party chips, batch summary
+  (duplicates/over-capacity/signers/safe order), error retry, mobile
+  verdict layout.
+- Docs: `docs/architecture.md`, `docs/provider-matrix.md`,
+  `docs/api.md`, `docs/mcp.md`, `docs/metrics.md`.

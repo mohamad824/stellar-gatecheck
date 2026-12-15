@@ -212,3 +212,15 @@ input[type="checkbox"]{width:18px;height:18px;flex:none;margin:0;padding:0;accen
 .batch-card{display:flex;flex-direction:column}
 .batch-card textarea{flex:1;min-height:150px}
 .batch-card .drop{flex:1;justify-content:center;min-height:120px}
+
+/* P3 UX: freshness/responsibility pills, retry, mobile verdicts */
+.pill.fresh-ok{color:var(--go,#2e9e5b);border-color:currentColor}
+.pill.fresh-warn{color:var(--risk,#c98a00);border-color:currentColor}
+.pill.resp{font-size:.72rem;text-transform:none;letter-spacing:0}
+.retry-btn{margin-left:8px}
+@media (max-width:520px){
+  .verdict-top{flex-wrap:wrap;gap:6px}
+  .summary .stat{flex:1 1 42%}
+  .trunc{max-width:22ch}
+  .finding-head{flex-wrap:wrap}
+}

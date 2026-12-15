@@ -136,12 +136,17 @@ export class HorizonProvider {
     this.nowFn = opts.nowFn || (() => Date.now());
     this.cache = new Map(); // path -> { promise, expiresAt }
     this.capabilities = PROVIDER_CAPABILITIES.horizon;
+    // P3 metrics: real request counts (network fetches, cache hits,
+    // retries, errors) for benchmark throughput/request reporting.
+    this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0 };
   }
   clearCache() { this.cache.clear(); }
+  statsSnapshot() { return { ...this.stats }; }
+  resetStats() { this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0 }; }
   async get(path, opts = {}) {
     const now = this.nowFn();
     const hit = this.cache.get(path);
-    if (!opts.fresh && hit && hit.expiresAt > now) return hit.promise;
+    if (!opts.fresh && hit && hit.expiresAt > now) { this.stats.cacheHits++; return hit.promise; }
     const p = (async () => {
       let lastErr;
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -149,6 +154,7 @@ export class HorizonProvider {
           const ctrl = new AbortController();
           const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
           let res;
+          this.stats.requests++; if (attempt > 0) this.stats.retries++;
           try { res = await this.fetchFn(this.base + path, { signal: ctrl.signal }); }
           finally { clearTimeout(timer); }
           if (res.status === 404) return null;
@@ -161,6 +167,7 @@ export class HorizonProvider {
         }
         if (attempt < 2) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
       }
+      this.stats.errors++;
       throw new ProviderError("PROVIDER_UNAVAILABLE",
         (lastErr && lastErr.message) || `Horizon unavailable for ${path} after retries`, lastErr);
     })();
@@ -273,8 +280,11 @@ export class RpcProvider {
     this.cacheTtlMs = opts.cacheTtlMs ?? 15000;
     this.nowFn = opts.nowFn || (() => Date.now());
     this.cache = new Map();
+    this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0 };
   }
   clearCache() { this.cache.clear(); }
+  statsSnapshot() { return { ...this.stats }; }
+  resetStats() { this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0 }; }
   requireServer(capability) {
     if (!this.server) throw new ProviderError("CAPABILITY_UNAVAILABLE",
       `RPC ${capability} requires an injected @stellar/stellar-sdk (opts.sdk) or rpc.Server (opts.rpcServer); this module stays dependency-free`);
@@ -283,7 +293,8 @@ export class RpcProvider {
   async cached(key, fn, opts = {}) {
     const now = this.nowFn();
     const hit = this.cache.get(key);
-    if (!opts.fresh && hit && hit.expiresAt > now) return hit.promise;
+    if (!opts.fresh && hit && hit.expiresAt > now) { this.stats.cacheHits++; return hit.promise; }
+    this.stats.requests++;
     const p = (async () => fn())();
     if (this.cacheTtlMs > 0) this.cache.set(key, { promise: p, expiresAt: now + this.cacheTtlMs });
     p.catch(() => { const cur = this.cache.get(key); if (cur && cur.promise === p) this.cache.delete(key); });
@@ -350,6 +361,7 @@ export class RpcProvider {
       try { entry = await server.getAccountEntry(id); }
       catch (e) {
         if (/not found/i.test(String(e && e.message))) return null;
+        this.stats.errors++;
         throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getAccountEntry failed for ${id}: ${e.message || e}`, e);
       }
       if (!entry) return null;
@@ -377,7 +389,8 @@ export class RpcProvider {
           }
         } catch (e) {
           if (!/not found/i.test(String(e && e.message)))
-            throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getTrustline failed for ${id}: ${e.message || e}`, e);
+            this.stats.errors++;
+        throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getTrustline failed for ${id}: ${e.message || e}`, e);
           // No trustline entry = no trustline; balances stays native-only.
         }
       }
@@ -447,6 +460,7 @@ export class RpcProvider {
     try { return await server.getClaimableBalance(id); }
     catch (e) {
       if (/not found/i.test(String(e && e.message))) return null;
+      this.stats.errors++;
       throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getClaimableBalance failed: ${e.message || e}`, e);
     }
   }
