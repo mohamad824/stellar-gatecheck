@@ -5,19 +5,52 @@
 // (SDP API docs, Upload Disbursement Instructions). Rows without a
 // walletAddress cannot be pre-flighted: SDP invites the receiver to
 // register a wallet first. Rows with one are gated BEFORE approve/send.
+import { parseCsvRows, csvEscape } from "./csv.js";
+
+// RFC 4180 parsing via src/csv.js: quoted commas/quotes, multiline fields,
+// BOM, CRLF/LF and ";"-delimited files (auto-detected from the header) all
+// parse correctly; malformed CSV throws with the physical line number.
+// Values are trimmed (as before); `row` is the logical record number with
+// the header as row 1, so it points at the spreadsheet row unless an earlier
+// quoted field spans lines. All-empty rows are skipped; a row with extra
+// non-empty cells beyond the header throws instead of silently shifting
+// payment data, while missing trailing cells read as "".
+const SDP_COLUMN_ALIASES = { phone: "phone", phone_number: "phone", email: "email",
+  id: "id", amount: "amount", verification: "verification",
+  paymentid: "paymentID", payment_id: "paymentID",
+  walletaddress: "walletAddress", wallet_address: "walletAddress", wallet: "walletAddress" };
 export function parseSdpCsv(text) {
-  const lines = String(text || "").replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
-  if (!lines.length) return [];
-  const split = (l) => l.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-  const head = split(lines[0]).map((h) => h.toLowerCase());
-  const idx = (names) => { for (const n of names) { const i = head.indexOf(n); if (i >= 0) return i; } return -1; };
-  const col = { phone: idx(["phone", "phone_number"]), email: idx(["email"]), id: idx(["id"]), amount: idx(["amount"]),
-    verification: idx(["verification"]), paymentID: idx(["paymentid", "payment_id"]), walletAddress: idx(["walletaddress", "wallet_address", "wallet"]) };
-  return lines.slice(1).map((l, i) => {
-    const c = split(l); const get = (k) => (col[k] >= 0 ? c[col[k]] || "" : "");
-    return { row: i + 2, phone: get("phone"), email: get("email"), id: get("id"), amount: get("amount"),
-      verification: get("verification"), paymentID: get("paymentID"), walletAddress: get("walletAddress") };
+  const records = parseCsvRows(text === null || text === undefined ? "" : String(text));
+  if (!records.length) return [];
+  const head = records[0].map((h) => h.trim().toLowerCase());
+  const col = {};
+  head.forEach((h, i) => {
+    const field = SDP_COLUMN_ALIASES[h];
+    if (!field) return;
+    if (col[field] !== undefined)
+      throw new Error(`SDP CSV header (row 1): duplicate column for "${field}" ` +
+        `("${head[col[field]]}" and "${h}"); refusing to guess which one holds the payment data`);
+    col[field] = i;
   });
+  if (!Object.keys(col).length)
+    throw new Error(`SDP CSV header (row 1): no recognized SDP columns in ` +
+      `${JSON.stringify(records[0])}; expected a subset of ` +
+      `[phone, email, id, amount, verification, paymentID, walletAddress]`);
+  const rows = [];
+  records.slice(1).forEach((c, i) => {
+    const rowNo = i + 2;
+    if (c.every((v) => !v.trim())) return; // blank separator / trailing ",,,," row
+    const extra = c.slice(head.length).filter((v) => v.trim());
+    if (extra.length)
+      throw new Error(`SDP CSV row ${rowNo}: ${c.length} cells for a ${head.length}-column ` +
+        `header, extra non-empty cell(s) ${JSON.stringify(extra)}; ` +
+        `quote fields containing the delimiter instead of letting columns shift`);
+    const get = (k) => (col[k] !== undefined ? (c[col[k]] || "").trim() : "");
+    rows.push({ row: rowNo, phone: get("phone"), email: get("email"), id: get("id"),
+      amount: get("amount"), verification: get("verification"),
+      paymentID: get("paymentID"), walletAddress: get("walletAddress") });
+  });
+  return rows;
 }
 // asset: {assetCode, assetIssuer, source} = SDP distribution account + asset.
 export function sdpRowsToPayments(rows, asset = {}) {
@@ -29,28 +62,39 @@ export function sdpRowsToPayments(rows, asset = {}) {
 }
 // Gate decision for the operator BEFORE approving/starting the disbursement.
 export function sdpGate(entries, results, opts = {}) {
-  const rows = entries.map((e, i) => {
+  const list = entries || [], res = results || [];
+  const rows = list.map((e, i) => {
     if (!e.payment) return { ...pick(e.sdp), gate: "NEEDS_REGISTRATION", note: e.note };
-    const r = results[i];
+    const r = res[i];
     const gate = !r ? "ERROR" : r.status === "GO" ? "READY" : r.status === "RISKY" ? (opts.allowRisky ? "READY_WITH_RISK" : "HOLD_RISKY")
       : r.status === "WILL_FAIL" ? "HOLD_REPAIRABLE_OR_FIX_DATA" : "HOLD_ERROR";
-    return { ...pick(e.sdp), gate, verdict: r && r.status, codes: r ? r.findings.map((f) => f.code) : [],
+    return { ...pick(e.sdp), gate, verdict: r && r.status, codes: r ? (r.findings || []).map((f) => f.code) : [],
       provenance: r && r.provenance ? { ledgerSequence: r.provenance.ledgerSequence, checkedAt: r.provenance.checkedAt } : null };
   });
   const holds = rows.filter((r) => r.gate.startsWith("HOLD") || (opts.holdOnNeedsRegistration && r.gate === "NEEDS_REGISTRATION"));
+  // An empty batch must never read as approval: zero rows usually means the
+  // wrong file, a header-only export, or a parse that dropped everything.
+  const empty = rows.length === 0;
   return {
-    decision: holds.length ? "HOLD_DO_NOT_APPROVE_YET" : "APPROVE_TO_SEND",
+    decision: empty ? "HOLD_EMPTY_BATCH" : holds.length ? "HOLD_DO_NOT_APPROVE_YET" : "APPROVE_TO_SEND",
     summary: rows.reduce((m, r) => ((m[r.gate] = (m[r.gate] || 0) + 1), m), {}),
     rows,
-    operatorNote: "Example adapter gate, not an official SDP plugin. HOLD rows: fix data, run the repair grouping per signer, or let SDP registration complete, then re-run pre-flight immediately before approving (ledger state changes).",
+    operatorNote: empty
+      ? "Empty batch: no disbursement rows were parsed, so there is nothing to approve. Check the file and its header, then re-run. Example adapter gate, not an official SDP plugin."
+      : "Example adapter gate, not an official SDP plugin. HOLD rows: fix data, run the repair grouping per signer, or let SDP registration complete, then re-run pre-flight immediately before approving (ledger state changes).",
   };
 }
 function pick(r) { return { row: r.row, id: r.id, paymentID: r.paymentID, email: r.email, phone: r.phone, amount: r.amount, walletAddress: r.walletAddress }; }
 export function sdpManifestCsv(gate) {
   const head = "row,id,paymentID,email,phone,amount,walletAddress,gate,verdict,codes,ledgerSequence,checkedAt";
-  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  return [head, ...gate.rows.map((r) => [r.row, r.id, r.paymentID, r.email, r.phone, r.amount, r.walletAddress, r.gate, r.verdict || "", (r.codes || []).join(";"),
-    r.provenance ? r.provenance.ledgerSequence : "", r.provenance ? r.provenance.checkedAt : ""].map(esc).join(","))].join("\n") + "\n";
+  // csvEscape (src/csv.js): RFC 4180 quoting plus formula-injection defence —
+  // a receiver-controlled id/email/paymentID starting with = + - @ (or tab/CR)
+  // is apostrophe-prefixed so opening the manifest in a spreadsheet can never
+  // execute it as a formula. Legit "+62..." phones gain the apostrophe too;
+  // spreadsheets hide it and show the number as text.
+  const rows = (gate && gate.rows) || [];
+  return [head, ...rows.map((r) => [r.row, r.id, r.paymentID, r.email, r.phone, r.amount, r.walletAddress, r.gate, r.verdict || "", (r.codes || []).join(";"),
+    r.provenance ? r.provenance.ledgerSequence : "", r.provenance ? r.provenance.checkedAt : ""].map((v) => csvEscape(v)).join(","))].join("\n") + "\n";
 }
 
 // --- SDP middleware prototype (operator-side wrapper, NOT an SDP plugin) ---
@@ -62,17 +106,31 @@ export const SDP_POLICIES = {
   balanced: { allowRisky: true, holdOnNeedsRegistration: false, maxHoldSharePct: 5 },
   warn_only: { allowRisky: true, holdOnNeedsRegistration: false, maxHoldSharePct: 100 },
 };
+// Fail closed on an unknown policy name: a typo ("balancd", "Strict", null)
+// must never silently degrade to "balanced" and wave a disbursement through.
+function sdpPolicy(policyName) {
+  const policy = SDP_POLICIES[policyName];
+  if (!policy)
+    throw new Error(`Unknown SDP policy ${JSON.stringify(policyName)}: expected one of ` +
+      `${Object.keys(SDP_POLICIES).join(", ")} (fail-closed: refusing to fall back to "balanced")`);
+  return policy;
+}
 export function sdpMiddlewareDecision(gate, policyName = "balanced") {
-  const policy = SDP_POLICIES[policyName] || SDP_POLICIES.balanced;
-  const total = gate.rows.length || 1;
-  const holds = gate.rows.filter((r) => r.gate.startsWith("HOLD") ||
+  const policy = sdpPolicy(policyName);
+  const gateRows = (gate && gate.rows) || [];
+  const total = gateRows.length;
+  const holds = gateRows.filter((r) => r.gate.startsWith("HOLD") ||
     (policy.holdOnNeedsRegistration && r.gate === "NEEDS_REGISTRATION")).length;
-  const holdSharePct = +(100 * holds / total).toFixed(1);
-  const blocked = policyName !== "warn_only" && holdSharePct > policy.maxHoldSharePct;
+  const holdSharePct = total ? +(100 * holds / total).toFixed(1) : 0;
+  // Empty batch: nothing was checked, so READY must not be called either.
+  const empty = total === 0;
+  const blocked = empty || (policyName !== "warn_only" && holdSharePct > policy.maxHoldSharePct);
   return { policy: policyName, holds, total, holdSharePct,
+    ...(empty ? { reason: "EMPTY_BATCH" } : {}),
     action: blocked ? "HOLD_DO_NOT_CALL_READY" : "ALLOW_READY_WITH_WARNINGS",
     nextSdpCall: blocked ? null : "PATCH /disbursements/{id}/status (operator wrapper, after re-pre-flight)",
-    auditNote: "Attach gate manifest + verdict receipts to the Approver review package; SDP does not store Pre-Flight receipts.",
+    auditNote: (empty ? "Empty batch: no rows were gated; do not call READY. " : "") +
+      "Attach gate manifest + verdict receipts to the Approver review package; SDP does not store Pre-Flight receipts.",
     endorsement: "Independent example adapter; not an official SDF plugin, no production SDP access." };
 }
 // Reconcile predicted gate rows against observed SDP payment outcomes
@@ -117,13 +175,14 @@ export function sdpWorkflowState(entries, gate, repairSummary, policyName = "bal
 // reviewer} (human/operator decision, never auto-approved here).
 export async function runSdpWorkflow({ rows, asset, policyName = "balanced",
     preflightFn, buildRepairFn, reviewFn }) {
+  const policy = sdpPolicy(policyName); // typo throws before any preflight runs
   const entries = sdpRowsToPayments(rows, asset);
   const payable = entries.filter((e) => e.payment);
   const runGate = async () => {
     const results = await preflightFn(payable.map((e) => e.payment));
     let i = 0;
     const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null),
-      SDP_POLICIES[policyName] || {});
+      policy);
     return { results, gate };
   };
   const first = await runGate();
