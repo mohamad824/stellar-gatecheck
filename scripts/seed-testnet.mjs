@@ -88,11 +88,14 @@ await Promise.all([
   submit(clawIssuer, [pay(sender.publicKey(), CLAW, "1000")]),
   submit(authIssuer, [pay(sender.publicKey(), AUTH, "1000")]),
 ]);
-// Drain low-reserve receiver below its minimum (trustline subentry -> min 1.5 XLM).
+// Drain low-reserve receiver to exactly its minimum (trustline subentry -> min 1.5 XLM).
+// A payment cannot take an account below its reserve (op_underfunded), and a
+// failed tx fee cannot either (tx_insufficient_balance) — below-reserve is
+// unreachable under current protocol; do not label this scenario as such.
 {
   const acct = await server.loadAccount(lowReserveRecv.publicKey());
   const bal = Number(acct.balances.find((b) => b.asset_type === "native").balance);
-  await submit(lowReserveRecv, [pay(sender.publicKey(), SDK.Asset.native(), (bal - 0.5).toFixed(7))]);
+  await submit(lowReserveRecv, [pay(sender.publicKey(), SDK.Asset.native(), (bal - 1.5 - 0.00001).toFixed(7))]);
 }
 
 const registry = { USDC: { issuer: issuer.publicKey(), name: "Seeded testnet USDC" } };
@@ -115,7 +118,7 @@ const scenarios = [
   { name: "look-alike issuer (succeeds, wrong asset)", input: inp(lookalikeRecv.publicKey(), "25", "USDC", F), expected: "RISKY", asset: FAKE, expectAttempt: "success" },
   { name: "clawback-enabled trustline (succeeds, issuer can claw back)", input: inp(clawRecv.publicKey(), "25", "CLAW", clawIssuer.publicKey()), expected: "RISKY", asset: CLAW, expectAttempt: "success" },
   { name: "unauthorized trustline (auth_required)", input: inp(authRecv.publicKey(), "25", "AUTH", authIssuer.publicKey()), expected: "WILL_FAIL", asset: AUTH, expectAttempt: "fail" },
-  { name: "destination below minimum reserve receives XLM", input: inp(lowReserveRecv.publicKey(), "5", "XLM", ""), expected: "GO", asset: SDK.Asset.native(), expectAttempt: "success" },
+  { name: "destination at minimum reserve receives XLM", input: inp(lowReserveRecv.publicKey(), "5", "XLM", ""), expected: "GO", asset: SDK.Asset.native(), expectAttempt: "success" },
   { name: "invalid amount zero", input: inp(goRecv.publicKey(), "0", "USDC", I), expected: "WILL_FAIL", asset: USDC, expectAttempt: "local" },
   { name: "invalid amount negative", input: inp(goRecv.publicKey(), "-5", "USDC", I), expected: "WILL_FAIL", asset: USDC, expectAttempt: "local" },
   { name: "invalid amount 8 decimals", input: inp(goRecv.publicKey(), "1.00000001", "USDC", I), expected: "WILL_FAIL", asset: USDC, expectAttempt: "local" },

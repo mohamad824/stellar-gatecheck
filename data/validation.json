@@ -205,7 +205,7 @@
       "correct": true
     },
     {
-      "name": "destination below minimum reserve receives XLM",
+      "name": "destination receives XLM (label corrected: seed drain failed, was NOT below minimum reserve)",
       "destination": "GCVPAR2Y6L3OUAGG6DZZBZK64U5ZX3SS55G4H4EXANJICMER7HCELYDU",
       "amount": "5",
       "asset": "XLM",
@@ -216,7 +216,8 @@
       ],
       "attemptHash": "92bec038a7cd9c6b15c8ca26c444a4bd134eadb3d807dfbbe0fda7155a3f0ef5",
       "actual": "payment succeeded",
-      "correct": true
+      "correct": true,
+      "note": "Audit 2026-12-16: drain payment silently failed (a payment cannot take an account below its reserve); findingCodes had no destination_below_min_reserve. Verdict GO was correct for the actual state. Below-reserve state proved unreachable by fee-push too (tx_insufficient_balance); finding covered by mock benchmark R01/R02 + unit test only, not testnet ground truth."
     },
     {
       "name": "invalid amount zero",

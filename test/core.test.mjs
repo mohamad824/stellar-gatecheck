@@ -81,6 +81,13 @@ test("native XLM GO with reserve info", () => {
   assert.ok(r.findings.some((f) => f.code === "native_payment"));
 });
 
+test("destination below min reserve: GO + finding (mock state; unreachable via payment/fee on current protocol, not testnet ground truth)", () => {
+  const r = evaluatePayment({ destination: DEST, amount: "5", assetCode: "XLM", assetIssuer: "", memo: "" },
+    ctx(acct([{ asset_type: "native", balance: "0.5000000" }, tl()])));
+  assert.equal(r.status, "GO");
+  assert.ok(r.findings.some((f) => f.code === "destination_below_min_reserve"));
+});
+
 test("every finding carries source, fix, timestamp", () => {
   const r = evaluatePayment(pay(), ctx(acct([tl()])));
   for (const f of r.findings) { assert.ok(f.source && f.fix && f.checkedAt); }
