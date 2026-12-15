@@ -1,6 +1,6 @@
 # Stellar Pre-Flight
 
-**The check a Stellar payment must pass before it is sent.**
+**The check a Stellar payment must pass before it is sent — the mandatory pre-flight before an agent pays, in the 2026 agent-payments stack.**
 
 Paste a destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason and fix,
@@ -80,12 +80,37 @@ Tools: `preflight_check`, `preflight_batch`. Example client config:
 
 | Claim | Evidence |
 |---|---|
-| Verdicts match real payment outcomes | `data/validation.json`: **25/25 seeded testnet scenarios correct**, verdict computed **before** each attempt — native/trustline GO, exact trustline boundary GO, over-by-0.0000001 `op_line_full`, `op_no_trust`, `op_no_destination` (asset + native), memo-required missing/with memo, muxed to memo-required account, look-alike and clawback RISKY payments attempted and succeeding, unauthorized → authorized → frozen trustline, below-minimum-reserve receiver, invalid amount/address/code/issuer/memo rejected locally, mixed batch, CSV robustness. GO payment tx `a2291c82…194dc`. Reproduce: `npm run seed` |
+| Verdicts match real payment outcomes | `data/validation.json`: **25/25 seeded testnet scenarios correct**, verdict computed **before** each attempt — native/trustline GO, exact trustline boundary GO, over-by-0.0000001 `op_line_full`, `op_no_trust`, `op_no_destination` (asset + native), memo-required missing/with memo, muxed to memo-required account, look-alike and clawback RISKY payments attempted and succeeding, unauthorized → authorized → frozen trustline, below-minimum-reserve receiver, invalid amount/address/code/issuer/memo rejected locally, mixed batch, CSV robustness. Full testnet tx hashes in the table below. Reproduce: `npm run seed` |
 | Look-alike hazard is real | Horizon `/assets?asset_code=USDC`, 15 Dec 2026: 584 issuers; Circle 2,649,371 authorized accounts vs 3,562 next. Registry in `src/core.js` with verification note |
 | Works live on mainnet, keyless | `npm run demo` and the live demo call Horizon mainnet directly from the browser |
 | Repeatable under load/failure | `data/stress.json` (`npm run stress`): same 8 mainnet probes 5 rounds, fresh client each round, identical verdicts; 50-row mixed batch, 0 ERROR. Unit tests cover Horizon 429/timeout/network-down: rows become ERROR, never crash or silent GO; failed fetches never poison the cache |
 | No custody | No secret-key code path in product; XDR output is unsigned; seeding keys are generated in memory and never written |
 | Batch is practical | Dedupe + per-session cache + concurrency pool + progress; CLI exit code for CI gating |
+
+### Testnet transaction evidence (full hashes)
+
+Verdict computed before each attempt; hashes are the actual payment transactions on Stellar testnet (verify on any testnet explorer). Failed-payment scenarios return result codes, not hashes, from Horizon — their codes are recorded in `data/validation.json`.
+
+| Scenario | Verdict before attempt | Testnet tx hash |
+|---|---|---|
+| GO native XLM | GO | `eacfa1d9be9d9f5d41d23540bb9d58791cf2544f9e19e1be3b8d01bfa185cb82` |
+| GO trustline payment | GO | `a2291c82e58a3a9218fe0cb4cda5a769f25321f8c64c8995ee2803670c3194dc` |
+| GO exact trustline boundary (5 of remaining 5) | GO | `562bb71fe5e7bc8a7cc4299fa592e5ebb6d8b007451cff69505c374c5b402b9a` |
+| memo_required with memo | GO | `58a4dac7231043f25f3ba1ecb1fe46700e831cb013c6d4f6119940a46986fa73` |
+| muxed destination to memo-required account | GO | `aae5549355b39c3a3ece8c886ebe141f229420232da4dfcac086a31fe40baf87` |
+| look-alike issuer (succeeds, wrong asset) | RISKY | `685c10ff2d2db717f35001e84d5b19cd310a8cccccbc37a304e77155b93f1fdf` |
+| clawback-enabled trustline (succeeds, issuer can claw back) | RISKY | `39360f644c25628c390f0d98d133f3c159c2f741ee2ae168ec5b13d7332b137e` |
+| destination below minimum reserve receives XLM | GO | `92bec038a7cd9c6b15c8ca26c444a4bd134eadb3d807dfbbe0fda7155a3f0ef5` |
+| authorized after issuer approval | GO | `48a71a0e0ca77f4563eef8d2dd1c2ff7a1e1c675a3d314789d5c8976b12294da` |
+
+## What this does not claim
+
+- It does not claim a GO payment will succeed end-to-end: sender balance, reserve, and fees are out of scope, and chain state can change between check and send.
+- It does not claim a RISKY asset is a scam or a look-alike destination is wrong — RISKY is evidence (unregistered issuer, clawback enabled), not proof.
+- It does not claim memo content is correct, only whether a memo/muxed id is required and present.
+- It does not claim the known-issuer registry is complete: it covers seven verified codes; unregistered codes get no look-alike verdict either way.
+- It does not claim wild-account accuracy: 25/25 is seeded testnet ground truth, stated as such.
+- It is not a wallet, executor, or anti-scam signer screen, and it never holds keys or funds.
 
 ## Honest limitations
 
