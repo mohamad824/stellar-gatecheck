@@ -13,7 +13,7 @@
 .trust-strip{list-style:none;padding:0}.hero-stats strong{display:block}
 .footer-in{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
 </style>
-<link rel="stylesheet" href="styles.css?v=20261215c">
+<link rel="stylesheet" href="styles.css?v=20261216a">
 </head>
 <body>
 <a class="skip" href="#checker">Skip to checker</a>
@@ -28,6 +28,7 @@
       <a href="#checker">Checker</a>
       <a href="#how">How it works</a>
       <a href="#why">Why it exists</a>
+      <a href="evidence.html">Evidence</a>
       <a class="nav-cta" href="https://github.com/mohamad824/stellar-preflight" rel="noopener">GitHub</a>
     </nav>
   </div>
@@ -84,6 +85,8 @@
         </div>
         <label for="issuer">Asset issuer <span class="hint">blank for XLM</span></label>
         <input id="issuer" placeholder="GA5ZSEJY… (Circle USDC)" autocomplete="off" spellcheck="false">
+        <label for="source">Sender <span class="hint">optional — adds sender-readiness + fee check</span></label>
+        <input id="source" placeholder="G… (sender account)" autocomplete="off" spellcheck="false">
         <label for="memo">Memo <span class="hint">optional</span></label>
         <input id="memo" autocomplete="off">
         <p class="form-error" id="singleError" role="alert" hidden></p>
@@ -99,7 +102,7 @@
         <h2 id="batch-h">Batch CSV</h2>
         <span class="pill">Disbursements</span>
       </div>
-      <p class="sub">Columns: <code>destination,asset_code,asset_issuer,amount,memo</code>.
+      <p class="sub">Columns: <code>destination,asset_code,asset_issuer,amount,memo,source</code> (source optional).
       Processed locally in your browser; destinations are deduped and cached.</p>
       <label class="drop" id="dropZone" for="csvFile">
         <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -170,6 +173,6 @@
   </div>
 </footer>
 
-<script type="module" src="app.js?v=20261215c"></script>
+<script type="module" src="app.js?v=20261216a"></script>
 </body>
 </html>

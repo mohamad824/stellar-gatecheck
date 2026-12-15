@@ -169,3 +169,9 @@ footer{border-top:1px solid var(--line-soft);margin-top:34px;padding:22px 0 30px
   .actions .btn{flex:1}
   .verdict{padding:14px}
 }
+
+/* evidence page */
+.tablewrap{overflow-x:auto;margin:12px 0 28px}
+.tablewrap table{border-collapse:collapse;width:100%;font-size:.88rem}
+.tablewrap th,.tablewrap td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+.tablewrap th{background:var(--surface)}

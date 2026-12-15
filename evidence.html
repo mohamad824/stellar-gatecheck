@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stellar Pre-Flight — Evidence</title>
+<meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Pre-Flight.">
+<link rel="stylesheet" href="styles.css?v=20261216a">
+</head>
+<body>
+<header class="topbar"><nav class="topnav" aria-label="Primary">
+  <a href="index.html">← Stellar Pre-Flight</a>
+  <a class="nav-cta" href="https://github.com/mohamad824/stellar-preflight" rel="noopener">GitHub</a>
+</nav></header>
+<main class="wrap">
+  <h1>Evidence, not claims</h1>
+  <p class="lede">Every verdict below was computed <strong>before</strong> the payment was attempted on
+  Stellar testnet, then compared with the actual chain result. Reproduce with
+  <code>npm run seed</code> (recipient scenarios), <code>npm run validate-sender</code> (sender scenarios),
+  and <code>npm run stress</code> (mainnet consistency). Raw data:
+  <a href="data/validation.json">validation.json</a> ·
+  <a href="data/sender-validation.json">sender-validation.json</a> ·
+  <a href="data/stress.json">stress.json</a>.</p>
+  <section id="summary" aria-live="polite"><p class="sub">Loading evidence…</p></section>
+  <section id="tables"></section>
+  <p class="sub">Honest limits: seeded testnet ground truth, not wild-account accuracy. Failed-payment
+  scenarios return result codes from Horizon, not always a tx hash. A GO verdict is recipient (and,
+  with a source, sender) readiness at check time — chain state can change before sending, and a
+  verdict receipt proves what was checked, not that a payment will succeed.</p>
+</main>
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function load(path) { const r = await fetch(path); if (!r.ok) throw new Error(path + " " + r.status); return r.json(); }
+function table(title, rows) {
+  return `<h2>${esc(title)}</h2><div class="tablewrap"><table><thead><tr>
+    <th>Scenario</th><th>Verdict before attempt</th><th>Attempt</th><th>Chain result</th><th>Tx hash</th><th>Correct</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+(async () => {
+  try {
+    const [v, s, st] = await Promise.all([load("data/validation.json"), load("data/sender-validation.json"), load("data/stress.json")]);
+    const vRows = (v.results || v.scenarios || []).map((r) => `<tr>
+      <td>${esc(r.name || r.scenario)}</td><td>${esc(r.verdictBeforeAttempt || r.verdict)}</td>
+      <td>${esc(r.actual || (r.attemptOk ? "succeeded" : "failed"))}</td>
+      <td><code>${esc((r.findingCodes || []).join(", "))}</code></td>
+      <td class="mono">${esc(r.attemptHash || r.txHash || "—")}</td><td>${r.correct ? "✓" : "✗"}</td></tr>`).join("");
+    const sRows = s.results.map((r) => `<tr>
+      <td>${esc(r.name)}</td><td>${esc(r.verdictBeforeAttempt)}</td>
+      <td>${r.attemptOk ? "succeeded" : "failed"}</td>
+      <td><code>${esc(JSON.stringify(r.chainResultCodes?.operations || ""))}</code></td>
+      <td class="mono">${esc(r.txHash || "—")}</td><td>${r.correct ? "✓" : "✗"}</td></tr>`).join("");
+    document.getElementById("summary").innerHTML =
+      `<p><strong>Recipient ground truth: ${v.correct}/${v.total}</strong> · ` +
+      `<strong>Sender ground truth: ${s.correct}/${s.total}</strong> · ` +
+      `Mainnet stress batch50: ${esc(JSON.stringify(st.batch50 || {}))}</p>`;
+    document.getElementById("tables").innerHTML =
+      table("Recipient scenarios (testnet)", vRows) + table("Sender scenarios (testnet)", sRows);
+  } catch (e) {
+    document.getElementById("summary").innerHTML = `<p>Evidence failed to load (${esc(e.message)}). Raw JSON links above still work.</p>`;
+  }
+})();
+</script>
+</body>
+</html>

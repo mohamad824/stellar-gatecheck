@@ -1,8 +1,8 @@
 {
   "name": "stellar-preflight",
-  "version": "0.1.0",
-  "description": "Pre-flight readiness checks for Stellar payments: single, batch CSV, CLI, MCP",
-  "main": "index.js",
+  "version": "0.2.0",
+  "description": "Pre-flight readiness checks for Stellar payments (recipient + sender): web, batch CSV, CLI, MCP, verdict receipts",
+  "main": "src/core.js",
   "directories": {
     "test": "test"
   },
@@ -12,13 +12,49 @@
     "demo": "node cli.mjs demo",
     "mcp": "node mcp.mjs",
     "seed": "node scripts/seed-testnet.mjs",
-    "stress": "node scripts/stress-mainnet.mjs"
+    "stress": "node scripts/stress-mainnet.mjs",
+    "validate-sender": "node scripts/validate-sender.mjs"
   },
-  "keywords": [],
+  "keywords": [
+    "stellar",
+    "soroban",
+    "payments",
+    "preflight",
+    "trustline",
+    "mcp",
+    "agent-payments",
+    "disbursement"
+  ],
   "author": "",
   "license": "MIT",
   "type": "module",
-  "dependencies": {
+  "types": "src/core.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/core.d.ts",
+      "default": "./src/core.js"
+    }
+  },
+  "bin": {
+    "stellar-preflight": "cli.mjs"
+  },
+  "files": [
+    "src/core.js",
+    "src/core.d.ts",
+    "cli.mjs",
+    "mcp.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "homepage": "https://mohamad824.github.io/stellar-preflight/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mohamad824/stellar-preflight.git"
+  },
+  "devDependencies": {
     "@stellar/stellar-sdk": "^17.5.0"
   }
 }

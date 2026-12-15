@@ -6,16 +6,16 @@ import { createInterface } from "node:readline";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/core.js";
 
 const TOOLS = [
-  { name: "preflight_check", description: "Check one Stellar payment destination before sending: trustline, remaining limit, issuer authorization, memo-required (SEP-29), look-alike issuer, freeze/clawback flags. Returns GO / RISKY / WILL_FAIL with reasons and fixes.",
+  { name: "preflight_check", description: "Check one Stellar payment destination before sending: trustline, remaining limit, issuer authorization, memo-required (SEP-29), look-alike issuer, freeze/clawback flags, and (with source) sender readiness. Returns GO / RISKY / WILL_FAIL with reasons, fixes, fee estimate, and a SHA-256 verdict receipt.",
     inputSchema: { type: "object", required: ["destination", "amount"], properties: {
       destination: { type: "string" }, amount: { type: "string" },
       assetCode: { type: "string", default: "XLM" }, assetIssuer: { type: "string", default: "" },
-      memo: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+      memo: { type: "string", default: "" }, source: { type: "string", default: "", description: "Optional sender G address for sender-readiness checks" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "preflight_batch", description: "Check a batch of Stellar payments (disbursement/payroll CSV rows) before sending. Returns per-row verdicts and a summary.",
     inputSchema: { type: "object", required: ["payments"], properties: {
       payments: { type: "array", items: { type: "object", required: ["destination", "amount"], properties: {
         destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string" },
-        assetIssuer: { type: "string" }, memo: { type: "string" } } } },
+        assetIssuer: { type: "string" }, memo: { type: "string" }, source: { type: "string" } } } },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
 ];
 

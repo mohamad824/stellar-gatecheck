@@ -100,7 +100,8 @@ export function parseCsv(text) {
   // Without a header, columns are positional in the documented order.
   const idx = (names, dflt) => { const i = header.findIndex((h) => names.includes(h)); return i >= 0 ? i : (hasHeader ? -1 : dflt); };
   const di = idx(["destination", "address", "to"], 0), ci = idx(["asset_code", "code", "asset"], 1),
-    ii = idx(["asset_issuer", "issuer"], 2), ai = idx(["amount"], 3), mi = idx(["memo"], 4);
+    ii = idx(["asset_issuer", "issuer"], 2), ai = idx(["amount"], 3), mi = idx(["memo"], 4),
+    si = idx(["source", "sender", "from"], -1);
   const cell = (r, i) => (i >= 0 ? (r[i] || "") : "").trim();
   return body.map((r) => ({
     destination: cell(r, di),
@@ -108,6 +109,7 @@ export function parseCsv(text) {
     assetIssuer: cell(r, ii),
     amount: cell(r, ai),
     memo: cell(r, mi),
+    source: cell(r, si),
   }));
 }
 
@@ -151,6 +153,7 @@ export function evaluatePayment(input, ctx) {
   if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${input.amount}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent, sign, or thousands separators.", "local validation");
   if (!native && !/^[A-Za-z0-9]{1,12}$/.test(code)) add("fail", "invalid_asset_code", `Asset code "${code}" is not 1-12 alphanumeric characters.`, "Use the exact asset code as issued; codes are case-sensitive.", "local validation");
   if (!native && validateAddress(issuer).kind !== "account") add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
+  if (input.source && validateAddress(String(input.source).trim()).kind !== "account") add("fail", "invalid_source", `Source "${input.source}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
   if (memo && new TextEncoder().encode(memo).length > 28) add("fail", "invalid_memo", "Text memo exceeds 28 bytes; the transaction cannot be built with it.", "Shorten the memo to 28 bytes or use a muxed destination / memo id agreed with the receiver.", "local validation (MEMO_TEXT limit)");
   if (v.kind === "muxed") {
     add("info", "muxed_destination", "Muxed (M) destination: the embedded id identifies the recipient at a pooled account.", "Do not also add a memo unless the receiver asks for one.", "local StrKey decode");
@@ -216,7 +219,61 @@ export function evaluatePayment(input, ctx) {
       if (flags.auth_required) add("info", "issuer_auth_required", "Issuer requires authorization for each holder trustline.", "New receivers must be authorized before they can receive.", `Horizon ${ctx.network} issuer flags`);
     }
   }
+  evaluateSender(input, ctx, add, native, code, issuer, amountStroops);
   return verdict(findings, input, checkedAt);
+}
+
+// Sender-side readiness (optional): only evaluated when input.source is set
+// and ctx carries sourceAccount (object), null (404), or sourceUnavailable.
+// Predicts op_underfunded / op_src_no_trust / op_src_not_authorized and the
+// native fee+reserve headroom, using exact stroop arithmetic.
+function evaluateSender(input, ctx, add, native, code, issuer, amountStroops) {
+  const source = (input.source || "").trim();
+  if (!source) return;
+  if (validateAddress(source).kind !== "account") {
+    add("fail", "invalid_source", `Source "${source}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
+    return;
+  }
+  if (ctx.sourceUnavailable) {
+    add("risk", "source_unavailable", "Sender account could not be read, so sender readiness is unverified for this verdict.", "Retry before sending; do not treat this as sender-checked.", `Horizon ${ctx.network} source fetch failed`);
+    return;
+  }
+  if (!("sourceAccount" in ctx)) return;
+  const src = ctx.sourceAccount;
+  if (!src) {
+    add("fail", "source_not_found", "Sender account does not exist on-chain; it cannot fund any payment.", "Fund/create the sender account first, or check the network.", `Horizon ${ctx.network} GET /accounts/${source} -> 404`);
+    return;
+  }
+  const feeStroops = ctx.feeStroops != null ? BigInt(ctx.feeStroops) : 100n; // base fee fallback
+  const nativeBal = src.balances.find((b) => b.asset_type === "native");
+  const nativeStroops = nativeBal ? (toStroops(nativeBal.balance) ?? 0n) : 0n;
+  const reserveStroops = BigInt(Math.round((2 + (src.subentry_count || 0) + (src.num_sponsoring || 0) - (src.num_sponsored || 0)) * (ctx.baseReserve || 0.5) * 1e7));
+  const sellingNative = nativeBal ? (toStroops(nativeBal.selling_liabilities || "0") ?? 0n) : 0n;
+  const spendableNative = nativeStroops - reserveStroops - sellingNative;
+  if (native) {
+    if (amountStroops !== null && amountStroops + feeStroops > spendableNative) {
+      add("fail", "op_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} (balance ${fmtStroops(nativeStroops)} - reserve ${fmtStroops(reserveStroops)} - selling liabilities) does not cover amount + fee ${fmtStroops(amountStroops + feeStroops)}; the payment fails with op_underfunded.`, "Top up the sender, reduce the amount, or free subentries/reserve.", `Horizon ${ctx.network} source balances/subentries + fee estimate`);
+    } else {
+      add("info", "sender_funded", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + estimated fee ${fmtStroops(feeStroops)} XLM.`, "None.", `Horizon ${ctx.network} source balances + fee estimate`);
+    }
+    return;
+  }
+  const tl = src.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
+  if (!tl) {
+    add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `Horizon ${ctx.network} source balances`);
+  } else if (tl.is_authorized === false) {
+    add("fail", "op_src_not_authorized", `Sender trustline for ${code} is not authorized by the issuer; the payment fails with op_src_not_authorized.`, "The issuer must authorize the sender trustline first.", `Horizon ${ctx.network} source trustline is_authorized=false`);
+  } else {
+    const spendable = (toStroops(tl.balance) ?? 0n) - (toStroops(tl.selling_liabilities || "0") ?? 0n);
+    if (amountStroops !== null && amountStroops > spendable) {
+      add("fail", "op_underfunded", `Sender spendable ${code} ${fmtStroops(spendable)} (balance ${tl.balance} - selling liabilities ${tl.selling_liabilities || "0"}) is below amount ${fmtStroops(amountStroops)}; the payment fails with op_underfunded.`, "Top up the sender with this asset or reduce the amount.", `Horizon ${ctx.network} source trustline balance/liabilities`);
+    } else {
+      add("info", "sender_funded", `Sender spendable ${code} ${fmtStroops(spendable)} covers the amount.`, "None.", `Horizon ${ctx.network} source trustline balance`);
+    }
+  }
+  if (spendableNative < feeStroops) {
+    add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} does not cover the estimated network fee ${fmtStroops(feeStroops)} XLM above its minimum reserve.`, "Top up sender XLM for fees/reserve.", `Horizon ${ctx.network} source native balance/reserve + fee estimate`);
+  }
 }
 
 function verdict(findings, input, checkedAt) {
@@ -269,9 +326,19 @@ export class HorizonClient {
     return rec ? rec.base_reserve_in_stroops / 1e7 : 0.5;
   }
   async feeStats() { return this.get("/fee_stats"); }
+  // Fee estimate from Horizon fee_stats: mode + p90 of fees actually charged
+  // in recent ledgers (stroops). Cached per client like every GET.
+  async feeEstimate() {
+    const d = await this.feeStats();
+    const fc = d && d.fee_charged;
+    if (!fc) return null;
+    const mode = Number(fc.mode), p90 = Number(fc.p90);
+    if (!Number.isFinite(mode) || !Number.isFinite(p90)) return null;
+    return { modeStroops: mode, p90Stroops: p90, modeXlm: fmtStroops(BigInt(mode)), p90Xlm: fmtStroops(BigInt(p90)), source: `Horizon ${this.network} GET /fee_stats fee_charged` };
+  }
 }
 
-const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo"]);
+const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"]);
 
 export async function preflightOne(input, client, opts = {}) {
   const checkedAt = new Date().toISOString();
@@ -282,13 +349,19 @@ export async function preflightOne(input, client, opts = {}) {
   const v = validateAddress((input.destination || "").trim());
   const baseId = v.kind === "muxed" ? muxedBaseAccount(input.destination.trim()) : input.destination.trim();
   const issuerId = input.assetIssuer && validateAddress(input.assetIssuer.trim()).kind === "account" ? input.assetIssuer.trim() : null;
-  let issuerFlagsUnavailable = false;
-  const [account, issuerAccount, baseReserve] = await Promise.all([
+  let issuerFlagsUnavailable = false, sourceUnavailable = false;
+  const sourceId = input.source && validateAddress(String(input.source).trim()).kind === "account" ? String(input.source).trim() : null;
+  const [account, issuerAccount, baseReserve, sourceAccount, fee] = await Promise.all([
     client.account(baseId),
     issuerId ? client.account(issuerId).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
     client.baseReserve().catch(() => 0.5),
+    sourceId ? client.account(sourceId).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
+    client.feeEstimate().catch(() => null),
   ]);
-  return evaluatePayment(input, { account, issuerAccount, issuerFlagsUnavailable, baseReserve, network: client.network, checkedAt, registry: opts.registry });
+  const result = evaluatePayment(input, { account, issuerAccount, issuerFlagsUnavailable, sourceAccount, sourceUnavailable, feeStroops: fee ? fee.p90Stroops : null, baseReserve, network: client.network, checkedAt, registry: opts.registry });
+  if (fee) result.feeEstimate = fee;
+  result.receipt = await verdictReceipt(result, client.network);
+  return result;
 }
 
 export async function preflightBatch(inputs, client, opts = {}) {
@@ -321,4 +394,28 @@ export function sep7PayLink(input) {
   if (input.assetCode && input.assetCode !== "XLM") { p.set("asset_code", input.assetCode); p.set("asset_issuer", input.assetIssuer || ""); }
   if (input.memo) { p.set("memo", input.memo); p.set("memo_type", "MEMO_TEXT"); }
   return `web+stellar:pay?${p.toString()}`;
+}
+
+// --- Verdict receipt: portable, tamper-evident record of a check ---
+// Canonical JSON (sorted keys) of the verdict's substance, SHA-256 digest.
+// An agent/ops team can log or attach the receipt and later prove exactly
+// what was checked, when, on which network, and what the verdict was.
+// It is evidence of the check, not a signature and not a payment guarantee.
+export function canonicalJson(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  return "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonicalJson(value[k])).join(",") + "}";
+}
+export async function sha256Hex(text) {
+  const buf = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export async function verdictReceipt(result, network) {
+  const i = result.input || {};
+  const body = {
+    v: 1, network, checkedAt: result.checkedAt, status: result.status,
+    payment: { destination: i.destination || "", amount: String(i.amount ?? ""), assetCode: i.assetCode || "XLM", assetIssuer: i.assetIssuer || "", memo: i.memo || "", source: i.source || "" },
+    codes: result.findings.map((f) => f.code),
+  };
+  return { ...body, digest: await sha256Hex(canonicalJson(body)) };
 }

@@ -1,0 +1,123 @@
+{
+  "generatedAt": "2026-12-15T19:16:23.247Z",
+  "network": "testnet",
+  "total": 5,
+  "correct": 5,
+  "results": [
+    {
+      "name": "sender funded asset GO",
+      "verdictBeforeAttempt": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "sender_funded"
+      ],
+      "receiptDigest": "694aca4fd99a80ddf3e86e772f50223c157060bb3ca7b28fba313e6726f577a1",
+      "feeEstimate": {
+        "modeStroops": 100,
+        "p90Stroops": 230060,
+        "modeXlm": "0.0000100",
+        "p90Xlm": "0.0230060",
+        "source": "Horizon testnet GET /fee_stats fee_charged"
+      },
+      "attemptOk": true,
+      "txHash": "b302af5802dcb55b472184856f8c23578ce4aed79833c908704d87ea9bb106bc",
+      "chainResultCodes": null,
+      "correct": true
+    },
+    {
+      "name": "sender underfunded asset op_underfunded",
+      "verdictBeforeAttempt": "WILL_FAIL",
+      "findingCodes": [
+        "trustline_ok",
+        "op_underfunded"
+      ],
+      "receiptDigest": "1ecb45f8e1dd4f02b3b639663cf9977a8a5539cd37a24333e708c5c9235e9a7a",
+      "feeEstimate": {
+        "modeStroops": 100,
+        "p90Stroops": 219490,
+        "modeXlm": "0.0000100",
+        "p90Xlm": "0.0219490",
+        "source": "Horizon testnet GET /fee_stats fee_charged"
+      },
+      "attemptOk": false,
+      "txHash": null,
+      "chainResultCodes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_underfunded"
+        ]
+      },
+      "correct": true
+    },
+    {
+      "name": "sender no trustline op_src_no_trust",
+      "verdictBeforeAttempt": "WILL_FAIL",
+      "findingCodes": [
+        "trustline_ok",
+        "op_src_no_trust"
+      ],
+      "receiptDigest": "8fbf74282fb0dc25fe0c87ca99dd8d5fa1fa6762140a47971c59d14c9f1ac2b4",
+      "feeEstimate": {
+        "modeStroops": 100,
+        "p90Stroops": 219491,
+        "modeXlm": "0.0000100",
+        "p90Xlm": "0.0219491",
+        "source": "Horizon testnet GET /fee_stats fee_charged"
+      },
+      "attemptOk": false,
+      "txHash": null,
+      "chainResultCodes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_src_no_trust"
+        ]
+      },
+      "correct": true
+    },
+    {
+      "name": "sender native over spendable op_underfunded",
+      "verdictBeforeAttempt": "WILL_FAIL",
+      "findingCodes": [
+        "native_payment",
+        "op_underfunded"
+      ],
+      "receiptDigest": "7c06a472b81f154b94503ee496fcfe56f73be16f48d7fcebf24a791ff328d4cf",
+      "feeEstimate": {
+        "modeStroops": 100,
+        "p90Stroops": 219491,
+        "modeXlm": "0.0000100",
+        "p90Xlm": "0.0219491",
+        "source": "Horizon testnet GET /fee_stats fee_charged"
+      },
+      "attemptOk": false,
+      "txHash": null,
+      "chainResultCodes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_underfunded"
+        ]
+      },
+      "correct": true
+    },
+    {
+      "name": "sender native funded GO",
+      "verdictBeforeAttempt": "GO",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded"
+      ],
+      "receiptDigest": "ce0e0977ea1e3a0f3ed4f6f4dc5b332dd9308fc90e014e521a8ff5e46e799554",
+      "feeEstimate": {
+        "modeStroops": 100,
+        "p90Stroops": 219491,
+        "modeXlm": "0.0000100",
+        "p90Xlm": "0.0219491",
+        "source": "Horizon testnet GET /fee_stats fee_charged"
+      },
+      "attemptOk": true,
+      "txHash": "97d7ecd03166f58a8e0732542be7d010d20ecdb80b994256e97b6bd03b64f237",
+      "chainResultCodes": null,
+      "correct": true
+    }
+  ]
+}

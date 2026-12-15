@@ -7,7 +7,7 @@ per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason and fix
 before anything is signed. Built for disbursement teams, payroll, NGOs,
 merchants, DAO treasuries, and agents that pay.
 
-Live demo: https://mohamad824.github.io/stellar-preflight/
+Live demo: https://mohamad824.github.io/stellar-preflight/ · Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
 
 ## The problem
 
@@ -45,6 +45,9 @@ layer — independent of any wallet or executor, and it never touches keys.
 | Issuer freeze (revocable) / auth-required flags | info |
 | Muxed destination, muxed+memo conflict | info / RISKY |
 | Native XLM reserve context | info |
+| **Sender readiness (optional `source`)**: sender exists, holds the asset (`op_src_no_trust`), authorized (`op_src_not_authorized`), spendable balance − selling liabilities covers amount (`op_underfunded`), native spendable above reserve covers amount + fee | WILL FAIL with the predicted result code |
+| Fee estimate from Horizon `/fee_stats` (mode + p90 actually charged) | attached to every verdict |
+| Verdict receipt: canonical-JSON SHA-256 digest of payment + verdict + finding codes + network + timestamp | attached to every verdict; tamper-evident log/attach proof of what was checked |
 
 Every finding carries severity, reason, fix, source endpoint, and timestamp.
 GO rows get a SEP-7 pay link and (in the web UI) an unsigned XDR to sign in
@@ -56,11 +59,12 @@ your own wallet. Reports export as JSON/CSV.
 npm install
 npm run demo        # live mainnet read-only demo rows
 npm test            # unit tests
-node cli.mjs check <destination> 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN
-node cli.mjs batch payments.csv          # columns: destination,asset_code,asset_issuer,amount,memo
+node cli.mjs check <destination> 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from <sender G...>
+node cli.mjs batch payments.csv          # columns: destination,asset_code,asset_issuer,amount,memo,source
 node cli.mjs batch payments.csv --json   # machine-readable; exit 1 if any WILL FAIL
 npm run mcp                              # MCP server (stdio) for agents
-npm run seed                             # fresh testnet ground-truth validation (25 scenarios)
+npm run seed                             # fresh testnet ground-truth validation (25 recipient scenarios)
+npm run validate-sender                  # sender-side testnet ground truth (5 scenarios)
 npm run stress                           # mainnet consistency 5x + 50-row batch timing
 ```
 
@@ -80,7 +84,7 @@ Tools: `preflight_check`, `preflight_batch`. Example client config:
 
 | Claim | Evidence |
 |---|---|
-| Verdicts match real payment outcomes | `data/validation.json`: **25/25 seeded testnet scenarios correct**, verdict computed **before** each attempt — native/trustline GO, exact trustline boundary GO, over-by-0.0000001 `op_line_full`, `op_no_trust`, `op_no_destination` (asset + native), memo-required missing/with memo, muxed to memo-required account, look-alike and clawback RISKY payments attempted and succeeding, unauthorized → authorized → frozen trustline, below-minimum-reserve receiver, invalid amount/address/code/issuer/memo rejected locally, mixed batch, CSV robustness. Full testnet tx hashes in the table below. Reproduce: `npm run seed` |
+| Verdicts match real payment outcomes | `data/validation.json`: **25/25 seeded testnet recipient scenarios correct**; `data/sender-validation.json`: **5/5 sender scenarios correct** (funded GO, `op_underfunded` asset + native, `op_src_no_trust`, native GO) — **30/30 total**, public evidence page at /evidence.html, verdict computed **before** each attempt — native/trustline GO, exact trustline boundary GO, over-by-0.0000001 `op_line_full`, `op_no_trust`, `op_no_destination` (asset + native), memo-required missing/with memo, muxed to memo-required account, look-alike and clawback RISKY payments attempted and succeeding, unauthorized → authorized → frozen trustline, below-minimum-reserve receiver, invalid amount/address/code/issuer/memo rejected locally, mixed batch, CSV robustness. Full testnet tx hashes in the table below. Reproduce: `npm run seed` |
 | Look-alike hazard is real | Horizon `/assets?asset_code=USDC`, 15 Dec 2026: 584 issuers; Circle 2,649,371 authorized accounts vs 3,562 next. Registry in `src/core.js` with verification note |
 | Works live on mainnet, keyless | `npm run demo` and the live demo call Horizon mainnet directly from the browser |
 | Repeatable under load/failure | `data/stress.json` (`npm run stress`): same 8 mainnet probes 5 rounds, fresh client each round, identical verdicts; 50-row mixed batch, 0 ERROR. Unit tests cover Horizon 429/timeout/network-down: rows become ERROR, never crash or silent GO; failed fetches never poison the cache |
@@ -105,7 +109,7 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 
 ## What this does not claim
 
-- It does not claim a GO payment will succeed end-to-end: sender balance, reserve, and fees are out of scope, and chain state can change between check and send.
+- It does not claim a GO payment will succeed end-to-end: chain state can change between check and send, and without a `source` the sender is unchecked. A verdict receipt proves what was checked, not that a payment will succeed; it is a digest, not a signature.
 - It does not claim a RISKY asset is a scam or a look-alike destination is wrong — RISKY is evidence (unregistered issuer, clawback enabled), not proof.
 - It does not claim memo content is correct, only whether a memo/muxed id is required and present.
 - It does not claim the known-issuer registry is complete: it covers seven verified codes; unregistered codes get no look-alike verdict either way.
@@ -127,13 +131,16 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - Validation scenarios are seeded ground truth, not wild-account accuracy.
 - Amounts must be plain decimals; exponent/hex forms some SDKs accept are
   rejected as format errors so a disbursement file means one thing everywhere.
-- Sender-side checks (sender balance/reserve/fees) are out of scope: this is
-  recipient readiness. A GO row can still fail if the sender cannot fund it.
+- Sender-side checks run only when `source` is provided (CLI `--from`, CSV
+  `source` column, MCP/UI field); recipient-only rows can still fail if the
+  sender cannot fund them. Fee estimate is recent-ledger mode/p90, not a quote.
 
 ## Architecture
 
-- `src/core.js` — verdict engine + Horizon client + CSV parser + registry.
-  Pure, dependency-free, runs in Node and browser.
+- `src/core.js` — verdict engine (recipient + sender) + Horizon client + CSV
+  parser + registry + fee estimate + verdict receipts. Pure, dependency-free,
+  runs in Node and browser; `src/core.d.ts` ships types, package is
+  npm-ready (`exports`, `bin: stellar-preflight`, zero runtime dependencies).
 - `cli.mjs` — check / batch / demo. `mcp.mjs` — MCP stdio server.
 - `index.html`, `app.js`, `styles.css` — static web UI (GitHub Pages).
 - `scripts/seed-testnet.mjs` — friendbot-seeded validation scenarios.

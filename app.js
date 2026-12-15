@@ -1,4 +1,4 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261215c";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216a";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -59,6 +59,8 @@ function render(results, { scroll = true } = {}) {
         ${f.fix ? `<div class="fix"><strong>Fix:</strong> ${esc(f.fix)}</div>` : ""}
         <div class="source">Source: ${esc(f.source)} · checked ${esc(f.checkedAt)}</div>
       </div>`).join("")}
+      ${r.feeEstimate ? `<div class="source">Fee estimate: mode ${esc(r.feeEstimate.modeXlm)} XLM · p90 ${esc(r.feeEstimate.p90Xlm)} XLM</div>` : ""}
+      ${r.receipt ? `<div class="source mono">Receipt sha256:${esc(r.receipt.digest)}</div>` : ""}
       ${r.status === "GO" ? `
       <div class="verdict-actions">
         <button type="button" class="btn btn-ghost btn-sm copy-sep7" data-i="${i}">Copy SEP-7 link</button>
@@ -107,7 +109,7 @@ async function buildUnsignedXdr(input, network) {
 $("single").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("singleError", "");
-  const input = { destination: $("dest").value.trim(), amount: $("amount").value.trim(), assetCode: ($("code").value.trim() || "XLM"), assetIssuer: $("issuer").value.trim(), memo: $("memo").value.trim() };
+  const input = { destination: $("dest").value.trim(), amount: $("amount").value.trim(), assetCode: ($("code").value.trim() || "XLM"), assetIssuer: $("issuer").value.trim(), memo: $("memo").value.trim(), source: $("source").value.trim() };
   if (!input.destination || !input.amount) { showError("singleError", "Destination and amount are required."); return; }
   setBusy($("singleBtn"), true, "Checking…");
   try {

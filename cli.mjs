@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Stellar Pre-Flight CLI. One command judges can run:
-//   node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--testnet]
+//   node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet]
 //   node cli.mjs batch payments.csv [--testnet] [--json]
 //   node cli.mjs demo
 import { readFileSync } from "node:fs";
@@ -17,6 +17,8 @@ function print(results) {
     const i = r.input;
     console.log(`\n${r.status}  ${i.amount} ${i.assetCode} -> ${i.destination}`);
     for (const f of r.findings) console.log(`  [${f.severity}] ${f.code}: ${f.message}\n         fix: ${f.fix}\n         source: ${f.source} @ ${f.checkedAt}`);
+    if (r.feeEstimate) console.log(`  fee estimate: mode ${r.feeEstimate.modeXlm} XLM, p90 ${r.feeEstimate.p90Xlm} XLM (${r.feeEstimate.source})`);
+    if (r.receipt) console.log(`  receipt: sha256:${r.receipt.digest}`);
     if (r.status === "GO") console.log(`  SEP-7: ${sep7PayLink(i)}`);
   }
   const s = summarize(results);
@@ -26,11 +28,11 @@ function print(results) {
 const cmd = args[0];
 if (cmd === "check") {
   const [, destination, amount, asset] = args;
-  if (!destination || !amount) { console.error("usage: node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--testnet]"); process.exit(2); }
-  const memoIdx = args.indexOf("--memo");
+  if (!destination || !amount) { console.error("usage: node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet]"); process.exit(2); }
+  const memoIdx = args.indexOf("--memo"); const fromIdx = args.indexOf("--from");
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
   try {
-    const results = [await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "" }, client)];
+    const results = [await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "", source: fromIdx >= 0 ? args[fromIdx + 1] || "" : "" }, client)];
     print(results);
     process.exitCode = results[0].status === "GO" || results[0].status === "RISKY" ? 0 : 1;
   } catch (e) {
@@ -60,10 +62,10 @@ if (cmd === "check") {
 } else {
   console.log(`Stellar Pre-Flight — check a payment before you send it.
 
-  node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--testnet]
+  node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet]
   node cli.mjs batch payments.csv [--testnet] [--json]
   node cli.mjs demo
 
-CSV columns: destination,asset_code,asset_issuer,amount,memo
+CSV columns: destination,asset_code,asset_issuer,amount,memo,source (source optional)
 No keys, no signing, no custody. Horizon reads are keyless.`);
 }
