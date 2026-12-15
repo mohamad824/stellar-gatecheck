@@ -1,33 +1,132 @@
 // AI Agent Payment Guardian helpers: XDR validation, receipt verification,
 // untrusted-data defenses. The MCP server never signs and never holds keys.
 import { canonicalJson, sha256Hex, validateAddress } from "./core.js";
-import { decodeXdrSummary } from "./xdr.js";
+import { memoText } from "./xdr.js";
+import { NETWORK_PASSPHRASES, resolveNetworkPassphrase } from "./provider.js";
 
-// Validate unsigned XDR before presenting it: decodable, expected source,
-// operation allowlist, no unexpected signers, memo bounds. Returns reasons,
-// never throws on hostile input.
+// Validate UNSIGNED XDR before presenting it. Rejects: already-signed
+// envelopes (outer or fee-bump inner signatures), expired / not-yet-valid
+// timebounds, caller network/passphrase mismatch, operation sources that
+// differ from the transaction source (unless declared via
+// opts.allowedOpSources or equal to opts.expectedSource), non-allowlisted
+// operations, oversized memo/op count. Returns reasons, never throws on
+// hostile input.
+// NOTE: a Stellar envelope does not encode its network passphrase, so a
+// passphrase mismatch is detectable only against caller-declared
+// expectations (opts.network / opts.networkPassphrase vs `network`); the
+// signing wallet must still confirm the passphrase it signs with.
 const ALLOWED_OPS = new Set(["payment", "createAccount", "changeTrust", "setTrustLineFlags",
   "createClaimableBalance", "claimClaimableBalance", "beginSponsoringFutureReserves",
   "endSponsoringFutureReserves", "pathPaymentStrictReceive", "pathPaymentStrictSend"]);
 export function validateUnsignedXdr(xdr, SDK, network = "mainnet", opts = {}) {
   const problems = [], warnings = [];
+  const done = (summary) => ({ valid: problems.length === 0, problems, warnings, summary,
+    note: "Structural validation only; ledger state can still reject the transaction. " +
+      "Envelope does not encode network passphrase: mismatch is checked against caller-declared " +
+      "network/passphrase only, wallet must confirm passphrase at signing. Re-pre-flight before signing." });
   if (typeof xdr !== "string" || xdr.length < 20 || xdr.length > 200000)
-    return { valid: false, problems: ["XDR missing or implausible length"], warnings };
+    { problems.push("XDR missing or implausible length"); return done(null); }
+  if (!SDK || !SDK.TransactionBuilder || typeof SDK.TransactionBuilder.fromXDR !== "function")
+    { problems.push("SDK with TransactionBuilder.fromXDR required"); return done(null); }
   if (!/^[A-Za-z0-9+/=]+$/.test(xdr.trim())) problems.push("XDR is not base64");
-  let summary = null;
-  try { summary = decodeXdrSummary(xdr.trim(), SDK, network, opts); }
-  catch (e) { problems.push(`XDR does not decode for ${network}: ${e.message}`); }
-  if (summary) {
-    for (const op of summary.operations)
-      if (!ALLOWED_OPS.has(op.type)) problems.push(`operation ${op.type} is outside the payment-safety allowlist`);
-    if (opts.expectedSource && summary.source !== opts.expectedSource)
-      problems.push(`source ${summary.source} != expected ${opts.expectedSource}`);
-    if (summary.operations.length > 100) problems.push("more than 100 operations");
-    if (summary.memo && new TextEncoder().encode(summary.memo).length > 28) problems.push("memo exceeds 28 bytes");
-    if (!summary.feeBump && Number(summary.fee) > 1000000) warnings.push(`fee ${summary.fee} stroops is unusually high`);
+  if (opts.network !== undefined && opts.network !== network)
+    problems.push(`network mismatch: opts.network ${opts.network} != validation network ${network}`);
+  let passphrase = null;
+  try { passphrase = resolveNetworkPassphrase(network, opts); }
+  catch (e) { problems.push(e.message); }
+  if (passphrase && opts.networkPassphrase && NETWORK_PASSPHRASES[network] &&
+      opts.networkPassphrase !== NETWORK_PASSPHRASES[network])
+    problems.push(`network passphrase mismatch: supplied passphrase is not the ${network} passphrase`);
+  let tx = null;
+  if (passphrase) {
+    try { tx = SDK.TransactionBuilder.fromXDR(xdr.trim(), passphrase); }
+    catch (e) { problems.push(`XDR does not decode for ${network}: ${e.message}`); }
   }
-  return { valid: problems.length === 0, problems, warnings, summary,
-    note: "Structural validation only; ledger state can still reject the transaction. Re-pre-flight before signing." };
+  if (!tx) return done(null);
+  const inner = tx.innerTransaction || tx;
+  const feeBump = Boolean(tx.innerTransaction);
+  const outerSigs = Array.isArray(tx.signatures) ? tx.signatures.length : 0;
+  const innerSigs = feeBump && Array.isArray(inner.signatures) ? inner.signatures.length : 0;
+  if (outerSigs > 0)
+    problems.push(`XDR is already signed (${outerSigs} signature(s)); unsigned XDR required`);
+  if (feeBump && innerSigs > 0)
+    problems.push(`fee-bump inner transaction is already signed (${innerSigs} signature(s)); refusing to present as unsigned`);
+  if (feeBump && innerSigs === 0 && outerSigs === 0)
+    warnings.push("fee-bump envelope with unsigned inner transaction: sender must sign the inner transaction first");
+  // Timebounds (inner transaction governs validity).
+  const nowSec = Math.floor((opts.now instanceof Date ? opts.now.getTime()
+    : typeof opts.now === "number" ? opts.now : Date.now()) / 1000);
+  const skew = Number(opts.clockSkewSeconds) || 0;
+  const tb = inner.timeBounds || null;
+  const minTime = tb ? Number(tb.minTime) : 0, maxTime = tb ? Number(tb.maxTime) : 0;
+  if (minTime > 0 && minTime > nowSec + skew)
+    problems.push(`timebounds not yet valid: minTime ${minTime} is in the future`);
+  if (maxTime > 0 && maxTime < nowSec - skew)
+    problems.push(`timebounds expired: maxTime ${maxTime} has passed; rebuild the XDR`);
+  if (!tb || maxTime === 0) warnings.push("no maxTime bound: XDR does not expire");
+  // Sources.
+  const allowedOpSources = new Set(Array.isArray(opts.allowedOpSources) ? opts.allowedOpSources : []);
+  const operations = (inner.operations || []).map((op) => ({
+    type: op.type, source: op.source || inner.source, explicitSource: op.source || null }));
+  for (const op of operations) {
+    if (!ALLOWED_OPS.has(op.type)) problems.push(`operation ${op.type} is outside the payment-safety allowlist`);
+    if (op.explicitSource && op.explicitSource !== inner.source &&
+        !allowedOpSources.has(op.explicitSource) && op.explicitSource !== opts.expectedSource)
+      problems.push(`operation ${op.type} source ${op.explicitSource} != transaction source ${inner.source} ` +
+        "(declare via opts.allowedOpSources if this co-signer is intended)");
+  }
+  if (opts.expectedSource && inner.source !== opts.expectedSource && tx.source !== opts.expectedSource) {
+    if (operations.some((op) => op.explicitSource === opts.expectedSource))
+      warnings.push(`transaction source ${inner.source} != expected ${opts.expectedSource}; only an operation source matches`);
+    else problems.push(`source ${inner.source} != expected ${opts.expectedSource}`);
+  }
+  if (operations.length === 0) problems.push("transaction has no operations");
+  if (operations.length > 100) problems.push("more than 100 operations");
+  const memo = memoText(inner.memo);
+  if (memo && new TextEncoder().encode(memo).length > 28) problems.push("memo exceeds 28 bytes");
+  if (!feeBump && Number(tx.fee) > 1000000) warnings.push(`fee ${tx.fee} stroops is unusually high`);
+  return done({ feeBump, source: tx.source, innerSource: inner.source, fee: tx.fee,
+    operations, memo, signatures: outerSigs, innerSignatures: innerSigs,
+    timeBounds: tb ? { minTime: String(tb.minTime), maxTime: String(tb.maxTime) } : null,
+    network });
+}
+
+// Secret redaction for logs/reports: deep-clones `value`, replacing secret
+// material with "[REDACTED]". Covers secret/password/privateKey/mnemonic/
+// seed/api-key/token fields (any casing/separator style), Stellar secret
+// seeds (S + 55 base32 chars = 56) anywhere inside strings, and bare
+// 12/15/18/21/24-word lowercase mnemonic phrases. Public G... addresses and
+// ordinary text are left intact. Input is never mutated; cycles and deep
+// nesting are capped instead of throwing.
+const REDACTED = "[REDACTED]";
+const STELLAR_SECRET_RE = /\bS[A-Z2-7]{55}\b/g;
+const SECRET_KEY_RE = /(secret|password|passwd|privatekey|mnemonic|seedphrase|apikey|accesstoken|authkey|signingkey)/;
+function isSecretField(key) {
+  const norm = String(key).toLowerCase().replace(/[^a-z0-9]/g, "");
+  return SECRET_KEY_RE.test(norm) || norm === "seed" || norm.endsWith("seed");
+}
+function redactString(s) {
+  const trimmed = s.trim();
+  const words = trimmed.split(/\s+/);
+  if ([12, 15, 18, 21, 24].includes(words.length) &&
+      words.every((w) => /^[a-z]{3,8}$/.test(w)))
+    return REDACTED; // bare mnemonic-shaped phrase
+  return s.replace(STELLAR_SECRET_RE, REDACTED);
+}
+export function redactSecrets(value, _seen = new WeakSet(), _depth = 0) {
+  if (typeof value === "string") return redactString(value);
+  if (!value || typeof value !== "object") return value;
+  if (value instanceof Date) return value;
+  if (_depth > 20) return REDACTED;
+  if (_seen.has(value)) return "[CIRCULAR]";
+  _seen.add(value);
+  try {
+    if (Array.isArray(value)) return value.map((v) => redactSecrets(v, _seen, _depth + 1));
+    const out = {};
+    for (const [k, v] of Object.entries(value))
+      out[redactString(k)] = isSecretField(k) ? REDACTED : redactSecrets(v, _seen, _depth + 1);
+    return out;
+  } finally { _seen.delete(value); }
 }
 
 export async function verifyReceipt(receipt) {

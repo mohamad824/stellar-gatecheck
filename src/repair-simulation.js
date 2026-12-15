@@ -51,6 +51,6 @@ export function simulateRepair(result, plan) {
 }
 export function validatePlanXdr(plan, SDK, network) {
   return plan.steps.map((s) => ({ step: s.id, kind: s.kind,
-    validation: s.unsignedXdr ? validateUnsignedXdr(s.unsignedXdr, SDK, network, { expectedSource: s.signer })
+    validation: s.unsignedXdr ? validateUnsignedXdr(s.unsignedXdr, SDK, network, { expectedSource: s.signer, allowedOpSources: [s.signer, s.params?.destination].filter(Boolean) })
       : { valid: null, reason: "no XDR built for this step (instruction or not requested)" } }));
 }

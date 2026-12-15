@@ -17,6 +17,7 @@ import { optimizeBatch } from "./src/batch-optimizer.js";
 import { simulateRepair, explainPlan } from "./src/repair-simulation.js";
 import { readFileSync } from "node:fs";
 
+const HANDOFF_SEEN = new Set(); // anti-replay within this MCP process
 const TOOLS = [
   { name: "preflight_check", description: "Check one Stellar payment destination before sending: trustline, remaining limit, issuer authorization, memo-required (SEP-29), look-alike issuer, freeze/clawback flags, and (with source) sender readiness. Returns GO / RISKY / WILL_FAIL with reasons, fixes, fee estimate, and a SHA-256 verdict receipt.",
     inputSchema: { type: "object", required: ["destination", "amount"], properties: {
@@ -49,7 +50,7 @@ const TOOLS = [
       assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" },
       sponsor: { type: "string", default: "" }, preferClaimable: { type: "boolean", default: false },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
-  { name: "preflight_signing_handoff", description: "Agent flow step 3-4: verify a HUMAN approval record {decision:'approved', approvedBy, approvedAt, proposalDigest} against the proposal digest/expiry, then return SEP-7 link + unsigned XDR per repair step for the human's wallet to sign. Refuses without valid approval. Never signs; host must gate approval to a human.",
+  { name: "preflight_signing_handoff", description: "Agent flow step 3-4: verify a HUMAN approval record {decision:'approved', approvedBy, approvedAt, proposalDigest, network, paymentDigest, stepsDigest, nonce, hostAttestation:{method:'host_session'|'host_signature',attestedBy,attestedAt}} — a bare approvedBy label is refused; host must gate approval to an authenticated human against the proposal digest/expiry, then return SEP-7 link + unsigned XDR per repair step for the human's wallet to sign. Refuses without valid approval. Never signs; host must gate approval to a human.",
     inputSchema: { type: "object", required: ["proposal", "approval"], properties: {
       proposal: { type: "object" }, approval: { type: "object" },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
@@ -134,8 +135,6 @@ async function callTool(name, a) {
     const proposal = a.proposal;
     // Rebuild unsigned XDR for approved steps from the proposal payment.
     const unsignedSteps = [];
-    const check = await signingHandoff(proposal, a.approval, {});
-    if (!check.ok) return check;
     const result = await preflightOne(proposal.payment, client, { includeContext: true });
     const plan = buildRepairPlan(result, {});
     const SDK = await import("@stellar/stellar-sdk");
@@ -144,7 +143,9 @@ async function callTool(name, a) {
       try { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, signer: st.signer, unsignedXdr: await buildStepXdr(st, result.input, client, SDK) }); }
       catch (e) { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, unsignedXdr: null, xdrError: String(e.message || e) }); }
     }
-    return signingHandoff(proposal, a.approval, { unsignedSteps });
+    return signingHandoff(proposal, a.approval, { unsignedSteps, network: client.network,
+      freshPreflight: { status: result.status, checkedAt: new Date().toISOString() },
+      seenDigests: HANDOFF_SEEN });
   }
   if (name === "preflight_confirm") return confirmTransaction(client, a.txHash);
   if (name === "savings_simulation") return simulateSavings(a);
