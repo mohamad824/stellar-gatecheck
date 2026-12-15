@@ -175,3 +175,9 @@ footer{border-top:1px solid var(--line-soft);margin-top:34px;padding:22px 0 30px
 .tablewrap table{border-collapse:collapse;width:100%;font-size:.88rem}
 .tablewrap th,.tablewrap td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
 .tablewrap th{background:var(--surface)}
+
+.repair{margin-top:14px;border-top:1px solid var(--border,#2a3350);padding-top:12px}
+.repair-head{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.repair-steps{margin:10px 0;padding-left:22px;display:grid;gap:14px}
+.track-status{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;opacity:.75;margin-left:8px}
+.check{display:flex;gap:8px;align-items:center}

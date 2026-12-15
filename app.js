@@ -1,7 +1,13 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216a";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216b";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216b";
+import { buildStepXdr } from "./src/xdr.js?v=20261216b";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216b";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
+let lastPlans = [];
+let trackers = {};
+const repairOpts = () => ({ sponsor: $("sponsor").value.trim(), correctedMemo: $("correctedMemo").value.trim(), preferClaimable: $("preferClaimable").checked });
 
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
@@ -32,6 +38,9 @@ function showError(id, message) {
 
 function render(results, { scroll = true } = {}) {
   lastResults = results;
+  lastPlans = results.map((r) => { try { return buildRepairPlan(r, repairOpts()); } catch { return null; } });
+  trackers = {};
+  lastPlans.forEach((p, i) => { if (p && p.steps.length) trackers[i] = createTracker(p); });
   const s = summarize(results);
   $("summary").innerHTML = [
     `<span class="stat"><span class="dot dot-muted"></span><strong>${s.total}</strong> checked</span>`,
@@ -40,7 +49,7 @@ function render(results, { scroll = true } = {}) {
     `<span class="stat"><span class="dot dot-fail"></span><strong>${s.WILL_FAIL}</strong> WILL FAIL</span>`,
     s.ERROR ? `<span class="stat"><span class="dot dot-fail"></span><strong>${s.ERROR}</strong> ERROR</span>` : "",
   ].join("");
-  $("exportJson").disabled = $("exportCsv").disabled = !results.length;
+  $("exportJson").disabled = $("exportCsv").disabled = $("exportManifest").disabled = !results.length;
 
   $("results").innerHTML = results.length ? results.map((r, i) => `
     <article class="verdict ${r.status}">
@@ -61,6 +70,28 @@ function render(results, { scroll = true } = {}) {
       </div>`).join("")}
       ${r.feeEstimate ? `<div class="source">Fee estimate: mode ${esc(r.feeEstimate.modeXlm)} XLM · p90 ${esc(r.feeEstimate.p90Xlm)} XLM</div>` : ""}
       ${r.receipt ? `<div class="source mono">Receipt sha256:${esc(r.receipt.digest)}</div>` : ""}
+      ${lastPlans[i] && lastPlans[i].status !== "GO" ? `
+      <div class="repair">
+        <div class="repair-head"><strong>Repair plan: ${esc(lastPlans[i].status.replaceAll("_", " "))}</strong><span>${esc(lastPlans[i].note)}</span></div>
+        ${lastPlans[i].blockers.map((b) => `<div class="finding"><span class="sev sev-fail">blocker</span> ${esc(b)}</div>`).join("")}
+        <ol class="repair-steps">
+        ${lastPlans[i].steps.map((st, j) => `
+          <li>
+            <div><span class="pill">${esc(st.signerRole)}</span> <strong>${esc(st.title)}</strong>
+            <span class="track-status" id="track-${i}-${j}">unsigned</span></div>
+            <div>${esc(st.detail)}</div>
+            ${st.warning ? `<div class="fix"><strong>Warning:</strong> ${esc(st.warning)}</div>` : ""}
+            ${st.signer && st.kind !== "top_up_sender" ? `
+            <div class="verdict-actions">
+              <button type="button" class="btn btn-ghost btn-sm step-xdr" data-i="${i}" data-j="${j}">Build unsigned XDR</button>
+              <button type="button" class="btn btn-ghost btn-sm step-mark" data-i="${i}" data-j="${j}">Mark submitted (tx hash)</button>
+              <button type="button" class="btn btn-ghost btn-sm step-check" data-i="${i}" data-j="${j}">Check confirmation</button>
+            </div>
+            <div class="mono xdrOut" id="xdr-${i}-${j}" aria-live="polite"></div>` : ""}
+          </li>`).join("")}
+        </ol>
+        <div class="source">Sign in your own wallet — Pre-Flight never signs or submits. Rebuild XDR after any sequence change; re-run pre-flight after each confirmed step.</div>
+      </div>` : ""}
       ${r.status === "GO" ? `
       <div class="verdict-actions">
         <button type="button" class="btn btn-ghost btn-sm copy-sep7" data-i="${i}">Copy SEP-7 link</button>
@@ -89,6 +120,33 @@ function render(results, { scroll = true } = {}) {
     setTimeout(() => { btn.textContent = "Copy SEP-7 link"; }, 2200);
   }));
 
+  document.querySelectorAll(".step-xdr").forEach((btn) => btn.addEventListener("click", async () => {
+    const i = Number(btn.dataset.i), j = Number(btn.dataset.j);
+    const out = $(`xdr-${i}-${j}`); setBusy(btn, true, "Building…");
+    try {
+      const SDK = await import("https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm");
+      out.textContent = await buildStepXdr(lastPlans[i].steps[j], lastResults[i].input, new HorizonClient($("network").value), SDK);
+      btn.textContent = "Rebuild unsigned XDR";
+    } catch (e) { out.textContent = `XDR build failed: ${e.message}`; }
+    finally { btn.disabled = false; }
+  }));
+  document.querySelectorAll(".step-mark").forEach((btn) => btn.addEventListener("click", () => {
+    const i = Number(btn.dataset.i), j = Number(btn.dataset.j);
+    const hash = prompt("Paste the submitted transaction hash (64 hex):");
+    if (!hash) return;
+    try { markSubmitted(trackers[i], lastPlans[i].steps[j].id, hash.trim()); $(`track-${i}-${j}`).textContent = "submitted"; }
+    catch (e) { alert(e.message); }
+  }));
+  document.querySelectorAll(".step-check").forEach((btn) => btn.addEventListener("click", async () => {
+    const i = Number(btn.dataset.i), j = Number(btn.dataset.j);
+    setBusy(btn, true, "Checking…");
+    try {
+      await refreshTracker(trackers[i], new HorizonClient($("network").value));
+      const s = trackerSummary(trackers[i]);
+      $(`track-${i}-${j}`).textContent = trackers[i].steps[j].status + (s.allConfirmed ? " — all confirmed, re-run pre-flight" : "");
+    } catch (e) { alert(e.message); }
+    finally { setBusy(btn, false); }
+  }));
   if (scroll) $("resultsCard").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -113,7 +171,7 @@ $("single").addEventListener("submit", async (e) => {
   if (!input.destination || !input.amount) { showError("singleError", "Destination and amount are required."); return; }
   setBusy($("singleBtn"), true, "Checking…");
   try {
-    render([await preflightOne(input, new HorizonClient($("network").value))]);
+    render([await preflightOne(input, new HorizonClient($("network").value), { includeContext: true })]);
   } catch (err) {
     showError("singleError", `Check failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
   } finally { setBusy($("singleBtn"), false); }
@@ -131,7 +189,7 @@ async function runDemo(btn) {
   showError("singleError", "");
   setBusy(btn, true, "Checking live mainnet…");
   try {
-    render(await preflightBatch(rows, new HorizonClient("mainnet")));
+    render(await preflightBatch(rows, new HorizonClient("mainnet"), { includeContext: true }));
   } catch (err) {
     showError("singleError", `Demo failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
     $("singleError").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -169,7 +227,7 @@ $("batchBtn").addEventListener("click", async () => {
   };
   setProgress(0, inputs.length);
   try {
-    const results = await preflightBatch(inputs, new HorizonClient($("network").value), { onProgress: setProgress });
+    const results = await preflightBatch(inputs, new HorizonClient($("network").value), { onProgress: setProgress, includeContext: true });
     setProgress(inputs.length, inputs.length);
     render(results);
   } catch (err) {
@@ -185,7 +243,8 @@ function download(name, text, type) {
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   URL.revokeObjectURL(a.href);
 }
-$("exportJson").addEventListener("click", () => download("preflight-report.json", JSON.stringify({ summary: summarize(lastResults), results: lastResults }, null, 2), "application/json"));
+$("exportJson").addEventListener("click", () => download("preflight-report.json", JSON.stringify({ summary: summarize(lastResults), results: lastResults.map(({ context, ...r }) => r), repairPlans: lastPlans }, null, 2), "application/json"));
+$("exportManifest").addEventListener("click", () => download("repair-manifest.csv", repairManifestCsv(buildBatchRepairPlan(lastResults, repairOpts())), "text/csv"));
 $("exportCsv").addEventListener("click", () => {
   const lines = ["destination,asset_code,asset_issuer,amount,memo,verdict,codes"];
   for (const r of lastResults) lines.push([r.input.destination, r.input.assetCode, r.input.assetIssuer, r.input.amount, r.input.memo, r.status, r.findings.map((f) => f.code).join(";")].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(","));
