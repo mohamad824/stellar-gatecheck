@@ -655,3 +655,109 @@ with the conditions in 11.7.
   and README links are stable; DoraHacks registration not left to
   deadline day. No other blocker found — every technical link in the
   chain (data, CORS, seeding, XDR, hosting) is verified working today.
+
+## 12. Judge taste research (15 Dec 2026, Zul asked)
+
+### 12.1 Who judges Full Orbit
+- **No Full Orbit judge names found announced** as of 15 Dec 2026: the
+  RiseIn program page lists no people; searches return the rubric, not a
+  panel. Do not build strategy on named judges.
+- Organizer evidence: the Stellar Hacks series is SDF/BuildOnStellar,
+  submission and rules on DoraHacks; RiseIn is proven only as a program
+  listing for this edition (it operates other Stellar hackathons: APAC,
+  Istanbul, Indonesia chapter). Estimate: judges are likely SDF
+  DevRel/ecosystem staff, as in Agents (SDF-run launch/office hours,
+  retrospective by an SDF Developer Advocate).
+- Rubric language is the taste signal: "What actually runs counts for
+  more than what's claimed", "Anything the judges can't confirm counts
+  as not done", "Judges will clone and run your project."
+- Culture evidence: RiseIn Indonesia judged 86 APAC submissions by
+  verifying code behind pitch claims; some "integrations" were mockups.
+  RiseIn also offers AI-assisted first-pass evaluation (advisory, human
+  judges decide) on its platform; no evidence it is used for Full Orbit,
+  which runs on DoraHacks. Practical implication either way: README maps
+  every claim to evidence (tx hash, run command, validation table).
+- Stellar Passport (profile + linked public repo) is mandatory in some
+  RiseIn programs with disqualification, but the Full Orbit page does
+  not mention it. Verify in the official DoraHacks rules before submit;
+  assume neither way.
+
+### 12.2 What won before (official lists; per-project judge reasons are
+not published, so "why" below is labelled inference from artifacts)
+- **Agents (Apr 2026, ~600 hackers, 260+ projects):** Cards402,
+  CleverCon, RenderGate, x402 MCP Template, TollPay. All agent-payment
+  infrastructure, zero pretty consumer apps. Pattern: one-sentence
+  specific pain; demo = live endpoint judges can hit (3/5 mainnet),
+  curl examples, tx hashes, npm packages; README is the pitch (problem,
+  how, explicit per-call price, try-it, architecture); honesty about
+  failures published (RenderGate lists blocked sites + auto-refund);
+  Soroban depth varied from none (RenderGate) to vault+policy
+  (CleverCon) — depth only where the problem needs it; spending
+  limits/policy/non-custodial in 4/5; MCP surface in 5/5. No evidence
+  demo videos mattered there.
+- **Swaps & Vaults / PaltaLabs (27 submissions):** DeFi Quest (passkey
+  gamified onboarding), Verbex (AI chat + MCP over Soroswap/Blend/
+  DeFindex), Soroswap Pro Trader (bot). UX layer over existing protocols
+  beat deeper new protocols; real composability beat single-contract
+  depth. All three winners had videos.
+- **Hack Pera (72 projects, 10 winners, $25k):** Consumer won by
+  demoable novelty/UX (Kale Predict, Luminate publishing on mainnet,
+  BrainOn hardware); DeFi & Infra won by new primitives (Riskon credit
+  scoring, Steptions options, FlashPerp) or concrete payroll pain
+  (PayStream). Organizer celebrated: one team launched mainnet during
+  the hackathon, 100+ users in hours, "real projects, not just demos."
+  Only 1/10 winners was mainnet — mainnet is a differentiator, not a
+  requirement.
+- **APAC / Istanbul (RiseIn x SDF):** named local users win (Olio:
+  Indonesian freelancers paid in private USDC; Pera Wallet: lira via
+  local anchor to USDC + DeFindex vault + Soroban agent limits; Pacta:
+  medical-tourism escrow). Stellar must be load-bearing (anchor, escrow,
+  Soroban-enforced limits, passkey), not decoration. Olio won on
+  testnet; its later SCF grant was rejected for no real users — traction
+  is demanded at the next stage, not necessarily to win the hackathon.
+
+### 12.3 How the 30/25/25/20 rubric maps to evidence
+- Working 30: clone-and-run + live demo + tx hashes; mockups are
+  detected and fatal. This is the largest single block and the
+  tie-breaker.
+- Innovation 25: new primitive OR real twist/UX layer over existing
+  protocols both win; saturated categories (agent payments, DeFi bots,
+  explorers) are penalized by field crowding, not by rule.
+- Market fit 25: one named user with a specific recurring pain beats
+  TAM claims; small real usage (100 users, live anchor tests) beats
+  projections.
+- Code 20: public repo, tests, honest scope; another developer could
+  build on it (SDK/MCP/API surface counts as adoption evidence).
+
+### 12.4 Pre-Flight Guardian fit vs this taste (estimate)
+- Fits: working-product evidence is our strongest suit (live static
+  demo calling Horizon mainnet keyless, seeded testnet failure txs,
+  one-command CLI); named users (disbursement/payroll/NGO ops) with a
+  wajib-pakai moment; safety/limits theme matches the spending-governance
+  taste; labeled validation table matches RenderGate-style honesty;
+  category (recipient readiness) is empty in winner lists.
+- Clashes/risks: classic-payment layer, no Soroban contract — RenderGate
+  proves this can still win, but Full Orbit framing celebrates 2026
+  ships (ZK, smart accounts, agent payments, cross-chain, RWA), so a
+  pure classic tool must explicitly connect to that mixtape (new
+  stablecoins USDT0/USDe/MGUSD look-alikes, agent disbursement
+  pre-flight, cross-chain payout destinations). Batch-ops market is
+  narrower than consumer; pitch must be one named operator story, not
+  infrastructure-for-everyone. No MCP surface yet — winners' adoption
+  pattern suggests adding one.
+- Adjustments that raise score without changing the core:
+  1. MCP server + tiny SDK/CLI so agents and other tools can call
+     pre-flight (adoption surface, Agents-edition pattern).
+  2. Agent framing: "the check an agent must pass before it pays" —
+     spending-governance taste, x402/MPP disbursement batches.
+  3. Mixtape tie-in in README/demo data: check rows for USDT0/USDe/
+     MGUSD/PYUSD destinations and look-alikes, not only USDC.
+  4. Optional light Soroban module only if it enforces something real
+     (e.g. read a spending-limit/policy contract or TTL check for
+     contract destinations); decorative contract = negative.
+  5. Short video (60-90s) selling the named-user story first minute;
+     live demo + tx hashes remain the proof.
+  6. README claim-to-evidence table + published failure/limitations
+     list (memo-content unprovable, batch latency) — honesty pattern.
+  7. Mainnet read-only checks in demo (real destinations) with testnet
+     seeded failures — mainnet differentiator without custody risk.
