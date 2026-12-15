@@ -1,0 +1,212 @@
+# Stellar Hacks: Full Orbit — Plan
+
+Status: foundation stage, 15 Dec 2026. No DoraHacks/RiseIn account created,
+nothing submitted, no mainnet wallet, no posting. Decisions to register and
+submit stay with Zul.
+
+## 1. Verified rules
+
+Sources checked 15 Dec 2026:
+
+- RiseIn program page: https://www.risein.com/programs/stellar-hacks-full-orbit
+- DoraHacks listing content mirrored at
+  https://moonhub.tools/hackathons/stellar-hacks-full-orbit-3e3e1efdf3fc and
+  https://www.hackathonradar.com/database/hackathon/stellar-hacks-full-orbit-2026
+  (the DoraHacks rules page itself returned HTTP 405 to a text fetch, so
+  eligibility details below that come only from secondary summaries are
+  marked as such and must be re-verified on the official rules page before
+  registering).
+
+Facts:
+
+- Theme: open. "No required theme, no required tech. Build anything on
+  Stellar" — payments, DeFi, agent, game, developer tooling.
+- Prize pool $10,000 paid in XLM, top 10: $3,000 / $2,000 / $1,250 / $1,000 /
+  $750 / $400 x5 (6th-10th).
+- Submissions open 14 Dec 2026 16:00 UTC. Deadline: DoraHacks mirror says
+  29 Dec 2026 20:00 UTC (= 30 Dec 03:00 WIB); RiseIn event window ends
+  29 Dec 20:59:59 UTC. Plan against the earlier time: **29 Dec 20:00 UTC**.
+  Internal target: submitted by 28 Dec WIB, one full day of buffer.
+- Submission requirements (light):
+  1. Open-source public repo (GitHub/GitLab/Bitbucket) with full source and a
+     clear README: what it does, who it is for, how to run it. Unfinished or
+     mocked parts must be stated honestly.
+  2. Something that runs on Stellar, testnet or mainnet. Include contract
+     IDs or a few transaction hashes so judges can verify.
+  3. Clear run instructions: setup steps, env vars (no secrets), one command
+     that starts the demo, in README "How to run" or AGENTS.md. A live link
+     also works. **Demo video is optional.**
+- Judging, 100 points, only work done during the hackathon is scored;
+  anything judges cannot confirm counts as not done; ties go to the higher
+  Working product score:
+  - Working product — 30. Builds, runs, does what the README says.
+  - Innovation — 25. New for Stellar, or a real twist on a known idea.
+  - Market fit — 25. Who it is for, would they actually use it.
+  - Code quality — 20. Another developer would trust and build on it.
+- Secondary-source details (re-verify on official rules before registering):
+  worldwide, individuals/teams 18+; one prize per project; XLM at market
+  rate on payment day; if fewer than ten eligible projects, remaining prizes
+  not awarded; entrants keep ownership and choose licence; winners pass an
+  ID + selfie check (Didit) and send W-9/W-8BEN within 14 days.
+- No posting/social requirement found. No entry fee or deposit found.
+
+Implication: this is a "judges clone and run it" hackathon. A zero-install
+live demo plus one-command local run, honest limitations, and verifiable
+testnet transaction hashes score directly on the 30-point criterion.
+
+## 2. Free Stellar stack (verified)
+
+- **Horizon testnet** `https://horizon-testnet.stellar.org` — keyless REST.
+  Accounts (balances/trustlines, signers, thresholds, flags, data entries,
+  subentry_count, sponsoring counters), assets, offers, order_book, trades,
+  trade_aggregations, liquidity_pools, claimable_balances, paths, fee_stats,
+  ledgers, operations, payments. Cursor pagination.
+- **Horizon mainnet** `https://horizon.stellar.org` — SDF public instance,
+  keyless, ~1 year history. Same read endpoints; usable read-only for real
+  account/asset scans with no key and no wallet. (Horizon is nearing
+  end-of-life per Stellar docs, but it is the indexed read API today; note
+  this honestly in the README and isolate it behind one client module.)
+- **Friendbot** `https://friendbot.stellar.org?addr=G...` — funds a new
+  testnet account with 10,000 test XLM, free, rate-limited. This is how we
+  seed demo/validation accounts and produce real testnet transaction hashes.
+- **Soroban RPC testnet** `https://soroban-testnet.stellar.org` — keyless
+  JSON-RPC for smart contracts (simulate/send, getLedgerEntries, getEvents).
+  No SDF public mainnet RPC. Only needed if we deploy a contract; a classic-
+  account tool does not need Soroban. Optional stretch, not core.
+- **JS SDK** `@stellar/stellar-sdk` — Horizon + RPC clients, keypair,
+  transaction building/signing for testnet seeding scripts. Secret keys only
+  in local env, never committed.
+- Stellar-specific facts the product is built on:
+  - Base reserve currently 0.5 XLM (read `base_reserve_in_stroops` from the
+    latest ledger, never hardcode). Minimum balance =
+    (2 + subentries + num_sponsoring - num_sponsored) x base reserve.
+    Subentries: trustlines, offers, extra signers, data entries; pool-share
+    trustline counts double. Available = balance - minimum - selling
+    liabilities. Closing an empty trustline/offer frees its reserve.
+  - Assets are CODE:ISSUER; the same code from another issuer is a different
+    (possibly look-alike) asset. `/assets?asset_code=USDC` lists every
+    issuer using that code.
+  - Issuer flags: auth_required (approve each holder), auth_revocable
+    (freeze a holder, cancels their offers), auth_clawback_enabled (take
+    back balances on trustlines created after the flag), auth_immutable
+    (flags locked forever). Trustline authorization levels: full,
+    maintain-liabilities only, unauthorized (frozen).
+  - Signers + thresholds (low/medium/high): extra signers, master weight,
+    pre-auth/hash(x)/signed-payload signers are all visible on Horizon.
+
+## 3. Concepts considered
+
+Scored against judging criteria and ~2 weeks of agent build time.
+Estimates are judgment, not facts.
+
+### A. Stellar Account Beres — trustline, reserve & signer safety scanner (recommended)
+
+Read-only scan of any G-address (mainnet or testnet, no connect, no signing,
+no key): XLM locked in reserves and how much is reclaimable by closing empty
+trustlines/stale offers (slider simulation), signer/threshold risks (extra
+signers that alone meet thresholds, master weight 0 traps, pre-auth
+signers), per-asset issuer risk (freeze/clawback flags, frozen or
+maintain-liabilities trustlines, look-alike codes vs known issuers),
+claimable balances waiting, memo-required flag, concentration, and a
+risk-ordered action list with safe instructions to execute in the user's own
+wallet. Every finding cites its Horizon source + timestamp. Validation:
+seeded testnet accounts with known ground truth (clean, empty trustlines,
+clawback asset, frozen trustline, dangerous signer, stale offers, look-alike
+USDC) scored precision/recall-style, plus recorded mainnet fixtures labelled
+RECORDED.
+
+- Working product: high — pure keyless reads, static demo, seeded testnet
+  accounts give real tx hashes. Reuses a proven product pattern, all code
+  written fresh for Stellar during the hackathon window.
+- Innovation: medium-high — account explorers exist; a plain-language
+  safety/reserve-reclaim report with issuer-flag risk and a labeled
+  validation set is a real twist for Stellar.
+- Market fit: high — every Stellar user with trustlines/offers; anchors and
+  wallets could embed it. Reserve lockup is a Stellar-specific pain nobody
+  explains well.
+- Effort: core in ~4-5 days, validation + polish in week 2.
+
+### B. SDEX Zombie Census — liquidity/exit-capacity index for Stellar assets
+
+Snapshot census of issued assets and liquidity pools via Horizon: zombie
+share (thin reserves + no trades), order-book depth and exit capacity at
+$100/$1k/$10k, issuer concentration, early-warning diffs between snapshots.
+
+- Working product: medium — `/assets` and `/liquidity_pools` pagination over
+  a huge universe, valuation mostly in XLM terms, sampling bias must be
+  designed and stated.
+- Innovation: medium — analytics dashboards exist; exit-capacity framing is
+  the twist.
+- Market fit: medium — researchers/issuers, narrower than A.
+- Effort: similar to A but data plumbing heavier, demo less personal.
+
+### C. Asset DD Agent — issuer/asset risk scoring with labeled dataset
+
+Score any CODE:ISSUER: issuer flags, home domain + stellar.toml, holder
+count, order-book depth, trade activity, look-alike detection against known
+issuers; labeled set of legitimate vs look-alike/scam assets.
+
+- Working product: medium — stellar.toml fetching (CORS), ground-truth
+  labeling is genuinely hard and accusation-adjacent; language must stay
+  "consistent with", never "scam" as fact.
+- Innovation: high for Stellar.
+- Market fit: high (wallets, anchors, users checking a token).
+- Effort: highest risk of the three in 2 weeks.
+
+### Recommendation
+
+**Build A, with a lite version of C inside it**: the account scanner is the
+core (highest working-product certainty), and each held asset gets an issuer
+risk panel (flags, look-alike check, order-book depth) borrowed from C.
+The seeded-testnet validation set carries the labeled-validation strength.
+B's census is dropped; one snapshot statistic (e.g. share of sampled assets
+with no order book) can appear as context if time remains, not as a pillar.
+
+Working name: **Stellar Account Beres** (final name is Zul's call).
+
+## 4. Architecture (concept A+)
+
+- One core module (TypeScript or plain JS, no build step if possible):
+  `horizon.js` (keyless client, mainnet/testnet switch, pagination, retry),
+  `scan.js` (account -> findings), `reserve.js` (minimum/available/reclaim
+  math from live base reserve), `issuer.js` (flags, look-alike, depth),
+  `report.js` (risk-ordered actions, source+timestamp per finding).
+- Web UI: static page (GitHub Pages), address input, network toggle,
+  recorded demo accounts, reclaim slider, findings table. No wallet connect,
+  no signing, no API key anywhere.
+- CLI: `node cli.js scan G... [--testnet]` prints the same report; one
+  command judges can run.
+- Seeding script (dev only): friendbot-fund testnet accounts, create
+  trustlines/offers/signers/flags for each validation scenario, record tx
+  hashes into `data/testnet-scenarios.json`. Secret keys from local env
+  file, gitignored, never committed.
+- Validation: `npm test` unit tests for reserve math and finding rules;
+  scenario ground truth vs scanner output -> precision/recall table in
+  README, limitations stated (seeded scenarios, not wild-account accuracy).
+- Honesty rules carried over: RECORDED fixtures labelled, live scan
+  best-effort with clear error states, no price prediction, no "scam"
+  verdicts — flags and facts only.
+
+## 5. Schedule to 29 Dec 2026
+
+- 15-16 Dec: foundation (this plan). Zul confirms concept/name. Verify
+  official DoraHacks rules + eligibility on the rules page itself.
+- 17-19 Dec: core scanner + reserve math + CLI, unit tests, first testnet
+  seeding (friendbot, trustlines, offers), tx hashes recorded.
+- 20-22 Dec: web UI + recorded demos + issuer risk panel (flags, look-alike,
+  depth). GitHub repo public, Pages live.
+- 23-25 Dec: validation scenarios complete (7+), precision/recall table,
+  README (what/who/how-to-run, limitations, tx hashes), AGENTS.md.
+- 26-27 Dec: polish, demo video (optional but cheap insurance), submission
+  draft written and read back against rules.
+- 28 Dec: register/submit on DoraHacks (Zul's go-ahead), verify submission
+  stored. Buffer day before the 29 Dec 20:00 UTC deadline.
+- 29 Dec: only fixes if something is broken; no new features.
+
+## 6. Open decisions for Zul
+
+1. Concept A+ and name "Stellar Account Beres" — or pick B/C?
+2. Public GitHub repo under mohamad824 when build starts (needed for
+   submission; creation is an external action, needs his word).
+3. DoraHacks registration timing (proposed 28 Dec, or earlier to lock the
+   account in; winners need ID check + W-8BEN, only if we place).
