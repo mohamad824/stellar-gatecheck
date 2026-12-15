@@ -1,7 +1,7 @@
 {
   "name": "stellar-preflight",
-  "version": "0.2.0",
-  "description": "Pre-flight readiness checks for Stellar payments (recipient + sender): web, batch CSV, CLI, MCP, verdict receipts",
+  "version": "0.3.0",
+  "description": "Stellar payment pre-flight + Repair Plan Engine: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
     "test": "test"
@@ -13,7 +13,8 @@
     "mcp": "node mcp.mjs",
     "seed": "node scripts/seed-testnet.mjs",
     "stress": "node scripts/stress-mainnet.mjs",
-    "validate-sender": "node scripts/validate-sender.mjs"
+    "validate-sender": "node scripts/validate-sender.mjs",
+    "validate-repair": "node scripts/validate-repair.mjs"
   },
   "keywords": [
     "stellar",
@@ -44,7 +45,10 @@
     "cli.mjs",
     "mcp.mjs",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "src/repair.js",
+    "src/xdr.js",
+    "src/tracking.js"
   ],
   "engines": {
     "node": ">=20"
@@ -54,7 +58,7 @@
     "type": "git",
     "url": "git+https://github.com/mohamad824/stellar-preflight.git"
   },
-  "devDependencies": {
+  "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"
   }
 }

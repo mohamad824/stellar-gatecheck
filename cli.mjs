@@ -5,6 +5,8 @@
 //   node cli.mjs demo
 import { readFileSync } from "node:fs";
 import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv, repairReceipt } from "./src/repair.js";
+import { buildStepXdr } from "./src/xdr.js";
 
 const args = process.argv.slice(2);
 const testnet = args.includes("--testnet");
@@ -25,6 +27,24 @@ function print(results) {
   console.log(`\nSummary: ${s.total} checked, ${s.GO} GO, ${s.RISKY} RISKY, ${s.WILL_FAIL} WILL_FAIL, ${s.ERROR} ERROR`);
 }
 
+const repairOpts = () => ({ sponsor: opt("--sponsor"), correctedMemo: opt("--corrected-memo"), muxedDestination: opt("--muxed"), preferClaimable: args.includes("--claimable"), claimableWindowDays: Number(opt("--claimable-days")) || 30, maxLimit: args.includes("--max-limit") });
+const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] || "" : ""; };
+async function printPlan(result, plan) {
+  console.log(`\nRepair plan: ${plan.status} — ${plan.note}`);
+  for (const b of plan.blockers) console.log(`  BLOCKER: ${b}`);
+  let SDK = null;
+  for (const [j, st] of plan.steps.entries()) {
+    console.log(`  ${j + 1}. [${st.signerRole}] ${st.title}\n     ${st.detail}`);
+    if (st.warning) console.log(`     warning: ${st.warning}`);
+    if (args.includes("--xdr") && st.signer && st.kind !== "top_up_sender") {
+      try {
+        SDK ||= await import("@stellar/stellar-sdk");
+        console.log(`     unsigned XDR: ${await buildStepXdr(st, result.input, client, SDK)}`);
+      } catch (e) { console.log(`     XDR unavailable: ${e.message}`); }
+    }
+  }
+  console.log(`  plan receipt: sha256:${(await repairReceipt(plan, client.network)).digest}`);
+}
 const cmd = args[0];
 if (cmd === "check") {
   const [, destination, amount, asset] = args;
@@ -32,8 +52,15 @@ if (cmd === "check") {
   const memoIdx = args.indexOf("--memo"); const fromIdx = args.indexOf("--from");
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
   try {
-    const results = [await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "", source: fromIdx >= 0 ? args[fromIdx + 1] || "" : "" }, client)];
-    print(results);
+    const results = [await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "", source: fromIdx >= 0 ? args[fromIdx + 1] || "" : "" }, client, { includeContext: true })];
+    const { context, ...pub } = results[0];
+    if (json && args.includes("--repair")) {
+      const plan = buildRepairPlan(results[0], repairOpts());
+      console.log(JSON.stringify({ result: pub, plan, planReceipt: await repairReceipt(plan, client.network) }, null, 2));
+    } else {
+      print([pub]);
+      if (args.includes("--repair")) await printPlan(results[0], buildRepairPlan(results[0], repairOpts()));
+    }
     process.exitCode = results[0].status === "GO" || results[0].status === "RISKY" ? 0 : 1;
   } catch (e) {
     console.error(`ERROR: ${e.message} — no verdict reached; do not send on this result.`);
@@ -45,9 +72,14 @@ if (cmd === "check") {
   try { inputs = parseCsv(readFileSync(args[1], "utf8")); }
   catch (e) { console.error(`ERROR: cannot read ${args[1]}: ${e.message}`); process.exit(2); }
   if (!inputs.length) { console.error("ERROR: no payment rows parsed from CSV."); process.exit(2); }
-  const results = await preflightBatch(inputs, client, { onProgress: (d, t) => process.stderr.write(`\rchecked ${d}/${t}`) });
+  const results = await preflightBatch(inputs, client, { includeContext: true, onProgress: (d, t) => process.stderr.write(`\rchecked ${d}/${t}`) });
   process.stderr.write("\n");
-  print(results);
+  if (args.includes("--repair")) {
+    const batch = buildBatchRepairPlan(results, repairOpts());
+    if (opt("--manifest")) { const { writeFileSync } = await import("node:fs"); writeFileSync(opt("--manifest"), opt("--manifest").endsWith(".csv") ? repairManifestCsv(batch) : JSON.stringify(batch, null, 2)); console.error(`manifest written: ${opt("--manifest")}`); }
+    if (json) console.log(JSON.stringify({ summary: summarize(results), repair: batch }, null, 2));
+    else { print(results.map(({ context, ...r }) => r)); console.log(`\nBatch repair: ${batch.summary}`); for (const [role, steps] of Object.entries(batch.groupedBySigner)) console.log(`  ${role}: ${steps.length} unique steps`); }
+  } else print(results.map(({ context, ...r }) => r));
   process.exitCode = results.some((r) => r.status === "WILL_FAIL" || r.status === "ERROR") ? 1 : 0;
 } else if (cmd === "demo") {
   // Live mainnet read-only demo rows: known-issuer USDC to its issuer account
@@ -62,8 +94,8 @@ if (cmd === "check") {
 } else {
   console.log(`Stellar Pre-Flight — check a payment before you send it.
 
-  node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet]
-  node cli.mjs batch payments.csv [--testnet] [--json]
+  node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet] [--repair] [--xdr] [--sponsor G...] [--corrected-memo TEXT] [--muxed M...] [--claimable] [--claimable-days N] [--max-limit]
+  node cli.mjs batch payments.csv [--testnet] [--json] [--repair] [--manifest repair.json|repair.csv]
   node cli.mjs demo
 
 CSV columns: destination,asset_code,asset_issuer,amount,memo,source (source optional)
