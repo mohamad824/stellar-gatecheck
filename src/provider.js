@@ -299,9 +299,13 @@ export class RpcProvider {
       // Base reserve lives in the ledger header; parse it when the RPC
       // returns headerXdr and the SDK can decode it. Otherwise null —
       // insufficient data, never a guessed 0.5 XLM.
-      if (l.headerXdr && this.sdk && this.sdk.xdr && this.sdk.xdr.LedgerHeader) {
+      if (l.headerXdr) {
         try {
-          const header = this.sdk.xdr.LedgerHeader.fromXDR(l.headerXdr, "base64");
+          // SDK 17 returns a decoded LedgerHeader object; older/raw
+          // shapes return a base64 string. Handle both, guess neither.
+          const header = typeof l.headerXdr === "string"
+            ? this.sdk.xdr.LedgerHeader.fromXDR(l.headerXdr, "base64")
+            : l.headerXdr;
           const br = xdrVal(header, "baseReserve");
           if (br != null) baseReserveInStroops = Number(br);
         } catch { baseReserveInStroops = null; }
@@ -392,7 +396,11 @@ export class RpcProvider {
         subentry_count: Number(xdrVal(entry, "numSubEntries") ?? 0),
         num_sponsoring: v2body ? Number(xdrVal(v2body, "numSponsoring") ?? 0) : 0,
         num_sponsored: v2body ? Number(xdrVal(v2body, "numSponsored") ?? 0) : 0,
-        home_domain: String(xdrVal(entry, "homeDomain") ?? "") || null,
+        home_domain: (() => { const hd = xdrVal(entry, "homeDomain");
+          if (hd == null) return null;
+          if (typeof hd === "string") return hd || null;
+          if (hd.bytes instanceof Uint8Array) return new TextDecoder().decode(hd.bytes) || null;
+          return String(hd) || null; })(),
         flags: { auth_required: (acctFlags & 1) !== 0, auth_revocable: (acctFlags & 2) !== 0,
           auth_immutable: (acctFlags & 4) !== 0, auth_clawback_enabled: (acctFlags & 8) !== 0 },
         balances, balancesComplete, data,

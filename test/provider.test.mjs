@@ -94,7 +94,7 @@ function fakeRpc() {
 }
 
 test("provider: RPC normalized account/ledger/fee/tx via injected SDK", async () => {
-  const { sdk } = fakeRpc();
+  const { server, sdk } = fakeRpc();
   const rpc = new RpcProvider("testnet", { sdk });
   const acct = await rpc.getAccount(DEST, { asset: { code: "USDC", issuer: USDC } });
   assert.equal(acct.sequence, "42");
@@ -105,6 +105,11 @@ test("provider: RPC normalized account/ledger/fee/tx via injected SDK", async ()
   const ledger = await rpc.getLatestLedger();
   assert.equal(ledger.sequence, 777);
   assert.equal(ledger.baseReserveInStroops, null); // no headerXdr: insufficient, not guessed
+  // SDK 17 returns a decoded LedgerHeader object (property access).
+  const withHeader = new RpcProvider("testnet", { sdk, rpcServer: { ...server,
+    getLatestLedger: async () => ({ sequence: 778, closeTime: Math.floor(Date.now() / 1000),
+      headerXdr: { baseReserve: 5000000 } }) } });
+  assert.equal((await withHeader.getLatestLedger()).baseReserveInStroops, 5000000);
   assert.equal((await rpc.getFeeEstimate()).p90Stroops, 300);
   assert.equal((await rpc.getTransaction("a".repeat(64))).successful, true);
 });

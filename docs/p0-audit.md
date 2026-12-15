@@ -35,7 +35,8 @@ di `provenance.freshness`, `provenance.uncertainty`, dan field
   konfirmasi operasi transaksi tidak tersedia; `getAccount` RPC hanya
   memuat native + trustline aset yang diminta (RPC tidak punya
   list-all-balances), base reserve RPC hanya dari `headerXdr`
-  `getLatestLedger` bila tersedia (selain itu `null` = data tak cukup).
+  `getLatestLedger` bila tersedia (selain itu `null` = data tak cukup;
+  terverifikasi live testnet/mainnet RPC: 5.000.000 stroops terbaca).
 - **Tes:** provider RPC dengan SDK palsu (akun/trustline/ledger/fee/tx
   ternormalisasi), gap kapabilitas melempar error bertipe, adapter legacy.
 
