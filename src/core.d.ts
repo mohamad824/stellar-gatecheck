@@ -1,4 +1,14 @@
 // Type declarations for the dependency-free Stellar Pre-Flight core.
+import type { LedgerProvider, HorizonProvider, FeeEstimate, Freshness,
+  UncertaintyState, AccountRecord } from "./provider.js";
+export type { LedgerProvider, FeeEstimate, Freshness, UncertaintyState,
+  AccountRecord, AccountBalance, LedgerInfo, TransactionRecord,
+  OperationRecord } from "./provider.js";
+export { NETWORKS, RPC_NETWORKS, NETWORK_PASSPHRASES, PROVIDER_CAPABILITIES,
+  UNCERTAINTY, HorizonProvider, RpcProvider, createProvider, asProvider,
+  ProviderError, resolveNetworkPassphrase, assessFreshness } from "./provider.js";
+export const HorizonClient: typeof HorizonProvider;
+
 export interface PaymentInput {
   destination: string;
   amount: string;
@@ -15,13 +25,8 @@ export interface Finding {
   fix: string;
   source: string;
   checkedAt: string;
-}
-export interface FeeEstimate {
-  modeStroops: number;
-  p90Stroops: number;
-  modeXlm: string;
-  p90Xlm: string;
-  source: string;
+  /** Internal uncertainty state when the finding is about unread/stale data. */
+  uncertainty?: UncertaintyState;
 }
 export interface VerdictReceipt {
   v: 1;
@@ -36,14 +41,35 @@ export interface VerdictReceipt {
   /** SHA-256 of the canonical JSON of the receipt body (tamper-evident). */
   digest: string;
 }
+export interface SnapshotWindow {
+  ledgerBefore: number | null; ledgerAfter: number | null;
+  spanLedgers: number | null; consistent: boolean;
+}
 export interface Provenance {
-  network: string; source: string;
+  network: string; source: string; provider: string;
   ledgerSequence: number | null; ledgerClosedAt: string | null; checkedAt: string;
+  freshness: Freshness; snapshot: SnapshotWindow | null;
+  uncertainty: UncertaintyState[];
   validity: { basis: string; recommendedRecheckAfterSeconds: number; warning: string };
 }
 export const GO_NOT_A_GUARANTEE: string;
-export function buildProvenance(args: { network: string; horizonBase?: string; ledger: { sequence: number; closedAt: string } | null; checkedAt: string; source?: string }): Provenance;
+export function buildProvenance(args: {
+  network: string; horizonBase?: string;
+  ledger: { sequence: number; closedAt: string } | null;
+  checkedAt: string; source?: string; provider?: string;
+  freshness?: Freshness; snapshot?: SnapshotWindow | null;
+  uncertainty?: UncertaintyState[];
+}): Provenance;
 export type VerdictStatus = "GO" | "RISKY" | "WILL_FAIL" | "ERROR";
+export interface VerdictContext {
+  account: AccountRecord | null;
+  issuerAccount?: AccountRecord | null;
+  sourceAccount?: AccountRecord | null;
+  baseReserve: number | null;
+  baseReserveStroops: number | null;
+  feeStroops: number | null;
+  network: string;
+}
 export interface Verdict {
   status: VerdictStatus;
   input: PaymentInput;
@@ -52,29 +78,45 @@ export interface Verdict {
   feeEstimate?: FeeEstimate;
   provenance?: Provenance;
   receipt?: VerdictReceipt;
+  context?: VerdictContext;
+}
+export interface EvaluateContext {
+  account: AccountRecord | null;
+  issuerAccount?: AccountRecord | null;
+  issuerFlagsUnavailable?: boolean;
+  sourceAccount?: AccountRecord | null;
+  sourceUnavailable?: boolean;
+  /** null/absent = unread: sender fee checks become RISKY, never assumed. */
+  feeStroops?: number | bigint | null;
+  baseReserve?: number | null;
+  baseReserveStroops?: number | bigint | null;
+  network: string;
+  providerLabel?: string;
+  checkedAt?: string;
+  registry?: Record<string, { issuer: string; name: string }>;
+  ledgerUnavailable?: boolean;
+  freshness?: Freshness;
+  snapshotInconsistent?: { from: number; to: number } | null;
+}
+export interface PreflightOpts {
+  registry?: Record<string, { issuer: string; name: string }>;
+  includeContext?: boolean;
+  maxLedgerAgeSeconds?: number;
+  maxSnapshotSpanLedgers?: number;
 }
 export const KNOWN_ISSUERS: Record<string, { issuer: string; name: string }>;
 export function lookupKnownIssuer(registry: Record<string, { issuer: string; name: string }>, code: string): { code: string; issuer: string; name: string; exactCase: boolean } | null;
 export function aggregateBatchCapacity(results: Verdict[]): Verdict[];
 export function flagDuplicatePayments(results: Verdict[]): Verdict[];
-export const NETWORKS: Record<string, string>;
 export function validateAddress(addr: string): { ok: boolean; kind: "account" | "muxed" | null };
 export function muxedBaseAccount(addr: string): string | null;
 export function parseCsv(text: string): Required<PaymentInput>[];
 export function toStroops(x: unknown): bigint | null;
 export function fmtStroops(v: bigint): string;
-export function evaluatePayment(input: PaymentInput, ctx: Record<string, unknown>): Verdict;
-export class HorizonClient {
-  constructor(network?: string, fetchFn?: typeof fetch, opts?: { timeoutMs?: number });
-  network: string;
-  account(id: string): Promise<Record<string, unknown> | null>;
-  baseReserve(): Promise<number>;
-  feeStats(): Promise<Record<string, unknown> | null>;
-  feeEstimate(): Promise<FeeEstimate | null>;
-  latestLedger(): Promise<{ sequence: number; closedAt: string; baseReserveInStroops: number } | null>;
-}
-export function preflightOne(input: PaymentInput, client: HorizonClient, opts?: Record<string, unknown>): Promise<Verdict>;
-export function preflightBatch(inputs: PaymentInput[], client: HorizonClient, opts?: { concurrency?: number; onProgress?: (done: number, total: number) => void }): Promise<Verdict[]>;
+export function evaluatePayment(input: PaymentInput, ctx: EvaluateContext): Verdict;
+export function preflightOne(input: PaymentInput, client: LedgerProvider | Record<string, unknown>, opts?: PreflightOpts): Promise<Verdict>;
+export function preflightBatch(inputs: PaymentInput[], client: LedgerProvider | Record<string, unknown>,
+  opts?: PreflightOpts & { concurrency?: number; onProgress?: (done: number, total: number) => void }): Promise<Verdict[]>;
 export function summarize(results: Verdict[]): Record<string, number>;
 export function sep7PayLink(input: PaymentInput): string;
 export function canonicalJson(value: unknown): string;

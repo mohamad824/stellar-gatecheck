@@ -10,7 +10,8 @@ Stellar Pre-Flight: recipient-readiness checks before Stellar payments.
 - Repair ground truth: `npm run validate-repair` (12 scenarios, writes data/repair-validation.json)
 - Fresh testnet validation: `npm run seed` (25 scenarios, writes data/validation.json)
 - Mainnet stress: `npm run stress` (writes data/stress.json)
-- Core logic: `src/core.js` (no dependencies; Node + browser)
+- Core logic: `src/core.js` (no dependencies; Node + browser); all ledger reads via `src/provider.js` LedgerProvider (HorizonProvider full, RpcProvider via injected SDK, capability gaps typed) — never build Horizon paths outside provider.js
+- P0 rules: GO only on readable+fresh data (unreadable reserve/fee/ledger or stale ledger = RISKY with uncertainty state); provider cache TTL 15s; repair via buildRepairPlanFresh (stale verdicts refused); XDR round-trip validated, custom network needs explicit passphrase; tracking confirmed only with matching operation. Audit: docs/p0-audit.md
 - No secret keys in product code. Seeding keys are in-memory only.
 - Claimable audit: `node cli.mjs audit-claimable <G...> [--role claimant] [--xdr]` (src/claimable.js, isolated from core)
 - Claimable ground truth: `npm run validate-claimable` (12 scenarios); mainnet scan: `npm run scan-claimable`

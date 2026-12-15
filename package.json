@@ -41,13 +41,29 @@
       "types": "./src/core.d.ts",
       "default": "./src/core.js"
     },
-    "./repair": "./src/repair.js",
-    "./claimable": "./src/claimable.js",
+    "./provider": {
+      "types": "./src/provider.d.ts",
+      "default": "./src/provider.js"
+    },
+    "./repair": {
+      "types": "./src/repair.d.ts",
+      "default": "./src/repair.js"
+    },
+    "./claimable": {
+      "types": "./src/claimable.d.ts",
+      "default": "./src/claimable.js"
+    },
     "./savings": "./src/savings.js",
     "./approval": "./src/approval.js",
     "./sdp": "./src/sdp.js",
-    "./tracking": "./src/tracking.js",
-    "./xdr": "./src/xdr.js",
+    "./tracking": {
+      "types": "./src/tracking.d.ts",
+      "default": "./src/tracking.js"
+    },
+    "./xdr": {
+      "types": "./src/xdr.d.ts",
+      "default": "./src/xdr.js"
+    },
     "./intelligence": "./src/intelligence.js",
     "./asset": "./src/asset.js",
     "./failure-intelligence": "./src/failure-intelligence.js",
@@ -79,7 +95,13 @@
     "src/guardian.js",
     "src/repair-simulation.js",
     "src/rest.js",
-    "data/failure-intelligence.json"
+    "data/failure-intelligence.json",
+    "src/provider.js",
+    "src/provider.d.ts",
+    "src/repair.d.ts",
+    "src/claimable.d.ts",
+    "src/tracking.d.ts",
+    "src/xdr.d.ts"
   ],
   "engines": {
     "node": ">=20"

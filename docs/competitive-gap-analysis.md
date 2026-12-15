@@ -13,8 +13,8 @@ is weak differentiation and easily absorbed by SDP/wallets/payout platforms.
 |---|---|---|---|
 | Format validation & tx building | JS SDK Asset/Operation/Memo/TransactionBuilder/fee-bump/XDR | Local validation, unsigned XDR, SEP-7 | Wrapper — not claimed as innovation |
 | SEP-29 memo guard | `Horizon.Server.checkMemoRequired(tx)` at submit | Per-row check before submit, batch/muxed | Extended wrapper |
-| Simulation | RPC `simulateTransaction`: Soroban invoke/restore/extend only; classic payment rejected (`unsupported operation type`, benchmark data) | Predicts classic payment outcomes from Horizon state; no Soroban simulation | Real native gap for classic; loses on SAC/SEP-41/archived state |
-| State data | Horizon accounts/balances/flags/claimable/fee stats; Horizon nearing EOL, RPC recommended | HorizonClient verdict semantics | Data wrapper + verdict innovation; Horizon dependence = strategic risk |
+| Simulation / payment preflight | RPC `simulateTransaction`: Soroban only, classic payment rejected (benchmark data). **But** current SDK docs document `rpc.preflightPayment` (advisory classic-payment check; not exported by SDK 17.5.0 at 2026-12-16 audit — see docs/p0-audit.md P0-9) | Batch verdicts + RISKY hazards + repair/claimable/provenance beyond a single-payment advisory check; no Soroban simulation | Single-payment preflight is NOT a moat; differentiation is batch/repair/evidence only; loses on SAC/SEP-41/archived state |
+| State data | Horizon accounts/balances/flags/claimable/fee stats; Horizon nearing EOL, RPC recommended | LedgerProvider abstraction (Horizon + RPC, capability gaps explicit, docs/p0-audit.md) | Data wrapper + verdict innovation; RPC parity incomplete (no claimable listing/asset stats) |
 | Disbursement execution | SDP lifecycle, CSV, registration, approval, TSS submit, retry FAILED | Gate before approve/start; no execution/KYC/custody | Complementary; high absorption risk |
 | Wallet tools | Varial/LOBSTR Blockaid screening, Wallets Kit signing | SEP-7/XDR handoff, 7-code look-alike registry, no threat intel | Loses distribution/anti-scam; wins batch operator/agent pre-wallet |
 | Developer tools | Stellar Lab manual build/simulate/sign | Batch CSV, verdict, repair manifest, CLI exit codes, MCP | Lab = one tx manual; Pre-Flight = batch decision automation |
@@ -37,7 +37,7 @@ failure-intelligence sample); executor-agnostic middleware (SDP, gateway,
 wallet, CI, MCP — incumbents are not neutral across executors); exact
 anti-false-stranded claimable audit; standardized receipts if integrators
 adopt them. Without adoption these are features, not yet a moat.
-Next hardening: RPC state reads, SAC/SEP-41 + federation, wider verified
+Next hardening: benchmark vs `rpc.preflightPayment`, SAC/SEP-41 + federation, wider verified
 registry, one real SDP operator pilot.
 Sources: developers.stellar.org (SDKs, simulation, APIs, SDP, Lab, wallets),
 github.com/stellar/js-stellar-sdk, docs/benchmark.md in this repo.

@@ -129,8 +129,17 @@ reach the ledger).
 - Node ≥20 (`engines` in `package.json`); core also runs in browsers
   (dependency-free ESM). `@stellar/stellar-sdk` ^17.5.0 is the only
   runtime dependency, used for unsigned-XDR building.
-- Networks: Stellar mainnet + testnet via Horizon (keyless, CORS-open).
-  Horizon is isolated behind `HorizonClient` for a future RPC migration.
-- TypeScript: declarations ship for the core entry (`src/core.d.ts`);
-  subpath modules are plain ESM with JSDoc-level shapes — see
-  `examples/typescript/` for the typed usage pattern and its limits.
+- Networks: Stellar mainnet + testnet. All ledger reads go through the
+  `LedgerProvider` abstraction (`src/provider.js`, subpath
+  `stellar-preflight/provider`): `HorizonProvider` (keyless, CORS-open;
+  `HorizonClient` is a back-compat alias) or `RpcProvider` (Stellar RPC
+  via an injected `@stellar/stellar-sdk`). RPC capability gaps (no
+  claimable listing, no asset holder stats, no operation-level tx
+  confirmation) throw typed `CAPABILITY_UNAVAILABLE` errors — see
+  `PROVIDER_CAPABILITIES` and `docs/p0-audit.md`.
+- Freshness: GO requires readable, fresh ledger data. Unreadable base
+  reserve/fee/ledger or a stale ledger downgrades to RISKY with
+  `provenance.freshness` / `provenance.uncertainty` stating why.
+- TypeScript: declarations ship for core, provider, repair, claimable,
+  tracking and xdr entries; other subpaths are plain ESM — see
+  `examples/typescript/`.

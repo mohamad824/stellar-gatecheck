@@ -866,6 +866,16 @@ before any submission, from Horizon account state (or a mock fixture).
 **Native Stellar SDK baseline** — defined honestly. Classic payments have no
 Horizon dry-run endpoint, and Soroban RPC \`simulateTransaction\` does not
 simulate classic payment operations${out.rpcProbe ? ` (probed live ${preserved ? "in the preserved testnet run" : "this run"}: \`${out.rpcProbe.error || out.rpcProbe.classicPaymentOp}\`)` : ""}.
+
+> **Correction (P0 audit, 2026-12-16):** current official SDK docs
+> document \`rpc.preflightPayment(server, request)\` — an advisory
+> classic-payment check against current ledger state. It is **not**
+> exported by \`@stellar/stellar-sdk\` 17.5.0 (installed/latest on npm at
+> audit time, verified directly), so it could not be part of this
+> baseline. Any statement that the SDK has no classic-payment preflight
+> is withdrawn; the next benchmark must include it when available.
+> See \`docs/p0-audit.md\` P0-9.
+
 What the SDK (\`@stellar/stellar-sdk\` ${out.sdkVersion}) can check before submit is:
 
 1. **sdkBuild** — local construction only (\`Asset\`, \`Operation.payment\`,

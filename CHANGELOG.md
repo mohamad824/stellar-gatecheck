@@ -12,6 +12,25 @@ the verified figures recorded in `data/*.json` at each milestone.
   payment/failure/asset intelligence, SDP middleware policies, AI Agent
   Payment Guardian (14 MCP tools), REST API, security/reliability report.
 
+## Unreleased — P0 audit hardening (2026-12-16)
+
+- LedgerProvider abstraction (`src/provider.js`): Horizon isolated in
+  `HorizonProvider`, Stellar RPC via injected SDK in `RpcProvider`,
+  capability gaps explicit/typed. `HorizonClient` kept as alias.
+- GO only on readable, fresh data: unreadable base reserve/fee/ledger
+  or stale ledger downgrades to RISKY with internal
+  FRESH/STALE/INSUFFICIENT_DATA/PROVIDER_UNAVAILABLE uncertainty
+  (public statuses unchanged). Provider cache TTL + snapshot window.
+- Repair revalidation (`buildRepairPlanFresh`; stale verdicts refused),
+  XDR round-trip validation + explicit passphrase for custom networks +
+  split tranches keep the memo, claimable stroop-exact readiness over
+  ALL claimant addresses, tracking operation-verified confirmation.
+- Public types for core/provider/repair/claimable/tracking/xdr.
+- Correction: official SDK docs document `rpc.preflightPayment`
+  (absent from SDK 17.5.0 at audit time); benchmark/competitive claims
+  corrected, next benchmark must include it. Full report:
+  `docs/p0-audit.md`.
+
 ## Unreleased — adoption deliverables
 
 - Cost-saving calculator completed against the brief: monthly volume,

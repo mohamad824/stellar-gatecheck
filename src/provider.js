@@ -171,8 +171,8 @@ export class HorizonProvider {
   }
   // Normalized account record or null (404). Throws ProviderError when
   // the read itself failed — callers must not treat that as "not found".
-  async getAccount(id) { return this.get(`/accounts/${id}`); }
-  account(id) { return this.getAccount(id); } // legacy alias
+  async getAccount(id, opts = {}) { return this.get(`/accounts/${id}`, opts); }
+  account(id, opts) { return this.getAccount(id, opts); } // legacy alias
   async getLatestLedger(opts = {}) {
     const d = await this.get("/ledgers?order=desc&limit=1", opts);
     const rec = d && d._embedded && d._embedded.records[0];

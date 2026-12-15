@@ -46,12 +46,13 @@ ordered repair plans (see docs/competitor-comparison.md). This is that layer —
 | Look-alike issuer vs known-issuer registry (USDC, EURC, PYUSD, AQUA, yXLM, BENJI, USDT0) | RISKY |
 | Issuer clawback enabled **and** this trustline clawback-enabled | RISKY (info if trustline predates the flag) |
 | Issuer account does not exist on this network | WILL FAIL `issuer_not_found` |
-| Issuer flags unreadable (Horizon error) | RISKY — never a silent flag-unchecked GO |
+| Issuer flags unreadable (provider error) | RISKY — never a silent flag-unchecked GO |
+| Base reserve / fee estimate / latest ledger unreadable, or ledger stale (>60s) | RISKY (`base_reserve_unavailable` / `fee_estimate_unavailable` / `ledger_unavailable` / `stale_ledger_data`) — GO only on readable, fresh data; no assumed 0.5 XLM / 100 stroops (P0, `docs/p0-audit.md`) |
 | Issuer freeze (revocable) / auth-required flags | info |
 | Muxed destination, muxed+memo conflict | info / RISKY |
 | Native XLM reserve context | info |
 | **Sender readiness (optional `source`)**: sender exists, holds the asset (`op_src_no_trust`), authorized (`op_src_not_authorized`), spendable balance − selling liabilities covers amount (`op_underfunded`), native spendable above reserve covers amount + fee | WILL FAIL with the predicted result code |
-| Fee estimate from Horizon `/fee_stats` (mode + p90 actually charged) | attached to every verdict |
+| Fee estimate from provider fee statistics (Horizon `/fee_stats` or RPC `getFeeStats`; mode + p90) | attached when readable; unreadable + `source` = RISKY |
 | Verdict receipt: canonical-JSON SHA-256 digest of payment + verdict + finding codes + network + timestamp | attached to every verdict; tamper-evident log/attach proof of what was checked |
 
 Every finding carries severity, reason, fix, source endpoint, and timestamp.
@@ -61,7 +62,7 @@ batch repair manifests export as JSON/CSV.
 ## Repair Plan Engine
 
 Eight repair kinds, each an unsigned XDR built from the real source account +
-current Horizon sequence (rebuild after any sequence change — stale XDR is
+current provider sequence, round-trip validated before presentation (rebuild after any sequence change — stale XDR is
 rejected `tx_bad_seq`, proven in ground truth):
 
 | Failure | Repair | Signer |
@@ -276,8 +277,19 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - Public Horizon throughput is ~2–3 req/s from our test environment; a
   500-row CSV of unique destinations takes minutes. Dedupe helps real
   disbursement files, which repeat destinations/assets.
-- Horizon is nearing end-of-life upstream; it is isolated behind one client
-  module (`HorizonClient` in `src/core.js`) for a future RPC migration.
+- Horizon is nearing end-of-life upstream; all reads go through the
+  `LedgerProvider` abstraction (`src/provider.js`): `HorizonProvider`
+  (full capability) or `RpcProvider` (Stellar RPC via injected SDK;
+  capability gaps — claimable listing, asset stats, operation-level
+  confirmation — throw typed errors, never partial data). Cache TTL
+  15s default; verdicts record a ledger snapshot window + freshness.
+  Full P0 audit: [docs/p0-audit.md](docs/p0-audit.md).
+- The official SDK documents `rpc.preflightPayment` (advisory
+  single-payment check; not exported by SDK 17.5.0 at the 2026-12-16
+  audit). Single-payment preflight alone is not claimed as unique;
+  differentiation is batch aggregation, RISKY hazards, repair plans,
+  claimable audit, provenance/receipts and agent surfaces. The
+  published benchmark baseline predates it and must add it next run.
 - Validation scenarios are seeded ground truth, not wild-account accuracy.
 - Amounts must be plain decimals; exponent/hex forms some SDKs accept are
   rejected as format errors so a disbursement file means one thing everywhere.
@@ -327,9 +339,12 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 
 ## Architecture
 
-- `src/core.js` — verdict engine (recipient + sender) + Horizon client + CSV
-  parser + registry + fee estimate + verdict receipts + batch capacity
-  aggregation. Pure, dependency-free, Node + browser.
+- `src/provider.js` — LedgerProvider abstraction: `HorizonProvider`
+  (isolated Horizon REST, TTL cache) + `RpcProvider` (Stellar RPC via
+  injected SDK, explicit capability gaps) + freshness/uncertainty model.
+- `src/core.js` — verdict engine (recipient + sender) + CSV parser +
+  registry + verdict receipts + batch capacity aggregation. Pure,
+  dependency-free, Node + browser; no network paths of its own.
 - `src/repair.js` — Repair Plan planner (pure). `src/claimable.js` — stranded audit + reclaim planner (pure, isolated from verdict core). `src/xdr.js` — unsigned XDR
   builder + `wrapFeeBump` (SDK injected). `src/tracking.js` — execution
   tracking state machine.

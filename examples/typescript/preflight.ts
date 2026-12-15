@@ -1,12 +1,12 @@
-// TypeScript SDK example. Core types ship in src/core.d.ts (package
-// "types" entry); subpath modules (repair/savings/...) are plain ESM, so
-// their results are typed loosely here — narrow them in your own code.
+// TypeScript SDK example. Types ship for core, provider, repair,
+// claimable, tracking and xdr entries (package "exports" types
+// conditions); remaining subpaths are plain ESM.
 //   npm install stellar-preflight   (once published; today: clone + npm install)
 //   npx tsc examples/typescript/preflight.ts --module nodenext --target es2022
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "stellar-preflight";
 import type { PaymentInput, Verdict } from "stellar-preflight";
-// Subpath imports (untyped today; see docs/integration-guide.md):
-// import { buildRepairPlan } from "stellar-preflight/repair";
+// Subpath imports (typed: repair/claimable/tracking/xdr/provider):
+// import { buildRepairPlanFresh } from "stellar-preflight/repair";
 // import { simulateSavings } from "stellar-preflight/savings";
 
 const client = new HorizonClient("mainnet");

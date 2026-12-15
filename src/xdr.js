@@ -12,6 +12,15 @@
 import { asProvider, resolveNetworkPassphrase } from "./provider.js";
 export { NETWORKS } from "./provider.js";
 
+// SDK memo values decode as bytes for MEMO_TEXT in some versions.
+export function memoText(memo) {
+  if (!memo || memo.type === "none") return "";
+  const v = memo.value;
+  if (v == null) return "";
+  if (typeof v === "string") return v;
+  if (v instanceof Uint8Array) return new TextDecoder().decode(v);
+  return String(v);
+}
 const OP_TYPE_BY_KIND = {
   create_account: ["createAccount"],
   payment: ["payment"], memo_correction: ["payment"], replace_issuer: ["payment"],
@@ -38,7 +47,7 @@ export function validateBuiltXdr(xdr, SDK, networkPassphrase, expect = {}) {
     if (JSON.stringify(got) !== JSON.stringify(expect.operationTypes))
       problems.push(`operations [${got.join(",")}] != expected [${expect.operationTypes.join(",")}]`);
   }
-  const memo = inner.memo && inner.memo.type !== "none" ? String(inner.memo.value || "") : "";
+  const memo = memoText(inner.memo);
   if (expect.memo !== undefined && memo !== expect.memo)
     problems.push(`memo "${memo}" != expected "${expect.memo}"`);
   if (expect.payment) {
@@ -169,7 +178,7 @@ export function decodeXdrSummary(xdr, SDK, network, opts = {}) {
     source: tx.source,
     fee: tx.fee,
     operations: inner.operations.map((op) => ({ type: op.type, source: op.source || inner.source })),
-    memo: inner.memo && inner.memo.type !== "none" ? String(inner.memo.value || "") : "",
+    memo: memoText(inner.memo),
   };
 }
 

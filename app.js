@@ -1,8 +1,8 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216f";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216f";
-import { buildStepXdr } from "./src/xdr.js?v=20261216f";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216f";
-import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216f";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216g";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216g";
+import { buildStepXdr } from "./src/xdr.js?v=20261216g";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216g";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216g";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -177,16 +177,24 @@ function render(results, { scroll = true } = {}) {
 
 async function buildUnsignedXdr(input, network) {
   const SDK = await import("https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm");
-  const server = new SDK.Horizon.Server(network === "testnet" ? "https://horizon-testnet.stellar.org" : "https://horizon.stellar.org");
+  const provider = new HorizonClient(network);
   // Source is a placeholder read-only account; the signer replaces it in their wallet.
-  const source = await server.loadAccount("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF");
+  const placeholder = await provider.getAccount("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF");
+  if (!placeholder) throw new Error("placeholder source account unreadable");
+  const source = new SDK.Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", placeholder.sequence);
   const asset = input.assetCode === "XLM" ? SDK.Asset.native() : new SDK.Asset(input.assetCode, input.assetIssuer);
   let tx = new SDK.TransactionBuilder(source, {
     fee: SDK.BASE_FEE,
     networkPassphrase: network === "testnet" ? SDK.Networks.TESTNET : SDK.Networks.PUBLIC,
   }).addOperation(SDK.Operation.payment({ destination: input.destination, asset, amount: String(input.amount) }));
   if (input.memo) tx = tx.addMemo(SDK.Memo.text(input.memo));
-  return tx.setTimeout(300).build().toXDR();
+  const built = tx.setTimeout(300).build();
+  const xdr = built.toXDR();
+  // Round-trip validate before presenting (P0).
+  const decoded = SDK.TransactionBuilder.fromXDR(xdr, network === "testnet" ? SDK.Networks.TESTNET : SDK.Networks.PUBLIC);
+  if (decoded.operations.length !== 1 || decoded.operations[0].type !== "payment")
+    throw new Error("built XDR failed round-trip validation");
+  return xdr;
 }
 
 $("single").addEventListener("submit", async (e) => {
@@ -326,7 +334,7 @@ $("auditXdrBtn").addEventListener("click", async () => {
 });
 
 // Savings simulation calculator (honest model, assumptions shown).
-import("./src/savings.js?v=20261216f").then(({ simulateSavings }) => {
+import("./src/savings.js?v=20261216g").then(({ simulateSavings }) => {
   const btn = $("savingsRun"); if (!btn) return;
   btn.addEventListener("click", () => {
     const numOrUndef = (id) => { const v = $(id).value.trim(); return v === "" ? undefined : Number(v); };
