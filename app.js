@@ -5,26 +5,89 @@ let lastResults = [];
 
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
-function render(results) {
+const ICONS = {
+  GO: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  RISKY: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L22 20H2L12 3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 10v5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="currentColor"/></svg>',
+  WILL_FAIL: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  ERROR: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.3" fill="currentColor"/></svg>',
+};
+
+function setBusy(btn, busy, label) {
+  if (!btn) return;
+  if (busy) {
+    btn.dataset.label = btn.textContent;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner" aria-hidden="true"></span>${esc(label)}`;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.label) btn.textContent = btn.dataset.label;
+  }
+}
+
+function showError(id, message) {
+  const el = $(id);
+  el.textContent = message || "";
+  el.hidden = !message;
+}
+
+function render(results, { scroll = true } = {}) {
   lastResults = results;
   const s = summarize(results);
-  $("summary").textContent = `— ${s.total} checked · ${s.GO} GO · ${s.RISKY} RISKY · ${s.WILL_FAIL} WILL FAIL · ${s.ERROR} ERROR`;
-  $("results").innerHTML = results.map((r) => `
+  $("summary").innerHTML = [
+    `<span class="stat"><span class="dot dot-muted"></span><strong>${s.total}</strong> checked</span>`,
+    `<span class="stat"><span class="dot dot-go"></span><strong>${s.GO}</strong> GO</span>`,
+    `<span class="stat"><span class="dot dot-risk"></span><strong>${s.RISKY}</strong> RISKY</span>`,
+    `<span class="stat"><span class="dot dot-fail"></span><strong>${s.WILL_FAIL}</strong> WILL FAIL</span>`,
+    s.ERROR ? `<span class="stat"><span class="dot dot-fail"></span><strong>${s.ERROR}</strong> ERROR</span>` : "",
+  ].join("");
+  $("exportJson").disabled = $("exportCsv").disabled = !results.length;
+
+  $("results").innerHTML = results.length ? results.map((r, i) => `
     <article class="verdict ${r.status}">
-      <div><span class="badge">${r.status.replace("_", " ")}</span>
-        ${esc(r.input.amount)} ${esc(r.input.assetCode)} → <span class="mono">${esc(r.input.destination)}</span></div>
-      ${r.findings.map((f) => `<div class="finding">[${esc(f.severity)}] <strong>${esc(f.code)}</strong>: ${esc(f.message)}
-        <div class="fix">Fix: ${esc(f.fix)}<br><span class="sub">Source: ${esc(f.source)} · ${esc(f.checkedAt)}</span></div></div>`).join("")}
-      ${r.status === "GO" ? `<div class="mono">SEP-7: ${esc(sep7PayLink(r.input))}</div>
-        <button class="ghost xdr" data-i="${results.indexOf(r)}">Build unsigned XDR</button><div class="mono xdrOut"></div>` : ""}
-    </article>`).join("");
-  $("resultsCard").hidden = false;
+      <div class="verdict-top">
+        <span class="badge">${ICONS[r.status] || ""}${r.status.replace("_", " ")}</span>
+        <span class="verdict-amount">${esc(r.input.amount)} ${esc(r.input.assetCode)}</span>
+        <span class="verdict-dest">→ <span class="mono">${esc(r.input.destination)}</span></span>
+      </div>
+      ${r.findings.map((f) => `
+      <div class="finding">
+        <div class="finding-head">
+          <span class="sev sev-${esc(String(f.severity).toLowerCase())}">${esc(f.severity)}</span>
+          <code>${esc(f.code)}</code>
+        </div>
+        <div>${esc(f.message)}</div>
+        ${f.fix ? `<div class="fix"><strong>Fix:</strong> ${esc(f.fix)}</div>` : ""}
+        <div class="source">Source: ${esc(f.source)} · checked ${esc(f.checkedAt)}</div>
+      </div>`).join("")}
+      ${r.status === "GO" ? `
+      <div class="verdict-actions">
+        <button type="button" class="btn btn-ghost btn-sm copy-sep7" data-i="${i}">Copy SEP-7 link</button>
+        <button type="button" class="btn btn-ghost btn-sm xdr" data-i="${i}">Build unsigned XDR</button>
+        <span class="sep7 mono">${esc(sep7PayLink(r.input))}</span>
+      </div>
+      <div class="mono xdrOut" aria-live="polite"></div>` : ""}
+    </article>`).join("")
+    : `<div class="empty"><p><strong>No rows to check.</strong></p><p class="sub">Add a destination or paste CSV rows, then run again.</p></div>`;
+
   document.querySelectorAll(".xdr").forEach((btn) => btn.addEventListener("click", async () => {
-    const out = btn.nextElementSibling;
-    out.textContent = "Building…";
-    try { out.textContent = await buildUnsignedXdr(lastResults[Number(btn.dataset.i)].input, $("network").value); }
-    catch (e) { out.textContent = `XDR build unavailable in browser (${e.message}); use the SEP-7 link above or the CLI.`; }
+    const out = btn.closest(".verdict").querySelector(".xdrOut");
+    setBusy(btn, true, "Building…");
+    out.textContent = "";
+    try {
+      const xdr = await buildUnsignedXdr(lastResults[Number(btn.dataset.i)].input, $("network").value);
+      out.textContent = xdr;
+    } catch (e) {
+      out.textContent = `XDR build unavailable in browser (${e.message}); use the SEP-7 link above or the CLI.`;
+    } finally { setBusy(btn, false); }
   }));
+  document.querySelectorAll(".copy-sep7").forEach((btn) => btn.addEventListener("click", async () => {
+    const link = sep7PayLink(lastResults[Number(btn.dataset.i)].input);
+    try { await navigator.clipboard.writeText(link); btn.textContent = "Copied"; }
+    catch { btn.textContent = "Copy failed — select the link"; }
+    setTimeout(() => { btn.textContent = "Copy SEP-7 link"; }, 2200);
+  }));
+
+  if (scroll) $("resultsCard").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 async function buildUnsignedXdr(input, network) {
@@ -43,11 +106,18 @@ async function buildUnsignedXdr(input, network) {
 
 $("single").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const input = { destination: $("dest").value, amount: $("amount").value, assetCode: $("code").value || "XLM", assetIssuer: $("issuer").value, memo: $("memo").value };
-  render([await preflightOne(input, new HorizonClient($("network").value))]);
+  showError("singleError", "");
+  const input = { destination: $("dest").value.trim(), amount: $("amount").value.trim(), assetCode: ($("code").value.trim() || "XLM"), assetIssuer: $("issuer").value.trim(), memo: $("memo").value.trim() };
+  if (!input.destination || !input.amount) { showError("singleError", "Destination and amount are required."); return; }
+  setBusy($("singleBtn"), true, "Checking…");
+  try {
+    render([await preflightOne(input, new HorizonClient($("network").value))]);
+  } catch (err) {
+    showError("singleError", `Check failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
+  } finally { setBusy($("singleBtn"), false); }
 });
 
-$("demoBtn").addEventListener("click", async () => {
+async function runDemo(btn) {
   const usdc = KNOWN_ISSUERS.USDC.issuer;
   const holder = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
   const rows = [
@@ -56,20 +126,56 @@ $("demoBtn").addEventListener("click", async () => {
     { destination: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "5", assetCode: "XLM", assetIssuer: "", memo: "" },
   ];
   $("network").value = "mainnet";
-  render(await preflightBatch(rows, new HorizonClient("mainnet")));
-});
+  showError("singleError", "");
+  setBusy(btn, true, "Checking live mainnet…");
+  try {
+    render(await preflightBatch(rows, new HorizonClient("mainnet")));
+  } catch (err) {
+    showError("singleError", `Demo failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
+    $("singleError").scrollIntoView({ behavior: "smooth", block: "center" });
+  } finally { setBusy(btn, false); }
+}
+$("demoBtn").addEventListener("click", (e) => runDemo(e.currentTarget));
+$("heroDemo").addEventListener("click", (e) => runDemo(e.currentTarget));
+$("emptyDemo").addEventListener("click", (e) => runDemo(e.currentTarget));
 
-$("csvFile").addEventListener("change", async (e) => {
-  if (e.target.files[0]) $("csvText").value = await e.target.files[0].text();
-});
+async function loadCsvFile(file) {
+  if (!file) return;
+  $("csvText").value = await file.text();
+  $("fileName").textContent = file.name;
+  showError("batchError", "");
+}
+$("csvFile").addEventListener("change", (e) => loadCsvFile(e.target.files[0]));
+const drop = $("dropZone");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("drag"); }));
+drop.addEventListener("drop", (e) => loadCsvFile(e.dataTransfer.files[0]));
+
 $("batchBtn").addEventListener("click", async () => {
-  const inputs = parseCsv($("csvText").value);
-  if (!inputs.length) { $("progress").textContent = "No rows parsed."; return; }
-  const results = await preflightBatch(inputs, new HorizonClient($("network").value), {
-    onProgress: (d, t) => { $("progress").textContent = `checked ${d}/${t}`; },
-  });
-  $("progress").textContent = "";
-  render(results);
+  showError("batchError", "");
+  let inputs;
+  try { inputs = parseCsv($("csvText").value); }
+  catch (err) { showError("batchError", `Could not parse CSV: ${err.message}`); return; }
+  if (!inputs.length) { showError("batchError", "No rows parsed. Expected columns: destination,asset_code,asset_issuer,amount,memo — or download the sample CSV."); return; }
+  setBusy($("batchBtn"), true, "Checking batch…");
+  $("progressWrap").hidden = false;
+  const setProgress = (d, t) => {
+    const pct = t ? Math.round((d / t) * 100) : 0;
+    $("progressFill").style.width = `${pct}%`;
+    $("progressBar").setAttribute("aria-valuenow", String(pct));
+    $("progress").textContent = `Checked ${d} of ${t} rows…`;
+  };
+  setProgress(0, inputs.length);
+  try {
+    const results = await preflightBatch(inputs, new HorizonClient($("network").value), { onProgress: setProgress });
+    setProgress(inputs.length, inputs.length);
+    render(results);
+  } catch (err) {
+    showError("batchError", `Batch failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
+  } finally {
+    setBusy($("batchBtn"), false);
+    setTimeout(() => { $("progressWrap").hidden = true; }, 900);
+  }
 });
 
 function download(name, text, type) {

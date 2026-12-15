@@ -5,64 +5,164 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stellar Pre-Flight — check a payment before you send it</title>
 <meta name="description" content="Batch recipient-readiness checks for Stellar payments: trustline, limit, memo-required, look-alike issuers. No keys, no signing.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%237c9cff' stroke-width='3'/%3E%3Cpath d='M10 16.5l4 4 8-9' fill='none' stroke='%232fbf71' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header>
-  <h1>Stellar Pre-Flight</h1>
-  <p class="tag">The check a payment must pass <em>before</em> it is sent — for disbursement teams, payroll, NGOs, treasuries, and agents that pay.</p>
-  <p class="sub">Trustline · remaining limit · issuer authorization · memo-required (SEP-29) · look-alike issuers · freeze/clawback flags.
-  Read-only Horizon calls, keyless. No wallet connect, no signing, no custody.</p>
+<a class="skip" href="#checker">Skip to checker</a>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#" aria-label="Stellar Pre-Flight home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M10 16.5l4 4 8-9" fill="none" stroke="#2fbf71" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Stellar <strong>Pre-Flight</strong></span>
+    </a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="#checker">Checker</a>
+      <a href="#how">How it works</a>
+      <a href="#why">Why it exists</a>
+      <a class="nav-cta" href="https://github.com/mohamad824/stellar-preflight" rel="noopener">GitHub</a>
+    </nav>
+  </div>
 </header>
 
-<main>
-<section class="card">
-  <h2>Single payment</h2>
-  <form id="single">
-    <label>Destination (G or M address)<input id="dest" required placeholder="G…" autocomplete="off"></label>
-    <div class="row">
-      <label>Amount<input id="amount" required inputmode="decimal" placeholder="25"></label>
-      <label>Asset code<input id="code" value="USDC"></label>
-      <label>Network
-        <select id="network"><option value="mainnet">mainnet</option><option value="testnet">testnet</option></select>
-      </label>
+<section class="hero">
+  <div class="wrap hero-in">
+    <p class="eyebrow">Recipient-readiness checks · Stellar mainnet &amp; testnet</p>
+    <h1>The check a payment must pass <em>before</em> it is sent.</h1>
+    <p class="lede">Every non-XLM Stellar payment can fail at the recipient: no trustline, a full limit, a missing memo,
+    or a look-alike asset from the wrong issuer. Pre-Flight verifies each destination first — one payment or a whole
+    disbursement batch — and returns a clear verdict with the exact fix.</p>
+    <div class="hero-actions">
+      <button type="button" id="heroDemo" class="btn btn-primary">Run the live mainnet demo</button>
+      <a class="btn btn-ghost" href="#checker">Check a payment</a>
     </div>
-    <label>Asset issuer (blank for XLM)<input id="issuer" placeholder="GA5ZSEJY… (Circle USDC)" autocomplete="off"></label>
-    <label>Memo (optional)<input id="memo" autocomplete="off"></label>
-    <button type="submit">Run pre-flight</button>
-    <button type="button" id="demoBtn" class="ghost">Load live mainnet demo rows</button>
-  </form>
-</section>
-
-<section class="card">
-  <h2>Batch CSV</h2>
-  <p class="sub">Columns: <code>destination,asset_code,asset_issuer,amount,memo</code>. Processed in your browser; destinations are deduped and cached.</p>
-  <input type="file" id="csvFile" accept=".csv,text/csv">
-  <textarea id="csvText" rows="6" placeholder="destination,asset_code,asset_issuer,amount,memo"></textarea>
-  <button id="batchBtn">Run batch pre-flight</button>
-  <span id="progress" class="sub"></span>
-</section>
-
-<section class="card" id="resultsCard" hidden>
-  <h2>Verdicts <span id="summary" class="sub"></span></h2>
-  <div class="row">
-    <button id="exportJson" class="ghost">Export report JSON</button>
-    <button id="exportCsv" class="ghost">Export report CSV</button>
+    <ul class="trust-strip" aria-label="Safety properties">
+      <li>Read-only Horizon calls</li>
+      <li>No wallet connect</li>
+      <li>No signing, no custody</li>
+      <li>Keyless — runs in your browser</li>
+    </ul>
+    <div class="hero-stats" aria-label="Evidence">
+      <div><strong>584</strong><span>issuers using the code “USDC” on Horizon, 15 Dec 2026</span></div>
+      <div><strong>113,590</strong><span>trustlines on non-Circle USDC</span></div>
+      <div><strong>6 checks</strong><span>trustline · limit · authorization · memo · issuer · flags</span></div>
+    </div>
   </div>
-  <div id="results"></div>
 </section>
 
-<section class="card">
-  <h2>Why this exists</h2>
-  <p>Every non-XLM Stellar payment must pass recipient readiness checks, and failures surface only when money should move:
-  <code>op_no_trust</code>, <code>op_line_full</code>, <code>op_no_destination</code>, missing memos at pooled accounts, and look-alike assets —
-  Horizon listed <strong>584 issuers using the code USDC</strong> on 15 Dec 2026, with 113,590 trustlines on non-Circle USDC.
-  Batch executors validate format, not recipients. Pre-Flight is the missing public layer before signing.</p>
-  <p class="sub">Honest limits: memo <em>content</em> correctness cannot be proven on-chain; a RISKY verdict flags evidence, it does not prove a destination wrong;
-  large unique batches take minutes at public Horizon rates.</p>
-</section>
+<main class="wrap" id="checker">
+  <div class="grid">
+    <section class="card" aria-labelledby="single-h">
+      <div class="card-head">
+        <h2 id="single-h">Single payment</h2>
+        <span class="pill">Instant</span>
+      </div>
+      <form id="single" novalidate>
+        <label for="dest">Destination <span class="hint">G or M address</span></label>
+        <input id="dest" required placeholder="G…" autocomplete="off" spellcheck="false">
+        <div class="row">
+          <div>
+            <label for="amount">Amount</label>
+            <input id="amount" required inputmode="decimal" placeholder="25" autocomplete="off">
+          </div>
+          <div>
+            <label for="code">Asset code</label>
+            <input id="code" value="USDC" autocomplete="off" spellcheck="false">
+          </div>
+          <div>
+            <label for="network">Network</label>
+            <select id="network"><option value="mainnet">Mainnet</option><option value="testnet">Testnet</option></select>
+          </div>
+        </div>
+        <label for="issuer">Asset issuer <span class="hint">blank for XLM</span></label>
+        <input id="issuer" placeholder="GA5ZSEJY… (Circle USDC)" autocomplete="off" spellcheck="false">
+        <label for="memo">Memo <span class="hint">optional</span></label>
+        <input id="memo" autocomplete="off">
+        <p class="form-error" id="singleError" role="alert" hidden></p>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" id="singleBtn">Run pre-flight</button>
+          <button type="button" id="demoBtn" class="btn btn-ghost">Live demo rows</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="batch-h">
+      <div class="card-head">
+        <h2 id="batch-h">Batch CSV</h2>
+        <span class="pill">Disbursements</span>
+      </div>
+      <p class="sub">Columns: <code>destination,asset_code,asset_issuer,amount,memo</code>.
+      Processed locally in your browser; destinations are deduped and cached.</p>
+      <label class="drop" id="dropZone" for="csvFile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><strong>Drop a CSV</strong> or click to choose a file</span>
+        <span class="hint" id="fileName">No file chosen</span>
+      </label>
+      <input type="file" id="csvFile" accept=".csv,text/csv" class="visually-hidden">
+      <label for="csvText">…or paste rows</label>
+      <textarea id="csvText" rows="6" spellcheck="false" placeholder="destination,asset_code,asset_issuer,amount,memo"></textarea>
+      <p class="form-error" id="batchError" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" id="batchBtn" class="btn btn-primary">Run batch pre-flight</button>
+        <a class="btn btn-ghost" href="sample-payments.csv" download>Sample CSV</a>
+      </div>
+      <div class="progress-wrap" id="progressWrap" hidden>
+        <div class="progress" role="progressbar" aria-label="Batch progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <span class="sub" id="progress" aria-live="polite"></span>
+      </div>
+    </section>
+  </div>
+
+  <section class="card results-card" id="resultsCard" aria-labelledby="results-h">
+    <div class="card-head">
+      <h2 id="results-h">Verdicts</h2>
+      <div class="actions compact">
+        <button type="button" id="exportJson" class="btn btn-ghost btn-sm" disabled>Export JSON</button>
+        <button type="button" id="exportCsv" class="btn btn-ghost btn-sm" disabled>Export CSV</button>
+      </div>
+    </div>
+    <div id="summary" class="summary" aria-live="polite"></div>
+    <div id="results">
+      <div class="empty" id="emptyState">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 24.5l6 6 12-13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p><strong>No checks yet.</strong></p>
+        <p class="sub">Run a single payment, upload a batch, or try the live mainnet demo —
+        one genuine Circle USDC payment, one look-alike issuer, one native XLM payment.</p>
+        <button type="button" id="emptyDemo" class="btn btn-primary">Run the live demo</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="how" aria-labelledby="how-h">
+    <h2 id="how-h">How it works</h2>
+    <ol class="steps">
+      <li><strong>Paste or upload.</strong> One destination, or a CSV of hundreds. Nothing leaves your browser except read-only Horizon lookups.</li>
+      <li><strong>We verify the recipient.</strong> Account exists, trustline present, remaining limit covers the amount, issuer authorization, memo-required flag (SEP-29), look-alike issuer, freeze/clawback flags.</li>
+      <li><strong>You get a verdict per row.</strong> <span class="tag-go">GO</span>, <span class="tag-risk">RISKY</span>, or <span class="tag-fail">WILL FAIL</span> — each finding with its source, timestamp, and the exact fix. GO rows include a SEP-7 link and an unsigned XDR your wallet can sign.</li>
+    </ol>
+    <p class="sub">Built for disbursement teams, payroll, NGOs, treasuries — and agents that pay: the same engine ships as a CLI and an MCP server in the repo.</p>
+  </section>
+
+  <section class="card" id="why" aria-labelledby="why-h">
+    <h2 id="why-h">Why this exists</h2>
+    <p>Failures surface only when money should move: <code>op_no_trust</code>, <code>op_line_full</code>,
+    <code>op_no_destination</code>, missing memos at pooled accounts, and look-alike assets. Batch executors validate
+    format, not recipients. Pre-Flight is the missing public layer before signing.</p>
+    <p class="sub">Honest limits: memo <em>content</em> correctness cannot be proven on-chain; a RISKY verdict flags
+    evidence, it does not prove a destination wrong; large unique batches take minutes at public Horizon rates.</p>
+  </section>
 </main>
-<footer class="sub">Open source · CLI + MCP server in the repo · testnet ground-truth validation in README</footer>
+
+<footer>
+  <div class="wrap footer-in">
+    <span>Stellar Pre-Flight — open source, MIT</span>
+    <span>CLI + MCP server in the <a href="https://github.com/mohamad824/stellar-preflight" rel="noopener">repo</a> · testnet ground-truth validation in the README</span>
+  </div>
+</footer>
+
 <script type="module" src="app.js"></script>
 </body>
 </html>
