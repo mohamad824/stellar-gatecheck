@@ -1,0 +1,16 @@
+:root{--bg:#0b1020;--card:#141a30;--text:#e8ecf8;--muted:#9aa6c7;--accent:#7c9cff;--go:#2fbf71;--risk:#f5a623;--fail:#ef476f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header,main,footer{max-width:920px;margin:0 auto;padding:20px}
+h1{font-size:2.2rem;margin:.2em 0}.tag{font-size:1.15rem}.sub{color:var(--muted);font-size:.92rem}
+.card{background:var(--card);border:1px solid #26305a;border-radius:14px;padding:20px;margin:18px 0}
+label{display:block;margin:10px 0;font-size:.92rem;color:var(--muted)}
+input,select,textarea{width:100%;margin-top:4px;padding:10px;border-radius:8px;border:1px solid #33407a;background:#0d1330;color:var(--text);font:inherit}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row label{flex:1;min-width:140px}
+button{background:var(--accent);color:#08102e;border:0;border-radius:8px;padding:11px 18px;font-weight:650;cursor:pointer;margin:8px 8px 8px 0}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.verdict{border-left:6px solid var(--muted);padding:12px 16px;margin:14px 0;background:#0d1330;border-radius:8px}
+.verdict.GO{border-color:var(--go)}.verdict.RISKY{border-color:var(--risk)}.verdict.WILL_FAIL,.verdict.ERROR{border-color:var(--fail)}
+.badge{font-weight:800;letter-spacing:.04em}.GO .badge{color:var(--go)}.RISKY .badge{color:var(--risk)}.WILL_FAIL .badge,.ERROR .badge{color:var(--fail)}
+code{background:#0d1330;padding:1px 6px;border-radius:5px;word-break:break-all}
+.finding{margin:8px 0}.finding .fix{color:var(--muted)}a{color:var(--accent)}
+.mono{font-family:ui-monospace,monospace;font-size:.85rem;word-break:break-all}

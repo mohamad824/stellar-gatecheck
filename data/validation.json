@@ -1,0 +1,101 @@
+{
+  "generatedAt": "2026-12-15T13:20:04.745Z",
+  "network": "testnet",
+  "seededIssuer": "GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+  "lookalikeIssuer": "GACLXLOLSUIZ4DMYSJES4QI7G2B5R275PYZ4QIOZWKUECB3K56SNDFUD",
+  "note": "Verdicts computed before each payment attempt. Memo-required payment succeeds on-chain but is operationally WILL_FAIL (uncredited at pooled account).",
+  "scenarios": [
+    {
+      "name": "GO payment",
+      "destination": "GDV4IMES5YZLLWLJMW2F2C3DGTA6TS2LFOWJYX7OZQZSVOOGBAFCEAVI",
+      "amount": "25",
+      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "expectedVerdict": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer"
+      ],
+      "attemptHash": "999a03e8a5ced8508d058b4e03abccfd3f6dbbe053d9d5546d26e59be24dcb15",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "op_line_full",
+      "destination": "GBSZNNGRL2NHP3XEUY7B7PM2X2JUFP5M5KUQR6OMWVFRMUV7TNUW6INW",
+      "amount": "100",
+      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_line_full",
+        "known_issuer"
+      ],
+      "attemptHash": null,
+      "actual": "payment failed: {\"transaction\":\"tx_failed\",\"operations\":[\"op_line_full\"]}",
+      "correct": true
+    },
+    {
+      "name": "op_no_trust",
+      "destination": "GB5KRWNW4H4ZGVSFDIPFQ5TEEMK6YZRBYG6QCEM7FSJRE2YRGBXTZVJK",
+      "amount": "25",
+      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_no_trust",
+        "known_issuer"
+      ],
+      "attemptHash": null,
+      "actual": "payment failed: {\"transaction\":\"tx_failed\",\"operations\":[\"op_no_trust\"]}",
+      "correct": true
+    },
+    {
+      "name": "op_no_destination",
+      "destination": "GDJ2RGZOHH7N2K7WHYYJULFNM6C6XSXUPZXQC6IMYKCMXCZP23O2F2ZG",
+      "amount": "25",
+      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_no_destination"
+      ],
+      "attemptHash": null,
+      "actual": "payment failed: {\"transaction\":\"tx_failed\",\"operations\":[\"op_no_destination\"]}",
+      "correct": true
+    },
+    {
+      "name": "memo_required missing",
+      "destination": "GDTZU4IOZKP7WBFZOQJYCYFCTNZXMDE2QSE264AXGWK7KTYOZLI6WHOH",
+      "amount": "25",
+      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "memo_required_missing",
+        "trustline_ok",
+        "known_issuer"
+      ],
+      "attemptHash": null,
+      "actual": "payment failed: {\"sdk\":\"AccountRequiresMemoError (SEP-29 check blocks submit)\"}",
+      "correct": true
+    },
+    {
+      "name": "look-alike issuer",
+      "destination": "GB3W5RWTQFAIRMO3AJXNQOWFGINPKGDM7XHY6DWLKH36GTPNC6B545BM",
+      "amount": "25",
+      "asset": "USDC:GACLXLOLSUIZ4DMYSJES4QI7G2B5R275PYZ4QIOZWKUECB3K56SNDFUD",
+      "expectedVerdict": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "lookalike_issuer"
+      ],
+      "attemptHash": null,
+      "actual": "not attempted (risk flag, payment would succeed with wrong asset)",
+      "correct": true
+    }
+  ],
+  "correct": 6,
+  "total": 6
+}

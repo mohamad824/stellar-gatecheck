@@ -1,0 +1,264 @@
+// Stellar Pre-Flight core: pure verdict logic + keyless Horizon client.
+// Works in Node 20+ and the browser. No keys, no signing, no custody.
+
+// Known-issuer registry. Verified 15 Dec 2026 against Horizon mainnet
+// /assets: each issuer below is the dominant holder-count issuer for its
+// code by orders of magnitude (e.g. USDC: 2,649,371 authorized accounts
+// vs 3,562 for the next issuer among 584 issuers using the code).
+// USDe and MGUSD are deliberately NOT registered: their top issuers by
+// holder count show implausible supplies, so no issuer is asserted here.
+export const KNOWN_ISSUERS = {
+  USDC: { issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN", name: "Circle USDC" },
+  EURC: { issuer: "GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2", name: "Circle EURC" },
+  PYUSD: { issuer: "GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5", name: "PayPal USD" },
+  AQUA: { issuer: "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA", name: "Aquarius AQUA" },
+  yXLM: { issuer: "GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55", name: "Ultra Stellar yXLM" },
+  BENJI: { issuer: "GBHNGLLIE3KWGKCHIKMHJ5HVZHYIK7WTBE4QF5PLAKL4CJGSEU7HZIW5", name: "Franklin Templeton BENJI" },
+  USDT0: { issuer: "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q", name: "USDT0 (LayerZero OFT)" },
+};
+
+export const NETWORKS = {
+  mainnet: "https://horizon.stellar.org",
+  testnet: "https://horizon-testnet.stellar.org",
+};
+
+// --- StrKey validation (base32 + CRC16-XModem), no SDK needed ---
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Decode(s) {
+  let bits = 0, value = 0; const out = [];
+  for (const ch of s) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) return null;
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return Uint8Array.from(out);
+}
+function crc16(bytes) {
+  let crc = 0;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+export function validateAddress(addr) {
+  if (typeof addr !== "string") return { ok: false, kind: null };
+  const a = addr.trim();
+  if (!/^[GM][A-Z2-7]+$/.test(a)) return { ok: false, kind: null };
+  const raw = base32Decode(a);
+  if (!raw || raw.length < 3) return { ok: false, kind: null };
+  const payload = raw.slice(0, -2);
+  const expected = raw[raw.length - 2] | (raw[raw.length - 1] << 8);
+  if (crc16(payload) !== expected) return { ok: false, kind: null };
+  if (a[0] === "G" && a.length === 56 && payload[0] === 0x30) return { ok: true, kind: "account" };
+  if (a[0] === "M" && payload[0] === 0x60) return { ok: true, kind: "muxed" };
+  return { ok: false, kind: null };
+}
+// Muxed address -> base G address (re-encode first 33 payload bytes).
+export function muxedBaseAccount(addr) {
+  const raw = base32Decode(addr.trim());
+  if (!raw) return null;
+  const body = new Uint8Array(33);
+  body[0] = 0x30; body.set(raw.slice(1, 33), 1);
+  const crc = crc16(body);
+  const full = new Uint8Array(35);
+  full.set(body); full[33] = crc & 0xff; full[34] = crc >> 8;
+  let bits = 0, value = 0, out = "";
+  for (const b of full) {
+    value = (value << 8) | b; bits += 8;
+    while (bits >= 5) { out += B32[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
+  return out;
+}
+
+export function parseCsv(text) {
+  const rows = []; let row = [], field = "", quoted = false;
+  const s = String(text).replace(/\r\n/g, "\n");
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c === '"' && s[i + 1] === '"') { field += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n") { row.push(field); field = ""; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+    else field += c;
+  }
+  row.push(field); if (row.some((x) => x.trim())) rows.push(row);
+  if (!rows.length) return [];
+  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const hasHeader = header.some((h) => ["destination", "address", "asset_code", "amount"].includes(h));
+  const body = hasHeader ? rows.slice(1) : rows;
+  const idx = (names, dflt) => { const i = header.findIndex((h) => names.includes(h)); return i >= 0 ? i : dflt; };
+  const di = idx(["destination", "address", "to"], 0), ci = idx(["asset_code", "code", "asset"], 1),
+    ii = idx(["asset_issuer", "issuer"], 2), ai = idx(["amount"], 3), mi = idx(["memo"], 4);
+  return body.map((r) => ({
+    destination: (r[di] || "").trim(),
+    assetCode: (r[ci] || "XLM").trim() || "XLM",
+    assetIssuer: (r[ii] || "").trim(),
+    amount: (r[ai] || "").trim(),
+    memo: (r[mi] || "").trim(),
+  }));
+}
+
+const num = (x) => { const n = Number(x); return Number.isFinite(n) ? n : NaN; };
+
+export function evaluatePayment(input, ctx) {
+  // ctx: { account|null, issuerAccount|null, baseReserve, network, checkedAt, registry }
+  const checkedAt = ctx.checkedAt || new Date().toISOString();
+  const registry = ctx.registry || KNOWN_ISSUERS;
+  const findings = [];
+  const add = (severity, code, message, fix, source) =>
+    findings.push({ severity, code, message, fix, source, checkedAt });
+  const dest = (input.destination || "").trim();
+  const code = (input.assetCode || "XLM").trim();
+  const issuer = (input.assetIssuer || "").trim();
+  const amount = num(input.amount);
+  const memo = (input.memo || "").trim();
+  const native = code === "XLM" && !issuer;
+  const v = validateAddress(dest);
+
+  if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
+  if (!Number.isFinite(amount) || amount <= 0) add("fail", "invalid_amount", `Amount "${input.amount}" is not a positive number.`, "Use a positive decimal amount, e.g. 25.50.", "local validation");
+  if (!native && !validateAddress(issuer).ok) add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer address; the code alone does not identify an asset.", "local StrKey validation");
+  if (v.kind === "muxed") {
+    add("info", "muxed_destination", "Muxed (M) destination: the embedded id identifies the recipient at a pooled account.", "Do not also add a memo unless the receiver asks for one.", "local StrKey decode");
+    if (memo) add("risk", "muxed_plus_memo", "Both a muxed id and a memo are set; some receivers ignore one of them.", "Confirm with the receiver which identifier they reconcile on.", "SEP-29 / muxed account semantics");
+  }
+  if (findings.some((f) => f.severity === "fail")) return verdict(findings, input, checkedAt);
+
+  const acct = ctx.account;
+  if (!acct) {
+    add("fail", "op_no_destination", "Destination account does not exist on-chain; a payment operation to it fails with op_no_destination.", native ? "Fund/create the account first (minimum 1 XLM), or send a claimable balance." : "Ask the receiver to create and fund the account and open a trustline, or send a claimable balance.", `Horizon ${ctx.network} GET /accounts/${v.kind === "muxed" ? muxedBaseAccount(dest) : dest} -> 404`);
+    return verdict(findings, input, checkedAt);
+  }
+
+  // Memo-required (SEP-29)
+  const memoReq = acct.data && acct.data["config.memo_required"];
+  let memoRequired = false;
+  if (memoReq) { try { memoRequired = atob(memoReq) === "1"; } catch { memoRequired = false; } }
+  if (memoRequired && !memo && v.kind !== "muxed") {
+    add("fail", "memo_required_missing", "Destination sets config.memo_required (SEP-29) but no memo is provided; funds would arrive uncredited at a pooled account.", "Add the exact memo the receiver issued, or use their muxed address.", `Horizon ${ctx.network} account data config.memo_required`);
+  } else if (memoRequired) {
+    add("info", "memo_required_satisfied", "Destination requires a memo and one is provided (content correctness cannot be proven on-chain).", "Double-check the memo value against the receiver's instructions.", `Horizon ${ctx.network} account data config.memo_required`);
+  }
+
+  if (native) {
+    const bal = acct.balances.find((b) => b.asset_type === "native");
+    const minBal = (2 + (acct.subentry_count || 0) + (acct.num_sponsoring || 0) - (acct.num_sponsored || 0)) * (ctx.baseReserve || 0.5);
+    add("info", "native_payment", `Native XLM payment; destination balance ${bal ? bal.balance : "?"} XLM, minimum reserve ${minBal.toFixed(7)} XLM.`, "No trustline needed for XLM.", `Horizon ${ctx.network} account balances`);
+  } else {
+    const tl = acct.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
+    if (!tl) {
+      add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `Horizon ${ctx.network} account balances`);
+    } else {
+      if (tl.is_authorized === false) {
+        add("fail", "op_not_authorized", `Trustline for ${code} exists but is not authorized by the issuer; the payment fails.`, "The issuer must authorize this trustline first (auth_required asset).", `Horizon ${ctx.network} trustline is_authorized=false`);
+      }
+      const remaining = num(tl.limit) - num(tl.balance) - num(tl.buying_liabilities || 0);
+      if (Number.isFinite(amount) && amount > remaining) {
+        add("fail", "op_line_full", `Amount ${amount} exceeds remaining trustline capacity ${remaining.toFixed(7)} ${code} (limit ${tl.limit}, balance ${tl.balance}); the payment fails with op_line_full.`, "Ask the receiver to raise the trustline limit, or split/reduce the payment.", `Horizon ${ctx.network} trustline limit/balance`);
+      } else {
+        add("info", "trustline_ok", `Trustline present and authorized; remaining capacity ${remaining.toFixed(7)} ${code}.`, "None.", `Horizon ${ctx.network} account balances`);
+      }
+    }
+    // Look-alike + issuer flags
+    const known = registry[code];
+    if (known && known.issuer !== issuer) {
+      add("risk", "lookalike_issuer", `${code} from issuer ${issuer.slice(0, 8)}… is NOT ${known.name} (known issuer ${known.issuer.slice(0, 8)}…). Anyone can issue an asset with this code; the payment would succeed but deliver a different asset.`, `Use the known ${known.name} issuer, or confirm this issuer with the receiver out-of-band.`, "known-issuer registry (Horizon /assets holder dominance, 15 Dec 2026)");
+    } else if (known) {
+      add("info", "known_issuer", `Issuer matches the known ${known.name} issuer.`, "None.", "known-issuer registry");
+    }
+    const flags = ctx.issuerAccount && ctx.issuerAccount.flags;
+    if (flags) {
+      if (flags.auth_clawback_enabled) add("risk", "issuer_clawback", "Issuer has clawback enabled: it can take back balances on trustlines created after the flag was set.", "Accept only if you trust this issuer's clawback policy.", `Horizon ${ctx.network} issuer flags`);
+      if (flags.auth_revocable) add("info", "issuer_revocable", "Issuer can freeze (revoke authorization of) holder trustlines.", "Standard for regulated stablecoins; note it in your risk register.", `Horizon ${ctx.network} issuer flags`);
+      if (flags.auth_required) add("info", "issuer_auth_required", "Issuer requires authorization for each holder trustline.", "New receivers must be authorized before they can receive.", `Horizon ${ctx.network} issuer flags`);
+    }
+  }
+  return verdict(findings, input, checkedAt);
+}
+
+function verdict(findings, input, checkedAt) {
+  const status = findings.some((f) => f.severity === "fail") ? "WILL_FAIL"
+    : findings.some((f) => f.severity === "risk") ? "RISKY" : "GO";
+  return { status, input, findings, checkedAt };
+}
+
+export class HorizonClient {
+  constructor(network = "mainnet", fetchFn = (...a) => fetch(...a)) {
+    this.network = network;
+    this.base = NETWORKS[network] || network;
+    this.fetchFn = fetchFn;
+    this.cache = new Map();
+  }
+  async get(path) {
+    if (this.cache.has(path)) return this.cache.get(path);
+    const p = (async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const res = await this.fetchFn(this.base + path);
+        if (res.status === 404) return null;
+        if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 600 * (attempt + 1))); continue; }
+        if (!res.ok) throw new Error(`Horizon ${res.status} for ${path}`);
+        return res.json();
+      }
+      throw new Error(`Horizon unavailable for ${path} after retries`);
+    })();
+    this.cache.set(path, p);
+    return p;
+  }
+  account(id) { return this.get(`/accounts/${id}`); }
+  async baseReserve() {
+    const d = await this.get("/ledgers?order=desc&limit=1");
+    const rec = d && d._embedded && d._embedded.records[0];
+    return rec ? rec.base_reserve_in_stroops / 1e7 : 0.5;
+  }
+  async feeStats() { return this.get("/fee_stats"); }
+}
+
+export async function preflightOne(input, client, opts = {}) {
+  const checkedAt = new Date().toISOString();
+  const v = validateAddress((input.destination || "").trim());
+  const baseId = v.ok ? (v.kind === "muxed" ? muxedBaseAccount(input.destination.trim()) : input.destination.trim()) : null;
+  const [account, issuerAccount, baseReserve] = await Promise.all([
+    baseId ? client.account(baseId) : null,
+    input.assetIssuer && validateAddress(input.assetIssuer.trim()).ok ? client.account(input.assetIssuer.trim()) : null,
+    client.baseReserve(),
+  ]);
+  return evaluatePayment(input, { account, issuerAccount, baseReserve, network: client.network, checkedAt, registry: opts.registry });
+}
+
+export async function preflightBatch(inputs, client, opts = {}) {
+  const concurrency = opts.concurrency || 8;
+  const results = new Array(inputs.length);
+  let next = 0, done = 0;
+  async function worker() {
+    while (next < inputs.length) {
+      const i = next++;
+      try { results[i] = await preflightOne(inputs[i], client, opts); }
+      catch (e) {
+        results[i] = { status: "ERROR", input: inputs[i], checkedAt: new Date().toISOString(),
+          findings: [{ severity: "fail", code: "horizon_error", message: String(e.message || e), fix: "Retry; Horizon may be rate-limiting.", source: "Horizon client", checkedAt: new Date().toISOString() }] };
+      }
+      done++; if (opts.onProgress) opts.onProgress(done, inputs.length);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, inputs.length || 1) }, worker));
+  return results;
+}
+
+export function summarize(results) {
+  const s = { total: results.length, GO: 0, RISKY: 0, WILL_FAIL: 0, ERROR: 0 };
+  for (const r of results) s[r.status] = (s[r.status] || 0) + 1;
+  return s;
+}
+
+export function sep7PayLink(input) {
+  const p = new URLSearchParams({ destination: input.destination, amount: String(input.amount) });
+  if (input.assetCode && input.assetCode !== "XLM") { p.set("asset_code", input.assetCode); p.set("asset_issuer", input.assetIssuer || ""); }
+  if (input.memo) { p.set("memo", input.memo); p.set("memo_type", "MEMO_TEXT"); }
+  return `web+stellar:pay?${p.toString()}`;
+}

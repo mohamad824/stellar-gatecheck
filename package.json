@@ -1,0 +1,23 @@
+{
+  "name": "stellar-preflight",
+  "version": "0.1.0",
+  "description": "Pre-flight readiness checks for Stellar payments: single, batch CSV, CLI, MCP",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node cli.mjs --help",
+    "demo": "node cli.mjs demo",
+    "mcp": "node mcp.mjs",
+    "seed": "node scripts/seed-testnet.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
