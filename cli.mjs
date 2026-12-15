@@ -135,6 +135,26 @@ if (cmd === "check") {
   console.log(JSON.stringify({ decision: gate.decision, summary: gate.summary, rows: gate.rows,
     repairGroupedBySigner: Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])), operatorNote: gate.operatorNote }, null, 2));
   process.exitCode = gate.decision.startsWith("HOLD") ? 1 : 0;
+} else if (cmd === "asset") {
+  const { assetIntelligence } = await import("./src/asset.js");
+  const [code, issuer] = (args[1] || "").split(":");
+  if (!code) { console.error("usage: node cli.mjs asset CODE:ISSUER [--testnet]"); process.exit(2); }
+  console.log(JSON.stringify(await assetIntelligence(client, code, issuer || ""), null, 2));
+} else if (cmd === "intelligence") {
+  const { analyzeBatch } = await import("./src/intelligence.js");
+  if (!args[1]) { console.error("usage: node cli.mjs intelligence payments.csv [--testnet]"); process.exit(2); }
+  const inputs = parseCsv(readFileSync(args[1], "utf8"));
+  const results = await preflightBatch(inputs, client, { includeContext: true });
+  const batch = buildBatchRepairPlan(results, repairOpts());
+  console.log(JSON.stringify({ summary: summarize(results), intelligence: analyzeBatch(results, batch.plans), repairCounts: batch.counts }, null, 2));
+  process.exitCode = results.some((r) => r.status === "WILL_FAIL") ? 1 : 0;
+} else if (cmd === "failures") {
+  const data = JSON.parse(readFileSync(new URL("./data/failure-intelligence.json", import.meta.url), "utf8"));
+  console.log(JSON.stringify(data.analysis, null, 2));
+} else if (cmd === "rest") {
+  const { createRestServer } = await import("./src/rest.js");
+  const port = Number(args[1] || 8787);
+  createRestServer().listen(port, () => console.log(`stellar-preflight REST on :${port} (POST /v1/check|repair|batch|asset|failure-classify|validate-xdr|verify-receipt)`));
 } else {
   console.log(`Stellar Pre-Flight — check a payment before you send it.
 

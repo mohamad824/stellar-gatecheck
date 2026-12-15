@@ -339,3 +339,14 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - `test/` — unit tests (`node --test`).
 
 MIT licensed. Built during Stellar Hacks: Full Orbit (Dec 2026).
+## Competitive defensibility upgrade (16 Dec 2026)
+Payment Intelligence Engine (batch dependencies, ordering, explainable
+triage risk), Historical Failure Intelligence (1,292 classified mainnet
+operation failures, reproducible sample), Asset Intelligence API (identity
+separate from risk), advanced repair simulation + XDR validation, SDP
+middleware policies + reconciliation, AI Agent Payment Guardian (14 MCP
+tools, tool authorization, prompt-injection defenses), and a REST API
+(`node cli.mjs rest`). Docs: competitive-gap-analysis, payment-intelligence,
+historical-failure-intelligence, asset-intelligence, sdp-middleware,
+agent-payment-guardian, security-reliability, defensibility-assessment,
+roadmap (in `docs/`). Tests 71/71.

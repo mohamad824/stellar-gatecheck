@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -18,7 +18,9 @@
     "validate-claimable": "node scripts/validate-claimable.mjs",
     "scan-claimable": "node scripts/scan-claimable-mainnet.mjs",
     "benchmark": "node scripts/benchmark.mjs",
-    "benchmark:mock": "node scripts/benchmark.mjs --mock-only"
+    "benchmark:mock": "node scripts/benchmark.mjs --mock-only",
+    "collect-failures": "node scripts/collect-failures.mjs",
+    "rest": "node src/rest.js"
   },
   "keywords": [
     "stellar",
@@ -45,7 +47,13 @@
     "./approval": "./src/approval.js",
     "./sdp": "./src/sdp.js",
     "./tracking": "./src/tracking.js",
-    "./xdr": "./src/xdr.js"
+    "./xdr": "./src/xdr.js",
+    "./intelligence": "./src/intelligence.js",
+    "./asset": "./src/asset.js",
+    "./failure-intelligence": "./src/failure-intelligence.js",
+    "./guardian": "./src/guardian.js",
+    "./repair-simulation": "./src/repair-simulation.js",
+    "./rest": "./src/rest.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -64,7 +72,13 @@
     "src/savings.js",
     "src/approval.js",
     "src/sdp.js",
-    "examples"
+    "examples",
+    "src/intelligence.js",
+    "src/asset.js",
+    "src/failure-intelligence.js",
+    "src/guardian.js",
+    "src/repair-simulation.js",
+    "src/rest.js"
   ],
   "engines": {
     "node": ">=20"

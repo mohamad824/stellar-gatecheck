@@ -19,3 +19,4 @@ Stellar Pre-Flight: recipient-readiness checks before Stellar payments.
 - Savings simulation (honest model, not proven): `node cli.mjs simulate-savings --preset sdp_operator_illustrative` (src/savings.js)
 - SDP adapter example (not official SDF plugin): `node cli.mjs sdp-gate file.csv CODE:ISSUER --source G... --manifest out.csv` (src/sdp.js, examples/)
 - Agent approval flow: src/approval.js (propose -> human approval -> signing handoff -> confirm)
+- Defensibility: src/intelligence.js, src/failure-intelligence.js (`npm run collect-failures`), src/asset.js, src/guardian.js, src/repair-simulation.js, src/rest.js (`node cli.mjs rest`); MCP 14 tools; docs/competitive-gap-analysis.md etc.

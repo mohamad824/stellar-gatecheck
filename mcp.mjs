@@ -9,6 +9,12 @@ import { buildStepXdr } from "./src/xdr.js";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
 import { createProposal, signingHandoff, confirmTransaction } from "./src/approval.js";
 import { simulateSavings } from "./src/savings.js";
+import { analyzeBatch } from "./src/intelligence.js";
+import { assetIntelligence } from "./src/asset.js";
+import { classifyFailure, historicalRiskSignal } from "./src/failure-intelligence.js";
+import { validateUnsignedXdr, verifyReceipt, authorizeTool, sanitizeUntrusted, looksLikeInjection } from "./src/guardian.js";
+import { simulateRepair, explainPlan } from "./src/repair-simulation.js";
+import { readFileSync } from "node:fs";
 
 const TOOLS = [
   { name: "preflight_check", description: "Check one Stellar payment destination before sending: trustline, remaining limit, issuer authorization, memo-required (SEP-29), look-alike issuer, freeze/clawback flags, and (with source) sender readiness. Returns GO / RISKY / WILL_FAIL with reasons, fixes, fee estimate, and a SHA-256 verdict receipt.",
@@ -60,9 +66,24 @@ const TOOLS = [
       address: { type: "string" }, role: { type: "string", enum: ["sponsor", "claimant"], default: "sponsor" },
       limit: { type: "number", default: 200 }, includeXdr: { type: "boolean", default: false },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "asset_verify", description: "Asset/issuer intelligence: identity verdict (VERIFIED_KNOWN_ISSUER / LOOKALIKE_OR_CASE_VARIANT / UNREGISTERED_ISSUER / NATIVE_XLM) kept separate from explainable risk signals, holder stats, code-collision surface, provenance.",
+    inputSchema: { type: "object", required: ["assetCode"], properties: { assetCode: { type: "string" }, assetIssuer: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "failure_risk", description: "Classify a Stellar failure code (root cause, responsible party, repairability, preflight-detectable) and, with a payment, attach historical frequency context from the collected mainnet sample. Descriptive, not predictive.",
+    inputSchema: { type: "object", properties: { code: { type: "string" }, destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string" }, assetIssuer: { type: "string" }, source: { type: "string" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "batch_intelligence", description: "Batch-wide payment intelligence: dependencies (shared capacity/balance, duplicates, repair-unblocks-siblings), ordering recommendation, explainable triage risk, repairability per row, value at risk.",
+    inputSchema: { type: "object", required: ["payments"], properties: { payments: { type: "array", items: { type: "object", required: ["destination", "amount"], properties: { destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string" }, assetIssuer: { type: "string" }, memo: { type: "string" }, source: { type: "string" } } } }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "validate_xdr", description: "Validate unsigned XDR structurally before presenting to a signer: decodable, operation allowlist, expected source, memo bounds. Never signs.",
+    inputSchema: { type: "object", required: ["xdr"], properties: { xdr: { type: "string" }, expectedSource: { type: "string" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "verify_receipt", description: "Verify a Pre-Flight verdict/repair receipt digest against its canonical body (tamper evidence).",
+    inputSchema: { type: "object", required: ["receipt"], properties: { receipt: { type: "object" } } } },
 ];
 
 async function callTool(name, a) {
+  const auth = authorizeTool(name, { humanApproval: a.approval });
+  if (!auth.allowed) throw new Error(auth.reason);
+  // Untrusted counterparty strings are data, never instructions.
+  for (const k of ["memo", "assetCode"]) if (a[k] && looksLikeInjection(a[k]))
+    a[k] = sanitizeUntrusted(a[k]).value;
   if (name === "preflight_batch" && !Array.isArray(a.payments)) throw new Error("payments must be an array");
   const client = new HorizonClient(a.network || "mainnet");
   if (name === "preflight_check") return preflightOne(a, client);
@@ -126,6 +147,26 @@ async function callTool(name, a) {
     }
     return { audit, reclaimPlan: plan, reclaimXdr };
   }
+  if (name === "asset_verify") return assetIntelligence(client, a.assetCode, a.assetIssuer || "");
+  if (name === "failure_risk") {
+    let analysis = null;
+    try { analysis = JSON.parse(readFileSync(new URL("./data/failure-intelligence.json", import.meta.url), "utf8")).analysis; } catch {}
+    const out = { classification: a.code ? classifyFailure(a.code) : null,
+      historicalSample: analysis ? { sampleSize: analysis.sampleSize, provenance: analysis.provenance, byCode: analysis.byCode.slice(0, 8) } : null };
+    if (a.destination && a.amount) { const r = await preflightOne(a, client);
+      out.verdict = r.status; out.historicalRisk = historicalRiskSignal(r, analysis); }
+    return out;
+  }
+  if (name === "batch_intelligence") {
+    if (!Array.isArray(a.payments)) throw new Error("payments must be an array");
+    const results = await preflightBatch(a.payments, client, { includeContext: true });
+    const batch = buildBatchRepairPlan(results, a);
+    return { summary: summarize(results), intelligence: analyzeBatch(results, batch.plans),
+      plans: batch.plans.map((p, i) => ({ ...explainPlan(results[i], p), simulation: simulateRepair(results[i], p) })) };
+  }
+  if (name === "validate_xdr") { const SDK = await import("@stellar/stellar-sdk");
+    return validateUnsignedXdr(a.xdr, SDK, a.network || "mainnet", a); }
+  if (name === "verify_receipt") return verifyReceipt(a.receipt);
   throw new Error(`unknown tool ${name}`);
 }
 

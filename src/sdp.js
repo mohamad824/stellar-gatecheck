@@ -52,3 +52,40 @@ export function sdpManifestCsv(gate) {
   return [head, ...gate.rows.map((r) => [r.row, r.id, r.paymentID, r.email, r.phone, r.amount, r.walletAddress, r.gate, r.verdict || "", (r.codes || []).join(";"),
     r.provenance ? r.provenance.ledgerSequence : "", r.provenance ? r.provenance.checkedAt : ""].map(esc).join(","))].join("\n") + "\n";
 }
+
+// --- SDP middleware prototype (operator-side wrapper, NOT an SDP plugin) ---
+// SDP has no synchronous veto hook: the gate works because the operator's
+// wrapper does not call PATCH /disbursements/{id}/status (DRAFT->READY)
+// until the policy passes. Webhooks are async reconciliation triggers only.
+export const SDP_POLICIES = {
+  strict: { allowRisky: false, holdOnNeedsRegistration: true, maxHoldSharePct: 0 },
+  balanced: { allowRisky: true, holdOnNeedsRegistration: false, maxHoldSharePct: 5 },
+  warn_only: { allowRisky: true, holdOnNeedsRegistration: false, maxHoldSharePct: 100 },
+};
+export function sdpMiddlewareDecision(gate, policyName = "balanced") {
+  const policy = SDP_POLICIES[policyName] || SDP_POLICIES.balanced;
+  const total = gate.rows.length || 1;
+  const holds = gate.rows.filter((r) => r.gate.startsWith("HOLD") ||
+    (policy.holdOnNeedsRegistration && r.gate === "NEEDS_REGISTRATION")).length;
+  const holdSharePct = +(100 * holds / total).toFixed(1);
+  const blocked = policyName !== "warn_only" && holdSharePct > policy.maxHoldSharePct;
+  return { policy: policyName, holds, total, holdSharePct,
+    action: blocked ? "HOLD_DO_NOT_CALL_READY" : "ALLOW_READY_WITH_WARNINGS",
+    nextSdpCall: blocked ? null : "PATCH /disbursements/{id}/status (operator wrapper, after re-pre-flight)",
+    auditNote: "Attach gate manifest + verdict receipts to the Approver review package; SDP does not store Pre-Flight receipts.",
+    endorsement: "Independent example adapter; not an official SDF plugin, no production SDP access." };
+}
+// Reconcile predicted gate rows against observed SDP payment outcomes
+// [{paymentID, status: SUCCESS|FAILED|...}] for audit/drift detection.
+export function sdpReconcile(gate, outcomes) {
+  const byId = new Map(outcomes.map((o) => [o.paymentID || o.id, o.status]));
+  const rows = gate.rows.map((r) => {
+    const observed = byId.get(r.paymentID) || byId.get(r.id) || null;
+    const predictedReady = r.gate.startsWith("READY");
+    const drift = observed === "FAILED" && predictedReady ? "predicted_ready_but_failed"
+      : observed === "SUCCESS" && r.gate.startsWith("HOLD") ? "held_but_succeeded_elsewhere" : null;
+    return { paymentID: r.paymentID, gate: r.gate, observed, drift };
+  });
+  return { rows, driftCount: rows.filter((r) => r.drift).length,
+    note: "Drift means ledger state changed between gate and execution, or outcomes came from another path; investigate, do not auto-retry blindly." };
+}
