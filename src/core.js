@@ -3,8 +3,10 @@
 // (LedgerProvider: Horizon or Stellar RPC); this module never builds a
 // Horizon path or RPC call. Works in Node 20+ and the browser.
 // No keys, no signing, no custody.
-import { HorizonProvider, asProvider, assessFreshness, UNCERTAINTY, NETWORKS } from "./provider.js";
-export { NETWORKS, UNCERTAINTY, assessFreshness };
+import { parseCsvRows } from "./csv.js";
+import { HorizonProvider, asProvider, assessFreshness, UNCERTAINTY, NETWORKS,
+  parseLedgerSequence, parseStroopsInt, parseClosedAt } from "./provider.js";
+export { NETWORKS, UNCERTAINTY, assessFreshness, parseLedgerSequence };
 export { HorizonProvider, RpcProvider, createProvider, asProvider, ProviderError,
   PROVIDER_CAPABILITIES, resolveNetworkPassphrase, RPC_NETWORKS, NETWORK_PASSPHRASES } from "./provider.js";
 // Back-compat alias: pre-P0 name for the Horizon provider.
@@ -93,23 +95,9 @@ export function muxedBaseAccount(addr) {
 }
 
 export function parseCsv(text) {
-  const rows = []; let row = [], field = "", quoted = false;
-  const s = String(text).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
-  // European spreadsheet exports use ";" — detect from the header line.
-  const firstLine = s.split("\n").find((l) => l.trim()) || "";
-  const delim = firstLine.includes(";") && !firstLine.includes(",") ? ";" : ",";
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (quoted) {
-      if (c === '"' && s[i + 1] === '"') { field += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === delim) { row.push(field); field = ""; }
-    else if (c === "\n") { row.push(field); field = ""; if (row.some((x) => x.trim())) rows.push(row); row = []; }
-    else field += c;
-  }
-  row.push(field); if (row.some((x) => x.trim())) rows.push(row);
+  // RFC4180 parser (src/csv.js): quoted commas/quotes, multiline fields,
+  // BOM, ";" delimiter auto-detect; malformed input throws with line number.
+  const rows = parseCsvRows(String(text ?? ""));
   if (!rows.length) return [];
   const header = rows[0].map((h) => h.trim().toLowerCase());
   const hasHeader = header.some((h) => ["destination", "address", "asset_code", "amount"].includes(h));
@@ -151,28 +139,180 @@ export const fmtStroops = (v) => {
   return `${neg ? "-" : ""}${a / 10000000n}.${String(a % 10000000n).padStart(7, "0")}`;
 };
 
-export function evaluatePayment(input, ctx) {
+
+// --- Secret redaction (P0): verdict.input is logged/attached to
+// receipts and repair plans by consumers, so it must never echo a
+// secret the caller accidentally included. Sensitive keys are removed
+// at any depth, Stellar secret-key-shaped strings anywhere (including
+// a secret pasted as destination/memo) are replaced, and finding
+// messages are scrubbed of the secret values seen in the input.
+const SENSITIVE_KEY = /(secret|password|passwd|private[_-]?key|seed|mnemonic|passphrase)/i;
+const STELLAR_SECRET = /\bS[A-Z2-7]{55}\b/g;
+const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+function collectSecretValues(value, out, seen = new WeakSet(), sensitive = false) {
+  if (typeof value === "string") {
+    if (sensitive && value.length >= 4) out.add(value);
+    for (const m of value.match(STELLAR_SECRET) || []) out.add(m);
+    return;
+  }
+  if (!value || typeof value !== "object" || seen.has(value)) return;
+  seen.add(value);
+  for (const [k, v] of Object.entries(value))
+    collectSecretValues(v, out, seen, sensitive || SENSITIVE_KEY.test(k));
+}
+export function scrubSecrets(text, secretValues = new Set()) {
+  let out = String(text ?? "").replace(STELLAR_SECRET, "[REDACTED]");
+  for (const secret of secretValues)
+    if (secret && out.includes(secret)) out = out.split(secret).join("[REDACTED]");
+  return out;
+}
+export function sanitizeVerdictInput(input) {
+  const secrets = new Set();
+  collectSecretValues(input, secrets);
+  const clone = (value, seen) => {
+    if (typeof value === "string") return scrubSecrets(value, secrets);
+    if (!value || typeof value !== "object") return value;
+    if (seen.has(value)) return "[Circular]";
+    seen.add(value);
+    if (Array.isArray(value)) return value.map((v) => clone(v, seen));
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (SENSITIVE_KEY.test(k)) continue;
+      out[k] = clone(v, seen);
+    }
+    return out;
+  };
+  const cleaned = clone(input, new WeakSet());
+  return isRecord(cleaned) ? cleaned : {};
+}
+const strField = (v) => typeof v === "string" ? v
+  : (typeof v === "number" || typeof v === "bigint" || typeof v === "boolean") ? String(v) : "";
+
+// --- Provider-data schema validation (P0 false-GO closure) -----------
+// Present-but-malformed is distinguished from absent: absent optional
+// fields keep their documented defaults (mock/legacy shapes), while a
+// malformed value the verdict depends on becomes a
+// provider_data_malformed RISKY finding instead of being coerced to
+// 0 / false / authorized.
+function parseCountField(v) {
+  if (v === undefined) return { value: 0, malformed: false };
+  const n = parseStroopsInt(v);
+  return n === null ? { value: null, malformed: true } : { value: n, malformed: false };
+}
+function parseDecimalField(v) {
+  if (v === undefined) return { stroops: null, missing: true, malformed: false };
+  if (typeof v !== "string" && typeof v !== "number")
+    return { stroops: null, missing: false, malformed: true };
+  const stroops = toStroops(String(v).trim());
+  if (stroops === null || stroops > MAX_STROOPS)
+    return { stroops: null, missing: false, malformed: true };
+  return { stroops, missing: false, malformed: false };
+}
+// Liabilities are optional in legacy/mock shapes (absent = 0) but a
+// present garbage/negative value is malformed, never 0.
+function parseLiabilityField(v) {
+  if (v === undefined) return { stroops: 0n, malformed: false };
+  const parsed = parseDecimalField(v);
+  return parsed.malformed || parsed.missing
+    ? { stroops: null, malformed: true } : { stroops: parsed.stroops, malformed: false };
+}
+function parseReserveCtx(ctx) {
+  if (ctx.baseReserveStroops != null) {
+    const n = parseStroopsInt(ctx.baseReserveStroops, { positive: true });
+    return n === null ? { stroops: null, malformed: true } : { stroops: BigInt(n), malformed: false };
+  }
+  if (ctx.baseReserve != null) {
+    const v = typeof ctx.baseReserve === "string" ? Number(ctx.baseReserve) : ctx.baseReserve;
+    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0)
+      return { stroops: null, malformed: true };
+    const stroops = Math.round(v * 1e7);
+    if (stroops <= 0 || Math.abs(v * 1e7 - stroops) > 1e-4)
+      return { stroops: null, malformed: true };
+    return { stroops: BigInt(stroops), malformed: false };
+  }
+  return { stroops: null, malformed: false };
+}
+function parseFeeCtx(ctx) {
+  if (ctx.feeStroops == null) return { stroops: null, malformed: false };
+  const n = parseStroopsInt(ctx.feeStroops);
+  return n === null ? { stroops: null, malformed: true } : { stroops: BigInt(n), malformed: false };
+}
+// Reserve units for an account, or null when the counts are malformed
+// (a sponsored count that would drive units <= 0 would inflate
+// spendable balance exactly like a negative reserve).
+function reserveUnits(acct, malformed, role) {
+  const sub = parseCountField(acct.subentry_count);
+  const sponsoring = parseCountField(acct.num_sponsoring);
+  const sponsored = parseCountField(acct.num_sponsored);
+  let bad = false;
+  if (sub.malformed) { malformed.add(`${role}.subentry_count`); bad = true; }
+  if (sponsoring.malformed) { malformed.add(`${role}.num_sponsoring`); bad = true; }
+  if (sponsored.malformed) { malformed.add(`${role}.num_sponsored`); bad = true; }
+  if (bad) return null;
+  const units = 2 + sub.value + sponsoring.value - sponsored.value;
+  if (units <= 0) { malformed.add(`${role}.reserve_units`); return null; }
+  return units;
+}
+// Validate the account envelope the verdict reads. Returns the
+// balances array when usable, else null (issues recorded in
+// `malformed`); callers must not draw trustline/native conclusions
+// from an unusable envelope.
+function usableBalances(acct, malformed, role, { requireData = false } = {}) {
+  if (!isRecord(acct)) { malformed.add(`${role}_account`); return null; }
+  if (Array.isArray(acct.provider_data_malformed))
+    for (const f of acct.provider_data_malformed) malformed.add(`${role}.${String(f)}`);
+  if (requireData) {
+    if (acct.memo_required_unavailable) malformed.add(`${role}.config.memo_required`);
+    if (!isRecord(acct.data)) malformed.add(`${role}.data`);
+  }
+  if (!Array.isArray(acct.balances) || acct.balances.length === 0) {
+    malformed.add(`${role}.balances`);
+    return null;
+  }
+  let bad = false;
+  for (const b of acct.balances) {
+    if (!isRecord(b)) bad = true;
+    // asset_type is always present in Horizon records; legacy/mock
+    // trustline shapes may omit it when code+issuer identify the entry.
+    else if (b.asset_type !== undefined && typeof b.asset_type !== "string") bad = true;
+    else if (b.asset_type === undefined &&
+      !(typeof b.asset_code === "string" && typeof b.asset_issuer === "string")) bad = true;
+  }
+  if (bad) { malformed.add(`${role}.balances[]`); return null; }
+  return acct.balances;
+}
+const matchingBalances = (balances, code, issuer) =>
+  balances.filter((b) => b.asset_code === code && b.asset_issuer === issuer);
+const nativeBalances = (balances) => balances.filter((b) => b.asset_type === "native");
+
+export function evaluatePayment(input, ctx = {}) {
   // ctx: { account|null, issuerAccount|null, baseReserve, network, checkedAt, registry }
+  if (!isRecord(ctx)) ctx = {};
+  if (!isRecord(input)) input = {};
   const checkedAt = ctx.checkedAt || new Date().toISOString();
   const registry = ctx.registry || KNOWN_ISSUERS;
   const findings = [];
+  const malformed = new Set();
+  if (Array.isArray(ctx.providerDataMalformed))
+    for (const f of ctx.providerDataMalformed) malformed.add(String(f));
   const add = (severity, code, message, fix, source) =>
     findings.push({ severity, code, message, fix, source, checkedAt });
-  const dest = (input.destination || "").trim();
-  const issuer = (input.assetIssuer || "").trim();
+  const providerLabel = ctx.providerLabel || "ledger provider";
+  const dest = strField(input.destination).trim();
+  const issuer = strField(input.assetIssuer).trim();
   // Empty code + issuer is ambiguous (not native XLM); empty code alone is XLM.
-  const code = input.assetCode == null || (String(input.assetCode).trim() === "" && !issuer) ? "XLM" : String(input.assetCode).trim();
+  const code = input.assetCode == null || (strField(input.assetCode).trim() === "" && !issuer) ? "XLM" : strField(input.assetCode).trim();
   const amountStroops = toStroops(input.amount);
   const amount = amountStroops === null ? NaN : Number(amountStroops) / 1e7;
-  const memo = (input.memo || "").trim();
+  const memo = strField(input.memo).trim();
   const native = code === "XLM" && !issuer;
   const v = validateAddress(dest);
 
   if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
-  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${input.amount}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent, sign, or thousands separators.", "local validation");
+  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${strField(input.amount)}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent, sign, or thousands separators.", "local validation");
   if (!native && !/^[A-Za-z0-9]{1,12}$/.test(code)) add("fail", "invalid_asset_code", `Asset code "${code}" is not 1-12 alphanumeric characters.`, "Use the exact asset code as issued; codes are case-sensitive.", "local validation");
   if (!native && validateAddress(issuer).kind !== "account") add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
-  if (input.source && validateAddress(String(input.source).trim()).kind !== "account") add("fail", "invalid_source", `Source "${input.source}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
+  if (strField(input.source).trim() && validateAddress(strField(input.source).trim()).kind !== "account") add("fail", "invalid_source", `Source "${strField(input.source)}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
   if (memo && new TextEncoder().encode(memo).length > 28) add("fail", "invalid_memo", "Text memo exceeds 28 bytes; the transaction cannot be built with it.", "Shorten the memo to 28 bytes or use a muxed destination / memo id agreed with the receiver.", "local validation (MEMO_TEXT limit)");
   if (v.kind === "muxed") {
     add("info", "muxed_destination", "Muxed (M) destination: the embedded id identifies the recipient at a pooled account.", "Do not also add a memo unless the receiver asks for one.", "local StrKey decode");
@@ -181,73 +321,130 @@ export function evaluatePayment(input, ctx) {
   if (findings.some((f) => f.severity === "fail")) return verdict(findings, input, checkedAt);
 
   const acct = ctx.account;
-  if (!acct) {
-    add("fail", "op_no_destination", "Destination account does not exist on-chain; a payment operation to it fails with op_no_destination.", native ? "Fund/create the account first (minimum 1 XLM), or send a claimable balance." : "Ask the receiver to create and fund the account and open a trustline, or send a claimable balance.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account ${v.kind === "muxed" ? muxedBaseAccount(dest) : dest} -> not found`);
+  if (acct === null || acct === undefined) {
+    // Only an explicit null (provider 404) proves non-existence. An
+    // absent account in ctx is the same legacy shape, kept for API
+    // compatibility; preflightOne always passes null-or-record.
+    add("fail", "op_no_destination", "Destination account does not exist on-chain; a payment operation to it fails with op_no_destination.", native ? "Fund/create the account first (minimum 1 XLM), or send a claimable balance." : "Ask the receiver to create and fund the account and open a trustline, or send a claimable balance.", `${providerLabel} ${ctx.network} account ${v.kind === "muxed" ? muxedBaseAccount(dest) : dest} -> not found`);
     return verdict(findings, input, checkedAt);
   }
 
-  // Memo-required (SEP-29)
-  const memoReq = acct.data && acct.data["config.memo_required"];
+  const balances = usableBalances(acct, malformed, "destination", { requireData: true });
+
+  // Memo-required (SEP-29): exactly base64 "1"/"0" is valid. A present
+  // but garbage value is malformed data — never "not required".
   let memoRequired = false;
-  if (memoReq) { try { memoRequired = atob(memoReq) === "1"; } catch { memoRequired = false; } }
+  if (isRecord(acct) && isRecord(acct.data) &&
+      Object.prototype.hasOwnProperty.call(acct.data, "config.memo_required")) {
+    const memoReq = acct.data["config.memo_required"];
+    let decoded = null;
+    if (typeof memoReq === "string" && memoReq) {
+      try { decoded = atob(memoReq); } catch { decoded = null; }
+    }
+    if (decoded === "1") memoRequired = true;
+    else if (decoded !== "0") malformed.add("destination.config.memo_required");
+  }
   if (memoRequired && !memo && v.kind !== "muxed") {
-    add("fail", "memo_required_missing", "Destination sets config.memo_required (SEP-29) but no memo is provided; funds would arrive uncredited at a pooled account.", "Add the exact memo the receiver issued, or use their muxed address.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account data config.memo_required`);
+    add("fail", "memo_required_missing", "Destination sets config.memo_required (SEP-29) but no memo is provided; funds would arrive uncredited at a pooled account.", "Add the exact memo the receiver issued, or use their muxed address.", `${providerLabel} ${ctx.network} account data config.memo_required`);
   } else if (memoRequired) {
-    add("info", "memo_required_satisfied", "Destination requires a memo and one is provided (content correctness cannot be proven on-chain).", "Double-check the memo value against the receiver's instructions.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account data config.memo_required`);
+    add("info", "memo_required_satisfied", "Destination requires a memo and one is provided (content correctness cannot be proven on-chain).", "Double-check the memo value against the receiver's instructions.", `${providerLabel} ${ctx.network} account data config.memo_required`);
   }
 
   // Uncertainty gate (P0): data a verdict depends on must have been
-  // READ. Unknown base reserve / fee / ledger freshness downgrades GO
-  // to RISKY with an explicit finding — never a silent assumed value.
-  const baseReserveStroops = ctx.baseReserveStroops != null ? BigInt(ctx.baseReserveStroops)
-    : ctx.baseReserve != null ? BigInt(Math.round(Number(ctx.baseReserve) * 1e7)) : null;
-  const reserveRelevant = native || Boolean((input.source || "").trim());
-  if (baseReserveStroops === null && reserveRelevant) {
+  // READ and be well-formed. Unknown/malformed base reserve, fee, or
+  // ledger freshness downgrades GO to RISKY — never a silent assumed
+  // value, and INSUFFICIENT_DATA freshness is gated exactly like STALE
+  // (a garbage/null closedAt once sailed through as GO).
+  const reserve = parseReserveCtx(ctx);
+  if (reserve.malformed) malformed.add("base_reserve");
+  const baseReserveStroops = reserve.stroops;
+  const fee = parseFeeCtx(ctx);
+  if (fee.malformed) malformed.add("fee_estimate");
+  const reserveRelevant = native || Boolean(strField(input.source).trim());
+  if (baseReserveStroops === null && !reserve.malformed && reserveRelevant) {
     findings.push({ severity: "risk", code: "base_reserve_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
       message: "Base reserve could not be read from the ledger provider, so reserve-dependent checks (minimum balance, sender spendable XLM) are unverified. No default reserve was assumed.",
       fix: "Retry when the provider can read the latest ledger; do not treat this as reserve-checked.",
-      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} latest ledger`, checkedAt });
+      source: `${providerLabel} ${ctx.network} latest ledger`, checkedAt });
   }
-  if (ctx.ledgerUnavailable) {
+  const freshnessState = ctx.freshness && ctx.freshness.state;
+  if (ctx.ledgerUnavailable || freshnessState === UNCERTAINTY.INSUFFICIENT_DATA ||
+      freshnessState === UNCERTAINTY.PROVIDER_UNAVAILABLE ||
+      (freshnessState && freshnessState !== UNCERTAINTY.FRESH && freshnessState !== UNCERTAINTY.STALE)) {
     findings.push({ severity: "risk", code: "ledger_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
-      message: "Latest ledger sequence/close time could not be read, so the freshness of this verdict cannot be established.",
-      fix: "Retry before sending; a GO requires a readable, fresh ledger.",
-      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} latest ledger`, checkedAt });
-  } else if (ctx.freshness && ctx.freshness.state === UNCERTAINTY.STALE) {
+      message: `Latest ledger sequence/close time could not be read${ctx.ledgerUnavailableDetail ? ` (${ctx.ledgerUnavailableDetail})` : ""}, so the freshness of this verdict cannot be established.`,
+      fix: "Retry before sending; a GO requires readable, fresh opening and closing ledgers.",
+      source: `${providerLabel} ${ctx.network} latest ledger`, checkedAt });
+  } else if (freshnessState === UNCERTAINTY.STALE) {
     findings.push({ severity: "risk", code: "stale_ledger_data", uncertainty: UNCERTAINTY.STALE,
       message: `Latest ledger is stale (${ctx.freshness.reason}); account state may have moved since it closed.`,
       fix: "Retry against a caught-up provider before sending.",
-      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} latest ledger`, checkedAt });
+      source: `${providerLabel} ${ctx.network} latest ledger`, checkedAt });
+  }
+  if (ctx.ledgerRegression) {
+    findings.push({ severity: "risk", code: "ledger_sequence_regression", uncertainty: UNCERTAINTY.STALE,
+      message: `Ledger sequence regressed from ${ctx.ledgerRegression.from} to ${ctx.ledgerRegression.to} between the opening and closing reads; the provider is serving inconsistent replicas.`,
+      fix: "Re-run pre-flight; if it persists, switch provider — do not trust this verdict for GO.",
+      source: `${providerLabel} ${ctx.network} read window`, checkedAt });
+  }
+  if (ctx.staleAccountCache) {
+    findings.push({ severity: "risk", code: "stale_account_cache", uncertainty: UNCERTAINTY.STALE,
+      message: `Account state was read at ledger ${ctx.staleAccountCache.cachedAtLedger} but the verdict ledger is ${ctx.staleAccountCache.ledgerSequence}; cached account state must not be served under fresh provenance.`,
+      fix: "Re-run pre-flight so accounts are refetched at the current ledger.",
+      source: `${providerLabel} ${ctx.network} account cache`, checkedAt });
   }
   if (ctx.snapshotInconsistent) {
     findings.push({ severity: "risk", code: "snapshot_inconsistent", uncertainty: UNCERTAINTY.STALE,
       message: `Reads for this verdict spanned ledgers ${ctx.snapshotInconsistent.from}..${ctx.snapshotInconsistent.to}; the accounts were not read at one ledger state.`,
       fix: "Re-run pre-flight; if it persists the provider is too slow/lagging to trust for GO.",
-      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} read window`, checkedAt });
+      source: `${providerLabel} ${ctx.network} read window`, checkedAt });
   }
 
+  let tl = null;
   if (native) {
-    const bal = acct.balances.find((b) => b.asset_type === "native");
-    if (baseReserveStroops === null) {
-      add("info", "native_payment", `Native XLM payment; destination balance ${bal ? bal.balance : "?"} XLM, minimum reserve unverified (base reserve unreadable).`, "No trustline needed for XLM.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances`);
-    } else {
-      const minBalStroops = BigInt(2 + (acct.subentry_count || 0) + (acct.num_sponsoring || 0) - (acct.num_sponsored || 0)) * baseReserveStroops;
-      add("info", "native_payment", `Native XLM payment; destination balance ${bal ? bal.balance : "?"} XLM, minimum reserve ${fmtStroops(minBalStroops)} XLM.`, "No trustline needed for XLM.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances`);
-      if (bal && (toStroops(bal.balance) ?? 0n) < minBalStroops) add("info", "destination_below_min_reserve", "Destination balance is below its minimum reserve; receiving still succeeds, but the account cannot send or add subentries until topped up.", "Consider topping up above the minimum reserve.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances/subentries`);
+    const natives = balances ? nativeBalances(balances) : [];
+    if (balances && natives.length !== 1) malformed.add("destination.balances.native");
+    const bal = natives.length === 1 ? natives[0] : null;
+    const balParsed = bal ? parseDecimalField(bal.balance) : null;
+    if (bal && (balParsed.malformed || balParsed.missing)) malformed.add("destination.balances.native.balance");
+    const units = isRecord(acct) ? reserveUnits(acct, malformed, "destination") : null;
+    if (bal && balParsed.stroops !== null) {
+      if (baseReserveStroops === null || units === null) {
+        add("info", "native_payment", `Native XLM payment; destination balance ${bal.balance} XLM, minimum reserve unverified (${baseReserveStroops === null ? "base reserve unreadable/malformed" : "subentry counts malformed"}).`, "No trustline needed for XLM.", `${providerLabel} ${ctx.network} account balances`);
+      } else {
+        const minBalStroops = BigInt(units) * baseReserveStroops;
+        add("info", "native_payment", `Native XLM payment; destination balance ${bal.balance} XLM, minimum reserve ${fmtStroops(minBalStroops)} XLM.`, "No trustline needed for XLM.", `${providerLabel} ${ctx.network} account balances`);
+        if (balParsed.stroops < minBalStroops) add("info", "destination_below_min_reserve", "Destination balance is below its minimum reserve; receiving still succeeds, but the account cannot send or add subentries until topped up.", "Consider topping up above the minimum reserve.", `${providerLabel} ${ctx.network} account balances/subentries`);
+      }
     }
   } else {
-    const tl = acct.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
-    if (!tl) {
-      add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances`);
-    } else {
-      if (tl.is_authorized === false) {
-        add("fail", "op_not_authorized", `Trustline for ${code} exists but is not authorized by the issuer; the payment fails.`, "The issuer must authorize this trustline first (auth_required asset).", `${ctx.providerLabel || "ledger provider"} ${ctx.network} trustline is_authorized=false`);
+    const matches = balances ? matchingBalances(balances, code, issuer) : [];
+    if (balances && matches.length > 1) malformed.add("destination.trustline.duplicate");
+    tl = matches.length === 1 ? matches[0] : null;
+    if (balances && matches.length === 0) {
+      add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `${providerLabel} ${ctx.network} account balances`);
+    } else if (tl) {
+      // is_authorized must be an explicit boolean: missing/garbage is
+      // unknown authorization (RISKY), never authorized.
+      if (typeof tl.is_authorized !== "boolean") malformed.add("destination.trustline.is_authorized");
+      else if (tl.is_authorized === false) {
+        add("fail", "op_not_authorized", `Trustline for ${code} exists but is not authorized by the issuer; the payment fails.`, "The issuer must authorize this trustline first (auth_required asset).", `${providerLabel} ${ctx.network} trustline is_authorized=false`);
       }
-      const remaining = (toStroops(tl.limit) ?? 0n) - (toStroops(tl.balance) ?? 0n) - (toStroops(tl.buying_liabilities || "0") ?? 0n);
-      if (amountStroops !== null && amountStroops > remaining) {
-        add("fail", "op_line_full", `Amount ${fmtStroops(amountStroops)} exceeds remaining trustline capacity ${fmtStroops(remaining)} ${code} (limit ${tl.limit}, balance ${tl.balance}); the payment fails with op_line_full.`, "Ask the receiver to raise the trustline limit, or split/reduce the payment.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} trustline limit/balance`);
-      } else {
-        add("info", "trustline_ok", `Trustline present and authorized; remaining capacity ${fmtStroops(remaining)} ${code}.`, "None.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} account balances`);
+      if (tl.is_clawback_enabled !== undefined && typeof tl.is_clawback_enabled !== "boolean")
+        malformed.add("destination.trustline.is_clawback_enabled");
+      const limit = parseDecimalField(tl.limit);
+      const balance = parseDecimalField(tl.balance);
+      const buying = parseLiabilityField(tl.buying_liabilities);
+      if (limit.malformed || limit.missing) malformed.add("destination.trustline.limit");
+      if (balance.malformed || balance.missing) malformed.add("destination.trustline.balance");
+      if (buying.malformed) malformed.add("destination.trustline.buying_liabilities");
+      if (limit.stroops !== null && balance.stroops !== null && buying.stroops !== null) {
+        const remaining = limit.stroops - balance.stroops - buying.stroops;
+        if (amountStroops !== null && amountStroops > remaining) {
+          add("fail", "op_line_full", `Amount ${fmtStroops(amountStroops)} exceeds remaining trustline capacity ${fmtStroops(remaining)} ${code} (limit ${tl.limit}, balance ${tl.balance}); the payment fails with op_line_full.`, "Ask the receiver to raise the trustline limit, or split/reduce the payment.", `${providerLabel} ${ctx.network} trustline limit/balance`);
+        } else if (tl.is_authorized === true) {
+          add("info", "trustline_ok", `Trustline present and authorized; remaining capacity ${fmtStroops(remaining)} ${code}.`, "None.", `${providerLabel} ${ctx.network} account balances`);
+        }
       }
     }
     // Look-alike native: an issued asset named XLM is not native XLM.
@@ -268,21 +465,36 @@ export function evaluatePayment(input, ctx) {
       add("info", "known_issuer", `Issuer matches the known ${known.name} issuer.`, "None.", "known-issuer registry");
     }
     if ("issuerAccount" in ctx && ctx.issuerAccount === null) {
-      add("fail", "issuer_not_found", `Issuer account ${issuer.slice(0, 8)}…${issuer.slice(-4)} does not exist on ${ctx.network}; this asset cannot have trustlines or be received.`, "Check the issuer address and network — testnet issuers do not exist on mainnet and vice versa.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer account ${issuer} -> not found`);
+      add("fail", "issuer_not_found", `Issuer account ${issuer.slice(0, 8)}…${issuer.slice(-4)} does not exist on ${ctx.network}; this asset cannot have trustlines or be received.`, "Check the issuer address and network — testnet issuers do not exist on mainnet and vice versa.", `${providerLabel} ${ctx.network} issuer account ${issuer} -> not found`);
     }
     if (ctx.issuerFlagsUnavailable) {
-      findings.push({ severity: "risk", code: "issuer_flags_unavailable", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE, message: "Issuer account could not be read, so freeze/clawback flags are unverified for this verdict.", fix: "Retry before sending; do not treat this GO/RISKY as flag-checked.", source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer fetch failed`, checkedAt });
+      findings.push({ severity: "risk", code: "issuer_flags_unavailable", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE, message: "Issuer account could not be read, so freeze/clawback flags are unverified for this verdict.", fix: "Retry before sending; do not treat this GO/RISKY as flag-checked.", source: `${providerLabel} ${ctx.network} issuer fetch failed`, checkedAt });
     }
-    const flags = ctx.issuerAccount && ctx.issuerAccount.flags;
-    if (flags) {
-      const tlClawback = tl && tl.is_clawback_enabled;
-      if (flags.auth_clawback_enabled && tlClawback !== false) add("risk", "issuer_clawback", "Issuer has clawback enabled and this trustline is clawback-enabled: the issuer can take back the balance.", "Accept only if you trust this issuer's clawback policy.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer flags + trustline is_clawback_enabled`);
-      else if (flags.auth_clawback_enabled) add("info", "issuer_clawback_not_on_trustline", "Issuer enabled clawback, but this trustline predates it and is not clawback-enabled.", "None for this trustline; new trustlines would be clawback-enabled.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} trustline is_clawback_enabled=false`);
-      if (flags.auth_revocable) add("info", "issuer_revocable", "Issuer can freeze (revoke authorization of) holder trustlines.", "Standard for regulated stablecoins; note it in your risk register.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer flags`);
-      if (flags.auth_required) add("info", "issuer_auth_required", "Issuer requires authorization for each holder trustline.", "New receivers must be authorized before they can receive.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} issuer flags`);
+    const issuerAcct = ctx.issuerAccount;
+    if (isRecord(issuerAcct) && Array.isArray(issuerAcct.provider_data_malformed))
+      for (const f of issuerAcct.provider_data_malformed) malformed.add(`issuer.${String(f)}`);
+    const flags = isRecord(issuerAcct) ? issuerAcct.flags : undefined;
+    if (issuerAcct != null && flags !== undefined && !isRecord(flags)) malformed.add("issuer.flags");
+    if (isRecord(flags)) {
+      let flagsBad = false;
+      for (const key of ["auth_required", "auth_revocable", "auth_immutable", "auth_clawback_enabled"])
+        if (flags[key] !== undefined && typeof flags[key] !== "boolean") { malformed.add(`issuer.flags.${key}`); flagsBad = true; }
+      if (!flagsBad) {
+        const tlClawback = tl && tl.is_clawback_enabled;
+        if (flags.auth_clawback_enabled && tlClawback !== false) add("risk", "issuer_clawback", "Issuer has clawback enabled and this trustline is clawback-enabled: the issuer can take back the balance.", "Accept only if you trust this issuer's clawback policy.", `${providerLabel} ${ctx.network} issuer flags + trustline is_clawback_enabled`);
+        else if (flags.auth_clawback_enabled) add("info", "issuer_clawback_not_on_trustline", "Issuer enabled clawback, but this trustline predates it and is not clawback-enabled.", "None for this trustline; new trustlines would be clawback-enabled.", `${providerLabel} ${ctx.network} trustline is_clawback_enabled=false`);
+        if (flags.auth_revocable) add("info", "issuer_revocable", "Issuer can freeze (revoke authorization of) holder trustlines.", "Standard for regulated stablecoins; note it in your risk register.", `${providerLabel} ${ctx.network} issuer flags`);
+        if (flags.auth_required) add("info", "issuer_auth_required", "Issuer requires authorization for each holder trustline.", "New receivers must be authorized before they can receive.", `${providerLabel} ${ctx.network} issuer flags`);
+      }
     }
   }
-  evaluateSender(input, ctx, add, native, code, issuer, amountStroops, findings);
+  evaluateSender(input, ctx, add, native, code, issuer, amountStroops, findings, malformed, reserve, fee);
+  if (malformed.size) {
+    findings.push({ severity: "risk", code: "provider_data_malformed", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
+      message: `Provider data is malformed (${[...malformed].join(", ")}), so the checks depending on it are unverified. Malformed values were not coerced to defaults.`,
+      fix: "Retry against a healthy provider; do not treat this verdict as checked until the data is well-formed.",
+      source: `${providerLabel} ${ctx.network} account/ledger schema validation`, checkedAt });
+  }
   return verdict(findings, input, checkedAt);
 }
 
@@ -290,10 +502,11 @@ export function evaluatePayment(input, ctx) {
 // and ctx carries sourceAccount (object), null (404), or sourceUnavailable.
 // Predicts op_underfunded / op_src_no_trust / op_src_not_authorized and the
 // native fee+reserve headroom, using exact stroop arithmetic.
-function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, findings) {
-  const source = (input.source || "").trim();
+function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, findings, malformed, reserve, fee) {
+  const source = strField(input.source).trim();
   if (!source) return;
   const checkedAt = ctx.checkedAt || new Date().toISOString();
+  const providerLabel = ctx.providerLabel || "ledger provider";
   if (validateAddress(source).kind !== "account") {
     add("fail", "invalid_source", `Source "${source}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
     return;
@@ -302,66 +515,91 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
     findings.push({ severity: "risk", code: "source_unavailable", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE,
       message: "Sender account could not be read, so sender readiness is unverified for this verdict.",
       fix: "Retry before sending; do not treat this as sender-checked.",
-      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} source fetch failed`, checkedAt });
+      source: `${providerLabel} ${ctx.network} source fetch failed`, checkedAt });
     return;
   }
   if (!("sourceAccount" in ctx)) return;
   const src = ctx.sourceAccount;
-  if (!src) {
-    add("fail", "source_not_found", "Sender account does not exist on-chain; it cannot fund any payment.", "Fund/create the sender account first, or check the network.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source account ${source} -> not found`);
+  if (src === null || src === undefined) {
+    add("fail", "source_not_found", "Sender account does not exist on-chain; it cannot fund any payment.", "Fund/create the sender account first, or check the network.", `${providerLabel} ${ctx.network} source account ${source} -> not found`);
     return;
   }
-  // P0: unknown fee / unknown base reserve are uncertainty, never an
+  // P0: unknown/malformed fee and base reserve are uncertainty, never an
   // assumed 100 stroops / 0.5 XLM. Checks that need the missing value
   // are skipped and the verdict is downgraded to RISKY.
-  const feeStroops = ctx.feeStroops != null ? BigInt(ctx.feeStroops) : null;
-  if (feeStroops === null) {
+  const feeStroops = fee.stroops;
+  if (feeStroops === null && !fee.malformed) {
     findings.push({ severity: "risk", code: "fee_estimate_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
       message: "Network fee estimate could not be read, so sender fee headroom is unverified. No default fee was assumed.",
       fix: "Retry when the provider can read fee statistics; do not treat this as fee-checked.",
-      source: `${ctx.providerLabel || "ledger provider"} ${ctx.network} fee statistics`, checkedAt });
+      source: `${providerLabel} ${ctx.network} fee statistics`, checkedAt });
   }
-  const baseReserveStroops = ctx.baseReserveStroops != null ? BigInt(ctx.baseReserveStroops)
-    : ctx.baseReserve != null ? BigInt(Math.round(Number(ctx.baseReserve) * 1e7)) : null;
-  const nativeBal = src.balances.find((b) => b.asset_type === "native");
-  const nativeStroops = nativeBal ? (toStroops(nativeBal.balance) ?? 0n) : 0n;
-  const reserveStroops = baseReserveStroops === null ? null
-    : BigInt(2 + (src.subentry_count || 0) + (src.num_sponsoring || 0) - (src.num_sponsored || 0)) * baseReserveStroops;
-  const sellingNative = nativeBal ? (toStroops(nativeBal.selling_liabilities || "0") ?? 0n) : 0n;
-  const spendableNative = reserveStroops === null ? null : nativeStroops - reserveStroops - sellingNative;
+  const baseReserveStroops = reserve.stroops;
+  const balances = usableBalances(src, malformed, "source");
+  const natives = balances ? nativeBalances(balances) : [];
+  if (balances && natives.length !== 1) malformed.add("source.balances.native");
+  const nativeBal = natives.length === 1 ? natives[0] : null;
+  const nativeParsed = nativeBal ? parseDecimalField(nativeBal.balance) : null;
+  if (nativeBal && (nativeParsed.malformed || nativeParsed.missing)) malformed.add("source.balances.native.balance");
+  const nativeStroops = nativeParsed ? nativeParsed.stroops : null;
+  const selling = nativeBal ? parseLiabilityField(nativeBal.selling_liabilities) : { stroops: null, malformed: false };
+  if (selling.malformed) malformed.add("source.balances.native.selling_liabilities");
+  const units = isRecord(src) ? reserveUnits(src, malformed, "source") : null;
+  const reserveStroops = baseReserveStroops === null || units === null ? null
+    : BigInt(units) * baseReserveStroops;
+  const spendableNative = reserveStroops === null || nativeStroops === null || selling.stroops === null
+    ? null : nativeStroops - reserveStroops - selling.stroops;
   if (native) {
     if (spendableNative !== null && feeStroops !== null && amountStroops !== null && amountStroops + feeStroops > spendableNative) {
-      add("fail", "op_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} (balance ${fmtStroops(nativeStroops)} - reserve ${fmtStroops(reserveStroops)} - selling liabilities) does not cover amount + fee ${fmtStroops(amountStroops + feeStroops)}; the payment fails with op_underfunded.`, "Top up the sender, reduce the amount, or free subentries/reserve.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source balances/subentries + fee estimate`);
+      add("fail", "op_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} (balance ${fmtStroops(nativeStroops)} - reserve ${fmtStroops(reserveStroops)} - selling liabilities) does not cover amount + fee ${fmtStroops(amountStroops + feeStroops)}; the payment fails with op_underfunded.`, "Top up the sender, reduce the amount, or free subentries/reserve.", `${providerLabel} ${ctx.network} source balances/subentries + fee estimate`);
     } else if (spendableNative !== null && feeStroops !== null) {
-      add("info", "sender_funded", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + estimated fee ${fmtStroops(feeStroops)} XLM.`, "None.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source balances + fee estimate`);
-    } else if (amountStroops !== null && amountStroops > nativeStroops - sellingNative) {
+      add("info", "sender_funded", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + estimated fee ${fmtStroops(feeStroops)} XLM.`, "None.", `${providerLabel} ${ctx.network} source balances + fee estimate`);
+    } else if (amountStroops !== null && nativeStroops !== null && selling.stroops !== null && amountStroops > nativeStroops - selling.stroops) {
       // Even without reserve/fee knowledge this is provably underfunded.
-      add("fail", "op_underfunded", `Sender XLM balance ${fmtStroops(nativeStroops)} (minus selling liabilities) is below amount ${fmtStroops(amountStroops)} before reserve and fee; the payment fails with op_underfunded.`, "Top up the sender or reduce the amount.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source balances`);
+      add("fail", "op_underfunded", `Sender XLM balance ${fmtStroops(nativeStroops)} (minus selling liabilities) is below amount ${fmtStroops(amountStroops)} before reserve and fee; the payment fails with op_underfunded.`, "Top up the sender or reduce the amount.", `${providerLabel} ${ctx.network} source balances`);
     }
     return;
   }
-  const tl = src.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
-  if (!tl) {
-    add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source balances`);
-  } else if (tl.is_authorized === false) {
-    add("fail", "op_src_not_authorized", `Sender trustline for ${code} is not authorized by the issuer; the payment fails with op_src_not_authorized.`, "The issuer must authorize the sender trustline first.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source trustline is_authorized=false`);
-  } else {
-    const spendable = (toStroops(tl.balance) ?? 0n) - (toStroops(tl.selling_liabilities || "0") ?? 0n);
-    if (amountStroops !== null && amountStroops > spendable) {
-      add("fail", "op_underfunded", `Sender spendable ${code} ${fmtStroops(spendable)} (balance ${tl.balance} - selling liabilities ${tl.selling_liabilities || "0"}) is below amount ${fmtStroops(amountStroops)}; the payment fails with op_underfunded.`, "Top up the sender with this asset or reduce the amount.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source trustline balance/liabilities`);
+  const matches = balances ? matchingBalances(balances, code, issuer) : [];
+  if (balances && matches.length > 1) malformed.add("source.trustline.duplicate");
+  const tl = matches.length === 1 ? matches[0] : null;
+  if (balances && matches.length === 0) {
+    add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `${providerLabel} ${ctx.network} source balances`);
+  } else if (tl) {
+    if (typeof tl.is_authorized !== "boolean") malformed.add("source.trustline.is_authorized");
+    else if (tl.is_authorized === false) {
+      add("fail", "op_src_not_authorized", `Sender trustline for ${code} is not authorized by the issuer; the payment fails with op_src_not_authorized.`, "The issuer must authorize the sender trustline first.", `${providerLabel} ${ctx.network} source trustline is_authorized=false`);
     } else {
-      add("info", "sender_funded", `Sender spendable ${code} ${fmtStroops(spendable)} covers the amount.`, "None.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source trustline balance`);
+      const balance = parseDecimalField(tl.balance);
+      const tlSelling = parseLiabilityField(tl.selling_liabilities);
+      if (balance.malformed || balance.missing) malformed.add("source.trustline.balance");
+      if (tlSelling.malformed) malformed.add("source.trustline.selling_liabilities");
+      if (balance.stroops !== null && tlSelling.stroops !== null) {
+        const spendable = balance.stroops - tlSelling.stroops;
+        if (amountStroops !== null && amountStroops > spendable) {
+          add("fail", "op_underfunded", `Sender spendable ${code} ${fmtStroops(spendable)} (balance ${tl.balance} - selling liabilities ${tl.selling_liabilities || "0"}) is below amount ${fmtStroops(amountStroops)}; the payment fails with op_underfunded.`, "Top up the sender with this asset or reduce the amount.", `${providerLabel} ${ctx.network} source trustline balance/liabilities`);
+        } else {
+          add("info", "sender_funded", `Sender spendable ${code} ${fmtStroops(spendable)} covers the amount.`, "None.", `${providerLabel} ${ctx.network} source trustline balance`);
+        }
+      }
     }
   }
   if (spendableNative !== null && feeStroops !== null && spendableNative < feeStroops) {
-    add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} does not cover the estimated network fee ${fmtStroops(feeStroops)} XLM above its minimum reserve.`, "Top up sender XLM for fees/reserve.", `${ctx.providerLabel || "ledger provider"} ${ctx.network} source native balance/reserve + fee estimate`);
+    add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} does not cover the estimated network fee ${fmtStroops(feeStroops)} XLM above its minimum reserve.`, "Top up sender XLM for fees/reserve.", `${providerLabel} ${ctx.network} source native balance/reserve + fee estimate`);
   }
 }
 
 function verdict(findings, input, checkedAt) {
+  const secrets = new Set();
+  collectSecretValues(input, secrets);
+  for (const f of findings) {
+    f.message = scrubSecrets(f.message, secrets);
+    f.fix = scrubSecrets(f.fix, secrets);
+    f.source = scrubSecrets(f.source, secrets);
+  }
   const status = findings.some((f) => f.severity === "fail") ? "WILL_FAIL"
     : findings.some((f) => f.severity === "risk") ? "RISKY" : "GO";
-  return { status, input, findings, checkedAt };
+  return { status, input: sanitizeVerdictInput(input), findings, checkedAt };
 }
 
 const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"]);
@@ -374,11 +612,15 @@ const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_as
 export const GO_NOT_A_GUARANTEE = "GO is not a guarantee of success: it describes ledger state at the checked ledger sequence. Balances, trustlines, limits, authorization and fees can change before the transaction is submitted; re-run pre-flight immediately before signing/sending.";
 export function buildProvenance({ network, horizonBase, ledger, checkedAt, source, provider, freshness, snapshot, uncertainty }) {
   const fresh = freshness || assessFreshness(ledger, checkedAt);
+  // Provenance never claims a ledger that was not validly read:
+  // garbage sequence/close time normalize to null, not echoed raw.
+  const sequence = ledger ? parseLedgerSequence(ledger.sequence) : null;
+  const closedAt = ledger ? parseClosedAt(ledger.closedAt) : null;
   return {
     network, source: source || `${provider === "rpc" ? "Stellar RPC" : "Horizon"} ${network}${horizonBase ? ` (${horizonBase})` : ""}`,
     provider: provider || "horizon",
-    ledgerSequence: ledger ? ledger.sequence : null,
-    ledgerClosedAt: ledger ? ledger.closedAt : null,
+    ledgerSequence: sequence,
+    ledgerClosedAt: closedAt,
     checkedAt,
     // Internal uncertainty state (public status unchanged): FRESH only
     // when a fresh ledger was actually read.
@@ -386,17 +628,51 @@ export function buildProvenance({ network, horizonBase, ledger, checkedAt, sourc
     snapshot: snapshot || null,
     uncertainty: uncertainty || (fresh.state === UNCERTAINTY.FRESH ? [] : [fresh.state]),
     validity: {
-      basis: ledger ? `ledger ${ledger.sequence} closed ${ledger.closedAt}` : "local validation only; no ledger read",
+      basis: sequence !== null ? `ledger ${sequence} closed ${closedAt}` : "local validation only; no ledger read",
       recommendedRecheckAfterSeconds: 60,
       warning: GO_NOT_A_GUARANTEE,
     },
   };
 }
 
+const FRESHNESS_RANK = { FRESH: 0, STALE: 1, PROVIDER_UNAVAILABLE: 2, INSUFFICIENT_DATA: 3 };
+const worstFreshness = (a, b) =>
+  (FRESHNESS_RANK[b.state] ?? 3) > (FRESHNESS_RANK[a.state] ?? 3) ? b : a;
+const ledgerSeqOf = (ledger) => ledger ? parseLedgerSequence(ledger.sequence) : null;
+const ledgerUsable = (ledger) =>
+  ledgerSeqOf(ledger) !== null && parseClosedAt(ledger.closedAt) !== null;
+function ledgerMalformedFields(ledger) {
+  const fields = [];
+  if (isRecord(ledger) && Array.isArray(ledger.malformedFields))
+    for (const f of ledger.malformedFields) fields.push(`ledger.${String(f)}`);
+  if (isRecord(ledger) && ledger.baseReserveInStroops != null &&
+      parseStroopsInt(ledger.baseReserveInStroops, { positive: true }) === null &&
+      !fields.includes("ledger.base_reserve_in_stroops"))
+    fields.push("ledger.base_reserve_in_stroops");
+  return fields;
+}
+// Validate a fee-estimate object from any provider shape. Returns
+// { fee, feeStroops, malformed }: malformed fee data is flagged even
+// when the verdict does not depend on the fee, and is never attached
+// to the verdict as if it were a usable estimate.
+function validateFeeObject(fee) {
+  if (fee == null) return { fee: null, feeStroops: null, malformed: false };
+  if (!isRecord(fee) || fee.malformed) return { fee: null, feeStroops: null, malformed: true };
+  const mode = fee.modeStroops ?? fee.mode;
+  const p90 = fee.p90Stroops ?? fee.p90;
+  const modeN = mode == null ? null : parseStroopsInt(mode);
+  const p90N = p90 == null ? null : parseStroopsInt(p90);
+  if ((mode != null && modeN === null) || p90N === null ||
+      (modeN !== null && p90N < modeN))
+    return { fee: null, feeStroops: null, malformed: true };
+  return { fee, feeStroops: p90N, malformed: false };
+}
+
 export async function preflightOne(input, client, opts = {}) {
   const provider = asProvider(client);
   const providerLabel = provider.kind === "rpc" ? "Stellar RPC" : "Horizon";
   const checkedAt = new Date().toISOString();
+  if (!isRecord(input)) input = {};
   // Locally invalid input is WILL_FAIL without touching the network, so an
   // offline provider can never turn a format error into a vague ERROR.
   const local = evaluatePayment(input, { account: null, baseReserve: 0.5, network: provider.network, checkedAt, registry: opts.registry });
@@ -407,123 +683,272 @@ export async function preflightOne(input, client, opts = {}) {
     local.receipt = await verdictReceipt(local, provider.network);
     return local;
   }
-  const v = validateAddress((input.destination || "").trim());
-  const baseId = v.kind === "muxed" ? muxedBaseAccount(input.destination.trim()) : input.destination.trim();
-  const issuerId = input.assetIssuer && validateAddress(input.assetIssuer.trim()).kind === "account" ? input.assetIssuer.trim() : null;
-  const sourceId = input.source && validateAddress(String(input.source).trim()).kind === "account" ? String(input.source).trim() : null;
-  const assetHint = issuerId ? { code: String(input.assetCode || "").trim(), issuer: issuerId } : undefined;
+  const v = validateAddress(strField(input.destination).trim());
+  const baseId = v.kind === "muxed" ? muxedBaseAccount(strField(input.destination).trim()) : strField(input.destination).trim();
+  const issuerId = strField(input.assetIssuer).trim() && validateAddress(strField(input.assetIssuer).trim()).kind === "account" ? strField(input.assetIssuer).trim() : null;
+  const sourceId = strField(input.source).trim() && validateAddress(strField(input.source).trim()).kind === "account" ? strField(input.source).trim() : null;
+  const assetHint = issuerId ? { code: strField(input.assetCode).trim(), issuer: issuerId } : undefined;
   // Snapshot window: read the latest ledger before and after the account
   // reads (fresh, bypassing cache) so a verdict never silently mixes
-  // account state from far-apart ledgers. Batch runs share one window.
+  // account state from far-apart ledgers. Batch runs share one window
+  // per chunk; the closing read may be deferred to the chunk end
+  // (_snapshotWindow.after === undefined), in which case the batch
+  // applies the closing-ledger checks to every row in the chunk.
   const sharedWindow = opts._snapshotWindow || null;
+  const closingDeferred = Boolean(sharedWindow) && sharedWindow.after === undefined;
   let ledgerBefore = sharedWindow ? sharedWindow.before : undefined;
-  let ledgerError = null;
+  let openingError = null;
   if (!sharedWindow) {
     try { ledgerBefore = await provider.getLatestLedger({ fresh: true }); }
-    catch (e) { ledgerBefore = null; ledgerError = e; }
+    catch (e) { ledgerBefore = null; openingError = e; }
   }
+  const beforeSeq = ledgerSeqOf(ledgerBefore);
+  // Account reads are judged against the opening ledger: a provider
+  // cache entry tagged >2 ledgers behind it must be refetched, so a
+  // cached account can never be served under fresh provenance.
+  // In a batch chunk the closing ledger is still to come, so the
+  // cache lag allowance leaves room for the chunk span itself:
+  // account-to-closing must stay within maxSnapshotSpanLedgers.
+  const maxCacheLagOpt = opts.maxCacheLedgerLag ??
+    (closingDeferred ? Math.max(0, (opts.maxSnapshotSpanLedgers ?? 2) - 1) : 2);
+  const accountOpts = { asset: assetHint,
+    ...(beforeSeq !== null ? { ledgerSequence: beforeSeq,
+      ledgerClosedAt: parseClosedAt(ledgerBefore.closedAt) } : {}),
+    maxCacheLedgerLag: maxCacheLagOpt };
   let account;
-  try { account = await provider.getAccount(baseId, { asset: assetHint }); }
+  try { account = await provider.getAccount(baseId, accountOpts); }
   catch (e) {
     // Persistent 429/5xx/timeout/network failure is an explicit ERROR
     // verdict, never a crash and never a silent GO.
-    const err = { status: "ERROR", input, checkedAt,
+    const secrets = new Set();
+    collectSecretValues(input, secrets);
+    const err = { status: "ERROR", input: sanitizeVerdictInput(input), checkedAt,
       provenance: buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
         provider: provider.kind, source: `${providerLabel} provider (read failed; no ledger state obtained)`,
-        freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: String(e.message || e) } }),
+        freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: scrubSecrets(e.message || e, secrets) } }),
       findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE,
-        message: String(e.message || e), fix: "Retry; the ledger provider may be rate-limiting or unreachable. No verdict was reached.",
+        message: scrubSecrets(e.message || e, secrets), fix: "Retry; the ledger provider may be rate-limiting or unreachable. No verdict was reached.",
         source: `${providerLabel} provider`, checkedAt }] };
     err.receipt = await verdictReceipt(err, provider.network);
     return err;
   }
+  const providerDataMalformed = [...ledgerMalformedFields(ledgerBefore)];
   let issuerFlagsUnavailable = false, sourceUnavailable = false;
-  const [issuerAccount, baseReserveStroops, sourceAccount, fee] = await Promise.all([
-    issuerId ? provider.getAccount(issuerId, { asset: assetHint }).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
-    // Base reserve: from the snapshot ledger when present, else a
-    // dedicated read. Failure -> null (uncertainty), NEVER 0.5 assumed.
+  const [issuerAccount, baseReserveStroops, sourceAccount, rawFee] = await Promise.all([
+    issuerId ? provider.getAccount(issuerId, accountOpts).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
+    // Base reserve: from the snapshot ledger when present and valid,
+    // else a dedicated read. Failure/malformed -> null + flag, NEVER
+    // 0.5 assumed and never a negative reserve consumed by math.
     (async () => {
-      if (ledgerBefore && ledgerBefore.baseReserveInStroops != null) return Number(ledgerBefore.baseReserveInStroops);
-      try { return await provider.getBaseReserveStroops(); } catch { return null; }
+      if (isRecord(ledgerBefore) && ledgerBefore.baseReserveInStroops != null)
+        return parseStroopsInt(ledgerBefore.baseReserveInStroops, { positive: true });
+      try {
+        const raw = await provider.getBaseReserveStroops();
+        if (raw == null) return null;
+        const parsed = parseStroopsInt(raw, { positive: true });
+        if (parsed === null) providerDataMalformed.push("base_reserve");
+        return parsed;
+      } catch { return null; }
     })(),
-    sourceId ? provider.getAccount(sourceId, { asset: assetHint }).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
+    sourceId ? provider.getAccount(sourceId, accountOpts).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
     provider.getFeeEstimate().catch(() => null),
   ]);
   let ledgerAfter = sharedWindow ? sharedWindow.after : undefined;
+  let closingError = null;
   if (!sharedWindow) {
     try { ledgerAfter = await provider.getLatestLedger({ fresh: true }); }
-    catch { ledgerAfter = null; }
+    catch (e) { ledgerAfter = null; closingError = e; }
   }
-  const ledger = ledgerAfter || ledgerBefore || null;
-  const freshness = assessFreshness(ledger, checkedAt, { maxAgeSeconds: opts.maxLedgerAgeSeconds });
-  const span = ledgerBefore && ledgerAfter ? ledgerAfter.sequence - ledgerBefore.sequence : null;
-  const snapshot = { ledgerBefore: ledgerBefore ? ledgerBefore.sequence : null,
-    ledgerAfter: ledgerAfter ? ledgerAfter.sequence : null, spanLedgers: span,
-    consistent: span !== null && span <= (opts.maxSnapshotSpanLedgers ?? 2) };
+  const afterSeq = closingDeferred ? null : ledgerSeqOf(ledgerAfter);
+  if (!closingDeferred) providerDataMalformed.push(...ledgerMalformedFields(ledgerAfter));
+  const { fee, feeStroops, malformed: feeMalformed } = validateFeeObject(rawFee);
+  if (feeMalformed) providerDataMalformed.push("fee_estimate");
+  // Freshness is the worst of opening and closing reads: either side
+  // stale (old OR future-dated), unreadable, or malformed downgrades
+  // the verdict. A failed closing read is NOT covered by a good
+  // opening read, and vice versa.
+  const maxAge = { maxAgeSeconds: opts.maxLedgerAgeSeconds };
+  let freshness = assessFreshness(ledgerBefore, checkedAt, maxAge);
+  if (!closingDeferred)
+    freshness = worstFreshness(freshness, assessFreshness(ledgerAfter, checkedAt, maxAge));
+  const openingUsable = ledgerUsable(ledgerBefore);
+  const closingUsable = closingDeferred ? null : ledgerUsable(ledgerAfter);
+  const ledgerUnavailable = !openingUsable || closingUsable === false;
+  const ledgerUnavailableDetail = !openingUsable && closingUsable === false
+    ? "opening and closing ledger reads failed or were malformed"
+    : !openingUsable ? "opening ledger read failed or was malformed"
+    : closingUsable === false ? "closing ledger read failed or was malformed" : null;
+  const span = beforeSeq !== null && afterSeq !== null ? afterSeq - beforeSeq : null;
+  const maxSpan = opts.maxSnapshotSpanLedgers ?? 2;
+  // The account ledger is the earliest tagged account read (dest /
+  // issuer / source), capped at the opening ledger. Provenance claims
+  // that ledger, and the snapshot span is judged from it to the
+  // closing ledger so cache lag cannot compound with window span.
+  const accountTags = [account, issuerAccount, sourceAccount]
+    .filter(isRecord)
+    .map((a) => ({ seq: parseLedgerSequence(a.cached_at_ledger),
+      closedAt: parseClosedAt(a.cached_at_ledger_closed_at) }))
+    .filter((t) => t.seq !== null);
+  const earliestTag = accountTags.length
+    ? accountTags.reduce((a, b) => (b.seq < a.seq ? b : a)) : null;
+  const accountLedgerSeq = earliestTag && (beforeSeq === null || earliestTag.seq <= beforeSeq)
+    ? earliestTag.seq : beforeSeq;
+  const accountLedgerClosedAt = earliestTag && accountLedgerSeq === earliestTag.seq
+    ? earliestTag.closedAt : parseClosedAt(ledgerBefore && ledgerBefore.closedAt);
+  const maxCacheLag = Number.isSafeInteger(maxCacheLagOpt) && maxCacheLagOpt >= 0
+    ? maxCacheLagOpt : 2;
+  const staleTag = beforeSeq === null ? null
+    : accountTags.find((t) => Math.abs(beforeSeq - t.seq) > maxCacheLag) || null;
+  const accountSpan = afterSeq !== null && accountLedgerSeq !== null
+    ? afterSeq - accountLedgerSeq : null;
+  const snapshot = { ledgerBefore: beforeSeq, ledgerAfter: afterSeq, spanLedgers: span,
+    accountLedgerSequence: accountLedgerSeq,
+    consistent: span !== null && span >= 0 && span <= maxSpan &&
+      (accountSpan === null || (accountSpan >= 0 && accountSpan <= maxSpan)) };
   const result = evaluatePayment(input, {
     account, issuerAccount, issuerFlagsUnavailable, sourceAccount, sourceUnavailable,
-    feeStroops: fee ? fee.p90Stroops : null,
+    feeStroops,
     baseReserveStroops, baseReserve: baseReserveStroops == null ? null : baseReserveStroops / 1e7,
     network: provider.network, providerLabel, checkedAt, registry: opts.registry,
-    ledgerUnavailable: !ledger, freshness,
-    snapshotInconsistent: span !== null && span > (opts.maxSnapshotSpanLedgers ?? 2)
-      ? { from: ledgerBefore.sequence, to: ledgerAfter.sequence } : null,
+    ledgerUnavailable, ledgerUnavailableDetail, freshness,
+    providerDataMalformed: [...new Set(providerDataMalformed)],
+    staleAccountCache: staleTag
+      ? { cachedAtLedger: staleTag.seq, ledgerSequence: beforeSeq } : null,
+    ledgerRegression: span !== null && span < 0 ? { from: beforeSeq, to: afterSeq }
+      : accountSpan !== null && accountSpan < 0 ? { from: accountLedgerSeq, to: afterSeq } : null,
+    snapshotInconsistent: span !== null && span > maxSpan
+      ? { from: beforeSeq, to: afterSeq }
+      : accountSpan !== null && accountSpan > maxSpan
+        ? { from: accountLedgerSeq, to: afterSeq } : null,
   });
   if (opts.includeContext) result.context = { account, issuerAccount, sourceAccount,
     baseReserve: baseReserveStroops == null ? null : baseReserveStroops / 1e7,
-    baseReserveStroops, feeStroops: fee ? fee.p90Stroops : null, network: provider.network };
+    baseReserveStroops, feeStroops, network: provider.network };
   if (fee) result.feeEstimate = fee;
   const uncertainty = [...new Set(result.findings.map((f) => f.uncertainty).filter(Boolean))];
-  result.provenance = buildProvenance({ network: provider.network, horizonBase: provider.base, ledger, checkedAt,
+  // Provenance claims the OPENING ledger — the ledger the account
+  // reads were judged against — never the closing ledger the accounts
+  // may predate. The closing ledger is recorded in the snapshot.
+  result.provenance = buildProvenance({ network: provider.network, horizonBase: provider.base,
+    ledger: accountLedgerSeq !== null
+      ? { sequence: accountLedgerSeq, closedAt: accountLedgerClosedAt } : null, checkedAt,
     provider: provider.kind, freshness, snapshot, uncertainty });
   result.receipt = await verdictReceipt(result, provider.network);
   return result;
 }
 
+// Apply a chunk's closing-ledger checks to its rows: span, regression,
+// closing-read failure, closing freshness, and malformed closing
+// fields. Rows already RISKY/WILL_FAIL gain the finding for honesty;
+// GO rows are downgraded. Local-validation rows read no ledger and
+// are left untouched.
+function applyChunkSnapshot(rows, windowBefore, windowAfter, opts) {
+  const beforeSeq = ledgerSeqOf(windowBefore);
+  const afterSeq = ledgerSeqOf(windowAfter);
+  const span = beforeSeq !== null && afterSeq !== null ? afterSeq - beforeSeq : null;
+  const maxSpan = opts.maxSnapshotSpanLedgers ?? 2;
+  const closingMalformed = ledgerMalformedFields(windowAfter);
+  for (const r of rows) {
+    if (!r.provenance || String(r.provenance.source || "").startsWith("local validation")) continue;
+    const accountLedgerSeq = parseLedgerSequence(
+      r.provenance.snapshot && r.provenance.snapshot.accountLedgerSequence) ?? beforeSeq;
+    const accountSpan = afterSeq !== null && accountLedgerSeq !== null
+      ? afterSeq - accountLedgerSeq : null;
+    r.provenance.snapshot = { ledgerBefore: beforeSeq, ledgerAfter: afterSeq, spanLedgers: span,
+      accountLedgerSequence: accountLedgerSeq,
+      chunkIndex: opts._chunkIndex ?? null, chunkSize: opts._chunkSize ?? null,
+      consistent: span !== null && span >= 0 && span <= maxSpan &&
+        (accountSpan === null || (accountSpan >= 0 && accountSpan <= maxSpan)) };
+    if (r.status === "ERROR") continue;
+    const addRisk = (code, uncertainty, message, fix) => {
+      if (r.findings.some((f) => f.code === code)) return;
+      r.findings.push({ severity: "risk", code, uncertainty, message, fix,
+        source: "ledger provider read window", checkedAt: r.checkedAt });
+      if (r.status === "GO") r.status = "RISKY";
+      r._batchChanged = true;
+      r.provenance.uncertainty = [...new Set([...(r.provenance.uncertainty || []), uncertainty])];
+    };
+    if (!ledgerUsable(windowAfter)) {
+      addRisk("ledger_unavailable", UNCERTAINTY.INSUFFICIENT_DATA,
+        "Closing ledger for this batch chunk could not be read or was malformed, so the freshness of this verdict cannot be established.",
+        "Re-run the batch; a GO requires readable, fresh opening and closing ledgers.");
+      r.provenance.freshness = worstFreshness(r.provenance.freshness,
+        assessFreshness(windowAfter, r.checkedAt, { maxAgeSeconds: opts.maxLedgerAgeSeconds }));
+    } else {
+      const closingFreshness = assessFreshness(windowAfter, r.checkedAt,
+        { maxAgeSeconds: opts.maxLedgerAgeSeconds });
+      r.provenance.freshness = worstFreshness(r.provenance.freshness, closingFreshness);
+      if (closingFreshness.state === UNCERTAINTY.STALE)
+        addRisk("stale_ledger_data", UNCERTAINTY.STALE,
+          `Closing ledger for this batch chunk is stale (${closingFreshness.reason}); account state may have moved since it closed.`,
+          "Re-run the batch against a caught-up provider before sending.");
+    }
+    if (span !== null && span < 0)
+      addRisk("ledger_sequence_regression", UNCERTAINTY.STALE,
+        `Ledger sequence regressed from ${beforeSeq} to ${afterSeq} across this batch chunk; the provider is serving inconsistent replicas.`,
+        "Re-run the batch; if it persists, switch provider — do not trust this verdict for GO.");
+    else if (span !== null && span > maxSpan)
+      addRisk("snapshot_inconsistent", UNCERTAINTY.STALE,
+        `Batch chunk reads spanned ledgers ${beforeSeq}..${afterSeq}; rows in this chunk were not read at one ledger state.`,
+        "Re-run the batch with a smaller chunk size; if it persists the provider is too slow/lagging to trust for GO.");
+    else if (accountSpan !== null && accountSpan > maxSpan)
+      addRisk("snapshot_inconsistent", UNCERTAINTY.STALE,
+        `Account state for this row was read at ledger ${accountLedgerSeq} and the batch chunk closed at ledger ${afterSeq}; cached account state is too old for this chunk.`,
+        "Re-run the batch so accounts are refetched inside the chunk window.");
+    if (closingMalformed.length)
+      addRisk("provider_data_malformed", UNCERTAINTY.INSUFFICIENT_DATA,
+        `Provider data is malformed (${closingMalformed.join(", ")}), so the checks depending on it are unverified. Malformed values were not coerced to defaults.`,
+        "Retry against a healthy provider; do not treat this verdict as checked until the data is well-formed.");
+  }
+}
+
 export async function preflightBatch(inputs, client, opts = {}) {
   const provider = asProvider(client);
   const concurrency = opts.concurrency || 8;
-  // One snapshot window for the whole batch: ledger before/after, so
-  // rows are judged against a bounded read window instead of each row
-  // silently drifting. Account reads dedupe through the provider TTL
-  // cache inside the window.
-  let windowBefore = null, windowAfter = null;
-  try { windowBefore = await provider.getLatestLedger({ fresh: true }); } catch { windowBefore = null; }
-  const results = new Array(inputs.length);
-  let next = 0, done = 0;
-  async function worker() {
-    while (next < inputs.length) {
-      const i = next++;
-      try { results[i] = await preflightOne(inputs[i], provider, { ...opts, includeContext: true,
-        _snapshotWindow: { before: windowBefore, after: windowBefore } }); }
-      catch (e) {
-        results[i] = { status: "ERROR", input: inputs[i], checkedAt: new Date().toISOString(),
-          findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE, message: String(e.message || e), fix: "Retry; the ledger provider may be rate-limiting.", source: "ledger provider", checkedAt: new Date().toISOString() }] };
+  const rows = Array.isArray(inputs) ? inputs : [];
+  // Per-chunk snapshot windows (default 100 rows): a large batch is
+  // judged chunk by chunk, each with its own opening/closing ledger
+  // and provenance, so a total span >2 ledgers across the whole batch
+  // no longer kills every GO — only a chunk whose own span exceeds
+  // the limit is downgraded. Capacity/duplicate aggregation below
+  // still runs across the WHOLE batch, never per chunk.
+  const rawChunk = opts.snapshotChunkSize ?? opts.chunkSize ?? 100;
+  const chunkSize = Number.isSafeInteger(rawChunk) && rawChunk > 0 ? rawChunk : 100;
+  const results = new Array(rows.length);
+  let done = 0;
+  for (let start = 0, chunkIndex = 0; start < rows.length; start += chunkSize, chunkIndex++) {
+    const chunk = rows.slice(start, start + chunkSize);
+    let windowBefore = null;
+    try { windowBefore = await provider.getLatestLedger({ fresh: true }); } catch { windowBefore = null; }
+    let next = 0;
+    async function worker() {
+      while (next < chunk.length) {
+        const i = next++;
+        try { results[start + i] = await preflightOne(chunk[i], provider, { ...opts, includeContext: true,
+          _snapshotWindow: { before: windowBefore, after: undefined } }); }
+        catch (e) {
+          const checkedAt = new Date().toISOString();
+          const secrets = new Set();
+          collectSecretValues(chunk[i], secrets);
+          results[start + i] = { status: "ERROR", input: sanitizeVerdictInput(chunk[i]), checkedAt,
+            provenance: buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
+              provider: provider.kind, source: "ledger provider (read failed; no ledger state obtained)",
+              freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: scrubSecrets(e.message || e, secrets) } }),
+            findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE, message: scrubSecrets(e.message || e, secrets), fix: "Retry; the ledger provider may be rate-limiting.", source: "ledger provider", checkedAt }] };
+        }
+        done++; if (opts.onProgress) opts.onProgress(done, rows.length);
       }
-      done++; if (opts.onProgress) opts.onProgress(done, inputs.length);
     }
-  }
-  await Promise.all(Array.from({ length: Math.min(concurrency, inputs.length || 1) }, worker));
-  try { windowAfter = await provider.getLatestLedger({ fresh: true }); } catch { windowAfter = null; }
-  const batchSpan = windowBefore && windowAfter ? windowAfter.sequence - windowBefore.sequence : null;
-  for (const r of results) {
-    if (!r.provenance) continue;
-    r.provenance.snapshot = { ledgerBefore: windowBefore ? windowBefore.sequence : null,
-      ledgerAfter: windowAfter ? windowAfter.sequence : null, spanLedgers: batchSpan,
-      consistent: batchSpan !== null && batchSpan <= (opts.maxSnapshotSpanLedgers ?? 2) };
-    if (batchSpan !== null && batchSpan > (opts.maxSnapshotSpanLedgers ?? 2) && r.status === "GO") {
-      r.findings.push({ severity: "risk", code: "snapshot_inconsistent", uncertainty: UNCERTAINTY.STALE,
-        message: `Batch reads spanned ledgers ${windowBefore.sequence}..${windowAfter.sequence}; rows were not read at one ledger state.`,
-        fix: "Re-run the batch; if it persists the provider is too slow/lagging to trust for GO.",
-        source: "ledger provider read window", checkedAt: r.checkedAt });
-      r.status = "RISKY"; r._batchChanged = true;
-      r.provenance.uncertainty = [...new Set([...(r.provenance.uncertainty || []), UNCERTAINTY.STALE])];
-    }
+    await Promise.all(Array.from({ length: Math.min(concurrency, chunk.length || 1) }, worker));
+    let windowAfter = null;
+    try { windowAfter = await provider.getLatestLedger({ fresh: true }); } catch { windowAfter = null; }
+    applyChunkSnapshot(results.slice(start, start + chunk.length), windowBefore, windowAfter,
+      { ...opts, _chunkIndex: chunkIndex, _chunkSize: chunk.length });
   }
   aggregateBatchCapacity(results);
   flagDuplicatePayments(results);
-  if (!opts.includeContext) for (const r of results) delete r.context;
-  for (const r of results) if (r._aggregateChanged || r._batchChanged) { delete r._aggregateChanged; delete r._batchChanged; r.receipt = await verdictReceipt(r, provider.network); }
+  if (!opts.includeContext) for (const r of results) if (r) delete r.context;
+  for (const r of results) if (r && (r._aggregateChanged || r._batchChanged)) { delete r._aggregateChanged; delete r._batchChanged; r.receipt = await verdictReceipt(r, provider.network); }
   return results;
 }
 
@@ -536,16 +961,21 @@ export async function preflightBatch(inputs, client, opts = {}) {
 export function aggregateBatchCapacity(results) {
   const destGroups = new Map(), srcGroups = new Map();
   const key = (a, i) => `${a}|${i.assetCode || "XLM"}|${i.assetIssuer || ""}`;
-  for (const r of results) {
-    if (!r.context || r.status === "ERROR") continue;
+  for (const r of Array.isArray(results) ? results : []) {
+    if (!r || !isRecord(r.context) || r.status === "ERROR" || !isRecord(r.input) ||
+        !Array.isArray(r.findings)) continue;
     const i = r.input, amt = toStroops(i.amount);
     if (amt === null) continue;
     const native = (i.assetCode || "XLM") === "XLM" && !i.assetIssuer;
-    if (!native && r.context.account) {
-      const tl = r.context.account.balances.find((b) => b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
-      if (tl) {
+    if (!native && isRecord(r.context.account) && Array.isArray(r.context.account.balances)) {
+      const matches = r.context.account.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
+      const tl = matches.length === 1 ? matches[0] : null;
+      const limit = tl ? parseDecimalField(tl.limit) : null;
+      const balance = tl ? parseDecimalField(tl.balance) : null;
+      const buying = tl ? parseLiabilityField(tl.buying_liabilities) : null;
+      if (tl && limit.stroops !== null && balance.stroops !== null && buying.stroops !== null) {
         const k = key(i.destination, i);
-        if (!destGroups.has(k)) destGroups.set(k, { capacity: (toStroops(tl.limit) ?? 0n) - (toStroops(tl.balance) ?? 0n) - (toStroops(tl.buying_liabilities || "0") ?? 0n), used: 0n });
+        if (!destGroups.has(k)) destGroups.set(k, { capacity: limit.stroops - balance.stroops - buying.stroops, used: 0n });
         const g = destGroups.get(k); g.used += amt;
         if (g.used > g.capacity && !r.findings.some((f) => f.code === "op_line_full")) {
           r.findings.push({ severity: "fail", code: "aggregate_op_line_full",
@@ -556,17 +986,28 @@ export function aggregateBatchCapacity(results) {
         }
       }
     }
-    if (i.source && r.context.sourceAccount) {
+    if (i.source && isRecord(r.context.sourceAccount) && Array.isArray(r.context.sourceAccount.balances)) {
       const src = r.context.sourceAccount;
       let spendable = null;
       if (native) {
-        const bal = src.balances.find((b) => b.asset_type === "native");
-        // Reserve unknown -> spendable unknown; row already RISKY, do
-        // not fabricate an aggregate capacity from an assumed reserve.
-        if (bal && r.context.baseReserveStroops != null) spendable = (toStroops(bal.balance) ?? 0n) - (r.context.baseReserveStroops != null ? BigInt(2 + (src.subentry_count || 0) + (src.num_sponsoring || 0) - (src.num_sponsored || 0)) * BigInt(r.context.baseReserveStroops) : 0n) - (toStroops(bal.selling_liabilities || "0") ?? 0n);
+        const natives = src.balances.filter((b) => isRecord(b) && b.asset_type === "native");
+        const bal = natives.length === 1 ? natives[0] : null;
+        const balParsed = bal ? parseDecimalField(bal.balance) : null;
+        const selling = bal ? parseLiabilityField(bal.selling_liabilities) : null;
+        const reserveN = parseStroopsInt(r.context.baseReserveStroops, { positive: true });
+        const units = reserveUnits(src, new Set(), "source");
+        // Reserve unknown/malformed -> spendable unknown; row already
+        // RISKY, do not fabricate capacity from an assumed reserve.
+        if (bal && balParsed.stroops !== null && selling.stroops !== null &&
+            reserveN !== null && units !== null)
+          spendable = balParsed.stroops - BigInt(units) * BigInt(reserveN) - selling.stroops;
       } else {
-        const tl = src.balances.find((b) => b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
-        if (tl) spendable = (toStroops(tl.balance) ?? 0n) - (toStroops(tl.selling_liabilities || "0") ?? 0n);
+        const matches = src.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
+        const tl = matches.length === 1 ? matches[0] : null;
+        const balance = tl ? parseDecimalField(tl.balance) : null;
+        const selling = tl ? parseLiabilityField(tl.selling_liabilities) : null;
+        if (tl && balance.stroops !== null && selling.stroops !== null)
+          spendable = balance.stroops - selling.stroops;
       }
       if (spendable !== null) {
         const k = key(i.source, i);
@@ -596,17 +1037,17 @@ export function aggregateBatchCapacity(results) {
 // skipped: they already carry their own failure.
 export function flagDuplicatePayments(results) {
   const seen = new Map();
-  results.forEach((r, idx) => {
-    if (!r || r.status === "ERROR" || !r.input) return;
+  (Array.isArray(results) ? results : []).forEach((r, idx) => {
+    if (!r || r.status === "ERROR" || !isRecord(r.input) || !Array.isArray(r.findings)) return;
     const i = r.input;
     const amt = toStroops(i.amount);
     if (amt === null || amt <= 0n) return;
-    const issuer = (i.assetIssuer || "").trim();
-    const rawCode = i.assetCode == null ? "" : String(i.assetCode).trim();
+    const issuer = strField(i.assetIssuer).trim();
+    const rawCode = i.assetCode == null ? "" : strField(i.assetCode).trim();
     const code = rawCode === "" && !issuer ? "XLM" : rawCode;
     const key = [
-      (i.source || "").trim(), (i.destination || "").trim(), String(amt),
-      code, issuer, (i.memo || "").trim(),
+      strField(i.source).trim(), strField(i.destination).trim(), String(amt),
+      code, issuer, strField(i.memo).trim(),
     ].join("|");
     if (!seen.has(key)) { seen.set(key, idx); return; }
     if (r.findings.some((f) => f.code === "duplicate_payment")) return;
@@ -621,15 +1062,17 @@ export function flagDuplicatePayments(results) {
 }
 
 export function summarize(results) {
-  const s = { total: results.length, GO: 0, RISKY: 0, WILL_FAIL: 0, ERROR: 0 };
-  for (const r of results) s[r.status] = (s[r.status] || 0) + 1;
+  const rows = Array.isArray(results) ? results : [];
+  const s = { total: rows.length, GO: 0, RISKY: 0, WILL_FAIL: 0, ERROR: 0 };
+  for (const r of rows) if (r) s[r.status] = (s[r.status] || 0) + 1;
   return s;
 }
 
 export function sep7PayLink(input) {
-  const p = new URLSearchParams({ destination: input.destination, amount: String(input.amount) });
-  if (input.assetCode && input.assetCode !== "XLM") { p.set("asset_code", input.assetCode); p.set("asset_issuer", input.assetIssuer || ""); }
-  if (input.memo) { p.set("memo", input.memo); p.set("memo_type", "MEMO_TEXT"); }
+  const i = sanitizeVerdictInput(input);
+  const p = new URLSearchParams({ destination: strField(i.destination), amount: String(i.amount ?? "") });
+  if (i.assetCode && i.assetCode !== "XLM") { p.set("asset_code", strField(i.assetCode)); p.set("asset_issuer", strField(i.assetIssuer)); }
+  if (i.memo) { p.set("memo", strField(i.memo)); p.set("memo_type", "MEMO_TEXT"); }
   return `web+stellar:pay?${p.toString()}`;
 }
 
@@ -648,13 +1091,13 @@ export async function sha256Hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 export async function verdictReceipt(result, network) {
-  const i = result.input || {};
+  const i = sanitizeVerdictInput(result && result.input);
   const body = {
     v: 1, network, checkedAt: result.checkedAt, status: result.status,
-    payment: { destination: i.destination || "", amount: String(i.amount ?? ""), assetCode: i.assetCode || "XLM", assetIssuer: i.assetIssuer || "", memo: i.memo || "", source: i.source || "" },
-    codes: result.findings.map((f) => f.code),
-    ledgerSequence: result.provenance ? result.provenance.ledgerSequence : null,
-    ledgerClosedAt: result.provenance ? result.provenance.ledgerClosedAt : null,
+    payment: { destination: strField(i.destination), amount: String(i.amount ?? ""), assetCode: strField(i.assetCode) || "XLM", assetIssuer: strField(i.assetIssuer), memo: strField(i.memo), source: strField(i.source) },
+    codes: (Array.isArray(result.findings) ? result.findings : []).map((f) => f && f.code),
+    ledgerSequence: result.provenance ? parseLedgerSequence(result.provenance.ledgerSequence) : null,
+    ledgerClosedAt: result.provenance ? parseClosedAt(result.provenance.ledgerClosedAt) : null,
     source: result.provenance ? result.provenance.source : null,
   };
   return { ...body, digest: await sha256Hex(canonicalJson(body)) };

@@ -9,7 +9,7 @@ const DEST = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
 function mockClient() {
   const fetchFn = async (url) => {
     const ok = (body) => ({ ok: true, status: 200, json: async () => body });
-    if (url.includes("/ledgers")) return ok({ _embedded: { records: [{ sequence: 66015530, closed_at: "2026-12-16T00:00:00Z", base_reserve_in_stroops: 5000000 }] } });
+    if (url.includes("/ledgers")) return ok({ _embedded: { records: [{ sequence: 66015530, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } });
     if (url.includes("/fee_stats")) return ok({ fee_charged: { mode: "100", p90: "200" } });
     if (url.includes("/transactions/")) return ok({ successful: true, ledger: 66015531, created_at: "2026-12-16T00:00:05Z", fee_charged: "100" });
     if (url.includes("/accounts/")) return ok({ id: DEST, subentry_count: 0, balances: [{ asset_type: "native", balance: "10.0000000", selling_liabilities: "0", buying_liabilities: "0" }], flags: {}, data: {} });
@@ -21,7 +21,7 @@ test("provenance: ledger sequence, timestamp, source, validity + GO warning on v
   const r = await preflightOne({ destination: DEST, amount: "5", assetCode: "XLM" }, mockClient());
   assert.equal(r.status, "GO");
   assert.equal(r.provenance.ledgerSequence, 66015530);
-  assert.equal(r.provenance.ledgerClosedAt, "2026-12-16T00:00:00Z");
+  assert.ok(Math.abs(Date.parse(r.provenance.ledgerClosedAt)-Date.now())<60000);
   assert.ok(r.provenance.checkedAt && r.provenance.source.includes("Horizon"));
   assert.equal(r.provenance.validity.warning, GO_NOT_A_GUARANTEE);
   assert.equal(r.receipt.ledgerSequence, 66015530);
@@ -66,12 +66,15 @@ test("approval flow: digest-bound, refuses without/mismatched/expired approval, 
   const wrong = { decision: "approved", approvedBy: "Zul", approvedAt: new Date().toISOString(), proposalDigest: "0".repeat(64) };
   assert.equal((await verifyApproval(proposal, wrong)).ok, false);
   const tampered = { ...proposal, payment: { ...proposal.payment, amount: "500" } };
-  const good = { decision: "approved", approvedBy: "Zul", approvedAt: new Date().toISOString(), proposalDigest: proposal.proposalDigest };
+  const nowIso = new Date().toISOString();
+  const good = { decision: "approved", approvedBy: "Zul", approvedAt: nowIso, proposalDigest: proposal.proposalDigest,
+    network: proposal.network, paymentDigest: proposal.paymentDigest, stepsDigest: proposal.stepsDigest, nonce: proposal.nonce,
+    hostAttestation: { method: "host_session", attestedBy: "test-host", attestedAt: nowIso } };
   assert.equal((await verifyApproval(tampered, good)).ok, false);
-  const h = await signingHandoff(proposal, good, { unsignedSteps: [] });
+  const h = await signingHandoff(proposal, good, { unsignedSteps: [], network: "mainnet", freshPreflight: { status: result.status, checkedAt: new Date().toISOString() } });
   assert.equal(h.ok, true); assert.match(h.sep7PayLink, /^web\+stellar:pay/);
   const expired = await createProposal(result, { status: "GO", steps: [] }, "mainnet", { ttlSeconds: -1 });
-  assert.equal((await verifyApproval(expired, { ...good, proposalDigest: expired.proposalDigest })).ok, false);
+  assert.equal((await verifyApproval(expired, { ...good, proposalDigest: expired.proposalDigest, nonce: expired.nonce, paymentDigest: expired.paymentDigest, stepsDigest: expired.stepsDigest })).ok, false);
   assert.equal((await confirmTransaction(client, "a".repeat(64))).status, "CONFIRMED");
   assert.equal((await confirmTransaction(client, "xyz")).status, "INVALID_HASH");
 });
