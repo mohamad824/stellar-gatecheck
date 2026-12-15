@@ -127,10 +127,20 @@ if (cmd === "check") {
     operatorCostPerHourUsd: opt("--operator-usd") ? Number(opt("--operator-usd")) : undefined }), null, 2));
 } else if (cmd === "sdp-gate") {
   const { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv, sdpWorkflowState, sdpMiddlewareDecision, SDP_POLICIES } = await import("./src/sdp.js");
-  const [file, asset] = [args[1], args[2]];
+  const [file, asset] = [args[1], args[2] && !args[2].startsWith("--") ? args[2] : undefined];
   if (!file) { console.error("usage: node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv] [--testnet]"); process.exit(2); }
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
-  const policyName = opt("--policy") || "balanced";
+  // --policy accepts "--policy strict" and "--policy=strict". A bare
+  // --policy with no value (or an empty =) must fail closed, never
+  // silently degrade to "balanced".
+  const policyEq = args.find((a) => a.startsWith("--policy="));
+  let policyName = "balanced";
+  if (policyEq !== undefined) policyName = policyEq.slice("--policy=".length);
+  else if (args.includes("--policy")) {
+    const v = args[args.indexOf("--policy") + 1];
+    if (!v || v.startsWith("--")) { console.error("ERROR: --policy requires a value (strict|balanced|warn_only); failing closed."); process.exit(2); }
+    policyName = v;
+  }
   if (!SDP_POLICIES[policyName]) { console.error(`ERROR: unknown --policy "${policyName}" (strict|balanced|warn_only); failing closed.`); process.exit(2); }
   const sdpRows = parseSdpCsv(readFileSync(file, "utf8"));
   if (!sdpRows.length) { console.error("ERROR: empty disbursement CSV; failing closed (HOLD_EMPTY_BATCH)."); process.exit(2); }
@@ -144,9 +154,11 @@ if (cmd === "check") {
     Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])),
     policyName);
   const policyDecision = sdpMiddlewareDecision(gate, policyName);
-  console.log(JSON.stringify({ decision: policyDecision.action === "HOLD_DO_NOT_CALL_READY" ? "HOLD_DO_NOT_APPROVE_YET" : gate.decision, policyDecision, summary: gate.summary, rows: gate.rows, workflow,
+  console.log(JSON.stringify({ decision: policyDecision.action === "HOLD_DO_NOT_CALL_READY" ? "HOLD_DO_NOT_APPROVE_YET"
+      : gate.decision === "APPROVE_TO_SEND" ? gate.decision : "ALLOW_READY_WITH_WARNINGS",
+    policyDecision, summary: gate.summary, rows: gate.rows, workflow,
     repairGroupedBySigner: Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])), operatorNote: gate.operatorNote }, null, 2));
-  process.exitCode = policyDecision.action.startsWith("HOLD") || gate.decision.startsWith("HOLD") ? 1 : 0;
+  process.exitCode = policyDecision.action.startsWith("HOLD") ? 1 : 0;
 } else if (cmd === "asset") {
   const { assetIntelligence } = await import("./src/asset.js");
   const [code, issuer] = (args[1] || "").split(":");

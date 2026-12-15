@@ -18,7 +18,7 @@ const tl = (over = {}) => ({ asset_type: "credit_alphanum4", asset_code: "USDC",
 const native = (over = {}) => ({ asset_type: "native", balance: "100.0000000",
   buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", ...over });
 const acct = (over = {}) => ({ id: DEST, sequence: "7", subentry_count: 1,
-  num_sponsoring: 0, num_sponsored: 0, flags: {}, data: {},
+  num_sponsoring: 0, num_sponsored: 0, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {},
   balances: [native(), tl()], ...over });
 const pay = (over = {}) => ({ destination: DEST, amount: "5", assetCode: "USDC",
   assetIssuer: USDC, memo: "", ...over });
@@ -33,7 +33,7 @@ function mockProvider({ ledgers = [ledger(100)], account = acct(), fee, reserve 
   let calls = 0;
   return {
     kind: "horizon", network: "mainnet", base: "mock://x",
-    getAccount: async (id) => typeof account === "function" ? account(id) : account,
+    getAccount: async (id) => typeof account === "function" ? account(id) : { ...account, id },
     getLatestLedger: async () => {
       const entry = typeof ledgers === "function" ? ledgers(calls)
         : ledgers[Math.min(calls, ledgers.length - 1)];
@@ -47,7 +47,7 @@ function mockProvider({ ledgers = [ledger(100)], account = acct(), fee, reserve 
       : fee,
   };
 }
-const ctx = (account, extra = {}) => ({ account, issuerAccount: { flags: {} },
+const ctx = (account, extra = {}) => ({ account, issuerAccount: { id: USDC, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } },
   baseReserve: 0.5, feeStroops: 100, network: "mainnet",
   checkedAt: new Date().toISOString(), ...extra });
 
@@ -139,7 +139,7 @@ function horizonCacheFixture() {
       { sequence: state.seq, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } });
     if (url.includes("/fee_stats")) return jsonRes({ fee_charged: { mode: "100", p90: "100" } });
     if (url.includes(DEST)) state.destCalls++;
-    return jsonRes(acct({ balances: state.trustline ? [native(), tl()] : [native()] }));
+    return jsonRes(acct({ id: url.split("/accounts/")[1], balances: state.trustline ? [native(), tl()] : [native()] }));
   };
   return { state, client: new HorizonClient("mainnet", fetchFn) };
 }

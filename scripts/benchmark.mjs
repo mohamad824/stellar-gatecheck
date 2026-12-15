@@ -77,7 +77,11 @@ const tl = (code, iss, o = {}) => ({
 const acct = (balances, o = {}) => ({
   balances, subentry_count: o.sub ?? 1,
   num_sponsoring: o.sponsoring ?? 0, num_sponsored: o.sponsored ?? 0,
-  data: o.data ?? {}, flags: o.flags ?? {},
+  data: o.data ?? {},
+  // Complete Horizon-shaped flags record (partial flags are malformed
+  // provider data and must never read as "all disabled").
+  flags: { auth_required: false, auth_revocable: false,
+    auth_immutable: false, auth_clawback_enabled: false, ...(o.flags ?? {}) },
 });
 const MEMO_DATA = { "config.memo_required": Buffer.from("1").toString("base64") };
 const destAcct = (o = {}) => acct(o.balances ?? [nat("100.0000000"), tl("USDC", ISS)], o);
@@ -445,7 +449,7 @@ function mockClient(scenario) {
     async account(id) {
       const a = accounts[id];
       if (a === "THROW") throw new Error("mock Horizon fetch failure (fixture)");
-      return a ? JSON.parse(JSON.stringify(a)) : null;
+      return a ? { ...JSON.parse(JSON.stringify(a)), id } : null;
     },
     async baseReserve() { return 0.5; },
     async feeEstimate() {

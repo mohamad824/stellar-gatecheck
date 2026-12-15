@@ -19,7 +19,14 @@ const positional = args.filter((a, i) => !a.startsWith("--") &&
   !["--source", "--policy", "--manifest"].includes(args[i - 1]));
 const file = positional[0] || new URL("./sdp-disbursement-sample.csv", import.meta.url);
 const [assetCode, assetIssuer] = (positional[1] || "XLM").split(":");
-const policyName = opt("--policy") || "balanced";
+const policyEq = args.find((a) => a.startsWith("--policy="));
+let policyName = "balanced";
+if (policyEq !== undefined) policyName = policyEq.slice("--policy=".length);
+else if (args.includes("--policy")) {
+  const v = args[args.indexOf("--policy") + 1];
+  if (!v || v.startsWith("--")) { console.error("ERROR: --policy requires a value (strict|balanced|warn_only); failing closed."); process.exit(2); }
+  policyName = v;
+}
 if (!SDP_POLICIES[policyName]) {
   console.error(`ERROR: unknown policy "${policyName}" (strict|balanced|warn_only); failing closed.`);
   process.exit(2);

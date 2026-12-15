@@ -130,7 +130,7 @@ signer can claim right now; PROVABLY_DEAD and UNKNOWN are never included.
 
 ```bash
 npm install
-npm run demo        # live mainnet read-only demo rows
+npm run demo        # live mainnet read-only demo rows; exits 1 by design (demo includes a WILL_FAIL look-alike row)
 npm test            # unit tests
 node cli.mjs check <destination> 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from <sender G...>
 node cli.mjs batch payments.csv          # columns: destination,asset_code,asset_issuer,amount,memo,source
@@ -154,7 +154,7 @@ CORS-open, so the browser talks to Horizon directly — no proxy, no API key.
 
 ### MCP (agents must pre-flight before paying)
 
-Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`, `preflight_propose`, `preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`, `claimable_audit`, `asset_verify`, `failure_risk`, `batch_intelligence`, `validate_xdr`, `verify_receipt`. Example client config:
+Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`, `preflight_propose`, `preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`, `claimable_audit`, `asset_verify`, `failure_risk`, `batch_intelligence`, `validate_xdr`, `verify_receipt`, `batch_optimize`, `diagnose_payment` (16 tools). Example client config:
 
 ```json
 { "mcpServers": { "stellar-preflight": { "command": "node", "args": ["mcp.mjs"] } } }
@@ -162,8 +162,7 @@ Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batc
 
 ## Integration: SDK, wallet, payment gateway, SDP
 
-One-command install (`npm install stellar-preflight` once published; today
-`git clone` + `npm install`). Subpath exports so apps embed validation
+**Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (a scoped publish name is undecided) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone. Subpath exports so apps embed validation
 instead of writing their own: `stellar-preflight` (core, dependency-free),
 `/repair`, `/claimable`, `/savings`, `/approval`, `/sdp`, `/tracking`, `/xdr`.
 Runnable examples in `examples/`: payment-gateway middleware gate

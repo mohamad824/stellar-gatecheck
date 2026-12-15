@@ -11,7 +11,7 @@ arguments are rejected before any ledger read.
 | asset_verify, failure_risk, claimable_audit, savings_simulation | read_only |
 | validate_xdr, verify_receipt, preflight_confirm | read_only |
 | preflight_propose | creates proposal; requires human approval next |
-| preflight_signing_handoff | requires human approval record; agents cannot self-approve |
+| preflight_signing_handoff | requires human approval record; host must gate approval to an authenticated human (default stdio alone does not prevent agent self-approval) |
 
 Guardian enforcement (`src/guardian.js`): tool authorization policy,
 argument validation (types, network enum, string/batch limits —

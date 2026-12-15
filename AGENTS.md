@@ -2,10 +2,10 @@
 
 Stellar Pre-Flight: recipient-readiness checks before Stellar payments.
 
-- Run demo: `npm install && npm run demo`
+- Run demo: `npm install && npm run demo` (exits 1 by design: demo includes a WILL_FAIL look-alike row)
 - Tests: `npm test`
 - Batch: `node cli.mjs batch payments.csv --json` (exit 1 if any WILL FAIL)
-- MCP server: `npm run mcp` (tools: preflight_check, preflight_batch, preflight_repair, preflight_batch_repair, preflight_propose, preflight_signing_handoff, preflight_confirm, savings_simulation, claimable_audit, asset_verify, failure_risk, batch_intelligence, validate_xdr, verify_receipt)
+- MCP server: `npm run mcp` (16 tools: preflight_check, preflight_batch, preflight_repair, preflight_batch_repair, preflight_propose, preflight_signing_handoff, preflight_confirm, savings_simulation, claimable_audit, asset_verify, failure_risk, batch_intelligence, validate_xdr, verify_receipt, batch_optimize, diagnose_payment)
 - Repair: `node cli.mjs check <dest> <amt> CODE:ISSUER --from G... --repair --xdr`; batch `--repair --manifest repair.csv`
 - Repair ground truth: `npm run validate-repair` (12 scenarios, writes data/repair-validation.json)
 - Fresh testnet validation: `npm run seed` (25 scenarios, writes data/validation.json)
@@ -24,3 +24,4 @@ Stellar Pre-Flight: recipient-readiness checks before Stellar payments.
 - P1-P3 (0.7.0): batch optimizer `node cli.mjs optimize payments.csv [--export-json f] [--export-csv f] [--manifest f]` (src/batch-optimizer.js); failure records sanitized, observed!=prediction; asset registry VERIFIED/OBSERVED/UNKNOWN (never "safe"); REST rest@1 (`GET /v1/schema`, rate limit); SDP workflow runSdpWorkflow (review+revalidation, not official plugin); metrics `npm run metrics` -> data/metrics.json + docs/metrics.md (recorded data only, requestCount null until recorded); provider statsSnapshot() request counts. Docs: api/mcp/architecture/provider-matrix/metrics.
 - v0.8.0 hardening: src/csv.js RFC4180 everywhere; approval host-attestation+nonce+fresh-preflight (label-only refused); REST provider injection + 501 capability_unavailable + loopback bind; batch simulateBatch sequential pools; benchmark v2 `npm run benchmark:v2`; SDP demo `npm run sdp-demo`, sdp-gate --policy fail-closed. Tests 174/174.
 - v0.8.1: src/version.js single version source (REST/MCP/CLI --version + consistency test); approval exact-XDR digest + createSignatureApprovalVerifier (WebCrypto Ed25519/ECDSA, key stays with host); CSV maxBytes/maxRows caps; REST/provider/security tests in test/v081-hardening.test.mjs. Tests 180/180.
+- Audit 8-arah fixes (on v0.8.1, version unchanged): npm unscoped name is a different project (clone only, scoped name undecided); validate_xdr REST/MCP whitelist expectedSource + guardian clockSkew cap 300s; repair/optimizer CSV via csvEscape; SDP duplicate/missing paymentID HOLD, zero-payable HOLD, --policy[=] fail-closed; provider account-id match + complete issuer flags or RISKY; approval TTL ≤30m, approval age ≤5m at handoff, attestedBy=approvedBy, host_signature needs signature; docs 16 MCP tools. Tests 193/193 (test/audit8-fixes.test.mjs).

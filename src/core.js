@@ -283,6 +283,14 @@ function usableBalances(acct, malformed, role, { requireData = false } = {}) {
 }
 const matchingBalances = (balances, code, issuer) =>
   balances.filter((b) => b.asset_code === code && b.asset_issuer === issuer);
+// A provider record for the WRONG account (or with no id at all) must
+// never produce GO: balances/flags read from another account say nothing
+// about the destination/issuer/source being checked.
+function checkAccountId(acct, expected, malformed, role) {
+  if (!isRecord(acct) || !expected) return;
+  if (acct.id !== expected && acct.account_id !== expected)
+    malformed.add(`${role}.id`);
+}
 const nativeBalances = (balances) => balances.filter((b) => b.asset_type === "native");
 
 export function evaluatePayment(input, ctx = {}) {
@@ -330,6 +338,8 @@ export function evaluatePayment(input, ctx = {}) {
   }
 
   const balances = usableBalances(acct, malformed, "destination", { requireData: true });
+  checkAccountId(acct, v.kind === "muxed" ? muxedBaseAccount(dest) : dest,
+    malformed, "destination");
 
   // Memo-required (SEP-29): exactly base64 "1"/"0" is valid. A present
   // but garbage value is malformed data — never "not required".
@@ -473,12 +483,16 @@ export function evaluatePayment(input, ctx = {}) {
     const issuerAcct = ctx.issuerAccount;
     if (isRecord(issuerAcct) && Array.isArray(issuerAcct.provider_data_malformed))
       for (const f of issuerAcct.provider_data_malformed) malformed.add(`issuer.${String(f)}`);
+    checkAccountId(issuerAcct, issuer, malformed, "issuer");
     const flags = isRecord(issuerAcct) ? issuerAcct.flags : undefined;
-    if (issuerAcct != null && flags !== undefined && !isRecord(flags)) malformed.add("issuer.flags");
+    // When an issuer account record is present its flags must be a
+    // COMPLETE record (all four booleans): a partial flags object
+    // (e.g. {}) leaves clawback/freeze unknown, never "disabled".
+    if (issuerAcct != null && !isRecord(flags)) malformed.add("issuer.flags");
     if (isRecord(flags)) {
       let flagsBad = false;
       for (const key of ["auth_required", "auth_revocable", "auth_immutable", "auth_clawback_enabled"])
-        if (flags[key] !== undefined && typeof flags[key] !== "boolean") { malformed.add(`issuer.flags.${key}`); flagsBad = true; }
+        if (typeof flags[key] !== "boolean") { malformed.add(`issuer.flags.${key}`); flagsBad = true; }
       if (!flagsBad) {
         const tlClawback = tl && tl.is_clawback_enabled;
         if (flags.auth_clawback_enabled && tlClawback !== false) add("risk", "issuer_clawback", "Issuer has clawback enabled and this trustline is clawback-enabled: the issuer can take back the balance.", "Accept only if you trust this issuer's clawback policy.", `${providerLabel} ${ctx.network} issuer flags + trustline is_clawback_enabled`);
@@ -535,6 +549,7 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
       source: `${providerLabel} ${ctx.network} fee statistics`, checkedAt });
   }
   const baseReserveStroops = reserve.stroops;
+  checkAccountId(src, source, malformed, "source");
   const balances = usableBalances(src, malformed, "source");
   const natives = balances ? nativeBalances(balances) : [];
   if (balances && natives.length !== 1) malformed.add("source.balances.native");

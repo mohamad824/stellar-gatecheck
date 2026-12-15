@@ -18,6 +18,12 @@ the verified figures recorded in `data/*.json` at each milestone.
   parity, capability 501, outage/timeout/stale never GO, malicious MCP
   arguments, oversized REST body (413) and CSV caps (maxBytes/maxRows).
   Tests 174 → 180, all passing.
+- Audit 8-arah fixes (same version): npm unscoped-name collision warning
+  (clone only; scoped publish name undecided), validate_xdr option
+  whitelist + clock-skew cap, CSV formula-injection via shared csvEscape,
+  SDP paymentID/payable/policy holds, provider account-id + complete
+  issuer-flags verification, approval TTL/age/attestation tightening,
+  docs alignment (16 MCP tools). Tests 180 → 193, all passing.
 
 ## 0.8.0 — hardening (2026-12-16)
 

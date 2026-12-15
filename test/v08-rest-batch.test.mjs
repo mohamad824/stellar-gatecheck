@@ -22,13 +22,13 @@ function mockProvider(kind = "horizon", network = "mainnet", extra = {}) {
     buying_liabilities: "0", selling_liabilities: "0" });
   const accounts = {
     [DEST]: { id: DEST, sequence: "1", subentry_count: 1, num_sponsoring: 0,
-      num_sponsored: 0, flags: {}, data: {}, home_domain: "example.com",
+      num_sponsored: 0, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, home_domain: "example.com",
       balances: [native("10"), tl("0", "12")] },
     [SRC]: { id: SRC, sequence: "1", subentry_count: 1, num_sponsoring: 0,
-      num_sponsored: 0, flags: {}, data: {},
+      num_sponsored: 0, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {},
       balances: [native("100"), tl("100", "1000")] },
     [ISSUER]: { id: ISSUER, sequence: "1", subentry_count: 0,
-      flags: {}, data: {}, home_domain: "circle.com", balances: [native("100")] },
+      flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, home_domain: "circle.com", balances: [native("100")] },
   };
   const p = { kind, network, base: `mock://${kind}/${network}`,
     capabilities: PROVIDER_CAPABILITIES[kind], calls: [],
@@ -407,6 +407,6 @@ test("v08 optimizer: simulation integrated into report, manifest, CSV", () => {
   assert.equal(manifest.rows[2].batchSimulationOutcome, "will_fail");
   const csv = batchOptimizerCsv(opt);
   assert.match(csv.split("\n")[0], /batch_simulation_outcome,batch_simulation_codes$/);
-  assert.match(csv, /"will_fail"/);
+  assert.match(csv, /,will_fail,/); // csvEscape quotes only when needed
   assert.equal(OTHER.length, 56); // fixture sanity
 });

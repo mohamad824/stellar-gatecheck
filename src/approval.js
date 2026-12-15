@@ -28,6 +28,8 @@ export const HOST_IDENTITY_BOUNDARY =
 
 const FUTURE_SKEW_MS = 5 * 60 * 1000; // approvedAt/attestedAt future tolerance
 const FRESH_PREFLIGHT_MAX_AGE_MS = 120 * 1000;
+export const MAX_PROPOSAL_TTL_SECONDS = 30 * 60; // proposal TTL cap
+export const MAX_APPROVAL_AGE_MS = 5 * 60 * 1000; // approval age cap at handoff
 const STATUS_RANK = { GO: 0, RISKY: 1, WILL_FAIL: 2 };
 const nonBlank = (v) => typeof v === "string" && v.trim().length > 0;
 const parseTime = (v) => (typeof v === "string" ? Date.parse(v) : NaN);
@@ -117,7 +119,10 @@ export function createSignatureApprovalVerifier({ publicKey, algorithm = "Ed2551
 export async function createProposal(result, plan, network, opts = {}) {
   const now = toNow(opts.now);
   const createdAt = now.toISOString();
-  const expiresAt = new Date(now.getTime() + (opts.ttlSeconds ?? 900) * 1000).toISOString();
+  const ttlRaw = Number(opts.ttlSeconds ?? 900);
+  const ttlSeconds = Number.isFinite(ttlRaw)
+    ? Math.min(ttlRaw, MAX_PROPOSAL_TTL_SECONDS) : 900;
+  const expiresAt = new Date(now.getTime() + ttlSeconds * 1000).toISOString();
   const boundXdr = new Map((opts.unsignedSteps ?? []).map((s) =>
     [s.step ?? s.id, s.unsignedXdr ?? s.xdr ?? null]));
   const steps = [];
@@ -167,6 +172,9 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
     if (Number.isNaN(expires)) errors.push("proposal.expiresAt must be an ISO timestamp");
     if (!Number.isNaN(created) && !Number.isNaN(expires) && expires <= created)
       errors.push("proposal expiresAt must be after createdAt");
+    if (!Number.isNaN(created) && !Number.isNaN(expires) &&
+        expires - created > MAX_PROPOSAL_TTL_SECONDS * 1000)
+      errors.push(`proposal TTL exceeds ${MAX_PROPOSAL_TTL_SECONDS / 60} minutes: re-run pre-flight and create a fresh proposal`);
     if (proposal.v === 2) {
       if (!nonBlank(proposal.nonce)) errors.push("proposal v2 missing nonce");
       if (proposal.paymentDigest !== await paymentDigestFor(proposal.network, proposal.payment))
@@ -224,6 +232,19 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
         errors.push("approval.approvedAt is after proposal expiry");
     }
     // Host identity: attestation record OR host-supplied trustedVerifier.
+    // An attestation record, when present, must be internally consistent
+    // on either path: attestedBy must equal approvedBy, and a
+    // host_signature attestation must actually carry a signature.
+    {
+      const att = approval.hostAttestation;
+      if (att && typeof att === "object") {
+        if (nonBlank(att.attestedBy) && nonBlank(approval.approvedBy) &&
+            att.attestedBy.trim() !== approval.approvedBy.trim())
+          errors.push("hostAttestation.attestedBy does not match approvedBy");
+        if (att.method === "host_signature" && !nonBlank(att.signature))
+          errors.push("host_signature attestation must carry a non-blank signature value");
+      }
+    }
     if (opts.trustedVerifier !== undefined) {
       if (typeof opts.trustedVerifier !== "function") errors.push("opts.trustedVerifier must be a function");
       else {
@@ -244,8 +265,6 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
         if (!["host_session", "host_signature"].includes(att.method))
           errors.push("hostAttestation.method must be host_session|host_signature");
         if (!nonBlank(att.attestedBy)) errors.push("hostAttestation.attestedBy must be a non-blank string");
-        else if (nonBlank(approval.approvedBy) && att.attestedBy.trim() !== approval.approvedBy.trim())
-          warnings.push("hostAttestation.attestedBy differs from approvedBy label");
         const attestedAt = parseTime(att.attestedAt);
         if (Number.isNaN(attestedAt)) errors.push("hostAttestation.attestedAt must be an ISO timestamp");
         else {
@@ -255,10 +274,11 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
           if (!Number.isNaN(created) && attestedAt < created - FUTURE_SKEW_MS)
             errors.push("hostAttestation.attestedAt is before the proposal was created");
         }
-        if (att.method === "host_signature" && att.signature !== undefined && !nonBlank(att.signature))
-          errors.push("hostAttestation.signature, when present, must be a non-blank string");
-        if (att.method === "host_signature" && att.signature === undefined)
-          warnings.push("host_signature attestation carries no signature value; without opts.trustedVerifier it is host-asserted only");
+        // host_signature without a signature value is an error (checked
+        // above for both paths); with a value but no trustedVerifier it
+        // remains host-asserted, not verified here.
+        if (att.method === "host_signature" && nonBlank(att.signature))
+          warnings.push("host_signature signature present but not verified here without opts.trustedVerifier; host-asserted only");
       }
     }
   }
@@ -276,6 +296,12 @@ export async function signingHandoff(proposal, approval, opts = {}) {
   const v = await verifyApproval(proposal, approval,
     { now, trustedVerifier: opts.trustedVerifier, seenDigests: opts.seenDigests });
   const errors = [...v.errors];
+  // Approval freshness at handoff: an approval older than 5 minutes must
+  // be re-confirmed by the human against fresh state, even inside the
+  // proposal TTL.
+  const approvedAtMs = parseTime(approval?.approvedAt);
+  if (!Number.isNaN(approvedAtMs) && now.getTime() - approvedAtMs > MAX_APPROVAL_AGE_MS)
+    errors.push(`approval is stale (${Math.round((now.getTime() - approvedAtMs) / 1000)}s old, max ${MAX_APPROVAL_AGE_MS / 1000}s at handoff): obtain a fresh human approval`);
   if (!nonBlank(opts.network)) errors.push("opts.network required for signing handoff");
   else if (proposal && opts.network !== proposal.network)
     errors.push(`opts.network ${opts.network} does not match proposal network ${proposal.network}`);

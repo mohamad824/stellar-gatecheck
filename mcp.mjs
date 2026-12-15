@@ -179,7 +179,10 @@ async function callTool(name, a) {
       plans: batch.plans.map((p, i) => ({ ...explainPlan(results[i], p), simulation: simulateRepair(results[i], p) })) };
   }
   if (name === "validate_xdr") { const SDK = await import("@stellar/stellar-sdk");
-    return validateUnsignedXdr(a.xdr, SDK, a.network || "mainnet", a); }
+    // Whitelist expectedSource only: caller-supplied now/clockSkewSeconds/
+    // allowedOpSources would bypass timebound/op-source checks.
+    return validateUnsignedXdr(a.xdr, SDK, a.network || "mainnet",
+      { expectedSource: a.expectedSource }); }
   if (name === "verify_receipt") return verifyReceipt(a.receipt);
   if (name === "batch_optimize") {
     const results = await preflightBatch(a.payments, client, { includeContext: true });

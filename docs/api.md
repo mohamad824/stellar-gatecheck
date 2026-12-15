@@ -6,6 +6,11 @@ rejected by validation).
 
 ## SDK (package exports)
 
+> Not published to npm yet; the unscoped npm name `stellar-preflight`
+> belongs to a different project — do not install it. Clone this repo
+> and import from its paths (a scoped publish name is undecided); the
+> specifiers below show the package-export shape.
+
 ```js
 import { preflightOne, preflightBatch, HorizonClient } from "stellar-preflight";
 import { optimizeBatch, batchOptimizerCsv, batchManifest }

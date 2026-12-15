@@ -12,7 +12,7 @@ git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
 npm test            # unit tests (offline, mocked Horizon)
-npm run demo        # live mainnet read-only demo rows
+npm run demo        # live mainnet read-only demo rows; exits 1 by design (includes a WILL_FAIL look-alike row)
 ```
 
 Check one payment from the CLI:

@@ -3,6 +3,7 @@
 // step is an unsigned-XDR specification (built in src/xdr.js) or an
 // explicit instruction when no transaction can fix it.
 import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex, preflightOne } from "./core.js";
+import { csvEscape } from "./csv.js";
 
 const MAX_LIMIT = "922337203685.4775807";
 let seq = 0;
@@ -298,12 +299,11 @@ export async function repairReceipt(plan, network) {
 export function repairManifestCsv(batch) {
   const lines = ["row,status,step,kind,signer_role,signer,reserve_locked_xlm,idempotency_key,title"];
   batch.plans.forEach((p, i) => {
-    if (!p.steps.length) lines.push([i + 1, p.status, "", "", "", "", "", "", p.blockers.join(" ")].map(csvCell).join(","));
-    p.steps.forEach((s, j) => lines.push([i + 1, p.status, j + 1, s.kind, s.signerRole, s.signer || "", s.reserveLockedXlm, s.idempotencyKey || "", s.title].map(csvCell).join(",")));
+    if (!p.steps.length) lines.push([i + 1, p.status, "", "", "", "", "", "", p.blockers.join(" ")].map((v) => csvEscape(v)).join(","));
+    p.steps.forEach((s, j) => lines.push([i + 1, p.status, j + 1, s.kind, s.signerRole, s.signer || "", s.reserveLockedXlm, s.idempotencyKey || "", s.title].map((v) => csvEscape(v)).join(",")));
   });
   return lines.join("\n");
 }
-const csvCell = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
 
 // Revalidating repair entry point (P0): re-runs pre-flight against the
 // provider immediately before planning, so the plan is built on fresh

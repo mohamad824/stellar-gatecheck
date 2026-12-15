@@ -1,7 +1,9 @@
 // Plain-JS SDK example: embed pre-flight in your own service instead of
 // writing recipient validation yourself.
 //   node examples/js-sdk.mjs <destination> <amount> [CODE:ISSUER] [--from G...] [--testnet]
-// From npm (once published) the imports become:
+// Not published to npm yet, and the unscoped npm name "stellar-preflight"
+// is a different project — do not install it. From a future scoped
+// package the imports would become:
 //   import { HorizonClient, preflightOne } from "stellar-preflight";
 //   import { buildRepairPlan } from "stellar-preflight/repair";
 //   import { simulateSavings } from "stellar-preflight/savings";

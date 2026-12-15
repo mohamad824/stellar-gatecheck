@@ -56,7 +56,10 @@ export function validateUnsignedXdr(xdr, SDK, network = "mainnet", opts = {}) {
   // Timebounds (inner transaction governs validity).
   const nowSec = Math.floor((opts.now instanceof Date ? opts.now.getTime()
     : typeof opts.now === "number" ? opts.now : Date.now()) / 1000);
-  const skew = Number(opts.clockSkewSeconds) || 0;
+  // Clock-skew tolerance is capped (0..300s): an unbounded caller-supplied
+  // skew would silently resurrect expired / not-yet-valid timebounds.
+  const skewRaw = Number(opts.clockSkewSeconds);
+  const skew = Number.isFinite(skewRaw) ? Math.min(300, Math.max(0, skewRaw)) : 0;
   const tb = inner.timeBounds || null;
   const minTime = tb ? Number(tb.minTime) : 0, maxTime = tb ? Number(tb.maxTime) : 0;
   if (minTime > 0 && minTime > nowSec + skew)
@@ -154,7 +157,9 @@ export function looksLikeInjection(value) {
 
 // Tool authorization policy: read-only tools need no approval; anything that
 // produces signing material requires a human approval record bound to a
-// proposal digest (enforced in approval.js). Agents cannot self-approve.
+// proposal digest (enforced in approval.js). The host MUST gate approval to
+// an authenticated human: the default stdio server cannot by itself prevent
+// an agent that can call tools from fabricating an approval record.
 export const TOOL_POLICY = {
   preflight_check: "read_only", preflight_batch: "read_only", preflight_repair: "read_only",
   preflight_batch_repair: "read_only", claimable_audit: "read_only", savings_simulation: "read_only",
@@ -168,7 +173,7 @@ export function authorizeTool(name, context = {}) {
   const policy = TOOL_POLICY[name];
   if (!policy) return { allowed: false, reason: `unknown tool ${name}` };
   if (policy === "requires_human_approval_record" && !context.humanApproval)
-    return { allowed: false, reason: "signing handoff requires a human approval record; agents cannot self-approve" };
+    return { allowed: false, reason: "signing handoff requires a human approval record gated by the host to an authenticated human" };
   return { allowed: true, policy };
 }
 export { validateAddress };

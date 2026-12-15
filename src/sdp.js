@@ -48,7 +48,11 @@ export function parseSdpCsv(text) {
     const get = (k) => (col[k] !== undefined ? (c[col[k]] || "").trim() : "");
     rows.push({ row: rowNo, phone: get("phone"), email: get("email"), id: get("id"),
       amount: get("amount"), verification: get("verification"),
-      paymentID: get("paymentID"), walletAddress: get("walletAddress") });
+      paymentID: get("paymentID"), walletAddress: get("walletAddress"),
+      // Distinguishes "no paymentID column" (allowed: SDP columns are a
+      // subset) from "column present but this row's paymentID is empty"
+      // (HOLD: the row cannot be reconciled/idempotency-checked).
+      hasPaymentIdColumn: col.paymentID !== undefined });
   });
   return rows;
 }
@@ -63,11 +67,27 @@ export function sdpRowsToPayments(rows, asset = {}) {
 // Gate decision for the operator BEFORE approving/starting the disbursement.
 export function sdpGate(entries, results, opts = {}) {
   const list = entries || [], res = results || [];
+  // paymentID integrity: a duplicated non-empty paymentID can double-pay
+  // or mis-reconcile in SDP; an empty one (when the column exists) cannot
+  // be reconciled at all. Both are HOLD rows regardless of verdict.
+  const pidCounts = new Map();
+  for (const e of list) {
+    const pid = String(e?.sdp?.paymentID ?? "").trim();
+    if (pid) pidCounts.set(pid, (pidCounts.get(pid) || 0) + 1);
+  }
+  const pidHold = (sdp) => {
+    const pid = String(sdp?.paymentID ?? "").trim();
+    if (pid && pidCounts.get(pid) > 1) return "HOLD_DUPLICATE_PAYMENT_ID";
+    if (!pid && sdp?.hasPaymentIdColumn) return "HOLD_MISSING_PAYMENT_ID";
+    return null;
+  };
   const rows = list.map((e, i) => {
-    if (!e.payment) return { ...pick(e.sdp), gate: "NEEDS_REGISTRATION", note: e.note };
+    const hold = pidHold(e.sdp);
+    if (!e.payment) return { ...pick(e.sdp), gate: hold || "NEEDS_REGISTRATION",
+      note: hold ? `paymentID integrity: ${hold}; fix the disbursement file before approving. ${e.note || ""}`.trim() : e.note };
     const r = res[i];
-    const gate = !r ? "ERROR" : r.status === "GO" ? "READY" : r.status === "RISKY" ? (opts.allowRisky ? "READY_WITH_RISK" : "HOLD_RISKY")
-      : r.status === "WILL_FAIL" ? "HOLD_REPAIRABLE_OR_FIX_DATA" : "HOLD_ERROR";
+    const gate = hold || (!r ? "ERROR" : r.status === "GO" ? "READY" : r.status === "RISKY" ? (opts.allowRisky ? "READY_WITH_RISK" : "HOLD_RISKY")
+      : r.status === "WILL_FAIL" ? "HOLD_REPAIRABLE_OR_FIX_DATA" : "HOLD_ERROR");
     return { ...pick(e.sdp), gate, verdict: r && r.status, codes: r ? (r.findings || []).map((f) => f.code) : [],
       provenance: r && r.provenance ? { ledgerSequence: r.provenance.ledgerSequence, checkedAt: r.provenance.checkedAt } : null };
   });
@@ -84,7 +104,7 @@ export function sdpGate(entries, results, opts = {}) {
       : "Example adapter gate, not an official SDP plugin. HOLD rows: fix data, run the repair grouping per signer, or let SDP registration complete, then re-run pre-flight immediately before approving (ledger state changes).",
   };
 }
-function pick(r) { return { row: r.row, id: r.id, paymentID: r.paymentID, email: r.email, phone: r.phone, amount: r.amount, walletAddress: r.walletAddress }; }
+function pick(r) { return { row: r.row, id: r.id, paymentID: r.paymentID, email: r.email, phone: r.phone, amount: r.amount, walletAddress: r.walletAddress, hasPaymentIdColumn: Boolean(r.hasPaymentIdColumn) }; }
 export function sdpManifestCsv(gate) {
   const head = "row,id,paymentID,email,phone,amount,walletAddress,gate,verdict,codes,ledgerSequence,checkedAt";
   // csvEscape (src/csv.js): RFC 4180 quoting plus formula-injection defence —
@@ -124,12 +144,36 @@ export function sdpMiddlewareDecision(gate, policyName = "balanced") {
   const holdSharePct = total ? +(100 * holds / total).toFixed(1) : 0;
   // Empty batch: nothing was checked, so READY must not be called either.
   const empty = total === 0;
-  const blocked = empty || (policyName !== "warn_only" && holdSharePct > policy.maxHoldSharePct);
-  return { policy: policyName, holds, total, holdSharePct,
-    ...(empty ? { reason: "EMPTY_BATCH" } : {}),
+  // Zero payable (READY*) rows: e.g. every row NEEDS_REGISTRATION under
+  // balanced/warn_only previously read as ALLOW with nothing to pay.
+  const payable = gateRows.filter((r) => String(r.gate).startsWith("READY")).length;
+  const noPayable = !empty && payable === 0;
+  // paymentID integrity blocks strict/balanced outright (not just via the
+  // hold-share threshold, which a large batch could dilute); warn_only
+  // surfaces it as a warning via the HOLD rows instead.
+  const pidCounts = new Map();
+  for (const r of gateRows) {
+    const pid = String(r.paymentID ?? "").trim();
+    if (pid) pidCounts.set(pid, (pidCounts.get(pid) || 0) + 1);
+  }
+  const duplicatePaymentIds = [...pidCounts.entries()].filter(([, n]) => n > 1).map(([pid]) => pid);
+  const missingPaymentId = gateRows.some((r) =>
+    !String(r.paymentID ?? "").trim() && r.hasPaymentIdColumn);
+  const pidBlocked = policyName !== "warn_only" &&
+    (duplicatePaymentIds.length > 0 || missingPaymentId);
+  const blocked = empty || noPayable || pidBlocked ||
+    (policyName !== "warn_only" && holdSharePct > policy.maxHoldSharePct);
+  return { policy: policyName, holds, total, holdSharePct, payable,
+    ...(duplicatePaymentIds.length ? { duplicatePaymentIds } : {}),
+    ...(empty ? { reason: "EMPTY_BATCH" }
+      : noPayable ? { reason: "HOLD_NO_PAYABLE_ROWS" }
+      : pidBlocked ? { reason: duplicatePaymentIds.length
+          ? "HOLD_DUPLICATE_PAYMENT_ID" : "HOLD_MISSING_PAYMENT_ID" } : {}),
     action: blocked ? "HOLD_DO_NOT_CALL_READY" : "ALLOW_READY_WITH_WARNINGS",
     nextSdpCall: blocked ? null : "PATCH /disbursements/{id}/status (operator wrapper, after re-pre-flight)",
-    auditNote: (empty ? "Empty batch: no rows were gated; do not call READY. " : "") +
+    auditNote: (empty ? "Empty batch: no rows were gated; do not call READY. "
+      : noPayable ? "No payable (READY) rows: nothing can be paid yet; do not call READY. "
+      : pidBlocked ? "paymentID integrity failure (duplicate or missing paymentID); fix the file and re-run. " : "") +
       "Attach gate manifest + verdict receipts to the Approver review package; SDP does not store Pre-Flight receipts.",
     endorsement: "Independent example adapter; not an official SDF plugin, no production SDP access." };
 }

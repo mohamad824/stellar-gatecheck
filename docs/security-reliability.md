@@ -2,7 +2,7 @@
 - No secret keys in product code; seeding keys in-memory only (testnet).
 - No signing, custody, or automatic execution anywhere; unsigned XDR only,
   structurally validated before presentation (allowlist, source, memo bounds).
-- Human approval is digest-bound and expiring; agents cannot self-approve.
+- Human approval is digest-bound and expiring; the host must gate approval to an authenticated human — the default stdio server alone does not prevent an agent from fabricating an approval record.
 - Untrusted strings sanitized/labelled; injection patterns flagged.
 - Horizon failures surface as explicit ERROR verdicts, never silent GO;
   timeouts, bounded retries, cache does not poison on failure.

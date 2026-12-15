@@ -4,8 +4,7 @@ One rule for every surface: **pre-flight before signing, re-check if time
 passes, never treat `ERROR` as GO, and keep signing in your own wallet /
 signer.** Pre-Flight holds no keys and submits nothing.
 
-Install: `npm install stellar-preflight` once published; today
-`git clone` + `npm install` and import from the repo paths (examples use
+Install: **Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (a scoped publish name is undecided) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone. Import from the repo paths (examples use
 relative imports so they run from a clone unchanged).
 
 ## JavaScript / TypeScript SDK
@@ -95,7 +94,8 @@ Tools: `preflight_check`, `preflight_batch`, `preflight_repair`,
 `preflight_batch_repair`, `preflight_propose`,
 `preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`,
 `claimable_audit`, `asset_verify`, `failure_risk`,
-`batch_intelligence`, `validate_xdr`, `verify_receipt`. Client config and the safe agent loop (propose →
+`batch_intelligence`, `validate_xdr`, `verify_receipt`,
+`batch_optimize`, `diagnose_payment` (16 tools). Client config and the safe agent loop (propose →
 **human** approval → handoff → confirm; the host must gate approval to a
 human — the digest binds approval to the exact proposal, it does not
 prove who approved) are in `examples/mcp-agent/`.

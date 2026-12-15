@@ -48,11 +48,11 @@ test("P3 property: capacity monotonicity (bigger amount never improves verdict)"
     const balance = Math.floor(rand() * limit);
     const ctx = { network: "mainnet", baseReserveStroops: 5000000,
       checkedAt: new Date().toISOString(),
-      account: { subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {},
+      account: { id: dest, subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {},
         balances: [{ asset_type: "credit_alphanum4", asset_code: "USDC",
           asset_issuer: issuer, balance: String(balance), limit: String(limit),
           buying_liabilities: "0", selling_liabilities: "0", is_authorized: true }] },
-      issuerAccount: { flags: {}, home_domain: "circle.com" } };
+      issuerAccount: { id: issuer, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, home_domain: "circle.com" } };
     let prev = -1;
     for (const amt of ["0.5", "10", "100", "500", "2000"]) {
       const v = evaluatePayment({ destination: dest, amount: amt,
@@ -108,7 +108,7 @@ test("P3 provider consistency: Horizon vs RPC agree on same fixture", async () =
   const USDC = KNOWN_ISSUERS.USDC.issuer;
   const jsonRes = (body) => ({ status: 200, ok: true, json: async () => body });
   const acctBody = { id: DEST, sequence: "7", subentry_count: 1,
-    num_sponsoring: 0, num_sponsored: 0, flags: {}, data: {}, balances: [
+    num_sponsoring: 0, num_sponsored: 0, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, balances: [
       { asset_type: "native", balance: "100.0000000", selling_liabilities: "0", buying_liabilities: "0" },
       { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC,
         balance: "500.0000000", limit: "1000.0000000", buying_liabilities: "0",
@@ -117,7 +117,7 @@ test("P3 provider consistency: Horizon vs RPC agree on same fixture", async () =
     if (url.includes("/ledgers")) return jsonRes({ _embedded: { records: [
       { sequence: 100, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } });
     if (url.includes("/fee_stats")) return jsonRes({ fee_charged: { mode: "100", p90: "200" } });
-    return jsonRes(acctBody);
+    return jsonRes({ ...acctBody, id: url.split("/accounts/")[1] });
   });
   const entry = { balance: () => 1000000000n, seqNum: () => 7n, numSubEntries: () => 1,
     flags: () => 0, homeDomain: () => "", ext: () => null };

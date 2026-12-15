@@ -261,7 +261,11 @@ export function createRestServer(opts = {}) {
       }
       if (url.pathname === "/v1/validate-xdr") {
         const SDK = await import("@stellar/stellar-sdk");
-        return send(200, validateUnsignedXdr(a.xdr, SDK, a.network || "mainnet", a));
+        // Whitelist: only expectedSource may come from the request body.
+        // now/clockSkewSeconds/allowedOpSources/networkPassphrase from an
+        // untrusted caller would bypass timebound/op-source checks.
+        return send(200, validateUnsignedXdr(a.xdr, SDK, a.network || "mainnet",
+          { expectedSource: a.expectedSource }));
       }
       if (url.pathname === "/v1/verify-receipt") return send(200, await verifyReceipt(a.receipt));
       return fail(404, "not_found", "not found", { routes: ROUTE_PATHS });

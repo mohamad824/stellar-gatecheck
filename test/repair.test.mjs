@@ -6,7 +6,7 @@ import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv, repairReceipt
 const DEST = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
 const SRC = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const ISSUER = KNOWN_ISSUERS.USDC.issuer;
-const acct = (balances, extra = {}) => ({ balances, subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
+const acct = (balances, extra = {}) => ({ id: DEST, balances, subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
 const nativeBal = { asset_type: "native", balance: "10.0000000" };
 function verdict(input, ctx) {
   const r = evaluatePayment(input, { baseReserve: 0.5, network: "testnet", ...ctx });
@@ -16,7 +16,7 @@ function verdict(input, ctx) {
 
 test("no trustline -> recipient changeTrust + sender claimable alternative, BLOCKED_ON_RECIPIENT", () => {
   const r = verdict({ destination: DEST, amount: "25", assetCode: "USDC", assetIssuer: ISSUER, source: SRC },
-    { account: acct([nativeBal]), issuerAccount: acct([nativeBal], { flags: {} }) });
+    { account: acct([nativeBal]), issuerAccount: acct([nativeBal], { id: ISSUER, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }) });
   const p = buildRepairPlan(r);
   assert.equal(p.status, "BLOCKED_ON_RECIPIENT");
   assert.ok(p.steps.some((s) => s.kind === "change_trust" && s.signerRole === "recipient"));
@@ -25,7 +25,7 @@ test("no trustline -> recipient changeTrust + sender claimable alternative, BLOC
 
 test("preferClaimable -> sender claimable first with recovery window", () => {
   const r = verdict({ destination: DEST, amount: "25", assetCode: "USDC", assetIssuer: ISSUER, source: SRC },
-    { account: acct([nativeBal]), issuerAccount: acct([nativeBal], { flags: {} }) });
+    { account: acct([nativeBal]), issuerAccount: acct([nativeBal], { id: ISSUER, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }) });
   const p = buildRepairPlan(r, { preferClaimable: true, claimableWindowDays: 7 });
   assert.equal(p.steps[0].kind, "claimable_fallback");
   assert.equal(p.steps[0].params.windowDays, 7);
@@ -35,7 +35,7 @@ test("preferClaimable -> sender claimable first with recovery window", () => {
 test("line full -> exact raise limit + split tranches bounded by remaining", () => {
   const tl = { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: ISSUER, balance: "5.0000000", limit: "10.0000000", buying_liabilities: "0.0000000", is_authorized: true };
   const r = verdict({ destination: DEST, amount: "7", assetCode: "USDC", assetIssuer: ISSUER, source: SRC },
-    { account: acct([nativeBal, tl]), issuerAccount: acct([nativeBal], { flags: {} }) });
+    { account: acct([nativeBal, tl]), issuerAccount: acct([nativeBal], { id: ISSUER, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }) });
   const p = buildRepairPlan(r);
   const raise = p.steps.find((s) => s.kind === "raise_limit");
   assert.equal(raise.params.exactLimit, "12.0000000");
@@ -57,7 +57,7 @@ test("no destination non-native -> sponsored create co-sign; native -> create ac
 test("unauthorized -> BLOCKED_ON_ISSUER with authorize step", () => {
   const tl = { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: ISSUER, balance: "0.0000000", limit: "100.0000000", buying_liabilities: "0.0000000", is_authorized: false };
   const r = verdict({ destination: DEST, amount: "7", assetCode: "USDC", assetIssuer: ISSUER, source: SRC },
-    { account: acct([nativeBal, tl]), issuerAccount: acct([nativeBal], { flags: { auth_required: true } }) });
+    { account: acct([nativeBal, tl]), issuerAccount: acct([nativeBal], { id: ISSUER, flags: { auth_required: true, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }) });
   const p = buildRepairPlan(r);
   assert.equal(p.status, "BLOCKED_ON_ISSUER");
   assert.ok(p.steps.some((s) => s.kind === "issuer_authorize" && s.signer === ISSUER));
@@ -79,7 +79,7 @@ test("look-alike -> replace issuer before/after", () => {
   const fake = "GAVU7F5JQFKGWNJXAEML466TBS6J6APVWRWOVN5KWOTPBPMRFJF2NX5Y";
   const tl = { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: fake, balance: "0.0000000", limit: "100.0000000", buying_liabilities: "0.0000000", is_authorized: true };
   const r = verdict({ destination: DEST, amount: "7", assetCode: "USDC", assetIssuer: fake, source: SRC },
-    { account: acct([nativeBal, tl]), issuerAccount: acct([nativeBal], { flags: {} }) });
+    { account: acct([nativeBal, tl]), issuerAccount: acct([nativeBal], { id: ISSUER, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }) });
   const p = buildRepairPlan(r);
   const s = p.steps.find((x) => x.kind === "replace_issuer");
   assert.equal(s.params.beforeIssuer, fake);
@@ -96,7 +96,7 @@ test("invalid input -> WILL_FAIL_NO_REPAIR, no steps", () => {
 test("aggregate capacity: 4+4 into remaining 5 -> second row WILL_FAIL", () => {
   const tl = { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: ISSUER, balance: "5.0000000", limit: "10.0000000", buying_liabilities: "0.0000000", is_authorized: true };
   const mk = () => verdict({ destination: DEST, amount: "4", assetCode: "USDC", assetIssuer: ISSUER },
-    { account: acct([nativeBal, tl]), issuerAccount: acct([nativeBal], { flags: {} }) });
+    { account: acct([nativeBal, tl]), issuerAccount: acct([nativeBal], { id: ISSUER, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }) });
   const rows = [mk(), mk()];
   assert.equal(rows[0].status, "GO"); assert.equal(rows[1].status, "GO");
   aggregateBatchCapacity(rows);
@@ -107,7 +107,7 @@ test("aggregate capacity: 4+4 into remaining 5 -> second row WILL_FAIL", () => {
 
 test("batch dedupe + grouping + manifest + receipt", async () => {
   const mk = () => verdict({ destination: DEST, amount: "25", assetCode: "USDC", assetIssuer: ISSUER, source: SRC },
-    { account: acct([nativeBal]), issuerAccount: acct([nativeBal], { flags: {} }) });
+    { account: acct([nativeBal]), issuerAccount: acct([nativeBal], { id: ISSUER, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }) });
   const batch = buildBatchRepairPlan([mk(), mk()]);
   assert.ok(batch.dedupedSteps >= 1);
   assert.ok(batch.groupedBySigner.recipient.length >= 1);

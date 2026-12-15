@@ -6,9 +6,9 @@
 import { toStroops, fmtStroops, summarize } from "./core.js";
 import { analyzeBatch, responsibleParty, repairability } from "./intelligence.js";
 import { simulateRepair } from "./repair-simulation.js";
+import { csvEscape } from "./csv.js";
 
 const assetKey = (i) => `${i.assetCode || "XLM"}|${i.assetIssuer || ""}`;
-const csvCell = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
 
 export function duplicateGroups(results) {
   const seen = new Map();
@@ -565,7 +565,7 @@ export function batchOptimizerCsv(opt) {
     r.input?.destination || "", r.input?.amount ?? "", r.input?.assetCode || "XLM",
     r.input?.assetIssuer || "", r.input?.source || "",
     r.provenance?.ledgerSequence ?? "", r.provenance?.checkedAt || "",
-    r.batchSimulation?.outcome || "", (r.batchSimulation?.codes || []).join(";")].map(csvCell).join(","));
+    r.batchSimulation?.outcome || "", (r.batchSimulation?.codes || []).join(";")].map((v) => csvEscape(v)).join(","));
   return lines.join("\n") + "\n";
 }
 export function batchManifest(opt) {

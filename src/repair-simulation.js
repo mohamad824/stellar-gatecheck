@@ -33,14 +33,16 @@ export function simulateRepair(result, plan) {
     if (s.kind === "issuer_authorize" && ctx.account)
       for (const b of ctx.account.balances) if (b.asset_code === p.assetCode) b.is_authorized = true;
     if (s.kind === "create_account" && !ctx.account)
-      ctx.account = { balances: [{ asset_type: "native", balance: p.startingBalance }],
-        subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, data: {}, flags: {} };
+      ctx.account = { id: p.destination || input.destination,
+        balances: [{ asset_type: "native", balance: p.startingBalance }],
+        subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, data: {}, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } };
     if (s.kind === "sponsored_create_trustline" && !ctx.account)
-      ctx.account = { balances: [{ asset_type: "native", balance: "0" },
+      ctx.account = { id: p.destination || input.destination,
+        balances: [{ asset_type: "native", balance: "0" },
         { asset_type: "credit_alphanum4", asset_code: p.assetCode, asset_issuer: p.assetIssuer,
           balance: "0", limit: p.limit, is_authorized: true, buying_liabilities: "0",
           selling_liabilities: "0", is_clawback_enabled: false }],
-        subentry_count: 1, num_sponsoring: 0, num_sponsored: 2, data: {}, flags: {} };
+        subentry_count: 1, num_sponsoring: 0, num_sponsored: 2, data: {}, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } };
     if (s.kind === "memo_correction") { input.memo = p.memo || input.memo; if (p.destination) input.destination = p.destination; }
     if (s.kind === "replace_issuer") { input.assetCode = p.assetCode; input.assetIssuer = p.assetIssuer; }
   }

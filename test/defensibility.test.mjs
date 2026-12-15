@@ -71,11 +71,11 @@ test("guardian: XDR validation, receipt verify, tool auth, injection", async () 
 test("repair simulation: no-trustline plan simulates to GO, labelled local", () => {
   const result = { status: "WILL_FAIL", input: { destination: DEST, amount: "10", assetCode: "USDC", assetIssuer: KNOWN_ISSUERS.USDC.issuer, source: DEST },
     findings: [{ severity: "fail", code: "op_no_trust", message: "", fix: "", source: "t" }],
-    context: { account: { balances: [{ asset_type: "native", balance: "5" }], subentry_count: 0, data: {}, flags: {} },
-      issuerAccount: { flags: {} }, sourceAccount: { balances: [
+    context: { account: { id: DEST, balances: [{ asset_type: "native", balance: "5" }], subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, data: {}, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } },
+      issuerAccount: { id: KNOWN_ISSUERS.USDC.issuer, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }, sourceAccount: { id: DEST, balances: [
         { asset_type: "native", balance: "10" },
         { asset_code: "USDC", asset_issuer: KNOWN_ISSUERS.USDC.issuer, balance: "100", limit: "1000", is_authorized: true, selling_liabilities: "0" }],
-        subentry_count: 1, data: {}, flags: {} }, baseReserve: 0.5, feeStroops: 100, network: "mainnet" } };
+        subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {}, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }, baseReserve: 0.5, feeStroops: 100, network: "mainnet" } };
   const plan = buildRepairPlan(result, {});
   const sim = simulateRepair(result, plan);
   assert.equal(sim.simulated, true);

@@ -116,7 +116,7 @@ const ledgerBody = (closedAt = new Date().toISOString()) =>
   ({ _embedded: { records: [{ sequence: 100, closed_at: closedAt,
     base_reserve_in_stroops: 5000000 }] } });
 const acctBody = { id: DEST, sequence: "7", subentry_count: 1, num_sponsoring: 0,
-  num_sponsored: 0, flags: {}, data: {}, balances: [
+  num_sponsored: 0, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, balances: [
     { asset_type: "native", balance: "100.0000000", selling_liabilities: "0",
       buying_liabilities: "0" },
     { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC,
@@ -126,7 +126,7 @@ const horizonFetch = (over = {}) => async (url) => {
   if (url.includes("/ledgers")) return over.ledgers ? over.ledgers() : jsonRes(200, ledgerBody());
   if (url.includes("/fee_stats")) return over.fee ? over.fee()
     : jsonRes(200, { fee_charged: { mode: "100", p90: "200" } });
-  if (url.includes("/accounts/")) return over.account ? over.account(url) : jsonRes(200, acctBody);
+  if (url.includes("/accounts/")) return over.account ? over.account(url) : jsonRes(200, { ...acctBody, id: url.split("/accounts/")[1] });
   if (url.includes("/assets")) return jsonRes(200, { _embedded: { records: [
     { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC,
       balances: { authorized: "1000" }, accounts: { authorized: 10 }, flags: {} }] } });

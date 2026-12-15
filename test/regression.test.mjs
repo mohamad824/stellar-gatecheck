@@ -5,7 +5,7 @@ import { evaluatePayment, parseCsv, validateAddress, toStroops, HorizonClient, p
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const ctx = (account, extra = {}) => ({ account, baseReserve: 0.5, network: "mainnet", checkedAt: "2026-12-15T00:00:00Z", ...extra });
-const acct = (balances, extra = {}) => ({ balances, subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
+const acct = (balances, extra = {}) => ({ id: DEST, balances, subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
 const tl = (over = {}) => ({ asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC, balance: "5.0000000", limit: "100.0000000", buying_liabilities: "0.0000000", is_authorized: true, ...over });
 const pay = (over = {}) => ({ destination: DEST, amount: "25", assetCode: "USDC", assetIssuer: USDC, memo: "", ...over });
 
@@ -31,7 +31,7 @@ test("regression: invalid asset code / muxed issuer / long memo fail locally", (
 });
 
 test("regression: clawback flag only risks clawback-enabled trustlines", () => {
-  const flags = { issuerAccount: { flags: { auth_clawback_enabled: true } } };
+  const flags = { issuerAccount: { id: USDC, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: true } } };
   assert.equal(evaluatePayment(pay(), ctx(acct([tl({ is_clawback_enabled: false })]), flags)).status, "GO");
   assert.equal(evaluatePayment(pay(), ctx(acct([tl({ is_clawback_enabled: true })]), flags)).status, "RISKY");
 });
@@ -116,7 +116,7 @@ const ledgerBody = () => ({ _embedded: { records: [{ sequence: 100, closed_at: n
 const batchClient = () => new HorizonClient("mainnet", async (url) =>
   url.includes("/ledgers") ? jsonRes(200, ledgerBody())
   : url.includes("/fee_stats") ? jsonRes(200, { fee_charged: { mode: "100", p90: "100" } })
-  : jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }, tl({ balance: "500.0000000", limit: "1000.0000000" })])));
+  : jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }, tl({ balance: "500.0000000", limit: "1000.0000000" })], { id: url.split("/accounts/")[1], flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } })));
 const batchRow = (over = {}) => pay({ amount: "5", memo: "invoice-42", source: DEST, ...over });
 
 test("regression: exact duplicate batch rows are RISKY duplicate_payment, first row unchanged", async () => {

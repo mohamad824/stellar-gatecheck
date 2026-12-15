@@ -1,7 +1,10 @@
 // TypeScript SDK example. Types ship for core, provider, repair,
 // claimable, tracking and xdr entries (package "exports" types
 // conditions); remaining subpaths are plain ESM.
-//   npm install stellar-preflight   (once published; today: clone + npm install)
+//   Do NOT npm install stellar-preflight: that unscoped npm name is a
+//   different project. Not published yet (scoped name undecided):
+//   git clone this repo + npm install; imports below assume a future
+//   scoped package or a local path mapping to this repo.
 //   npx tsc examples/typescript/preflight.ts --module nodenext --target es2022
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "stellar-preflight";
 import type { PaymentInput, Verdict } from "stellar-preflight";
