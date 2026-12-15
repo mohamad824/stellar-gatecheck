@@ -2,7 +2,7 @@
 // signer-labelled repair plan. No keys, no signing, no execution — every
 // step is an unsigned-XDR specification (built in src/xdr.js) or an
 // explicit instruction when no transaction can fix it.
-import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex } from "./core.js";
+import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex, preflightOne } from "./core.js";
 
 const MAX_LIMIT = "922337203685.4775807";
 let seq = 0;
@@ -37,10 +37,32 @@ export function buildRepairPlan(result, opts = {}) {
   const steps = [];
   const blockers = [];
   const windowDays = opts.claimableWindowDays || 30;
-  const baseReserve = ctx.baseReserve || 0.5;
+  // baseReserve null in context means the provider read failed: reserve
+  // amounts in the plan are then explicitly unknown, never assumed 0.5.
+  // Absent context (pure/offline planning) keeps the documented 0.5
+  // planning assumption, labelled in the plan note via reserveAssumed.
+  const reserveAssumed = ctx.baseReserve === undefined && ctx.baseReserveStroops === undefined;
+  const baseReserve = ctx.baseReserveStroops != null ? Number(ctx.baseReserveStroops) / 1e7
+    : ctx.baseReserve !== undefined ? ctx.baseReserve : 0.5;
 
+  // Freshness gate (P0): a plan built on a stale/insufficient verdict
+  // can repair a problem that no longer exists (or miss a new one).
+  // Pure planning refuses when the verdict itself declares staleness or
+  // is older than maxVerdictAgeSeconds; buildRepairPlanFresh revalidates.
+  const maxAge = opts.maxVerdictAgeSeconds ?? 300;
+  const verdictAgeSeconds = result.checkedAt ? (Date.now() - Date.parse(result.checkedAt)) / 1000 : null;
+  const declaredStale = result.provenance && result.provenance.freshness &&
+    result.provenance.freshness.state !== "FRESH" && result.status !== "ERROR";
+  if (!opts.allowStaleVerdict && result.provenance && (declaredStale || (verdictAgeSeconds !== null && verdictAgeSeconds > maxAge))) {
+    blockers.push(`Verdict is stale or insufficient (freshness ${result.provenance.freshness ? result.provenance.freshness.state : "unknown"}, age ${verdictAgeSeconds === null ? "unknown" : Math.round(verdictAgeSeconds) + "s"} > ${maxAge}s limit): re-run pre-flight (buildRepairPlanFresh) before building a repair plan.`);
+    return finish(result, "WILL_FAIL_NO_REPAIR", steps, blockers, "Stale verdict: revalidate before repair.");
+  }
   if (result.status === "GO") {
     return finish(result, "GO", steps, blockers, "Payment is ready; no repair needed.");
+  }
+  if (result.status === "ERROR") {
+    blockers.push("No verdict was reached (provider unavailable): retry pre-flight; there is nothing to repair yet.");
+    return finish(result, "WILL_FAIL_NO_REPAIR", steps, blockers, "Provider unavailable: retry pre-flight.");
   }
   // Locally invalid input can never be repaired by a transaction.
   const localBad = ["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"].filter((c) => codes.has(c));
@@ -66,12 +88,12 @@ export function buildRepairPlan(result, opts = {}) {
       if (amount < 10000000n) steps.push(paymentStep(source, input, fmtStroops(amount), "Pay after account creation"));
     } else if (opts.preferClaimable) {
       steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, false, opts.claimableWindowSeconds));
-      steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims"));
+      steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims", baseReserve));
       steps.push(claimStep(destBase));
     } else {
       steps.push(step("sponsored_create_trustline", "sponsor+recipient", sponsor, "Sponsored create account + trustline (co-sign)",
-        `Sponsor ${sponsor || "(set sponsor)"} locks ${(3 * baseReserve).toFixed(7)} XLM reserve (account + trustline + sponsorship entries); new account starts at 0 XLM and co-signs its trustline. Reserve stays locked until revoked after the account is funded.`,
-        { reserveLockedXlm: (3 * baseReserve).toFixed(7), params: { destination: destBase, assetCode: code, assetIssuer: issuer, limit: opts.trustlineLimit || MAX_LIMIT },
+        `Sponsor ${sponsor || "(set sponsor)"} locks ${baseReserve == null ? "an unverified amount of" : (3 * baseReserve).toFixed(7)} XLM reserve (account + trustline + sponsorship entries); new account starts at 0 XLM and co-signs its trustline. Reserve stays locked until revoked after the account is funded.`,
+        { reserveLockedXlm: baseReserve == null ? null : (3 * baseReserve).toFixed(7), params: { destination: destBase, assetCode: code, assetIssuer: issuer, limit: opts.trustlineLimit || MAX_LIMIT },
           warning: "Sponsor reserve is locked until sponsorship is revoked; revoking while the account holds 0 XLM fails op_low_reserve.",
           idempotencyKey: idem(["sponsored-create", destBase, code, issuer]) }));
       steps.push(paymentStep(source, input, input.amount, "Pay after sponsored setup confirms"));
@@ -82,10 +104,10 @@ export function buildRepairPlan(result, opts = {}) {
   if (codes.has("op_no_trust")) {
     if (opts.preferClaimable || !destBase) {
       steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, false, opts.claimableWindowSeconds));
-      steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims"));
+      steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims", baseReserve));
       steps.push(claimStep(destBase));
     } else {
-      steps.push(changeTrustStep(destBase, code, issuer, opts.trustlineLimit || input.amount, "Recipient opens trustline"));
+      steps.push(changeTrustStep(destBase, code, issuer, opts.trustlineLimit || input.amount, "Recipient opens trustline", baseReserve));
       steps.push(paymentStep(source, input, input.amount, "Pay after trustline confirms"));
       steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, true, opts.claimableWindowSeconds));
     }
@@ -108,7 +130,7 @@ export function buildRepairPlan(result, opts = {}) {
       while (left > 0n && tranches.length < 100) { const t = left > remaining ? remaining : left; tranches.push(fmtStroops(t)); left -= t; }
       steps.push(step("split_payment", "sender", source, "Alternative: split payment into tranches",
         `Split into ${tranches.length} tranches of at most ${fmtStroops(remaining)} ${code} (current remaining capacity). Splitting does not create capacity: each later tranche only succeeds after the recipient's balance drops (spend/forward) or the limit is raised.`,
-        { params: { tranches, assetCode: code, assetIssuer: issuer, destination: dest },
+        { params: { tranches, assetCode: code, assetIssuer: issuer, destination: dest, memo: input.memo || "" },
           warning: "Tranches after the first are conditional on recipient balance reduction between tranches.",
           idempotencyKey: idem(["split", dest, code, issuer, String(input.amount)]) }));
     }
@@ -204,17 +226,17 @@ function paymentStep(source, input, amount, title) {
       prerequisites: ["all prior repair steps confirmed on-chain", "re-pre-flight returns GO"],
       idempotencyKey: idem(["pay", source, input.destination, input.assetCode, input.assetIssuer, String(amount), input.memo || ""]) });
 }
-function changeTrustStep(destBase, code, issuer, limit, title) {
+function changeTrustStep(destBase, code, issuer, limit, title, baseReserve = 0.5) {
   return step("change_trust", "recipient", destBase, title,
     `Recipient signs changeTrust for ${code}:${issuer} with limit ${limit}. Sender cannot open a trustline for someone else; sender may sponsor reserve/fee.`,
-    { reserveLockedXlm: "0.5", params: { assetCode: code, assetIssuer: issuer, limit: String(limit) },
+    { reserveLockedXlm: baseReserve == null ? null : Number(baseReserve).toFixed(7), params: { assetCode: code, assetIssuer: issuer, limit: String(limit) },
       idempotencyKey: idem(["change-trust", destBase, code, issuer]) });
 }
 function claimableStep(source, destBase, code, issuer, amount, windowDays, baseReserve, alternative = false, windowSeconds = null) {
   return step("claimable_fallback", "sender", source,
     alternative ? "Alternative: claimable balance fallback (sender-only)" : "Claimable balance fallback (sender-only)",
-    `Sender creates a claimable balance of ${amount} ${code} for ${destBase}: recipient may claim for ${windowDays} days (after opening a trustline); after that only the sender may reclaim. Reserve locked: ${(2 * baseReserve).toFixed(7)} XLM (0.5 XLM per claimant) until claimed/reclaimed. No design gives the recipient an eternal right and the sender an exclusive reclaim right — the window is the explicit tradeoff.`,
-    { reserveLockedXlm: (2 * baseReserve).toFixed(7),
+    `Sender creates a claimable balance of ${amount} ${code} for ${destBase}: recipient may claim for ${windowDays} days (after opening a trustline); after that only the sender may reclaim. Reserve locked: ${baseReserve == null ? "unverified (base reserve unreadable)" : (2 * baseReserve).toFixed(7) + " XLM"} until claimed/reclaimed. No design gives the recipient an eternal right and the sender an exclusive reclaim right — the window is the explicit tradeoff.`,
+    { reserveLockedXlm: baseReserve == null ? null : (2 * baseReserve).toFixed(7),
       params: { destination: destBase, amount: String(amount), assetCode: code, assetIssuer: issuer, windowDays, windowSeconds },
       warning: "Claimable balances are public on-chain; memo per row does not carry into a claimable balance.",
       idempotencyKey: idem(["claimable", source, destBase, code, issuer, String(amount)]) });
@@ -225,7 +247,7 @@ function claimStep(destBase) {
     { params: {}, prerequisites: ["claimable balance created", "recipient trustline open"] });
 }
 
-function finish(result, status, steps, blockers, note) {
+function finish(result, status, steps, blockers, note, extra = {}) {
   // Idempotency: identical steps (same key) collapse to one.
   const seen = new Set(); const deduped = [];
   for (const s of steps) {
@@ -239,6 +261,9 @@ function finish(result, status, steps, blockers, note) {
     input: result.input,
     steps: deduped, blockers, note,
     signerSummary: summarizeSigners(deduped),
+    verdictCheckedAt: result.checkedAt || null,
+    verdictLedgerSequence: result.provenance ? result.provenance.ledgerSequence : null,
+    ...extra,
     createdAt: new Date().toISOString(),
   };
 }
@@ -279,3 +304,25 @@ export function repairManifestCsv(batch) {
   return lines.join("\n");
 }
 const csvCell = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+
+// Revalidating repair entry point (P0): re-runs pre-flight against the
+// provider immediately before planning, so the plan is built on fresh
+// ledger state, not on a verdict that may be minutes/hours old. The
+// returned plan records both verdicts; if the fresh verdict is GO the
+// plan is GO with no steps (the original problem no longer exists).
+export async function buildRepairPlanFresh(resultOrInput, client, opts = {}) {
+  const input = resultOrInput && resultOrInput.input ? resultOrInput.input : resultOrInput;
+  const previousStatus = resultOrInput && resultOrInput.status ? resultOrInput.status : null;
+  const fresh = await preflightOne(input, client, { includeContext: true, registry: opts.registry });
+  const plan = buildRepairPlan(fresh, opts);
+  plan.revalidation = {
+    revalidated: true,
+    previousStatus,
+    freshStatus: fresh.status,
+    ledgerSequence: fresh.provenance ? fresh.provenance.ledgerSequence : null,
+    freshness: fresh.provenance ? fresh.provenance.freshness : null,
+    checkedAt: fresh.checkedAt,
+  };
+  plan.freshResult = fresh;
+  return plan;
+}

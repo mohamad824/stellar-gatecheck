@@ -4,7 +4,7 @@ process.stdout.on("error", () => process.exit(0));
 // Tools: preflight_check, preflight_batch. No keys, read-only Horizon calls.
 import { createInterface } from "node:readline";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/core.js";
-import { buildRepairPlan, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
+import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
 import { createProposal, signingHandoff, confirmTransaction } from "./src/approval.js";
@@ -88,8 +88,10 @@ async function callTool(name, a) {
   const client = new HorizonClient(a.network || "mainnet");
   if (name === "preflight_check") return preflightOne(a, client);
   if (name === "preflight_repair") {
-    const result = await preflightOne(a, client, { includeContext: true });
-    const plan = buildRepairPlan(result, a);
+    const initial = await preflightOne(a, client, { includeContext: true });
+    // Revalidate immediately before planning (fresh ledger state).
+    const plan = await buildRepairPlanFresh(initial, client, a);
+    const result = plan.freshResult; delete plan.freshResult;
     if (a.includeXdr) {
       const SDK = await import("@stellar/stellar-sdk");
       for (const st of plan.steps) {

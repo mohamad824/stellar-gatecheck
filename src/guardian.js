@@ -15,7 +15,7 @@ export function validateUnsignedXdr(xdr, SDK, network = "mainnet", opts = {}) {
     return { valid: false, problems: ["XDR missing or implausible length"], warnings };
   if (!/^[A-Za-z0-9+/=]+$/.test(xdr.trim())) problems.push("XDR is not base64");
   let summary = null;
-  try { summary = decodeXdrSummary(xdr.trim(), SDK, network); }
+  try { summary = decodeXdrSummary(xdr.trim(), SDK, network, opts); }
   catch (e) { problems.push(`XDR does not decode for ${network}: ${e.message}`); }
   if (summary) {
     for (const op of summary.operations)

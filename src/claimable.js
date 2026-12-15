@@ -32,6 +32,9 @@
 //
 // Isolated module: core verdict logic (src/core.js) is untouched.
 
+import { toStroops, fmtStroops } from "./core.js";
+import { asProvider, resolveNetworkPassphrase } from "./provider.js";
+
 const MAX_DEPTH = 32;
 const MAX_NODES = 256;
 
@@ -197,16 +200,22 @@ export function claimantReadiness(balance, account) {
   const tl = (account.balances || []).find((b) => b.asset_code === code && b.asset_issuer === issuer);
   if (!tl) return { state: "blocked", blockers: ["op_no_trust"] };
   if (tl.is_authorized === false) return { state: "blocked", blockers: ["op_not_authorized"] };
-  const headroom = Number(tl.limit) - Number(tl.balance) - Number(tl.buying_liabilities || 0);
-  if (headroom < Number(balance.amount)) return { state: "blocked", blockers: ["op_line_full"] };
+  // Exact stroop arithmetic: float headroom once judged a 1-stroop
+  // shortfall as ready (0.3 - 0.1 style error at claimable scale).
+  const limit = toStroops(tl.limit), bal = toStroops(tl.balance),
+    buying = toStroops(tl.buying_liabilities || "0"), amount = toStroops(balance.amount);
+  if (limit === null || bal === null || buying === null || amount === null)
+    return { state: "unknown", blockers: ["amount_unparseable"] };
+  if (limit - bal - buying < amount) return { state: "blocked", blockers: ["op_line_full"] };
   return { state: "ready", blockers: [] };
 }
 
-// Classify one Horizon claimable-balance record.
+// Classify one normalized claimable-balance record (provider shape).
 // ctx: { now (unix s, latest ledger close), baseReserveXlm, claimantAccounts?: Map<addr, account|null> }
 export function auditBalance(balance, ctx) {
   const now = ctx.now;
-  const baseReserve = ctx.baseReserveXlm ?? 0.5;
+  const baseReserveStroops = ctx.baseReserveStroops != null ? BigInt(ctx.baseReserveStroops)
+    : ctx.baseReserveXlm != null ? BigInt(Math.round(ctx.baseReserveXlm * 1e7)) : null;
   const claimants = Array.isArray(balance.claimants) ? balance.claimants : [];
   const lastMod = balance.last_modified_time ? Math.floor(Date.parse(balance.last_modified_time) / 1000) : null;
   const clawback = Boolean(balance.flags && balance.flags.clawback_enabled);
@@ -224,7 +233,8 @@ export function auditBalance(balance, ctx) {
       readiness: readiness.state, blockers: readiness.blockers,
     };
   });
-  const reserveLockedXlm = claimants.length * baseReserve;
+  const reserveLockedStroops = baseReserveStroops === null ? null : BigInt(claimants.length) * baseReserveStroops;
+  const reserveLockedXlm = reserveLockedStroops === null ? null : Number(reserveLockedStroops) / 1e7;
   const reasons = [];
   let cls;
   const anyTrueNow = (list) => list.some((c) => c.trueNow === true);
@@ -264,6 +274,7 @@ export function auditBalance(balance, ctx) {
   return {
     id: balance.id, asset: balance.asset, amount: balance.amount, sponsor: balance.sponsor,
     clawbackEnabled: clawback, reserveLockedXlm,
+    reserveLockedStroops: reserveLockedStroops === null ? null : String(reserveLockedStroops),
     lastModifiedLedger: balance.last_modified_ledger ?? null,
     class: cls, reasons,
     expiresAt: expires.length ? Math.min(...expires) : null,
@@ -274,50 +285,64 @@ export function auditBalance(balance, ctx) {
 
 export function summarizeAudit(rows) {
   const byClass = {};
-  let reserve = 0, deadReserve = 0;
+  let reserve = 0n, deadReserve = 0n, reserveKnown = true;
   for (const r of rows) {
     byClass[r.class] = (byClass[r.class] || 0) + 1;
-    reserve += r.reserveLockedXlm;
-    if (r.class === "PROVABLY_DEAD") deadReserve += r.reserveLockedXlm;
+    const stroops = r.reserveLockedStroops != null ? BigInt(r.reserveLockedStroops)
+      : r.reserveLockedXlm != null ? BigInt(Math.round(r.reserveLockedXlm * 1e7)) : null;
+    if (stroops === null) { reserveKnown = false; continue; }
+    reserve += stroops;
+    if (r.class === "PROVABLY_DEAD") deadReserve += stroops;
   }
-  return { total: rows.length, byClass, reserveLockedXlm: reserve, provablyDeadReserveXlm: deadReserve };
+  return { total: rows.length, byClass,
+    reserveLockedXlm: reserveKnown ? Number(reserve) / 1e7 : null,
+    reserveLockedStroops: reserveKnown ? String(reserve) : null,
+    provablyDeadReserveXlm: reserveKnown ? Number(deadReserve) / 1e7 : null,
+    provablyDeadReserveStroops: reserveKnown ? String(deadReserve) : null };
 }
 
 // Fetch + audit claimable balances for a sponsor or claimant address.
-// client: HorizonClient from core.js (keyless). Read-only.
+// client: a LedgerProvider (src/provider.js) or legacy client. Read-only.
 export async function auditClaimable(client, { sponsor = "", claimant = "", limit = 200, withReadiness = true } = {}) {
   if (!sponsor && !claimant) throw new Error("provide sponsor or claimant address");
-  const ledger = await client.get("/ledgers?order=desc&limit=1");
-  const rec = ledger?._embedded?.records?.[0];
-  if (!rec) throw new Error("could not read latest ledger from Horizon");
-  const now = Math.floor(Date.parse(rec.closed_at) / 1000);
-  const baseReserveXlm = rec.base_reserve_in_stroops / 1e7;
-  const records = [];
-  let path = `/claimable_balances?limit=200&order=asc${sponsor ? `&sponsor=${sponsor}` : ""}${claimant ? `&claimant=${claimant}` : ""}`;
-  while (path && records.length < limit) {
-    const page = await client.get(path);
-    const recs = page?._embedded?.records || [];
-    records.push(...recs);
-    const next = page?._links?.next?.href;
-    path = next && recs.length ? next.replace(/^https?:\/\/[^/]+/, "") : null;
-    // Horizon next links are absolute; client.get prepends base, so strip host.
-    if (path && !path.startsWith("/claimable_balances")) path = null;
-  }
-  const sliced = records.slice(0, limit);
-  let claimantAccounts;
+  const provider = asProvider(client);
+  const ledger = await provider.getLatestLedger({ fresh: true });
+  if (!ledger) throw new Error(`could not read latest ledger from ${provider.kind} provider`);
+  const now = Math.floor(Date.parse(ledger.closedAt) / 1000);
+  const baseReserveStroops = ledger.baseReserveInStroops != null ? Number(ledger.baseReserveInStroops)
+    : await provider.getBaseReserveStroops().catch(() => null);
+  const { records, truncated } = await provider.listClaimableBalances({ sponsor, claimant, limit });
+  let claimantAccounts, readinessChecked = 0, readinessUnavailable = 0;
   if (withReadiness) {
     claimantAccounts = new Map();
-    const addrs = [...new Set(sliced.flatMap((b) => (b.claimants || []).map((c) => c.destination)))].slice(0, 100);
-    await Promise.all(addrs.map(async (a) => {
-      try { claimantAccounts.set(a, await client.account(a)); }
-      catch { claimantAccounts.set(a, undefined); }
-    }));
+    // P0: check EVERY claimant address (concurrency-capped), never a
+    // silent first-100 slice that left the rest "unknown" unlabelled.
+    const addrs = [...new Set(records.flatMap((b) => (b.claimants || []).map((c) => c.destination)))];
+    let next = 0;
+    async function worker() {
+      while (next < addrs.length) {
+        const a = addrs[next++];
+        const bal = records.find((b) => (b.claimants || []).some((c) => c.destination === a));
+        const asset = bal ? parseAsset(bal.asset) : null;
+        try {
+          claimantAccounts.set(a, await provider.getAccount(a,
+            asset && asset.issuer ? { asset } : {}));
+          readinessChecked++;
+        } catch { claimantAccounts.set(a, undefined); readinessUnavailable++; }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(8, addrs.length || 1) }, worker));
   }
-  const rows = sliced.map((b) => auditBalance(b, { now, baseReserveXlm, claimantAccounts }));
+  const rows = records.map((b) => auditBalance(b, { now, baseReserveStroops, claimantAccounts }));
   return {
-    network: client.network, sponsor: sponsor || null, claimant: claimant || null,
-    ledgerCloseTime: rec.closed_at, ledger: rec.sequence, baseReserveXlm,
-    truncated: records.length > limit,
+    network: provider.network, provider: provider.kind,
+    sponsor: sponsor || null, claimant: claimant || null,
+    ledgerCloseTime: ledger.closedAt, ledger: ledger.sequence,
+    baseReserveXlm: baseReserveStroops == null ? null : baseReserveStroops / 1e7,
+    baseReserveStroops,
+    truncated,
+    readinessComplete: withReadiness ? readinessUnavailable === 0 : false,
+    readinessChecked, readinessUnavailable,
     summary: summarizeAudit(rows), rows,
   };
 }
@@ -332,7 +357,8 @@ export function buildReclaimPlan(rows, signer) {
   for (let i = 0; i < eligible.length; i += 100) chunks.push(eligible.slice(i, i + 100).map((r) => r.id));
   return {
     signer, eligibleCount: eligible.length,
-    reserveRecoveredXlm: eligible.reduce((s, r) => s + r.reserveLockedXlm, 0),
+    reserveRecoveredXlm: eligible.every((r) => r.reserveLockedStroops != null)
+      ? Number(eligible.reduce((s, r) => s + BigInt(r.reserveLockedStroops), 0n)) / 1e7 : null,
     balanceIds: eligible.map((r) => r.id), chunks,
     note: "Unsigned claim transactions; signer signs in their own wallet. Rebuild after any sequence change; re-audit before signing because predicates are time-based.",
   };
@@ -341,12 +367,22 @@ export function buildReclaimPlan(rows, signer) {
 export async function buildReclaimXdr(balanceIds, signer, client, SDK, opts = {}) {
   if (!balanceIds.length) throw new Error("no eligible balances to reclaim");
   if (balanceIds.length > 100) throw new Error("max 100 claim ops per transaction; use plan chunks");
-  const acct = await client.account(signer);
-  if (!acct) throw new Error(`signer account ${signer} does not exist on ${client.network}`);
-  const pass = client.network === "testnet" ? SDK.Networks.TESTNET : SDK.Networks.PUBLIC;
+  const provider = asProvider(client);
+  const acct = await provider.getAccount(signer);
+  if (!acct) throw new Error(`signer account ${signer} does not exist on ${provider.network}`);
+  const pass = resolveNetworkPassphrase(provider.network, opts);
   let tx = new SDK.TransactionBuilder(new SDK.Account(signer, acct.sequence), {
     fee: String(opts.feeStroops || SDK.BASE_FEE), networkPassphrase: pass,
   });
   for (const id of balanceIds) tx = tx.addOperation(SDK.Operation.claimClaimableBalance({ balanceId: id }));
-  return tx.setTimeout(opts.timeoutSeconds || 300).build().toXDR();
+  const built = tx.setTimeout(opts.timeoutSeconds || 300).build();
+  const xdr = built.toXDR();
+  // Round-trip validation before presenting: decode with the same
+  // passphrase and verify source + operation count/types.
+  const decoded = SDK.TransactionBuilder.fromXDR(xdr, pass);
+  const inner = decoded.innerTransaction || decoded;
+  if (inner.source !== signer || inner.operations.length !== balanceIds.length ||
+      inner.operations.some((op) => op.type !== "claimClaimableBalance"))
+    throw new Error("reclaim XDR failed round-trip validation; refusing to present it");
+  return xdr;
 }

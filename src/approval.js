@@ -7,6 +7,7 @@
 // verifies the approval record matches the proposal, it cannot prove a
 // human (rather than an agent) produced it.
 import { canonicalJson, sha256Hex, sep7PayLink } from "./core.js";
+import { asProvider } from "./provider.js";
 
 export async function createProposal(result, plan, network, opts = {}) {
   const createdAt = new Date().toISOString();
@@ -56,8 +57,9 @@ export async function signingHandoff(proposal, approval, opts = {}) {
 }
 export async function confirmTransaction(client, txHash) {
   if (!/^[0-9a-fA-F]{64}$/.test(txHash || "")) return { status: "INVALID_HASH" };
-  const tx = await client.get(`/transactions/${txHash.toLowerCase()}`).catch(() => undefined);
-  if (tx === undefined) return { status: "UNKNOWN", note: "Horizon lookup failed; retry." };
+  const provider = asProvider(client);
+  const tx = await provider.getTransaction(txHash.toLowerCase()).catch(() => undefined);
+  if (tx === undefined) return { status: "UNKNOWN", note: "Provider lookup failed; retry." };
   if (tx === null) return { status: "NOT_IN_LEDGER", note: "Not found yet; may still be propagating or never submitted." };
-  return { status: tx.successful ? "CONFIRMED" : "FAILED_ON_CHAIN", ledger: tx.ledger, createdAt: tx.created_at, feeChargedStroops: tx.fee_charged };
+  return { status: tx.successful ? "CONFIRMED" : "FAILED_ON_CHAIN", ledger: tx.ledger, createdAt: tx.createdAt, feeChargedStroops: tx.feeChargedStroops, provider: provider.kind };
 }

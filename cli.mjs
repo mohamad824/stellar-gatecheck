@@ -6,7 +6,7 @@
 //   node cli.mjs demo
 import { readFileSync } from "node:fs";
 import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv, repairReceipt } from "./src/repair.js";
+import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairManifestCsv, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
 
@@ -57,13 +57,13 @@ if (cmd === "check") {
   try {
     const results = [await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "", source: fromIdx >= 0 ? args[fromIdx + 1] || "" : "" }, client, { includeContext: true })];
     const { context, ...pub } = results[0];
-    if (json && args.includes("--repair")) {
-      const plan = buildRepairPlan(results[0], repairOpts());
-      console.log(JSON.stringify({ result: pub, plan, planReceipt: await repairReceipt(plan, client.network) }, null, 2));
-    } else {
-      print([pub]);
-      if (args.includes("--repair")) await printPlan(results[0], buildRepairPlan(results[0], repairOpts()));
-    }
+    if (args.includes("--repair")) {
+      // Revalidate against fresh ledger state immediately before planning.
+      const plan = await buildRepairPlanFresh(results[0], client, repairOpts());
+      const { freshResult, ...planPub } = plan;
+      if (json) console.log(JSON.stringify({ result: pub, plan: planPub, planReceipt: await repairReceipt(plan, client.network) }, null, 2));
+      else { print([pub]); await printPlan(freshResult, plan); }
+    } else print([pub]);
     process.exitCode = results[0].status === "GO" || results[0].status === "RISKY" ? 0 : 1;
   } catch (e) {
     console.error(`ERROR: ${e.message} — no verdict reached; do not send on this result.`);
@@ -167,6 +167,6 @@ if (cmd === "check") {
   node cli.mjs asset CODE:ISSUER | intelligence payments.csv | failures | rest [port]
 
 CSV columns: destination,asset_code,asset_issuer,amount,memo,source (source optional)
-No keys, no signing, no custody. Horizon reads are keyless.`);
+No keys, no signing, no custody. Ledger reads are keyless (Horizon provider; Stellar RPC via SDK).`);
   if (cmd && cmd !== "--help" && cmd !== "help") process.exitCode = 2;
 }

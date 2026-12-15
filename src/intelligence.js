@@ -12,10 +12,16 @@ const RESPONSIBLE = {
   duplicate_payment: "operator", invalid_destination: "operator", invalid_amount: "operator",
   invalid_asset_code: "operator", invalid_issuer: "operator", invalid_memo: "operator",
   invalid_source: "operator", issuer_not_found: "operator", horizon_error: "infrastructure",
+  base_reserve_unavailable: "infrastructure", fee_estimate_unavailable: "infrastructure",
+  ledger_unavailable: "infrastructure", stale_ledger_data: "infrastructure",
+  snapshot_inconsistent: "infrastructure", issuer_flags_unavailable: "infrastructure",
+  source_unavailable: "infrastructure", lookalike_native: "sender",
 };
 export const responsibleParty = (code) => RESPONSIBLE[code] || "unknown";
 
-const REPAIRABLE = new Set(Object.keys(RESPONSIBLE).filter((c) => !["horizon_error"].includes(c)));
+const REPAIRABLE = new Set(Object.keys(RESPONSIBLE).filter((c) =>
+  !["horizon_error", "base_reserve_unavailable", "fee_estimate_unavailable", "ledger_unavailable",
+    "stale_ledger_data", "snapshot_inconsistent", "issuer_flags_unavailable", "source_unavailable"].includes(c)));
 export function repairability(result, plan) {
   if (result.status === "GO") return { class: "none_needed", reason: "Payment is ready as-is at the checked ledger." };
   if (result.status === "ERROR") return { class: "unknown", reason: "No verdict was reached (infrastructure); retry before classifying." };
