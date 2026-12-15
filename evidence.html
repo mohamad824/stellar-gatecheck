@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stellar Pre-Flight — Evidence</title>
 <meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Pre-Flight.">
-<link rel="stylesheet" href="styles.css?v=20261216a">
+<link rel="stylesheet" href="styles.css?v=20261216b">
 </head>
 <body>
 <header class="topbar"><nav class="topnav" aria-label="Primary">
@@ -20,7 +20,8 @@
   and <code>npm run stress</code> (mainnet consistency). Raw data:
   <a href="data/validation.json">validation.json</a> ·
   <a href="data/sender-validation.json">sender-validation.json</a> ·
-  <a href="data/stress.json">stress.json</a>.</p>
+  <a href="data/stress.json">stress.json</a> ·
+  <a href="data/repair-validation.json">repair-validation.json</a>.</p>
   <section id="summary" aria-live="polite"><p class="sub">Loading evidence…</p></section>
   <section id="tables"></section>
   <p class="sub">Honest limits: seeded testnet ground truth, not wild-account accuracy. Failed-payment
@@ -38,7 +39,7 @@ function table(title, rows) {
 }
 (async () => {
   try {
-    const [v, s, st] = await Promise.all([load("data/validation.json"), load("data/sender-validation.json"), load("data/stress.json")]);
+    const [v, s, st, rp] = await Promise.all([load("data/validation.json"), load("data/sender-validation.json"), load("data/stress.json"), load("data/repair-validation.json").catch(() => null)]);
     const vRows = (v.results || v.scenarios || []).map((r) => `<tr>
       <td>${esc(r.name || r.scenario)}</td><td>${esc(r.verdictBeforeAttempt || r.verdict)}</td>
       <td>${esc(r.actual || (r.attemptOk ? "succeeded" : "failed"))}</td>
@@ -52,9 +53,14 @@ function table(title, rows) {
     document.getElementById("summary").innerHTML =
       `<p><strong>Recipient ground truth: ${v.correct}/${v.total}</strong> · ` +
       `<strong>Sender ground truth: ${s.correct}/${s.total}</strong> · ` +
+      (rp ? `<strong>Repair ground truth: ${rp.passed}/${rp.total}</strong> · ` : "") +
       `Mainnet stress batch50: ${esc(JSON.stringify(st.batch50 || {}))}</p>`;
+    const rpRows = rp ? rp.results.map((r) => `<tr><td>${esc(r.name)}</td><td>verdict → plan</td>
+      <td>${r.pass ? "repaired" : "failed"}</td><td class="mono">${esc(r.detail)}</td><td class="mono">see detail</td>
+      <td>${r.pass ? "✓" : "✗"}</td></tr>`).join("") : "";
     document.getElementById("tables").innerHTML =
-      table("Recipient scenarios (testnet)", vRows) + table("Sender scenarios (testnet)", sRows);
+      table("Recipient scenarios (testnet)", vRows) + table("Sender scenarios (testnet)", sRows) +
+      (rp ? table("Repair scenarios (testnet): verdict → plan → sign XDR → re-verdict → payment", rpRows) : "");
   } catch (e) {
     document.getElementById("summary").innerHTML = `<p>Evidence failed to load (${esc(e.message)}). Raw JSON links above still work.</p>`;
   }

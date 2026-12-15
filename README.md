@@ -3,8 +3,13 @@
 **The check a Stellar payment must pass before it is sent — the mandatory pre-flight before an agent pays, in the 2026 agent-payments stack.**
 
 Paste a destination + asset + amount, or upload a disbursement CSV, and get a
-per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason and fix,
-before anything is signed. Built for disbursement teams, payroll, NGOs,
+per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason, before
+anything is signed. Non-GO rows get a **Repair Plan**: ordered,
+signer-labelled steps with unsigned XDR per signer, conditional status
+(**GO AFTER REPAIR / BLOCKED ON RECIPIENT / BLOCKED ON ISSUER /
+WILL FAIL — NO REPAIR**), and execution tracking. Pre-Flight does not only
+predict failure — it produces the minimum verified path to GO. No keys, no
+custody, no execution. Built for disbursement teams, payroll, NGOs,
 merchants, DAO treasuries, and agents that pay.
 
 Live demo: https://mohamad824.github.io/stellar-preflight/ · Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
@@ -50,8 +55,32 @@ layer — independent of any wallet or executor, and it never touches keys.
 | Verdict receipt: canonical-JSON SHA-256 digest of payment + verdict + finding codes + network + timestamp | attached to every verdict; tamper-evident log/attach proof of what was checked |
 
 Every finding carries severity, reason, fix, source endpoint, and timestamp.
-GO rows get a SEP-7 pay link and (in the web UI) an unsigned XDR to sign in
-your own wallet. Reports export as JSON/CSV.
+GO rows get a SEP-7 pay link and an unsigned XDR. Reports export as JSON/CSV;
+batch repair manifests export as JSON/CSV.
+
+## Repair Plan Engine
+
+Eight repair kinds, each an unsigned XDR built from the real source account +
+current Horizon sequence (rebuild after any sequence change — stale XDR is
+rejected `tx_bad_seq`, proven in ground truth):
+
+| Failure | Repair | Signer |
+|---|---|---|
+| `op_no_trust` | recipient `changeTrust`, or sender claimable-balance fallback with recovery predicate (recipient claims within the window, sender reclaims after; 1 XLM reserve locked until claimed/reclaimed) | recipient / sender |
+| `op_line_full` | raise limit to the exact needed amount, or split into tranches bounded by remaining capacity (later tranches conditional on balance reduction — splitting creates no capacity) | recipient / sender |
+| `op_no_destination` (asset) | sponsored create account + trustline co-sign (account starts 0 XLM; sponsor reserve locked until revoke) | sponsor + recipient |
+| `op_no_destination` (XLM) | create account + payment | sender |
+| `op_not_authorized` | issuer `setTrustLineFlags` authorize XDR (instruction for regulated issuers) | issuer |
+| memo-required missing | corrected payment with user-supplied memo/muxed id — the engine never invents a memo | sender |
+| look-alike issuer | replace with known-issuer payment, before/after shown | sender |
+| sender fee underfunded | fee-bump: sender signs inner payment first, sponsor wraps (`wrapFeeBump`) and pays fee | sender + sponsor |
+
+Batch: rows to one destination share trustline capacity and rows from one
+sender share spendable balance (aggregate verdicts before repair), identical
+repair steps dedupe by idempotency key, steps group by signer, manifest
+exports JSON/CSV. Execution tracking: unsigned → submitted → confirmed via
+Horizon lookup, with open claimable/predicate and sponsor-reserve obligations.
+Plan receipt: SHA-256 digest binding payment + steps.
 
 ## How to run (one command)
 
@@ -62,9 +91,12 @@ npm test            # unit tests
 node cli.mjs check <destination> 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from <sender G...>
 node cli.mjs batch payments.csv          # columns: destination,asset_code,asset_issuer,amount,memo,source
 node cli.mjs batch payments.csv --json   # machine-readable; exit 1 if any WILL FAIL
+node cli.mjs check <dest> 25 USDC:<issuer> --from <sender> --repair --xdr
+node cli.mjs batch payments.csv --repair --manifest repair.csv
 npm run mcp                              # MCP server (stdio) for agents
 npm run seed                             # fresh testnet ground-truth validation (25 recipient scenarios)
 npm run validate-sender                  # sender-side testnet ground truth (5 scenarios)
+npm run validate-repair                  # repair ground truth (12 scenarios, ~6 min)
 npm run stress                           # mainnet consistency 5x + 50-row batch timing
 ```
 
@@ -74,7 +106,7 @@ CORS-open, so the browser talks to Horizon directly — no proxy, no API key.
 
 ### MCP (agents must pre-flight before paying)
 
-Tools: `preflight_check`, `preflight_batch`. Example client config:
+Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`. Example client config:
 
 ```json
 { "mcpServers": { "stellar-preflight": { "command": "node", "args": ["mcp.mjs"] } } }
@@ -84,7 +116,7 @@ Tools: `preflight_check`, `preflight_batch`. Example client config:
 
 | Claim | Evidence |
 |---|---|
-| Verdicts match real payment outcomes | `data/validation.json`: **25/25 seeded testnet recipient scenarios correct**; `data/sender-validation.json`: **5/5 sender scenarios correct** (funded GO, `op_underfunded` asset + native, `op_src_no_trust`, native GO) — **30/30 total**, public evidence page at /evidence.html, verdict computed **before** each attempt — native/trustline GO, exact trustline boundary GO, over-by-0.0000001 `op_line_full`, `op_no_trust`, `op_no_destination` (asset + native), memo-required missing/with memo, muxed to memo-required account, look-alike and clawback RISKY payments attempted and succeeding, unauthorized → authorized → frozen trustline, below-minimum-reserve receiver, invalid amount/address/code/issuer/memo rejected locally, mixed batch, CSV robustness. Full testnet tx hashes in the table below. Reproduce: `npm run seed` |
+| Verdicts match real payment outcomes | `data/validation.json`: **25/25 seeded testnet recipient scenarios correct**; `data/sender-validation.json`: **5/5 sender scenarios correct**; `data/repair-validation.json`: **12/12 repair scenarios correct** (verdict → plan → sign plan XDR → re-verdict → payment, incl. claimable claim/reclaim predicates, sponsored create, issuer authorize, memo correction, look-alike replacement, fee-bump, aggregate batch, and negatives `op_no_trust` early claim, `op_cannot_claim`, `op_low_reserve` revoke, `tx_bad_seq` stale XDR, impossible input with no repair XDR) — **42/42 total**, public evidence page at /evidence.html, verdict computed **before** each attempt — native/trustline GO, exact trustline boundary GO, over-by-0.0000001 `op_line_full`, `op_no_trust`, `op_no_destination` (asset + native), memo-required missing/with memo, muxed to memo-required account, look-alike and clawback RISKY payments attempted and succeeding, unauthorized → authorized → frozen trustline, below-minimum-reserve receiver, invalid amount/address/code/issuer/memo rejected locally, mixed batch, CSV robustness. Full testnet tx hashes in the table below. Reproduce: `npm run seed` |
 | Look-alike hazard is real | Horizon `/assets?asset_code=USDC`, 15 Dec 2026: 584 issuers; Circle 2,649,371 authorized accounts vs 3,562 next. Registry in `src/core.js` with verification note |
 | Works live on mainnet, keyless | `npm run demo` and the live demo call Horizon mainnet directly from the browser |
 | Repeatable under load/failure | `data/stress.json` (`npm run stress`): same 8 mainnet probes 5 rounds, fresh client each round, identical verdicts; 50-row mixed batch, 0 ERROR. Unit tests cover Horizon 429/timeout/network-down: rows become ERROR, never crash or silent GO; failed fetches never poison the cache |
@@ -114,7 +146,8 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - It does not claim memo content is correct, only whether a memo/muxed id is required and present.
 - It does not claim the known-issuer registry is complete: it covers seven verified codes; unregistered codes get no look-alike verdict either way.
 - It does not claim wild-account accuracy: 25/25 is seeded testnet ground truth, stated as such.
-- It is not a wallet, executor, or anti-scam signer screen, and it never holds keys or funds.
+- It is not a wallet, executor, or anti-scam signer screen, and it never holds keys or funds. Repair plans are conditional: GO AFTER REPAIR only after every step confirms on-chain and re-pre-flight passes; BLOCKED ON RECIPIENT/ISSUER is not GO.
+- It does not claim demand for a paid standalone product: documented demand is for this as a feature inside payout/batch platforms (SDP manual-retry troubleshooting, batch-pay pre-flight requests).
 
 ## Honest limitations
 
@@ -131,6 +164,7 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - Validation scenarios are seeded ground truth, not wild-account accuracy.
 - Amounts must be plain decimals; exponent/hex forms some SDKs accept are
   rejected as format errors so a disbursement file means one thing everywhere.
+- Repair XDR goes stale when the source sequence moves; rebuild before signing. Claimable fallbacks lock reserve and are public on-chain; the predicate window is an explicit tradeoff (no design gives recipient-eternal + sender-exclusive-reclaim). Sponsor reserve stays locked until revoked. Split tranches do not create capacity.
 - Sender-side checks run only when `source` is provided (CLI `--from`, CSV
   `source` column, MCP/UI field); recipient-only rows can still fail if the
   sender cannot fund them. Fee estimate is recent-ledger mode/p90, not a quote.
@@ -138,10 +172,12 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 ## Architecture
 
 - `src/core.js` — verdict engine (recipient + sender) + Horizon client + CSV
-  parser + registry + fee estimate + verdict receipts. Pure, dependency-free,
-  runs in Node and browser; `src/core.d.ts` ships types, package is
-  npm-ready (`exports`, `bin: stellar-preflight`, zero runtime dependencies).
-- `cli.mjs` — check / batch / demo. `mcp.mjs` — MCP stdio server.
+  parser + registry + fee estimate + verdict receipts + batch capacity
+  aggregation. Pure, dependency-free, Node + browser.
+- `src/repair.js` — Repair Plan planner (pure). `src/xdr.js` — unsigned XDR
+  builder + `wrapFeeBump` (SDK injected). `src/tracking.js` — execution
+  tracking state machine.
+- `cli.mjs` — check / batch / demo (+ `--repair`). `mcp.mjs` — MCP stdio server.
 - `index.html`, `app.js`, `styles.css` — static web UI (GitHub Pages).
 - `scripts/seed-testnet.mjs` — friendbot-seeded validation scenarios.
 - `test/` — unit tests (`node --test`).

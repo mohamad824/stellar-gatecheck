@@ -1,0 +1,68 @@
+{
+  "network": "testnet",
+  "ranAt": "2026-12-15T19:57:59.566Z",
+  "passed": 12,
+  "total": 12,
+  "results": [
+    {
+      "name": "no_trustline_change_trust",
+      "pass": true,
+      "detail": "verdict WILL_FAIL, plan BLOCKED_ON_RECIPIENT, trust 1e70021cf933c37ce03acdc3cb0caa951ead101c72c54467bc2e3be8fce1dde3, re-verdict GO, pay 5fc8b27279a127a7f2d420be0841d44b143815c035d786f9ff35e5a5192cd8ff"
+    },
+    {
+      "name": "claimable_fallback_claim",
+      "pass": true,
+      "detail": "create c3050fd23e6f8d00879b43b1b370b19ef2b693e02dc7a1a3085ecbe0d0c3e16f, early claim codes {\"transaction\":\"tx_failed\",\"operations\":[\"op_no_trust\"]}, claim e7615b7254ac7488122c418d10359a4a80554b3ba4d3c17a6dbe0042a29bd6a6"
+    },
+    {
+      "name": "claimable_reclaim_after_window",
+      "pass": true,
+      "detail": "create af37afbcdba6acc3595cfbf0c2ebe63cfe762bc016eb7a28c174416a423e3b8c, late claim {\"transaction\":\"tx_failed\",\"operations\":[\"op_cannot_claim\"]}, reclaim 2bbd775723337fc68b6ce9b49c6fca8919c2c79f98cf2602fe705df6a6cdf0cd"
+    },
+    {
+      "name": "line_full_raise_and_split",
+      "pass": true,
+      "detail": "exactLimit 12.0000000, tranche1 cc54a9f2311203a639fa1f46f70b8f526b922d65e7626a2d8576ddc495d8862a, tranche2 codes {\"transaction\":\"tx_failed\",\"operations\":[\"op_line_full\"]}, raise 370d6fe8e3aa3ca7a7d63fe83a0b66ec3fa94087997513b8aa4d58377f54bc10, re-verdict GO"
+    },
+    {
+      "name": "sponsored_create_trustline",
+      "pass": true,
+      "detail": "setup 329586586bf0328970c06e313ab22764be61afdeef00d21e403acfd681fb355c, re-verdict GO, pay db728299cb0531a5d4a7acd3a3adefe563c43775c486597f13189341139717c9, revoke-at-0 codes {\"transaction\":\"tx_failed\",\"operations\":[\"op_low_reserve\"]}"
+    },
+    {
+      "name": "issuer_authorize",
+      "pass": true,
+      "detail": "plan BLOCKED_ON_ISSUER, authorize 982d49d9d8a750607b602a49c18e16dfce389343da6eba3f4eae3d895420ed86, re-verdict GO, pay 0cee84078b46d985ce8b64ef9d10b34e9a238bd2468bde83b7816f71208f7868"
+    },
+    {
+      "name": "memo_correction",
+      "pass": true,
+      "detail": "blocker without memo: Destination requires a memo (SEP-29) but no corrected memo/m…, corrected pay 983b894eac16cff723a7552bd8c29541755d5e364e674284a198c5b579465fa4"
+    },
+    {
+      "name": "replace_lookalike_issuer",
+      "pass": true,
+      "detail": "verdict RISKY, corrected pay 329254aa7bead0709de9f6021566f8a83058293503116d0bede5255dba15b829"
+    },
+    {
+      "name": "fee_bump_sponsor",
+      "pass": true,
+      "detail": "codes trustline_ok,sender_funded,sender_fee_underfunded, fee-bump 089df19625277dc9da3586ec611d38f5d6f59654f81ebfdfc85f7232d90fafa2"
+    },
+    {
+      "name": "create_account_native",
+      "pass": true,
+      "detail": "create 572fd51b9cf399891815d0eba00c39176e84426e4bccdad452c2f7f21158344f, pay 0831b94680c5a827f41d3e954f65596120120f2361c8debfac89c3e39861cfdd"
+    },
+    {
+      "name": "aggregate_batch_capacity",
+      "pass": true,
+      "detail": "row verdicts GO/WILL_FAIL, raise d0253a4807c307c8274158dcd7ea8d2f1e08c867bf44dd124c04a40d53ecd125, pays 3444d92f0ad2e7d09aec5c0c54d07a9949ffd94c69b467d3d441f92c240a21c0/0f6675f3cc53286a7477003fb0b105e82dfed89e01900439ccbf76b5e3722791"
+    },
+    {
+      "name": "negative_stale_xdr_and_impossible",
+      "pass": true,
+      "detail": "stale codes {\"transaction\":\"tx_bad_seq\"}, impossible plan WILL_FAIL_NO_REPAIR steps 0"
+    }
+  ]
+}
