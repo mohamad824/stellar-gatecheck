@@ -143,3 +143,11 @@ test("fuzz: evaluator matches brute force; dead labels are never false", () => {
   assert.ok(dead > 50, `fuzz exercised dead path (${dead})`);
   assert.ok(unknown > 50, `fuzz exercised unknown path (${unknown})`);
 });
+
+test("Horizon predicate format: ISO + epoch companion, mismatch rejected", () => {
+  const past = { abs_before: "2020-12-02T03:40:12Z", abs_before_epoch: "1606880412" };
+  const r = auditBalance(bal([{ destination: "GA", predicate: past }]), ctx);
+  assert.equal(r.class, "PROVABLY_DEAD");
+  const bad = { abs_before: "2999-01-01T00:00:00Z", abs_before_epoch: "1606880412" };
+  assert.equal(auditBalance(bal([{ destination: "GA", predicate: bad }]), ctx).class, "UNKNOWN");
+});

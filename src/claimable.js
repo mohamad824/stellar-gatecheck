@@ -39,16 +39,31 @@ export function parsePredicate(node, depth = 0, budget = { n: 0 }) {
   if (!node || typeof node !== "object" || Array.isArray(node)) return null;
   if (depth > MAX_DEPTH || ++budget.n > MAX_NODES) return null;
   const keys = Object.keys(node);
-  if (keys.length !== 1) return null;
   const k = keys[0];
-  if (k === "unconditional") return node.unconditional === true ? { kind: "unconditional" } : null;
+  if (k === "unconditional") return keys.length === 1 && node.unconditional === true ? { kind: "unconditional" } : null;
   if (k === "abs_before" || k === "rel_before") {
-    const v = node[k];
-    if (!/^\d+$/.test(String(v))) return null;
-    const secs = Number(v);
+    // Horizon renders {abs_before: "<ISO>", abs_before_epoch: "<secs>"}.
+    // Accept the epoch companion only when the ISO string agrees with it;
+    // disagreement is malformed, never a guess. Plain numeric form (our own
+    // tests / other clients) is accepted as-is.
+    const epochKey = `${k}_epoch`;
+    if (!keys.every((x) => x === k || x === epochKey)) return null;
+    let secs;
+    if (epochKey in node) {
+      if (!/^\d+$/.test(String(node[epochKey]))) return null;
+      secs = Number(node[epochKey]);
+      // Far-future epochs (year >9999, ISO rendered "+53518-…") cannot be
+      // cross-checked via Date.parse; the epoch field is authoritative and
+      // such a deadline is unambiguously in the future.
+      if (k === "abs_before" && secs <= 253402300799 && Math.floor(Date.parse(node[k]) / 1000) !== secs) return null;
+    } else {
+      if (!/^\d+$/.test(String(node[k]))) return null;
+      secs = Number(node[k]);
+    }
     if (!Number.isSafeInteger(secs)) return null;
     return { kind: k, seconds: secs };
   }
+  if (keys.length !== 1) return null;
   if (k === "and" || k === "or") {
     if (!Array.isArray(node[k]) || node[k].length === 0) return null;
     const kids = node[k].map((c) => parsePredicate(c, depth + 1, budget));

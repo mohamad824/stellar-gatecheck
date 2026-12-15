@@ -1,0 +1,94 @@
+{
+  "network": "mainnet",
+  "scannedAt": "2026-12-15T21:23:09.546Z",
+  "ledger": 66015696,
+  "ledgerCloseTime": "2026-12-15T21:23:04Z",
+  "baseReserveXlm": 0.5,
+  "method": "Oldest 5000 + newest 1000 Horizon /claimable_balances entries, classified by src/claimable.js at latest ledger close. PROVABLY_DEAD = every claimant predicate provably unsatisfiable forever under every creation-time anchor consistent with last_modified_time, clawback disabled. Counts + locked reserve only; asset values not priced.",
+  "oldest": {
+    "label": "oldest5000",
+    "order": "asc",
+    "requested": 5000,
+    "scanned": 5000,
+    "ledgerRange": [
+      32747318,
+      37100110
+    ],
+    "summary": {
+      "total": 5000,
+      "byClass": {
+        "CLAIMABLE_NOW": 2200,
+        "PROVABLY_DEAD": 2780,
+        "RECOVERABLE_BY_SPONSOR": 18,
+        "AT_RISK": 2
+      },
+      "reserveLockedXlm": 3720,
+      "provablyDeadReserveXlm": 1889.5
+    },
+    "topDeadAssets": [
+      {
+        "code": "PEPPA",
+        "count": 1399
+      },
+      {
+        "code": "DRDOGE",
+        "count": 591
+      },
+      {
+        "code": "GDOGE",
+        "count": 571
+      },
+      {
+        "code": "native",
+        "count": 38
+      },
+      {
+        "code": "AMZN",
+        "count": 27
+      },
+      {
+        "code": "UVT",
+        "count": 21
+      },
+      {
+        "code": "BLKG",
+        "count": 20
+      },
+      {
+        "code": "KIN",
+        "count": 14
+      },
+      {
+        "code": "CCL",
+        "count": 13
+      },
+      {
+        "code": "MONEYGRAM",
+        "count": 12
+      }
+    ],
+    "clawbackEnabled": 0
+  },
+  "newest": {
+    "label": "newest1000",
+    "order": "desc",
+    "requested": 1000,
+    "scanned": 1000,
+    "ledgerRange": [
+      66015694,
+      66001770
+    ],
+    "summary": {
+      "total": 1000,
+      "byClass": {
+        "CLAIMABLE_NOW": 837,
+        "AT_RISK": 67,
+        "RECOVERABLE_BY_SPONSOR": 96
+      },
+      "reserveLockedXlm": 1004,
+      "provablyDeadReserveXlm": 0
+    },
+    "topDeadAssets": [],
+    "clawbackEnabled": 572
+  }
+}
