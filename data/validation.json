@@ -1,30 +1,59 @@
 {
-  "generatedAt": "2026-12-15T13:20:04.745Z",
+  "generatedAt": "2026-12-15T13:31:27.253Z",
   "network": "testnet",
-  "seededIssuer": "GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
-  "lookalikeIssuer": "GACLXLOLSUIZ4DMYSJES4QI7G2B5R275PYZ4QIOZWKUECB3K56SNDFUD",
-  "note": "Verdicts computed before each payment attempt. Memo-required payment succeeds on-chain but is operationally WILL_FAIL (uncredited at pooled account).",
+  "seededIssuer": "GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+  "lookalikeIssuer": "GDPFMHFRP3OESTYC2Z4NIUPGNJ6P3UN37VSSQQOS5TL47SZBZIOPA53P",
+  "note": "Verdicts computed before each payment attempt. Memo-required without memo is operationally WILL_FAIL (uncredited at pooled account); SDK SEP-29 check also blocks submit. RISKY payments are attempted and succeed with the flagged asset/flags.",
   "scenarios": [
     {
-      "name": "GO payment",
-      "destination": "GDV4IMES5YZLLWLJMW2F2C3DGTA6TS2LFOWJYX7OZQZSVOOGBAFCEAVI",
+      "name": "GO native XLM",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSV",
+      "amount": "5",
+      "asset": "XLM",
+      "expectedVerdict": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment"
+      ],
+      "attemptHash": "eacfa1d9be9d9f5d41d23540bb9d58791cf2544f9e19e1be3b8d01bfa185cb82",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "GO trustline payment",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSV",
       "amount": "25",
-      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
       "expectedVerdict": "GO",
       "verdict": "GO",
       "findingCodes": [
         "trustline_ok",
         "known_issuer"
       ],
-      "attemptHash": "999a03e8a5ced8508d058b4e03abccfd3f6dbbe053d9d5546d26e59be24dcb15",
+      "attemptHash": "a2291c82e58a3a9218fe0cb4cda5a769f25321f8c64c8995ee2803670c3194dc",
       "actual": "payment succeeded",
       "correct": true
     },
     {
-      "name": "op_line_full",
-      "destination": "GBSZNNGRL2NHP3XEUY7B7PM2X2JUFP5M5KUQR6OMWVFRMUV7TNUW6INW",
-      "amount": "100",
-      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "name": "GO exact trustline boundary (5 of remaining 5)",
+      "destination": "GDOVQ2CFVHEKAKHF7IHW4MGLU3GGVPBV76MZ6H7Q3HPGWSWNAO42MBXC",
+      "amount": "5",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer"
+      ],
+      "attemptHash": "562bb71fe5e7bc8a7cc4299fa592e5ebb6d8b007451cff69505c374c5b402b9a",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "op_line_full over by 0.0000001",
+      "destination": "GDYOOIGMCURDIQKVUDRUKREOG3ATEVIGAPUUF2JAANNZLDXIMHAIUTUX",
+      "amount": "5.0000001",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
       "expectedVerdict": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
@@ -37,9 +66,9 @@
     },
     {
       "name": "op_no_trust",
-      "destination": "GB5KRWNW4H4ZGVSFDIPFQ5TEEMK6YZRBYG6QCEM7FSJRE2YRGBXTZVJK",
+      "destination": "GCJBWG6OCUP7UXIZDEHNEYX7XCZFT3NEADO4Q2LMFBWRROUBDG4Q3HZN",
       "amount": "25",
-      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
       "expectedVerdict": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
@@ -51,10 +80,24 @@
       "correct": true
     },
     {
-      "name": "op_no_destination",
-      "destination": "GDJ2RGZOHH7N2K7WHYYJULFNM6C6XSXUPZXQC6IMYKCMXCZP23O2F2ZG",
+      "name": "op_no_destination (asset)",
+      "destination": "GC7DAJI5NPF7ZD2PQ3HFJTA35NGEMBIDOP6KZ6S2ZU5FCCGE6LDWXX2J",
       "amount": "25",
-      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_no_destination"
+      ],
+      "attemptHash": null,
+      "actual": "payment failed: {\"transaction\":\"tx_failed\",\"operations\":[\"op_no_destination\"]}",
+      "correct": true
+    },
+    {
+      "name": "op_no_destination (native 0.5 XLM payment op)",
+      "destination": "GBZBJTY34WPMN7ELEDHOAPJK5Z5HEMRZ6HZKFO7TGE3HXEBSQPMIZ5U2",
+      "amount": "0.5",
+      "asset": "XLM",
       "expectedVerdict": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
@@ -66,9 +109,9 @@
     },
     {
       "name": "memo_required missing",
-      "destination": "GDTZU4IOZKP7WBFZOQJYCYFCTNZXMDE2QSE264AXGWK7KTYOZLI6WHOH",
+      "destination": "GBL3HVQRSID3GB67QWBJV6IXX2XH7CT7XAO6SOBZU32PFXFLZNUGWKTH",
       "amount": "25",
-      "asset": "USDC:GC3E3ZEHXZIEU5ZHO3GZL63QSMMF3ORT3QCRUJYYXCD526QTOKIS5K2C",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
       "expectedVerdict": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
@@ -81,21 +124,256 @@
       "correct": true
     },
     {
-      "name": "look-alike issuer",
-      "destination": "GB3W5RWTQFAIRMO3AJXNQOWFGINPKGDM7XHY6DWLKH36GTPNC6B545BM",
+      "name": "memo_required with memo",
+      "destination": "GBL3HVQRSID3GB67QWBJV6IXX2XH7CT7XAO6SOBZU32PFXFLZNUGWKTH",
       "amount": "25",
-      "asset": "USDC:GACLXLOLSUIZ4DMYSJES4QI7G2B5R275PYZ4QIOZWKUECB3K56SNDFUD",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "memo_required_satisfied",
+        "trustline_ok",
+        "known_issuer"
+      ],
+      "attemptHash": "58a4dac7231043f25f3ba1ecb1fe46700e831cb013c6d4f6119940a46986fa73",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "muxed destination to memo-required account",
+      "destination": "MBL3HVQRSID3GB67QWBJV6IXX2XH7CT7XAO6SOBZU32PFXFLZNUGWAAAAAAAABTZGKXQG",
+      "amount": "10",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "muxed_destination",
+        "memo_required_satisfied",
+        "trustline_ok",
+        "known_issuer"
+      ],
+      "attemptHash": "aae5549355b39c3a3ece8c886ebe141f229420232da4dfcac086a31fe40baf87",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "look-alike issuer (succeeds, wrong asset)",
+      "destination": "GC2Q2S3FERHGELBQ7YARJW5WI67U7HAYEBLYT6QOG2MGNPYZU35QICZK",
+      "amount": "25",
+      "asset": "USDC:GDPFMHFRP3OESTYC2Z4NIUPGNJ6P3UN37VSSQQOS5TL47SZBZIOPA53P",
       "expectedVerdict": "RISKY",
       "verdict": "RISKY",
       "findingCodes": [
         "trustline_ok",
         "lookalike_issuer"
       ],
+      "attemptHash": "685c10ff2d2db717f35001e84d5b19cd310a8cccccbc37a304e77155b93f1fdf",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "clawback-enabled trustline (succeeds, issuer can claw back)",
+      "destination": "GCBBH6PZ26A2YX7YZXTBIVL4XGRVUS54LCUVCC6T63HIQAFN54PXY5H2",
+      "amount": "25",
+      "asset": "CLAW:GDKXIS6AY2IF5O5QE36MEOQDTOKH45BMQBRBG7YZXFTRYY4XM7S6EQXU",
+      "expectedVerdict": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "issuer_clawback",
+        "issuer_revocable"
+      ],
+      "attemptHash": "39360f644c25628c390f0d98d133f3c159c2f741ee2ae168ec5b13d7332b137e",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "unauthorized trustline (auth_required)",
+      "destination": "GA6N65FEQKCBSQPON27FFUBR6FCNCKNKPVP7SLFTD43T65D2GJLN3J27",
+      "amount": "25",
+      "asset": "AUTH:GA77LMLI7FSW472QJO7ITZ7AZGLZU2SWDYN7UACAT7R7HCPCGIIIGMHV",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_not_authorized",
+        "trustline_ok",
+        "issuer_revocable",
+        "issuer_auth_required"
+      ],
       "attemptHash": null,
-      "actual": "not attempted (risk flag, payment would succeed with wrong asset)",
+      "actual": "payment failed: {\"transaction\":\"tx_failed\",\"operations\":[\"op_not_authorized\"]}",
+      "correct": true
+    },
+    {
+      "name": "destination below minimum reserve receives XLM",
+      "destination": "GCVPAR2Y6L3OUAGG6DZZBZK64U5ZX3SS55G4H4EXANJICMER7HCELYDU",
+      "amount": "5",
+      "asset": "XLM",
+      "expectedVerdict": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment"
+      ],
+      "attemptHash": "92bec038a7cd9c6b15c8ca26c444a4bd134eadb3d807dfbbe0fda7155a3f0ef5",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "invalid amount zero",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSV",
+      "amount": "0",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_amount"
+      ],
+      "attemptHash": null,
+      "actual": "rejected locally: amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
+      "correct": true
+    },
+    {
+      "name": "invalid amount negative",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSV",
+      "amount": "-5",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_amount"
+      ],
+      "attemptHash": null,
+      "actual": "rejected locally: amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
+      "correct": true
+    },
+    {
+      "name": "invalid amount 8 decimals",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSV",
+      "amount": "1.00000001",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_amount"
+      ],
+      "attemptHash": null,
+      "actual": "rejected locally: amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
+      "correct": true
+    },
+    {
+      "name": "invalid destination checksum",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSA",
+      "amount": "25",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_destination"
+      ],
+      "attemptHash": null,
+      "actual": "rejected locally: destination is invalid",
+      "correct": true
+    },
+    {
+      "name": "invalid asset code",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSV",
+      "amount": "25",
+      "asset": "USDC!:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_asset_code"
+      ],
+      "attemptHash": null,
+      "actual": "rejected locally: invalid asset specification",
+      "correct": true
+    },
+    {
+      "name": "invalid issuer address",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSV",
+      "amount": "25",
+      "asset": "USDC:GXXX",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_issuer"
+      ],
+      "attemptHash": null,
+      "actual": "rejected locally: invalid asset specification",
+      "correct": true
+    },
+    {
+      "name": "memo over 28 bytes",
+      "destination": "GBVFXQVHLGRZN4KMVH6BZDNANZ2IKXCU345SIPODF2EWI2TQOKEN3WSV",
+      "amount": "25",
+      "asset": "USDC:GDPS3XWWMAWGK6OSEVFJK5ST6LXR3PZYJ6PWXOAP7F6U5URRAZP7IRHJ",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_memo"
+      ],
+      "attemptHash": null,
+      "actual": "rejected locally: Expects string or Uint8Array, max 28 bytes",
+      "correct": true
+    },
+    {
+      "name": "authorized after issuer approval",
+      "destination": "GA6N65FEQKCBSQPON27FFUBR6FCNCKNKPVP7SLFTD43T65D2GJLN3J27",
+      "amount": "10",
+      "asset": "AUTH:GA77LMLI7FSW472QJO7ITZ7AZGLZU2SWDYN7UACAT7R7HCPCGIIIGMHV",
+      "expectedVerdict": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "issuer_revocable",
+        "issuer_auth_required"
+      ],
+      "attemptHash": "48a71a0e0ca77f4563eef8d2dd1c2ff7a1e1c675a3d314789d5c8976b12294da",
+      "actual": "payment succeeded",
+      "correct": true
+    },
+    {
+      "name": "frozen trustline (deauthorized after funding)",
+      "destination": "GA6N65FEQKCBSQPON27FFUBR6FCNCKNKPVP7SLFTD43T65D2GJLN3J27",
+      "amount": "10",
+      "asset": "AUTH:GA77LMLI7FSW472QJO7ITZ7AZGLZU2SWDYN7UACAT7R7HCPCGIIIGMHV",
+      "expectedVerdict": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_not_authorized",
+        "trustline_ok",
+        "issuer_revocable",
+        "issuer_auth_required"
+      ],
+      "attemptHash": null,
+      "actual": "payment failed: {\"transaction\":\"tx_failed\",\"operations\":[\"op_not_authorized\"]}",
+      "correct": true
+    },
+    {
+      "name": "batch mixed GO/WILL_FAIL/RISKY",
+      "destination": "(batch)",
+      "amount": "",
+      "asset": "USDC",
+      "expectedVerdict": "GO,WILL_FAIL,RISKY,WILL_FAIL,WILL_FAIL",
+      "verdict": "GO,WILL_FAIL,RISKY,WILL_FAIL,WILL_FAIL",
+      "findingCodes": [],
+      "attemptHash": null,
+      "actual": "batch verdicts GO,WILL_FAIL,RISKY,WILL_FAIL,WILL_FAIL",
+      "correct": true
+    },
+    {
+      "name": "CSV missing columns / empty rows / duplicates / semicolon",
+      "destination": "(csv)",
+      "amount": "",
+      "asset": "",
+      "expectedVerdict": "PARSE_OK",
+      "verdict": "PARSE_OK",
+      "findingCodes": [],
+      "attemptHash": null,
+      "actual": "parsed 2 rows (XLM default), semicolon memo=a;b",
       "correct": true
     }
   ],
-  "correct": 6,
-  "total": 6
+  "correct": 25,
+  "total": 25
 }

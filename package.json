@@ -11,7 +11,8 @@
     "start": "node cli.mjs --help",
     "demo": "node cli.mjs demo",
     "mcp": "node mcp.mjs",
-    "seed": "node scripts/seed-testnet.mjs"
+    "seed": "node scripts/seed-testnet.mjs",
+    "stress": "node scripts/stress-mainnet.mjs"
   },
   "keywords": [],
   "author": "",

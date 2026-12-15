@@ -32,14 +32,16 @@ layer — independent of any wallet or executor, and it never touches keys.
 
 | Check | Verdict |
 |---|---|
-| Destination address checksum (G/M), amount, issuer format | WILL FAIL if invalid |
+| Destination address checksum (G/M), plain-decimal amount (≤7 fraction digits, int64 stroops), asset code (1–12 alnum), issuer G-address, memo ≤28 bytes | WILL FAIL if invalid, locally, no network needed |
 | Account exists on-chain | WILL FAIL `op_no_destination` |
 | Trustline for exact CODE:ISSUER | WILL FAIL `op_no_trust` |
 | Trustline authorized by issuer | WILL FAIL `op_not_authorized` |
-| Amount vs remaining capacity (limit − balance − buying liabilities) | WILL FAIL `op_line_full` |
+| Amount vs remaining capacity (limit − balance − buying liabilities), exact stroop arithmetic | WILL FAIL `op_line_full` |
 | SEP-29 `config.memo_required` without memo/muxed id | WILL FAIL (uncredited) |
 | Look-alike issuer vs known-issuer registry (USDC, EURC, PYUSD, AQUA, yXLM, BENJI, USDT0) | RISKY |
-| Issuer clawback enabled | RISKY |
+| Issuer clawback enabled **and** this trustline clawback-enabled | RISKY (info if trustline predates the flag) |
+| Issuer account does not exist on this network | WILL FAIL `issuer_not_found` |
+| Issuer flags unreadable (Horizon error) | RISKY — never a silent flag-unchecked GO |
 | Issuer freeze (revocable) / auth-required flags | info |
 | Muxed destination, muxed+memo conflict | info / RISKY |
 | Native XLM reserve context | info |
@@ -58,7 +60,8 @@ node cli.mjs check <destination> 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3I
 node cli.mjs batch payments.csv          # columns: destination,asset_code,asset_issuer,amount,memo
 node cli.mjs batch payments.csv --json   # machine-readable; exit 1 if any WILL FAIL
 npm run mcp                              # MCP server (stdio) for agents
-npm run seed                             # fresh testnet ground-truth validation
+npm run seed                             # fresh testnet ground-truth validation (25 scenarios)
+npm run stress                           # mainnet consistency 5x + 50-row batch timing
 ```
 
 Web UI is static (`index.html` + `app.js` + `src/core.js`); serve the folder
@@ -77,9 +80,10 @@ Tools: `preflight_check`, `preflight_batch`. Example client config:
 
 | Claim | Evidence |
 |---|---|
-| Verdicts match real payment outcomes | `data/validation.json`: 6 seeded testnet scenarios, verdict computed **before** each attempt — 6/6 correct, incl. real `op_line_full` / `op_no_trust` / `op_no_destination` failures and a successful GO payment (tx `999a03e8…dcb15`). Reproduce: `npm run seed` |
+| Verdicts match real payment outcomes | `data/validation.json`: **25/25 seeded testnet scenarios correct**, verdict computed **before** each attempt — native/trustline GO, exact trustline boundary GO, over-by-0.0000001 `op_line_full`, `op_no_trust`, `op_no_destination` (asset + native), memo-required missing/with memo, muxed to memo-required account, look-alike and clawback RISKY payments attempted and succeeding, unauthorized → authorized → frozen trustline, below-minimum-reserve receiver, invalid amount/address/code/issuer/memo rejected locally, mixed batch, CSV robustness. GO payment tx `a2291c82…194dc`. Reproduce: `npm run seed` |
 | Look-alike hazard is real | Horizon `/assets?asset_code=USDC`, 15 Dec 2026: 584 issuers; Circle 2,649,371 authorized accounts vs 3,562 next. Registry in `src/core.js` with verification note |
 | Works live on mainnet, keyless | `npm run demo` and the live demo call Horizon mainnet directly from the browser |
+| Repeatable under load/failure | `data/stress.json` (`npm run stress`): same 8 mainnet probes 5 rounds, fresh client each round, identical verdicts; 50-row mixed batch, 0 ERROR. Unit tests cover Horizon 429/timeout/network-down: rows become ERROR, never crash or silent GO; failed fetches never poison the cache |
 | No custody | No secret-key code path in product; XDR output is unsigned; seeding keys are generated in memory and never written |
 | Batch is practical | Dedupe + per-session cache + concurrency pool + progress; CLI exit code for CI gating |
 
@@ -96,6 +100,10 @@ Tools: `preflight_check`, `preflight_batch`. Example client config:
 - Horizon is nearing end-of-life upstream; it is isolated behind one client
   module (`HorizonClient` in `src/core.js`) for a future RPC migration.
 - Validation scenarios are seeded ground truth, not wild-account accuracy.
+- Amounts must be plain decimals; exponent/hex forms some SDKs accept are
+  rejected as format errors so a disbursement file means one thing everywhere.
+- Sender-side checks (sender balance/reserve/fees) are out of scope: this is
+  recipient readiness. A GO row can still fail if the sender cannot fund it.
 
 ## Architecture
 

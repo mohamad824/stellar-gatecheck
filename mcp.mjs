@@ -20,6 +20,7 @@ const TOOLS = [
 ];
 
 async function callTool(name, a) {
+  if (name === "preflight_batch" && !Array.isArray(a.payments)) throw new Error("payments must be an array");
   const client = new HorizonClient(a.network || "mainnet");
   if (name === "preflight_check") return preflightOne(a, client);
   if (name === "preflight_batch") {

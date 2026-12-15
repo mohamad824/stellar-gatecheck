@@ -26,11 +26,23 @@ function print(results) {
 const cmd = args[0];
 if (cmd === "check") {
   const [, destination, amount, asset] = args;
+  if (!destination || !amount) { console.error("usage: node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--testnet]"); process.exit(2); }
   const memoIdx = args.indexOf("--memo");
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
-  print([await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] : "" }, client)]);
+  try {
+    const results = [await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "" }, client)];
+    print(results);
+    process.exitCode = results[0].status === "GO" || results[0].status === "RISKY" ? 0 : 1;
+  } catch (e) {
+    console.error(`ERROR: ${e.message} — no verdict reached; do not send on this result.`);
+    process.exitCode = 1;
+  }
 } else if (cmd === "batch") {
-  const inputs = parseCsv(readFileSync(args[1], "utf8"));
+  if (!args[1]) { console.error("usage: node cli.mjs batch payments.csv [--testnet] [--json]"); process.exit(2); }
+  let inputs;
+  try { inputs = parseCsv(readFileSync(args[1], "utf8")); }
+  catch (e) { console.error(`ERROR: cannot read ${args[1]}: ${e.message}`); process.exit(2); }
+  if (!inputs.length) { console.error("ERROR: no payment rows parsed from CSV."); process.exit(2); }
   const results = await preflightBatch(inputs, client, { onProgress: (d, t) => process.stderr.write(`\rchecked ${d}/${t}`) });
   process.stderr.write("\n");
   print(results);

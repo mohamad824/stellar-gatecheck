@@ -51,8 +51,8 @@ export function validateAddress(addr) {
   const payload = raw.slice(0, -2);
   const expected = raw[raw.length - 2] | (raw[raw.length - 1] << 8);
   if (crc16(payload) !== expected) return { ok: false, kind: null };
-  if (a[0] === "G" && a.length === 56 && payload[0] === 0x30) return { ok: true, kind: "account" };
-  if (a[0] === "M" && payload[0] === 0x60) return { ok: true, kind: "muxed" };
+  if (a[0] === "G" && a.length === 56 && payload.length === 33 && payload[0] === 0x30) return { ok: true, kind: "account" };
+  if (a[0] === "M" && a.length === 69 && payload.length === 41 && payload[0] === 0x60) return { ok: true, kind: "muxed" };
   return { ok: false, kind: null };
 }
 // Muxed address -> base G address (re-encode first 33 payload bytes).
@@ -75,7 +75,10 @@ export function muxedBaseAccount(addr) {
 
 export function parseCsv(text) {
   const rows = []; let row = [], field = "", quoted = false;
-  const s = String(text).replace(/\r\n/g, "\n");
+  const s = String(text).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  // European spreadsheet exports use ";" — detect from the header line.
+  const firstLine = s.split("\n").find((l) => l.trim()) || "";
+  const delim = firstLine.includes(";") && !firstLine.includes(",") ? ";" : ",";
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (quoted) {
@@ -83,7 +86,7 @@ export function parseCsv(text) {
       else if (c === '"') quoted = false;
       else field += c;
     } else if (c === '"') quoted = true;
-    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === delim) { row.push(field); field = ""; }
     else if (c === "\n") { row.push(field); field = ""; if (row.some((x) => x.trim())) rows.push(row); row = []; }
     else field += c;
   }
@@ -92,19 +95,40 @@ export function parseCsv(text) {
   const header = rows[0].map((h) => h.trim().toLowerCase());
   const hasHeader = header.some((h) => ["destination", "address", "asset_code", "amount"].includes(h));
   const body = hasHeader ? rows.slice(1) : rows;
-  const idx = (names, dflt) => { const i = header.findIndex((h) => names.includes(h)); return i >= 0 ? i : dflt; };
+  // With a header, a missing column means "absent" (native XLM / empty),
+  // never a positional guess — guessing once mapped amount into asset_code.
+  // Without a header, columns are positional in the documented order.
+  const idx = (names, dflt) => { const i = header.findIndex((h) => names.includes(h)); return i >= 0 ? i : (hasHeader ? -1 : dflt); };
   const di = idx(["destination", "address", "to"], 0), ci = idx(["asset_code", "code", "asset"], 1),
     ii = idx(["asset_issuer", "issuer"], 2), ai = idx(["amount"], 3), mi = idx(["memo"], 4);
+  const cell = (r, i) => (i >= 0 ? (r[i] || "") : "").trim();
   return body.map((r) => ({
-    destination: (r[di] || "").trim(),
-    assetCode: (r[ci] || "XLM").trim() || "XLM",
-    assetIssuer: (r[ii] || "").trim(),
-    amount: (r[ai] || "").trim(),
-    memo: (r[mi] || "").trim(),
+    destination: cell(r, di),
+    assetCode: cell(r, ci) || "XLM",
+    assetIssuer: cell(r, ii),
+    amount: cell(r, ai),
+    memo: cell(r, mi),
   }));
 }
 
 const num = (x) => { const n = Number(x); return Number.isFinite(n) ? n : NaN; };
+
+// Exact decimal -> stroops (1e7) as BigInt. Float math once judged
+// amount 0.2 against remaining 0.3-0.1 as op_line_full (0.19999...).
+// Returns null for anything not a plain decimal with <=7 fraction digits.
+export function toStroops(x) {
+  const s = String(x ?? "").trim();
+  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(s) || /^\.(\d{1,7})$/.exec(s);
+  if (!m) return null;
+  const whole = m[2] !== undefined || s.includes(".") ? (m[1] && !s.startsWith(".") ? m[1] : "0") : m[1];
+  const frac = (s.startsWith(".") ? m[1] : m[2] || "").padEnd(7, "0");
+  return BigInt(whole) * 10000000n + BigInt(frac || "0");
+}
+const MAX_STROOPS = 9223372036854775807n; // int64
+export const fmtStroops = (v) => {
+  const neg = v < 0n; const a = neg ? -v : v;
+  return `${neg ? "-" : ""}${a / 10000000n}.${String(a % 10000000n).padStart(7, "0")}`;
+};
 
 export function evaluatePayment(input, ctx) {
   // ctx: { account|null, issuerAccount|null, baseReserve, network, checkedAt, registry }
@@ -114,16 +138,20 @@ export function evaluatePayment(input, ctx) {
   const add = (severity, code, message, fix, source) =>
     findings.push({ severity, code, message, fix, source, checkedAt });
   const dest = (input.destination || "").trim();
-  const code = (input.assetCode || "XLM").trim();
   const issuer = (input.assetIssuer || "").trim();
-  const amount = num(input.amount);
+  // Empty code + issuer is ambiguous (not native XLM); empty code alone is XLM.
+  const code = input.assetCode == null || (String(input.assetCode).trim() === "" && !issuer) ? "XLM" : String(input.assetCode).trim();
+  const amountStroops = toStroops(input.amount);
+  const amount = amountStroops === null ? NaN : Number(amountStroops) / 1e7;
   const memo = (input.memo || "").trim();
   const native = code === "XLM" && !issuer;
   const v = validateAddress(dest);
 
   if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
-  if (!Number.isFinite(amount) || amount <= 0) add("fail", "invalid_amount", `Amount "${input.amount}" is not a positive number.`, "Use a positive decimal amount, e.g. 25.50.", "local validation");
-  if (!native && !validateAddress(issuer).ok) add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer address; the code alone does not identify an asset.", "local StrKey validation");
+  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${input.amount}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent, sign, or thousands separators.", "local validation");
+  if (!native && !/^[A-Za-z0-9]{1,12}$/.test(code)) add("fail", "invalid_asset_code", `Asset code "${code}" is not 1-12 alphanumeric characters.`, "Use the exact asset code as issued; codes are case-sensitive.", "local validation");
+  if (!native && validateAddress(issuer).kind !== "account") add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
+  if (memo && new TextEncoder().encode(memo).length > 28) add("fail", "invalid_memo", "Text memo exceeds 28 bytes; the transaction cannot be built with it.", "Shorten the memo to 28 bytes or use a muxed destination / memo id agreed with the receiver.", "local validation (MEMO_TEXT limit)");
   if (v.kind === "muxed") {
     add("info", "muxed_destination", "Muxed (M) destination: the embedded id identifies the recipient at a pooled account.", "Do not also add a memo unless the receiver asks for one.", "local StrKey decode");
     if (memo) add("risk", "muxed_plus_memo", "Both a muxed id and a memo are set; some receivers ignore one of them.", "Confirm with the receiver which identifier they reconcile on.", "SEP-29 / muxed account semantics");
@@ -150,6 +178,7 @@ export function evaluatePayment(input, ctx) {
     const bal = acct.balances.find((b) => b.asset_type === "native");
     const minBal = (2 + (acct.subentry_count || 0) + (acct.num_sponsoring || 0) - (acct.num_sponsored || 0)) * (ctx.baseReserve || 0.5);
     add("info", "native_payment", `Native XLM payment; destination balance ${bal ? bal.balance : "?"} XLM, minimum reserve ${minBal.toFixed(7)} XLM.`, "No trustline needed for XLM.", `Horizon ${ctx.network} account balances`);
+    if (bal && num(bal.balance) < minBal) add("info", "destination_below_min_reserve", "Destination balance is below its minimum reserve; receiving still succeeds, but the account cannot send or add subentries until topped up.", "Consider topping up above the minimum reserve.", `Horizon ${ctx.network} account balances/subentries`);
   } else {
     const tl = acct.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
     if (!tl) {
@@ -158,11 +187,11 @@ export function evaluatePayment(input, ctx) {
       if (tl.is_authorized === false) {
         add("fail", "op_not_authorized", `Trustline for ${code} exists but is not authorized by the issuer; the payment fails.`, "The issuer must authorize this trustline first (auth_required asset).", `Horizon ${ctx.network} trustline is_authorized=false`);
       }
-      const remaining = num(tl.limit) - num(tl.balance) - num(tl.buying_liabilities || 0);
-      if (Number.isFinite(amount) && amount > remaining) {
-        add("fail", "op_line_full", `Amount ${amount} exceeds remaining trustline capacity ${remaining.toFixed(7)} ${code} (limit ${tl.limit}, balance ${tl.balance}); the payment fails with op_line_full.`, "Ask the receiver to raise the trustline limit, or split/reduce the payment.", `Horizon ${ctx.network} trustline limit/balance`);
+      const remaining = (toStroops(tl.limit) ?? 0n) - (toStroops(tl.balance) ?? 0n) - (toStroops(tl.buying_liabilities || "0") ?? 0n);
+      if (amountStroops !== null && amountStroops > remaining) {
+        add("fail", "op_line_full", `Amount ${fmtStroops(amountStroops)} exceeds remaining trustline capacity ${fmtStroops(remaining)} ${code} (limit ${tl.limit}, balance ${tl.balance}); the payment fails with op_line_full.`, "Ask the receiver to raise the trustline limit, or split/reduce the payment.", `Horizon ${ctx.network} trustline limit/balance`);
       } else {
-        add("info", "trustline_ok", `Trustline present and authorized; remaining capacity ${remaining.toFixed(7)} ${code}.`, "None.", `Horizon ${ctx.network} account balances`);
+        add("info", "trustline_ok", `Trustline present and authorized; remaining capacity ${fmtStroops(remaining)} ${code}.`, "None.", `Horizon ${ctx.network} account balances`);
       }
     }
     // Look-alike + issuer flags
@@ -172,9 +201,17 @@ export function evaluatePayment(input, ctx) {
     } else if (known) {
       add("info", "known_issuer", `Issuer matches the known ${known.name} issuer.`, "None.", "known-issuer registry");
     }
+    if ("issuerAccount" in ctx && ctx.issuerAccount === null) {
+      add("fail", "issuer_not_found", `Issuer account ${issuer.slice(0, 8)}… does not exist on ${ctx.network}; this asset cannot have trustlines or be received.`, "Check the issuer address and network — testnet issuers do not exist on mainnet and vice versa.", `Horizon ${ctx.network} GET /accounts/${issuer} -> 404`);
+    }
+    if (ctx.issuerFlagsUnavailable) {
+      add("risk", "issuer_flags_unavailable", "Issuer account could not be read, so freeze/clawback flags are unverified for this verdict.", "Retry before sending; do not treat this GO/RISKY as flag-checked.", `Horizon ${ctx.network} issuer fetch failed`);
+    }
     const flags = ctx.issuerAccount && ctx.issuerAccount.flags;
     if (flags) {
-      if (flags.auth_clawback_enabled) add("risk", "issuer_clawback", "Issuer has clawback enabled: it can take back balances on trustlines created after the flag was set.", "Accept only if you trust this issuer's clawback policy.", `Horizon ${ctx.network} issuer flags`);
+      const tlClawback = tl && tl.is_clawback_enabled;
+      if (flags.auth_clawback_enabled && tlClawback !== false) add("risk", "issuer_clawback", "Issuer has clawback enabled and this trustline is clawback-enabled: the issuer can take back the balance.", "Accept only if you trust this issuer's clawback policy.", `Horizon ${ctx.network} issuer flags + trustline is_clawback_enabled`);
+      else if (flags.auth_clawback_enabled) add("info", "issuer_clawback_not_on_trustline", "Issuer enabled clawback, but this trustline predates it and is not clawback-enabled.", "None for this trustline; new trustlines would be clawback-enabled.", `Horizon ${ctx.network} trustline is_clawback_enabled=false`);
       if (flags.auth_revocable) add("info", "issuer_revocable", "Issuer can freeze (revoke authorization of) holder trustlines.", "Standard for regulated stablecoins; note it in your risk register.", `Horizon ${ctx.network} issuer flags`);
       if (flags.auth_required) add("info", "issuer_auth_required", "Issuer requires authorization for each holder trustline.", "New receivers must be authorized before they can receive.", `Horizon ${ctx.network} issuer flags`);
     }
@@ -189,25 +226,40 @@ function verdict(findings, input, checkedAt) {
 }
 
 export class HorizonClient {
-  constructor(network = "mainnet", fetchFn = (...a) => fetch(...a)) {
+  constructor(network = "mainnet", fetchFn = (...a) => fetch(...a), opts = {}) {
+    if (!NETWORKS[network] && !/^https:\/\//.test(network)) throw new Error(`unknown network "${network}" (use mainnet or testnet)`);
     this.network = network;
     this.base = NETWORKS[network] || network;
     this.fetchFn = fetchFn;
+    this.timeoutMs = opts.timeoutMs || 10000;
     this.cache = new Map();
   }
   async get(path) {
     if (this.cache.has(path)) return this.cache.get(path);
     const p = (async () => {
+      let lastErr;
       for (let attempt = 0; attempt < 3; attempt++) {
-        const res = await this.fetchFn(this.base + path);
-        if (res.status === 404) return null;
-        if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 600 * (attempt + 1))); continue; }
-        if (!res.ok) throw new Error(`Horizon ${res.status} for ${path}`);
-        return res.json();
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
+          let res;
+          try { res = await this.fetchFn(this.base + path, { signal: ctrl.signal }); }
+          finally { clearTimeout(timer); }
+          if (res.status === 404) return null;
+          if (res.status === 429 || res.status >= 500) { lastErr = new Error(`Horizon ${res.status} for ${path}`); }
+          else if (!res.ok) throw new Error(`Horizon ${res.status} for ${path}`);
+          else return await res.json();
+        } catch (e) {
+          if (/^Horizon 4/.test(e.message)) throw e;
+          lastErr = e.name === "AbortError" ? new Error(`Horizon timeout after ${this.timeoutMs}ms for ${path}`) : e;
+        }
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
       }
-      throw new Error(`Horizon unavailable for ${path} after retries`);
+      throw lastErr || new Error(`Horizon unavailable for ${path} after retries`);
     })();
     this.cache.set(path, p);
+    // A failed fetch must not poison the cache: later checks retry fresh.
+    p.catch(() => { if (this.cache.get(path) === p) this.cache.delete(path); });
     return p;
   }
   account(id) { return this.get(`/accounts/${id}`); }
@@ -219,16 +271,24 @@ export class HorizonClient {
   async feeStats() { return this.get("/fee_stats"); }
 }
 
+const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo"]);
+
 export async function preflightOne(input, client, opts = {}) {
   const checkedAt = new Date().toISOString();
+  // Locally invalid input is WILL_FAIL without touching the network, so an
+  // offline Horizon can never turn a format error into a vague ERROR.
+  const local = evaluatePayment(input, { account: null, baseReserve: 0.5, network: client.network, checkedAt, registry: opts.registry });
+  if (local.findings.some((f) => LOCAL_FAIL.has(f.code))) return local;
   const v = validateAddress((input.destination || "").trim());
-  const baseId = v.ok ? (v.kind === "muxed" ? muxedBaseAccount(input.destination.trim()) : input.destination.trim()) : null;
+  const baseId = v.kind === "muxed" ? muxedBaseAccount(input.destination.trim()) : input.destination.trim();
+  const issuerId = input.assetIssuer && validateAddress(input.assetIssuer.trim()).kind === "account" ? input.assetIssuer.trim() : null;
+  let issuerFlagsUnavailable = false;
   const [account, issuerAccount, baseReserve] = await Promise.all([
-    baseId ? client.account(baseId) : null,
-    input.assetIssuer && validateAddress(input.assetIssuer.trim()).ok ? client.account(input.assetIssuer.trim()) : null,
-    client.baseReserve(),
+    client.account(baseId),
+    issuerId ? client.account(issuerId).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
+    client.baseReserve().catch(() => 0.5),
   ]);
-  return evaluatePayment(input, { account, issuerAccount, baseReserve, network: client.network, checkedAt, registry: opts.registry });
+  return evaluatePayment(input, { account, issuerAccount, issuerFlagsUnavailable, baseReserve, network: client.network, checkedAt, registry: opts.registry });
 }
 
 export async function preflightBatch(inputs, client, opts = {}) {

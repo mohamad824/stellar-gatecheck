@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-12-15T13:31:34.537Z",
+  "network": "mainnet",
+  "consistency": {
+    "rounds": 5,
+    "probes": 8,
+    "verdictsPerRound": [
+      [
+        "GO",
+        "WILL_FAIL",
+        "GO",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL"
+      ],
+      [
+        "GO",
+        "WILL_FAIL",
+        "GO",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL"
+      ],
+      [
+        "GO",
+        "WILL_FAIL",
+        "GO",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL"
+      ],
+      [
+        "GO",
+        "WILL_FAIL",
+        "GO",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL"
+      ],
+      [
+        "GO",
+        "WILL_FAIL",
+        "GO",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL",
+        "WILL_FAIL"
+      ]
+    ],
+    "consistent": true
+  },
+  "batch50": {
+    "summary": {
+      "total": 50,
+      "GO": 20,
+      "RISKY": 0,
+      "WILL_FAIL": 30,
+      "ERROR": 0
+    },
+    "elapsedMs": 399,
+    "rows": 50
+  },
+  "note": "Fresh HorizonClient per consistency round; batch uses one client (dedupe/cache). Read-only."
+}
