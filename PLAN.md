@@ -537,3 +537,121 @@ volume, memo-content correctness is unprovable on-chain.
 Best alternative if Zul prefers a different risk profile: oracle
 market-quality monitor with the 22 Feb 2026 incident backtest as the
 demo (higher innovation, narrower market, Damper competition).
+
+## 11. End-to-end feasibility check (15 Dec 2026, Zul asked: can we finish it?)
+
+All items below were tested live from this VM on 15 Dec 2026 ~20:00 WIB,
+not assumed. Verdict: **yes, finishable by the 28 Dec internal target**,
+with the conditions in 11.7.
+
+### 11.1 Horizon mainnet + testnet keyless — verified
+- Endpoints tested 200 on both networks, no key: `/ledgers`, `/fee_stats`,
+  `/assets`, `/order_book`, `/paths/strict-receive`, `/accounts/<id>`.
+  Mainnet ledger 66,009,659, base reserve 5,000,000 stroops (0.5 XLM),
+  base fee 100 stroops. Circle USDC issuer account read shows flags
+  (auth_revocable true) and balances — issuer-risk module data confirmed.
+- CORS: Horizon echoes `Access-Control-Allow-Origin` for
+  `https://mohamad824.github.io` on every endpoint tested — a static
+  GitHub Pages demo can call Horizon directly from the browser, no proxy,
+  no key. (Contrast Wallet Beres Solana RPC, which needed a proxy.)
+- Latency from this VM: 0.6-1.7 s/request. Rate limit: no
+  `x-ratelimit-*` headers returned; 30 sequential and 40 parallel mainnet
+  account reads all 200, zero 429 (40 parallel took 17.8 s wall, so
+  effective throughput ~2-3 req/s from here). Batch design consequence:
+  dedupe destinations/assets, concurrency pool ~8, cache per session,
+  progress UI; a 500-row CSV with unique destinations is minutes, not
+  seconds — cap demo batch and state it. Single checks are instant-feel.
+
+### 11.2 Friendbot + failure reproduction — verified on testnet
+- Friendbot funded 7 fresh testnet accounts across two runs, all 200.
+- `@stellar/stellar-sdk` 17.5.0 installed from npm in 17 s (41 packages).
+- Reproduced exactly the demo failure set with real testnet txs:
+  - GO payment 5 USDC to trustlined receiver: success
+    `cc1c37a55890f2401382972478b297d261e753e3b1b8454c64e18429bd72773e`
+  - `op_line_full`: pay 100 vs limit 10 / balance 5 — tx_failed as expected
+  - `op_no_trust`: pay EURC to account without that trustline — tx_failed
+  - `op_no_destination`: pay USDC to unfunded account — tx_failed
+  - Look-alike: second issuer's USDC trustlined by same receiver fine
+    (proves code-only checks are insufficient; issuer must be compared)
+  - SEP-29 `config.memo_required=1` data entry set on receiver; readable
+    via Horizon account `data` (base64) — memo-required check is a plain read
+  - Receiver state read back: balance 5 / limit 10 / is_authorized true —
+    remaining-limit check is arithmetic on Horizon fields
+- One transient submit failure on the first run (no result codes, likely
+  sequence/timing right after friendbot); retry with fresh loadAccount
+  succeeded. Seeding script needs retry-with-reload — noted, trivial.
+
+### 11.3 Unsigned XDR + SEP-7 without keys — verified
+- TransactionBuilder from a read-only loaded account produced unsigned
+  envelope XDR (268 chars base64, 0 signatures) for a payment+memo.
+- SEP-7 links constructed: `web+stellar:tx?xdr=...` and
+  `web+stellar:pay?destination=...&amount=...&asset_code=USDC&asset_issuer=...&memo=...`.
+  No secret key involved at any point in the product path.
+- Muxed M-address encode/validate via StrKey verified
+  (`isValidMed25519PublicKey` true); decode base-account + id is standard.
+
+### 11.4 Hosting + repo — verified precedent
+- `gh` CLI logged in as mohamad824 on this VM. GitHub Pages precedent
+  live: mohamad824.github.io/wallet-beres returns 200. Static demo +
+  public repo path is proven; creation still needs Zul's word (external
+  action) and final project name.
+
+### 11.5 Submit flow DoraHacks/RiseIn — researched, not registered
+- Registration + BUIDL submission happen on DoraHacks
+  (dorahacks.io/hackathon/stellar-hacks-full-orbit); RiseIn is the program
+  page. Official rules page returns HTTP 405 to text fetch (re-confirmed
+  15 Dec) — eligibility must be read in a real browser at registration.
+- Secondary sources consistent: worldwide, 18+, free, no deposit;
+  Indonesia not excluded in any summary found. Winners: Didit ID+selfie
+  check + W-8BEN (non-US) within 14 days; prize in XLM at payment-day rate.
+- BUIDL standard fields: name, tagline, description, tech stack, public
+  repo link, demo link/video, team. Organizer questions may exist and on
+  some events lock at first submit — read the form fully before entering
+  anything; draft answers offline first.
+- Submission requirements (official text via mirrors): public repo +
+  README, something running on Stellar testnet/mainnet with tx hashes,
+  run instructions or live link. Video optional.
+
+### 11.6 Day-by-day schedule 16-28 Dec (WIB), risks, fallbacks
+- 16 Dec: Zul locks name + repo-public permission. Core module skeleton:
+  horizon client (dedupe/cache/concurrency), verdict engine rules, unit
+  tests. Risk: none technical. Fallback: build local-only, repo later.
+- 17-18 Dec: eligibility checks complete (trustline, limit, auth,
+  memo-required, muxed, account existence, reserve for XLM sends),
+  CLI `preflight check` + CSV batch. Risk: Horizon latency — mitigated
+  by design in 11.1. Fallback: recorded fixtures for demo rows.
+- 19-20 Dec: asset-risk registry module (known-issuer list for
+  USDC/EURC/PYUSD/AQUA/yXLM/BENJI from Horizon data, look-alike verdict,
+  issuer flags freeze/clawback), path+fee quote. Risk: labeling disputes
+  — language stays factual ("issuer differs from Circle's, N holders").
+- 21-22 Dec: web UI static demo (single + CSV upload, verdict table,
+  export report, unsigned XDR/SEP-7 output), recorded demo batch,
+  GitHub Pages live. Risk: browser CORS — already verified echoes origin.
+- 23-24 Dec: testnet scenario pack seeded fresh (GO + 3 failure modes +
+  look-alike + memo-required), tx hashes into README; validation table
+  (seeded ground truth vs verdicts); README/AGENTS.md. Risk: friendbot
+  rate limit — seed early, reuse accounts.
+- 25-26 Dec: polish, edge cases (muxed, claimable fallback suggestion,
+  malformed CSV), optional demo video (agent-made; Zul uploads if wanted).
+- 27 Dec: submission draft complete offline; read DoraHacks form in
+  browser; register account (Zul's go-ahead; email mzul7734@gmail.com).
+  Risk: organizer questions lock early — draft first, enter once.
+- 28 Dec: submit BUIDL, read back stored submission, verify links.
+  Buffer: deadline 29 Dec 20:00 UTC = 30 Dec 03:00 WIB, so 28 Dec submit
+  leaves >1 day. 29 Dec: fixes only.
+- Standing fallback: if any module slips, cut order is path-quote ->
+  video -> registry depth; core verdict batch + demo + README is the
+  minimum viable submission and is reachable by ~22 Dec on this schedule.
+
+### 11.7 Who does what
+- Agent alone: all code, tests, testnet seeding, registry data, UI,
+  Pages deploy (once repo exists), README, submission draft, video file.
+- Needs Zul: (1) lock concept+name, (2) permission to create public
+  GitHub repo mohamad824, (3) DoraHacks account registration approval
+  (and any email verification click), (4) submit go-ahead 28 Dec,
+  (5) optional video upload to his channel, (6) only if we place:
+  Didit ID+selfie KYC + W-8BEN + XLM receiving address.
+- Conditions for "finishable": name/repo decision by ~17 Dec so Pages
+  and README links are stable; DoraHacks registration not left to
+  deadline day. No other blocker found — every technical link in the
+  chain (data, CORS, seeding, XDR, hosting) is verified working today.
