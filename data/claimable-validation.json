@@ -1,0 +1,68 @@
+{
+  "network": "testnet",
+  "ranAt": "2026-12-15T21:36:25.120Z",
+  "passed": 12,
+  "total": 12,
+  "results": [
+    {
+      "name": "unconditional_claimable_now",
+      "pass": true,
+      "detail": "audit CLAIMABLE_NOW, claim ec5c492768cfa486c100871434c1df3a192dbf0ac87c8971bb5575056c4f7000"
+    },
+    {
+      "name": "abs_past_provably_dead",
+      "pass": true,
+      "detail": "audit PROVABLY_DEAD, claim codes {\"transaction\":\"tx_failed\",\"operations\":[\"op_cannot_claim\"]}"
+    },
+    {
+      "name": "or_dead_branch_not_stranded",
+      "pass": true,
+      "detail": "audit CLAIMABLE_NOW, claim 568671306805afa88f117b777a47e51231f428256d28e50bd30fa17de34b8210"
+    },
+    {
+      "name": "and_window_claimable_now",
+      "pass": true,
+      "detail": "audit CLAIMABLE_NOW, claim 37c0b5cd73e752e719447ba9d8780246230baa610e9617f0934e3da45d8552e5"
+    },
+    {
+      "name": "not_future_at_risk",
+      "pass": true,
+      "detail": "audit AT_RISK, claim codes {\"transaction\":\"tx_failed\",\"operations\":[\"op_cannot_claim\"]}"
+    },
+    {
+      "name": "sponsor_recovery_after_window",
+      "pass": true,
+      "detail": "before CLAIMABLE_NOW, after RECOVERABLE_BY_SPONSOR, late {\"transaction\":\"tx_failed\",\"operations\":[\"op_cannot_claim\"]}, reclaim ccfd87be34fefc0e19a585f24dfb41ef61af6016ec5fcaa667f5b470a6174265"
+    },
+    {
+      "name": "rel_before_window",
+      "pass": true,
+      "detail": "horizon predicate {\"abs_before\":\"2026-12-15T21:33:38Z\",\"abs_before_epoch\":\"1797370418\"}, before CLAIMABLE_NOW, after PROVABLY_DEAD, claim {\"transaction\":\"tx_failed\",\"operations\":[\"op_cannot_claim\"]}"
+    },
+    {
+      "name": "no_trustline_blocker_not_stranded",
+      "pass": true,
+      "detail": "audit CLAIMABLE_NOW blockers op_no_trust, early {\"transaction\":\"tx_failed\",\"operations\":[\"op_no_trust\"]}, claim 0671b18663f328702557f9b62d0316601f6bdb90922c0a3944ddc7c1103e0882"
+    },
+    {
+      "name": "clawback_recoverable_by_issuer",
+      "pass": true,
+      "detail": "audit RECOVERABLE_BY_ISSUER clawback=true, clawback 42765d72b22933a4b5a714b5250cb9d50e4fa7216b3ebc222e80df86b156c085"
+    },
+    {
+      "name": "not_unconditional_dead",
+      "pass": true,
+      "detail": "audit PROVABLY_DEAD, claim codes {\"transaction\":\"tx_failed\",\"operations\":[\"op_cannot_claim\"]}"
+    },
+    {
+      "name": "nested_or_and_not",
+      "pass": true,
+      "detail": "audit CLAIMABLE_NOW, claim d43017c8a5412c2a00a2d3850ceb2d6bde6d80e6eae802204fc243f763876beb"
+    },
+    {
+      "name": "batch_reclaim_xdr",
+      "pass": true,
+      "detail": "classes RECOVERABLE_BY_SPONSOR/RECOVERABLE_BY_SPONSOR, eligible 2, reclaim tx 1c58ee0d13e986f5c7663e473a6e2827442b9b4827f40222a64cbc24db99d51c"
+    }
+  ]
+}

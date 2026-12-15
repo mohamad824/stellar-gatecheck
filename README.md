@@ -82,6 +82,49 @@ exports JSON/CSV. Execution tracking: unsigned → submitted → confirmed via
 Horizon lookup, with open claimable/predicate and sponsor-reserve obligations.
 Plan receipt: SHA-256 digest binding payment + steps.
 
+## Claimable-balance stranded audit
+
+Claimable balances that nobody can ever claim sit on the ledger forever,
+locking sponsor reserve (0.5 XLM per claimant). The audit classifies every
+balance for a sponsor or claimant address — and it is built to never cry
+"stranded" falsely:
+
+| Class | Meaning |
+|---|---|
+| **PROVABLY_DEAD** | Every claimant predicate is *proven* unsatisfiable at any future ledger time, and clawback is disabled. Funds + reserve locked forever. |
+| CLAIMABLE_NOW | A claimant predicate is satisfied at the latest ledger (readiness blockers like `op_no_trust` are reported separately — fixable, not stranded). |
+| RECOVERABLE_BY_SPONSOR | Sponsor is a claimant who can reclaim right now. |
+| RECOVERABLE_BY_ISSUER | Predicates dead, but clawback is enabled: issuer can recover. |
+| AT_RISK | Nobody can claim now, but a predicate becomes satisfiable later. |
+| UNKNOWN | Outcome depends on data Horizon no longer exposes. Never labelled stranded. |
+
+Anti-false-stranded method: predicates (AND/OR/NOT over unconditional,
+`abs_before`, `rel_before`) are evaluated *exactly* over future ledger time —
+the truth function only changes at atom thresholds, so sampling each
+interval between sorted thresholds decides true-now / true-ever / true-always
+with no approximation. Horizon renders `rel_before` as a computed `abs_before` (proven in ground
+truth), but the evaluator also handles raw `rel_before`: its creation-time
+anchor is bounded (`creation <= last_modified <= now`) and every
+anchor region is evaluated; a label is asserted only when it holds for all
+of them, otherwise UNKNOWN. Malformed or unrecognized predicates are
+UNKNOWN, and a Horizon ISO/epoch disagreement is malformed, never guessed.
+The evaluator is fuzz-tested against brute-force CAP-0023 semantics
+(3,000 random predicates: a proven-dead verdict never has a satisfying
+time/anchor), and ground-truthed on testnet (`npm run validate-claimable`:
+audit before claim attempt, chain result must match, including the
+OR-with-dead-branch and no-trustline traps).
+
+Measured on mainnet (`npm run scan-claimable`, `data/claimable-scan.json`):
+of the **5,000 oldest** claimable balances, **2,780 (55.6%) are
+PROVABLY_DEAD**, locking **1,889.5 XLM** of sponsor reserve; 2,200 are still
+claimable now. Honest context: the dead entries are dominated by old
+airdrop tokens (PEPPA 1,399, DRDOGE 591, GDOGE 571) of small value — this
+proves the stranded-reserve problem is real and measurable, not that it is
+a large market. The 1,000 newest entries show claimable balances are still
+actively used (837 claimable now, 96 sponsor-recoverable, 0 provably dead).
+Reclaim plans produce unsigned batch claim XDR (≤100 ops) for balances the
+signer can claim right now; PROVABLY_DEAD and UNKNOWN are never included.
+
 ## How to run (one command)
 
 ```bash
@@ -93,11 +136,14 @@ node cli.mjs batch payments.csv          # columns: destination,asset_code,asset
 node cli.mjs batch payments.csv --json   # machine-readable; exit 1 if any WILL FAIL
 node cli.mjs check <dest> 25 USDC:<issuer> --from <sender> --repair --xdr
 node cli.mjs batch payments.csv --repair --manifest repair.csv
+node cli.mjs audit-claimable <sponsor G...> [--role claimant] [--xdr]
 npm run mcp                              # MCP server (stdio) for agents
 npm run seed                             # fresh testnet ground-truth validation (25 recipient scenarios)
 npm run validate-sender                  # sender-side testnet ground truth (5 scenarios)
 npm run validate-repair                  # repair ground truth (12 scenarios, ~6 min)
 npm run stress                           # mainnet consistency 5x + 50-row batch timing
+npm run validate-claimable               # claimable audit ground truth (12 scenarios)
+npm run scan-claimable                   # mainnet stranded scan (oldest 5000 + newest 1000)
 ```
 
 Web UI is static (`index.html` + `app.js` + `src/core.js`); serve the folder
@@ -106,7 +152,7 @@ CORS-open, so the browser talks to Horizon directly — no proxy, no API key.
 
 ### MCP (agents must pre-flight before paying)
 
-Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`. Example client config:
+Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batch_repair`, `claimable_audit`. Example client config:
 
 ```json
 { "mcpServers": { "stellar-preflight": { "command": "node", "args": ["mcp.mjs"] } } }
@@ -117,6 +163,7 @@ Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batc
 | Claim | Evidence |
 |---|---|
 | Verdicts match real payment outcomes | `data/validation.json`: **25/25 seeded testnet recipient scenarios correct**; `data/sender-validation.json`: **5/5 sender scenarios correct**; `data/repair-validation.json`: **12/12 repair scenarios correct** (verdict → plan → sign plan XDR → re-verdict → payment, incl. claimable claim/reclaim predicates, sponsored create, issuer authorize, memo correction, look-alike replacement, fee-bump, aggregate batch, and negatives `op_no_trust` early claim, `op_cannot_claim`, `op_low_reserve` revoke, `tx_bad_seq` stale XDR, impossible input with no repair XDR) — **42/42 total**, public evidence page at /evidence.html, verdict computed **before** each attempt — native/trustline GO, exact trustline boundary GO, over-by-0.0000001 `op_line_full`, `op_no_trust`, `op_no_destination` (asset + native), memo-required missing/with memo, muxed to memo-required account, look-alike and clawback RISKY payments attempted and succeeding, unauthorized → authorized → frozen trustline, below-minimum-reserve receiver, invalid amount/address/code/issuer/memo rejected locally, mixed batch, CSV robustness. Full testnet tx hashes in the table below. Reproduce: `npm run seed` |
+| Stranded claimable balances are real and measurable | `data/claimable-scan.json` (`npm run scan-claimable`): oldest 5,000 mainnet entries, **2,780 PROVABLY_DEAD (55.6%), 1,889.5 XLM reserve locked**; newest 1,000: 0 dead, 837 claimable now. `data/claimable-validation.json`: **12/12 testnet audit scenarios** (audit before claim attempt; OR-dead-branch and no-trustline traps not labelled stranded; clawback dead predicate = RECOVERABLE_BY_ISSUER; rel_before window; batch reclaim XDR). Total ground truth now **54/54** (42 payment/repair + 12 claimable) |
 | Look-alike hazard is real | Horizon `/assets?asset_code=USDC`, 15 Dec 2026: 584 issuers; Circle 2,649,371 authorized accounts vs 3,562 next. Registry in `src/core.js` with verification note |
 | Works live on mainnet, keyless | `npm run demo` and the live demo call Horizon mainnet directly from the browser |
 | Repeatable under load/failure | `data/stress.json` (`npm run stress`): same 8 mainnet probes 5 rounds, fresh client each round, identical verdicts; 50-row mixed batch, 0 ERROR. Unit tests cover Horizon 429/timeout/network-down: rows become ERROR, never crash or silent GO; failed fetches never poison the cache |
@@ -174,10 +221,10 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - `src/core.js` — verdict engine (recipient + sender) + Horizon client + CSV
   parser + registry + fee estimate + verdict receipts + batch capacity
   aggregation. Pure, dependency-free, Node + browser.
-- `src/repair.js` — Repair Plan planner (pure). `src/xdr.js` — unsigned XDR
+- `src/repair.js` — Repair Plan planner (pure). `src/claimable.js` — stranded audit + reclaim planner (pure, isolated from verdict core). `src/xdr.js` — unsigned XDR
   builder + `wrapFeeBump` (SDK injected). `src/tracking.js` — execution
   tracking state machine.
-- `cli.mjs` — check / batch / demo (+ `--repair`). `mcp.mjs` — MCP stdio server.
+- `cli.mjs` — check / batch / demo / audit-claimable (+ `--repair`). `mcp.mjs` — MCP stdio server.
 - `index.html`, `app.js`, `styles.css` — static web UI (GitHub Pages).
 - `scripts/seed-testnet.mjs` — friendbot-seeded validation scenarios.
 - `test/` — unit tests (`node --test`).

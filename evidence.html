@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stellar Pre-Flight — Evidence</title>
 <meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Pre-Flight.">
-<link rel="stylesheet" href="styles.css?v=20261216d">
+<link rel="stylesheet" href="styles.css?v=20261216e">
 </head>
 <body>
 <header class="topbar">
@@ -26,7 +26,9 @@
   <a href="data/validation.json">validation.json</a> ·
   <a href="data/sender-validation.json">sender-validation.json</a> ·
   <a href="data/stress.json">stress.json</a> ·
-  <a href="data/repair-validation.json">repair-validation.json</a>.</p>
+  <a href="data/repair-validation.json">repair-validation.json</a> ·
+  <a href="data/claimable-validation.json">claimable-validation.json</a> ·
+  <a href="data/claimable-scan.json">claimable-scan.json</a>.</p>
   <section id="summary" aria-live="polite"><p class="sub">Loading evidence…</p></section>
   <section id="tables"></section>
   <p class="sub">Honest limits: seeded testnet ground truth, not wild-account accuracy. Failed-payment
@@ -70,7 +72,7 @@ document.addEventListener("click", async (e) => {
 });
 (async () => {
   try {
-    const [v, s, st, rp] = await Promise.all([load("data/validation.json"), load("data/sender-validation.json"), load("data/stress.json"), load("data/repair-validation.json").catch(() => null)]);
+    const [v, s, st, rp, cv, cs] = await Promise.all([load("data/validation.json"), load("data/sender-validation.json"), load("data/stress.json"), load("data/repair-validation.json").catch(() => null), load("data/claimable-validation.json").catch(() => null), load("data/claimable-scan.json").catch(() => null)]);
     const vRows = (v.results || v.scenarios || []).map((r) => `<tr>
       <td class="scenario">${breakable(r.name || r.scenario)}</td><td class="nowrap">${esc(r.verdictBeforeAttempt || r.verdict)}</td>
       <td class="nowrap">${esc(attemptText(r))}</td>
@@ -87,6 +89,9 @@ document.addEventListener("click", async (e) => {
       stat("recipient ground truth", `${v.correct}/${v.total}`) +
       stat("sender ground truth", `${s.correct}/${s.total}`) +
       (rp ? stat("repair ground truth", `${rp.passed}/${rp.total}`) : "") +
+      (cv ? stat("claimable audit ground truth", `${cv.passed}/${cv.total}`) : "") +
+      (cs ? stat("mainnet oldest-5000 provably dead", `${cs.oldest.summary.byClass.PROVABLY_DEAD}/${cs.oldest.scanned}`) : "") +
+      (cs ? stat("dead reserve locked", `${cs.oldest.summary.provablyDeadReserveXlm} XLM`) : "") +
       stat("mainnet stress rows", b.total ?? "—") +
       stat("GO", b.GO ?? "—") + stat("WILL FAIL", b.WILL_FAIL ?? "—") +
       stat("errors", b.ERROR ?? "—") +
@@ -99,9 +104,18 @@ document.addEventListener("click", async (e) => {
       <td class="hashcell">${hashCell(hashes[0])}</td>
       <td>${r.pass ? "✓" : "✗"}</td></tr>`;
     }).join("") : "";
+
+    const cvRows = cv ? cv.results.map((r) => {
+      const hashes = String(r.detail || "").match(/\b[0-9a-f]{64}\b/g) || [];
+      return `<tr><td class="scenario">${breakable(r.name)}</td><td class="nowrap">audit → claim</td>
+      <td class="nowrap">${r.pass ? "matched" : "failed"}</td><td class="chaincell">${detailText(r.detail)}</td>
+      <td class="hashcell">${hashCell(hashes[0])}</td>
+      <td>${r.pass ? "✓" : "✗"}</td></tr>`;
+    }).join("") : "";
     document.getElementById("tables").innerHTML =
       table("Recipient scenarios (testnet)", vRows) + table("Sender scenarios (testnet)", sRows) +
-      (rp ? table("Repair scenarios (testnet): verdict → plan → sign XDR → re-verdict → payment", rpRows) : "");
+      (rp ? table("Repair scenarios (testnet): verdict → plan → sign XDR → re-verdict → payment", rpRows) : "") +
+      (cv ? table("Claimable audit scenarios (testnet): audit class → claim/reclaim/clawback attempt", cvRows) : "");
   } catch (e) {
     document.getElementById("summary").innerHTML = `<p>Evidence failed to load (${esc(e.message)}). Raw JSON links above still work.</p>`;
   }

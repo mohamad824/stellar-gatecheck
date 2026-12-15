@@ -1,7 +1,7 @@
 {
   "name": "stellar-preflight",
-  "version": "0.3.0",
-  "description": "Stellar payment pre-flight + Repair Plan Engine: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking (web, CLI, MCP)",
+  "version": "0.4.0",
+  "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
     "test": "test"
@@ -14,7 +14,9 @@
     "seed": "node scripts/seed-testnet.mjs",
     "stress": "node scripts/stress-mainnet.mjs",
     "validate-sender": "node scripts/validate-sender.mjs",
-    "validate-repair": "node scripts/validate-repair.mjs"
+    "validate-repair": "node scripts/validate-repair.mjs",
+    "validate-claimable": "node scripts/validate-claimable.mjs",
+    "scan-claimable": "node scripts/scan-claimable-mainnet.mjs"
   },
   "keywords": [
     "stellar",
@@ -48,7 +50,8 @@
     "LICENSE",
     "src/repair.js",
     "src/xdr.js",
-    "src/tracking.js"
+    "src/tracking.js",
+    "src/claimable.js"
   ],
   "engines": {
     "node": ">=20"
