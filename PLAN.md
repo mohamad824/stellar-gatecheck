@@ -382,3 +382,88 @@ story: disbursement teams must run this before a batch or payments fail
 mid-run. Recommendation: build #1 with Trust Check inside it; #2 is the
 best alternative if Zul prefers an empty-competition operator tool.
 Final name is Zul's call.
+
+## 9. Mainnet existence check (15 Dec 2026, Zul asked: is Pre-Flight already on mainnet?)
+
+Checked official pages/docs 15 Dec 2026, no accounts created. "Not found"
+means no public evidence in docs, not proof of absence in a UI.
+
+### 9.1 What already exists (real, mainnet)
+- **Blockaid in LOBSTR + Varial (ex-Freighter, renamed 29 Oct 2026):**
+  automatic single-transaction anti-scam screening inside the wallet —
+  malicious dApp/token/airdrop, transaction outcome before signing. Varial
+  adds Send-flow scanning, code+issuer token verification, preview of
+  signer/trustline/allowance changes. Free, built in.
+  https://blockaid.io/blog/stellar-bolsters-ecosystem-wide-security-with-blockaid
+  https://varialwallet.com/changelog
+- **LOBSTR native send:** destination without trustline -> suggests pending
+  payment / claimable balance (mobile), incl. inactive accounts; error if
+  fee breaches sender minimum reserve. Single send, in-wallet only.
+  https://lobstr.freshdesk.com/support/solutions/articles/151000001595/create_ticket
+- **StellarChain Account Trust Checker:** public read-only investigation of
+  accounts/transactions that already happened (1-hop evidence, flows,
+  timeline, JSON/CSV/HTML evidence export). Post-transaction diagnosis
+  (paymentNoTrust, paymentLineFull), NOT pre-send checks. Mainnet+testnet,
+  free. https://stellarchain.io
+- **Stellar Lab:** public free developer toolkit — build/simulate/sign/
+  submit, XDR import, path-payment operations, up to 100 ops per tx.
+  Form validation only; no recipient trustline/limit/memo-required/
+  look-alike pre-flight for classic payments. https://lab.stellar.org
+- **LumenWipe + Account Demolisher:** live mainnet account closure
+  (unwind trustlines/offers/DeFi, merge, exchange memo via mediator,
+  allowance inspector), free, open source. Source-account readiness, not
+  recipient readiness. https://www.lumenwipe.com https://demolisher.app
+- **Plumbline + Anchor Doctor:** read-only anchor SEP conformance scans
+  with scores (Plumbline ~15-min directory + API/CLI; Anchor Doctor CLI,
+  npm not yet published). Objects are anchor endpoints, not recipients.
+  https://plumbline-web.onrender.com/about
+  https://stellar-anchor-doctor-docs.vercel.app/
+- **Wallets xBull / Albedo:** standard single send, memo field, custom XDR
+  lab / delegated-signer intents. No documented destination-trustline,
+  memo-required, or look-alike-address warnings.
+- **Stellar Disbursement Platform (SDP, SDF):** real batch execution up to
+  10,000 payments per CSV, operator-only (self-host/hosted admin), open
+  source. Validates CSV format, identity verification (OTP+DOB/PIN),
+  address+memo format, duplicate receiver addresses. It does NOT validate
+  recipient trustline, trustline limit, or account existence before the
+  batch: payments fail op_no_trust/op_no_destination and are retried
+  manually (official troubleshooting docs; a trustline-validation PR was
+  rejected in favour of async error resolution).
+  https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/troubleshooting
+  https://github.com/stellar/stellar-disbursement-platform-backend/pull/1002
+- **Anchor Platform (SDF):** SEP-6/24/31 operator stack, pending_trust
+  status, deprecated (EOL earliest end Q1 2027). Not recipient pre-flight.
+- **Circle Mint/Payouts API:** business/KYB only, address book with
+  addressTag (= Stellar memo). No public evidence of destination
+  trustline/limit/memo-required checks before send.
+  https://developers.circle.com/circle-mint/references/supported-chains-and-currencies
+
+### 9.2 What does not exist anywhere found
+- Public batch CSV recipient pre-flight with per-row GO / WILL FAIL /
+  RISKY verdicts before signing or sending. (StellarChain CSV is evidence
+  export; Lab 100 ops is manual tx building; SDP batch is execution
+  without recipient validation.)
+- SEP-29 memo-required destination check as a payment pre-flight in any
+  wallet/tool above (SDKs enforce it at build time if the flag is set;
+  exchanges often do not set it; memo content correctness is not provable
+  on-chain — flag risk, never claim proof).
+- Recipient trustline remaining-limit vs amount check before send.
+- Explicit look-alike issuer comparison for a payment (Blockaid/Varial
+  cover malicious-token and code+issuer verification partially, in-wallet,
+  single transaction).
+- One public check-any-payment tool outside a wallet combining trustline,
+  limit, account existence, memo-required, reserve, look-alike, path/fee
+  quote, and exportable report.
+
+### 9.3 Verdict
+The batch pre-flight gap is real but narrow. Pieces exist in isolation:
+anti-scam screening (Blockaid, in-wallet, single), claimable-balance
+fallback (LOBSTR), batch execution without recipient validation (SDP,
+operator-only), post-hoc investigation (StellarChain), manual building
+(Lab). Nobody found combines recipient-readiness checks + batch CSV +
+per-row verdicts as a public, no-account, pre-send layer. Position
+Pre-Flight Guardian as that independent layer / SDP-and-wallet add-on,
+not as an SDP replacement and not as anti-scam screening (Blockaid owns
+that). Honest limits: correct memo content and look-alike addresses need
+a trusted off-chain reference; Guardian flags risk, it does not prove a
+destination wrong.
