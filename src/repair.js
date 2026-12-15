@@ -65,7 +65,7 @@ export function buildRepairPlan(result, opts = {}) {
         { params: { destination: destBase, startingBalance: fmtStroops(start) }, idempotencyKey: idem(["create", destBase]) }));
       if (amount < 10000000n) steps.push(paymentStep(source, input, fmtStroops(amount), "Pay after account creation"));
     } else if (opts.preferClaimable) {
-      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve));
+      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, false, opts.claimableWindowSeconds));
       steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims"));
       steps.push(claimStep(destBase));
     } else {
@@ -81,13 +81,13 @@ export function buildRepairPlan(result, opts = {}) {
   // --- No trustline ---
   if (codes.has("op_no_trust")) {
     if (opts.preferClaimable || !destBase) {
-      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve));
+      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, false, opts.claimableWindowSeconds));
       steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims"));
       steps.push(claimStep(destBase));
     } else {
       steps.push(changeTrustStep(destBase, code, issuer, opts.trustlineLimit || input.amount, "Recipient opens trustline"));
       steps.push(paymentStep(source, input, input.amount, "Pay after trustline confirms"));
-      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, true));
+      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, true, opts.claimableWindowSeconds));
     }
   }
 
@@ -140,18 +140,21 @@ export function buildRepairPlan(result, opts = {}) {
 
   // --- Look-alike issuer: replace with known issuer, before/after ---
   if (codes.has("lookalike_issuer")) {
-    const known = KNOWN_ISSUERS[code];
+    const known = (opts.registry || KNOWN_ISSUERS)[code];
+    if (!known) blockers.push(`Look-alike flagged for ${code} but no known issuer is registered; confirm the issuer out-of-band.`);
+    else {
     steps.push(step("replace_issuer", "sender", source, `Replace look-alike with known ${known.name} issuer`,
       `Before: ${code}:${issuer} (not ${known.name}). After: ${code}:${known.issuer}. Requires sender to hold the known asset and recipient to trust it; re-pre-flight the corrected payment before signing.`,
       { params: { destination: dest, amount: String(input.amount), assetCode: code, assetIssuer: known.issuer, beforeIssuer: issuer, afterIssuer: known.issuer, memo: input.memo || "" },
         warning: "If the look-alike was intentional, confirm the issuer out-of-band instead of replacing it.",
         idempotencyKey: idem(["replace-issuer", dest, code, known.issuer, String(input.amount)]) }));
+    }
   }
 
   // --- Sender underfunded / fee ---
   if (codes.has("sender_fee_underfunded") && !codes.has("op_underfunded")) {
     steps.push(step("fee_bump", "sponsor", sponsor, "Fee-bump sponsored by third party",
-      `Sponsor ${sponsor || "(set sponsor)"} wraps the payment in a fee-bump transaction and pays the network fee; sender balance/reserve untouched. Inner transaction must be signed by the sender first.`,
+      `Sponsor ${sponsor || "(set sponsor)"} pays the network fee via fee-bump; sender balance/reserve untouched. Order matters: sender signs the inner payment XDR first, then sponsor wraps the signed inner transaction (wrapFeeBump) and signs the wrapper.`,
       { params: { innerDestination: dest, amount: String(input.amount), assetCode: code, assetIssuer: issuer, memo: input.memo || "" },
         idempotencyKey: idem(["fee-bump", source, dest, String(input.amount)]) }));
   }
@@ -191,12 +194,12 @@ function changeTrustStep(destBase, code, issuer, limit, title) {
     { reserveLockedXlm: "0.5", params: { assetCode: code, assetIssuer: issuer, limit: String(limit) },
       idempotencyKey: idem(["change-trust", destBase, code, issuer]) });
 }
-function claimableStep(source, destBase, code, issuer, amount, windowDays, baseReserve, alternative = false) {
+function claimableStep(source, destBase, code, issuer, amount, windowDays, baseReserve, alternative = false, windowSeconds = null) {
   return step("claimable_fallback", "sender", source,
     alternative ? "Alternative: claimable balance fallback (sender-only)" : "Claimable balance fallback (sender-only)",
     `Sender creates a claimable balance of ${amount} ${code} for ${destBase}: recipient may claim for ${windowDays} days (after opening a trustline); after that only the sender may reclaim. Reserve locked: ${(2 * baseReserve).toFixed(7)} XLM (0.5 XLM per claimant) until claimed/reclaimed. No design gives the recipient an eternal right and the sender an exclusive reclaim right — the window is the explicit tradeoff.`,
     { reserveLockedXlm: (2 * baseReserve).toFixed(7),
-      params: { destination: destBase, amount: String(amount), assetCode: code, assetIssuer: issuer, windowDays },
+      params: { destination: destBase, amount: String(amount), assetCode: code, assetIssuer: issuer, windowDays, windowSeconds },
       warning: "Claimable balances are public on-chain; memo per row does not carry into a claimable balance.",
       idempotencyKey: idem(["claimable", source, destBase, code, issuer, String(amount)]) });
 }

@@ -53,7 +53,7 @@ export async function buildStepXdr(step, input, client, SDK, opts = {}) {
         flags: { authorized: true },
       })])).toXDR();
     case "claimable_fallback": {
-      const windowSeconds = String((p.windowDays || 30) * 86400);
+      const windowSeconds = String(p.windowSeconds || (p.windowDays || 30) * 86400);
       return (await build(step.signer, [SDK.Operation.createClaimableBalance({
         asset: asset(p.assetCode, p.assetIssuer), amount: String(p.amount),
         claimants: [
@@ -66,12 +66,14 @@ export async function buildStepXdr(step, input, client, SDK, opts = {}) {
       if (!opts.balanceId) throw new Error("balanceId required: take it from the confirmed createClaimableBalance transaction");
       return (await build(step.signer, [SDK.Operation.claimClaimableBalance({ balanceId: opts.balanceId })])).toXDR();
     case "fee_bump": {
-      // Inner payment signed by sender; fee-bump wrapper signed by sponsor.
+      // Returns the INNER payment XDR for the sender to sign first. The
+      // sponsor then wraps the signed inner tx with wrapFeeBump() and signs
+      // the wrapper. (Encoding an unsigned fee-bump envelope first drops
+      // inner signatures on round-trip — proven in ground-truth testing.)
       const inner = await build(input.source, [SDK.Operation.payment({
         destination: p.innerDestination, asset: asset(p.assetCode, p.assetIssuer), amount: String(p.amount),
       })], p.memo || "");
-      const bump = SDK.TransactionBuilder.buildFeeBumpTransaction(step.signer, fee, inner, networkPassphrase);
-      return bump.toXDR();
+      return inner.toXDR();
     }
     default:
       throw new Error(`step kind ${step.kind} has no XDR (instruction only)`);
@@ -90,3 +92,12 @@ export function decodeXdrSummary(xdr, SDK, network) {
   };
 }
 export { NETWORKS };
+
+// Sponsor side: wrap a sender-signed inner transaction in a fee-bump
+// envelope. Sponsor signs the returned XDR; sender signature rides inside.
+export function wrapFeeBump(signedInnerXdr, sponsor, SDK, network = "mainnet", feeStroops) {
+  const pass = network === "testnet" ? SDK.Networks.TESTNET : SDK.Networks.PUBLIC;
+  const inner = SDK.TransactionBuilder.fromXDR(signedInnerXdr, pass);
+  if (!inner.signatures.length) throw new Error("inner transaction is unsigned; sender must sign before fee-bump wrapping");
+  return SDK.TransactionBuilder.buildFeeBumpTransaction(sponsor, String(feeStroops || SDK.BASE_FEE), inner, pass).toXDR();
+}
