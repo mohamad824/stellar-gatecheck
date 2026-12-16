@@ -181,8 +181,8 @@ function isPlausibleValue(value) {
 
 const HEADER_RE =
   /^(\[\[|\[)\s*([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*)\s*(\]\]|\])\s*(?:#.*)?$/;
-const KEY_VALUE_RE =
-  /^([A-Za-z0-9_-]{1,64}(?:\s*\.\s*[A-Za-z0-9_-]{1,64}){0,8}|"[^"]{0,128}"|'[^']{0,128}')\s*=\s*([\s\S]+)$/;
+const KEY_RE =
+  /^([A-Za-z0-9_-]{1,64}(?:\s*\.\s*[A-Za-z0-9_-]{1,64}){0,8}|"[^"]{0,128}"|'[^']{0,128}')$/;
 const ASSET_CODE_RE = /^[A-Za-z0-9]{1,12}$/;
 const ISSUER_RE = /^G[A-Z2-7]{55}$/;
 
@@ -249,13 +249,14 @@ export function parseStellarTomlCurrencies(text) {
       }
       continue;
     }
-    const kv = KEY_VALUE_RE.exec(line);
-    if (!kv) {
+    const eq = line.indexOf("=");
+    const rawKey = eq > 0 ? line.slice(0, eq).trim() : "";
+    const value = eq > 0 ? line.slice(eq + 1).trim() : "";
+    if (!KEY_RE.test(rawKey) || !value) {
       problems.push(`unparseable line: ${line.slice(0, 80)}`);
       continue;
     }
-    const key = kv[1].replace(/^["']|["']$/g, "").replace(/\s+/g, "");
-    const value = kv[2];
+    const key = rawKey.replace(/^["']|["']$/g, "").replace(/\s+/g, "");
     if (seenKeys.has(key)) {
       problems.push(`duplicate key "${key}"`);
       continue;
