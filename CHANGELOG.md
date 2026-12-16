@@ -2,8 +2,30 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (1.0.0-rc.4 currently). Metrics below are
+`package.json` (1.0.0-rc.5 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 1.0.0-rc.5 — MCP handoff provenance fix (2026-12-16)
+
+Separate release candidate on top of rc.4; tag `v1.0.0-rc.4` preserved.
+Not published to npm; pilot: none; CI workflow still untracked.
+
+- Bug: `createProposal` embeds the verdict provenance verbatim in the
+  digest-bound proposal body, including `provenance.provider`
+  ("horizon"|"rpc"), but the guardian reserved-key scan refused a
+  `provider` key at any depth — so every real MCP
+  propose → approval → `preflight_signing_handoff` round-trip failed
+  argument validation and could never complete.
+- Fix: exact-path + exact-enum exemption in `scanArguments`
+  (`args.proposal.provenance.provider` only when the value is the
+  string "horizon" or "rpc"). The field is digest-bound data the
+  handoff never reads as a knob; a `provider` key anywhere else, or
+  any other value at that path, is still refused as host-only.
+- Regression: `test/rc5-handoff.test.mjs` — validator acceptance for
+  both provider labels, exemption narrowness (other values/paths/tools
+  still refused), and a real MCP server end-to-end
+  propose → host-attested approval → handoff
+  (`READY_FOR_WALLET_SIGNING`). Tests 368 → 371.
 
 ## 1.0.0-rc.4 — 8-direction simulation fixes + README focus (2026-12-16)
 

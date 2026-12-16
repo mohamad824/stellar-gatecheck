@@ -1,6 +1,6 @@
 # Pemecahan Masalah — Stellar Pre-Flight
 
-> Berlaku untuk repo versi **1.0.0-rc.4**. Aturan pertama: verdict `ERROR`
+> Berlaku untuk repo versi **1.0.0-rc.5**. Aturan pertama: verdict `ERROR`
 > berarti pemeriksaan tidak selesai — **jangan mengirim pembayaran
 > berdasarkan hasil itu**. `RISKY` berarti berhenti dan tinjau, bukan
 > lanjut diam-diam. Kode finding dan kode error dirinci di

@@ -7,7 +7,7 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v1.0.0-rc.4** (release candidate, not a
+no execution. Current version: **v1.0.0-rc.5** (release candidate, not a
 stable 1.0, not published to npm). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 

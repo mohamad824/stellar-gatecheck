@@ -1,6 +1,6 @@
 # Model Ancaman — Stellar Pre-Flight
 
-> Cakupan: repo pada versi **1.0.0-rc.4**. Dokumen ini memetakan aset, aktor,
+> Cakupan: repo pada versi **1.0.0-rc.5**. Dokumen ini memetakan aset, aktor,
 > batas kepercayaan, dan ancaman terhadap implementasi yang ada, beserta
 > mitigasi yang benar-benar ada di kode dan risiko sisa. Ini bukan audit
 > eksternal; audit keamanan sebelumnya adalah self-audit proyek

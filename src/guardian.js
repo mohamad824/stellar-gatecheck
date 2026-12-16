@@ -301,6 +301,14 @@ const NUMERIC_BOUNDS = { claimableWindowDays: [0, 3650],
 // rows, proposal, approval, receipt, extras), and the whole argument
 // tree is structurally capped (depth/nodes/array length/object keys/
 // key+string length) so hostile payloads stay cheap to refuse.
+// ONE narrow exemption (rc.5): a proposal created by createProposal
+// embeds the verdict provenance verbatim inside its digest-bound
+// body, and provenance.provider is the data-source label
+// ("horizon"|"rpc") — digest-bound data the handoff never reads as
+// a knob (the provider is host-constructed in mcp.mjs). Refusing it
+// made every real propose -> handoff round-trip impossible. The
+// exemption is exact-path + exact-enum only: a provider key anywhere
+// else, or any other value at that path, is still refused.
 function scanArguments(value, path, problems, limits,
     depth = 0, budget = { nodes: limits.maxArgumentNodes }) {
   if (depth > limits.maxArgumentDepth || --budget.nodes < 0) {
@@ -330,7 +338,9 @@ function scanArguments(value, path, problems, limits,
   for (const [k, v] of entries.slice(0, limits.maxObjectKeys)) {
     if (k.length > limits.maxKeyLength)
       problems.push(`argument ${path} has an overlong key`);
-    if (RESERVED_PARAMS.has(k))
+    const provenanceProviderLabel = path === "args.proposal.provenance" &&
+      k === "provider" && (v === "horizon" || v === "rpc");
+    if (RESERVED_PARAMS.has(k) && !provenanceProviderLabel)
       problems.push(`argument ${path}.${k} is a host-only parameter and must not be supplied by tool callers`);
     if (/secret|seed|private_?key|mnemonic|passphrase/i.test(k))
       problems.push(`argument ${path}.${k} looks like secret material; never pass keys to tools`);
