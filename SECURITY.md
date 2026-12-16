@@ -94,7 +94,7 @@ as "not replayed". Full audit: `docs/security-audit.md`.
 
 ## v2.1.1
 
-Accuracy-fix release (499 tests): clawback trustline-only, muxed
+Accuracy-fix release (501 tests): clawback trustline-only, muxed
 source decoded to the base account, self-payment netting + batch
 fee-pool aggregation (minimum fee certain, p90 estimate aggregate
 RISKY); held-out #3 208 rows exact 93.8% hash-locked before the

@@ -8,7 +8,7 @@ grouped from the public git history; package version is in
 2026-12-16 — 2.1.1 is not published to npm yet). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
-495 at v2.0.3/v2.1.0, 499 at v2.1.1.
+495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions.
 
 ## 2.1.1 — accuracy fixes, held-out #3 (2026-12-16)
 
@@ -34,8 +34,9 @@ maintainer go-ahead; see `docs/npm-publishing.md`.
   precision 96.4%, recall 94.7%, F1 95.5%, 13 misses published.
   Held-out #1 (90.3%) / #2 (89.9%) stay historical and are now
   in-sample regression sets for the fixed mechanisms.
-- 499/499 tests (495 + 4 regressions in
-  `test/accuracy-fixes-v211.test.mjs`);
+- 499/499 tests at the accuracy-fix commit (495 + 4 regressions in
+  `test/accuracy-fixes-v211.test.mjs`); 501/501 on master after the
+  CodeQL ReDoS regression tests;
   `npm run verify:benchmarks` 87 checks (incl. held-out #3).
 
 ## 2.1.0 — Rename to Stellar Gatecheck (2026-12-16)
