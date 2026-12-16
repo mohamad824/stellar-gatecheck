@@ -112,6 +112,9 @@
       ],
       "stellar-gatecheck/path-quote": [
         "../../src/path-quote.d.ts"
+      ],
+      "stellar-gatecheck/sep7": [
+        "../../src/sep7.d.ts"
       ]
     }
   },

@@ -1,10 +1,26 @@
 # Migration guide
 
+## 2.1.3 → 2.1.4
+
+Additive surface, three fail-closed behaviour fixes. New subpath
+`./sep7` (`parseSep7PayUri`, `validateSep7Payment`; root + 35
+subpath exports, TypeScript declarations for all 36). Behaviour:
+a thrown fee read now downgrades recipient-only verdicts to RISKY
+`fee_estimate_unavailable` (a provider returning no estimate keeps
+the legacy fee-absent behaviour); a truncated full-envelope Horizon
+account record (`account_id` present, verdict-feeding fields
+missing) is `provider_data_malformed` RISKY instead of defaulted
+(records without `account_id` keep legacy/mock tolerance); the
+split-payment repair alternative is withheld when the 100-tranche
+cap would underpay. No verdict status, REST `rest@1`, proposal, or
+approval format changes. npm still serves v2.1.0; v2.1.4 installs
+from source until published.
+
 ## 1.0.0-rc.4 → 2.0.0
 
 Additive/opt-in, no verdict status, REST `rest@1`, proposal, or
 approval format changes. New subpaths `./ssrf`, `./redact`, `./sep41`,
-`./anchor`, `./path-quote` (root + 34 subpath exports; TypeScript
+`./anchor`, `./path-quote` (root + 35 subpath exports; TypeScript
 declarations now also for `./sep41`). MCP grows 18 → 19 tools
 (read-only `receipt_anchor_status`, host-configured contract only;
 optional `anchorInfo` on signing handoff, never automatic anchoring).
@@ -12,7 +28,7 @@ CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
 UNKNOWN, never a repair step or execution guarantee). Package name is
 unscoped `stellar-gatecheck`, published on npm at v2.1.0 on
 2026-12-16 (`npm install stellar-gatecheck` installs v2.1.0;
-v2.1.3 gap fixes in this repo are not published to npm yet);
+v2.1.4 in this repo is not published to npm yet);
 install from source also works. Evidence added, not behaviour:
 held-out benchmarks #1 (93 rows, 90.3%), #2 (198 rows, 89.9%), and
 #3 (208 rows, exact 93.8%, hash-locked before the v2.1.1 fixes),

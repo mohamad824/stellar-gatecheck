@@ -2,7 +2,7 @@
 
 `gatecheck.ts` shows typed core usage. Honest limits:
 
-- Types ship for all 35 exports (root + 34 subpaths, each with its
+- Types ship for all 36 exports (root + 35 subpaths, each with its
   own `.d.ts` wired through the package `exports` types conditions).
   Dynamic APIs are permissive (`any`-typed) by design; the documented
   contract lives in `docs/api.md`. `npm run typecheck` (pinned

@@ -29,7 +29,7 @@ test("npm unscoped: docs say published v2.1.0", () => {
   const consumer = read("examples/typescript-consumer/consumer.ts");
   const tsconfig = JSON.parse(read("examples/typescript-consumer/tsconfig.json"));
   const entries = Object.entries(pkg.exports);
-  assert.equal(entries.length, 35);
+  assert.equal(entries.length, 36);
   for (const [key, value] of entries) {
     const name = key === "." ? pkg.name : pkg.name + key.slice(1);
     assert.ok(consumer.includes(`from "${name}"`), `consumer imports ${name}`);

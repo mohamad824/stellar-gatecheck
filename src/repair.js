@@ -166,7 +166,12 @@ export function buildRepairPlan(result, opts = {}) {
       const tranches = [];
       let left = amount;
       while (left > 0n && tranches.length < 100) { const t = left > remaining ? remaining : left; tranches.push(fmtStroops(t)); left -= t; }
-      steps.push(step("split_payment", "sender", source, "Alternative: split payment into tranches",
+      // Never offer a split that underpays: when ceil(amount/remaining)
+      // exceeds the 100-tranche cap the tranches sum to less than the
+      // payment amount, so the alternative would silently deliver a
+      // smaller payment to the same destination. Withhold it then; the
+      // primary raise-limit + full-payment path still stands.
+      if (left === 0n) steps.push(step("split_payment", "sender", source, "Alternative: split payment into tranches",
         `Split into ${tranches.length} tranches of at most ${fmtStroops(remaining)} ${code} (current remaining capacity). Splitting does not create capacity: each later tranche only succeeds after the recipient's balance drops (spend/forward) or the limit is raised.`,
         { params: { tranches, assetCode: code, assetIssuer: issuer, destination: dest, memo: input.memo || "" },
           warning: "Tranches after the first are conditional on recipient balance reduction between tranches. EXCLUSIVE alternative: sign the tranches INSTEAD of the full payment step, never in addition to it.",

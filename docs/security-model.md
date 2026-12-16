@@ -2,7 +2,7 @@
 
 > Pasangan `docs/threat-model.md` (ancaman) — dokumen ini menyatakan
 > prinsip, invarian, dan kontrol yang diimplementasikan repo pada versi
-> **2.1.3** (npm masih v2.1.0), plus tanggung jawab operator/host. Kebijakan pelaporan ada di
+> **2.1.4** (npm masih v2.1.0), plus tanggung jawab operator/host. Kebijakan pelaporan ada di
 > `SECURITY.md`; laporan audit self-audit ada di `docs/security-v091.md`
 > dan `docs/security-audit.md`. Tidak ada klaim audit eksternal atau
 > siap produksi hosted.
@@ -78,8 +78,8 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
   ber-kredensial tidak pernah dipantulkan (lihat
   `docs/error-codes.md`). Transport HTTP polos — TLS adalah tanggung
   jawab proxy operator.
-- **SDK**: ekspor subpath di `package.json` (root + 34 subpath);
-  seluruh 35 ekspor mempunyai deklarasi TypeScript (API dinamis
+- **SDK**: ekspor subpath di `package.json` (root + 35 subpath);
+  seluruh 36 ekspor mempunyai deklarasi TypeScript (API dinamis
   permisif `any`; `npm run typecheck` di CI).
 
 ### Lapisan B — Guardian & persetujuan
@@ -169,7 +169,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (2.1.3), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (2.1.4), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios

@@ -35,7 +35,8 @@ import * as m31 from "stellar-gatecheck/redact";
 import * as m32 from "stellar-gatecheck/sep41";
 import * as m33 from "stellar-gatecheck/anchor";
 import * as m34 from "stellar-gatecheck/path-quote";
-export const modules = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34];
+import * as m35 from "stellar-gatecheck/sep7";
+export const modules = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35];
 // Provenance failover/notFoundReads are typed (not any): a consumer
 // can read them without narrowing.
 export function provenanceNotes(v: m0.Verdict): string[] {
