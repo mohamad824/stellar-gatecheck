@@ -5,6 +5,16 @@ grouped from the public git history; package version is in
 `package.json` (1.0.0-rc.8 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 
+## Unreleased — npm scoped packaging branch (not published)
+
+Branch `npm-scoped-1.0.0-rc.8` renames the package to
+`@mohamad824/stellar-preflight` with `publishConfig`
+(public access, `rc` dist-tag) so rc.8 is ready to publish.
+Registry check 16 Dec 2026: scoped name 404 (not published; scope
+ownership unverified), unscoped name belongs to a different project.
+Nothing published; master and tag `v1.0.0-rc.8` unchanged.
+Checklist: `docs/npm-publishing.md`.
+
 ## 1.0.0-rc.8 — path quote advisory, MCP anchor status, SEP-41 transfer/admin testnet, held-out #2, live throughput (2026-12-16)
 
 Separate release candidate on top of rc.7; tag `v1.0.0-rc.7` preserved.

@@ -34,7 +34,7 @@ test("audit8-1: npm name collision warning, no install instruction for other pro
     assert.doesNotMatch(s, /once published/, f);
     assert.doesNotMatch(s, /^\s*npm install stellar-preflight/m, f);
   }
-  assert.match(read("README.md"), /scoped publish name is undecided/);
+  assert.match(read("README.md"), /@mohamad824\/stellar-preflight` is prepared/);
 });
 
 function expiredXdr(secondsAgo) {

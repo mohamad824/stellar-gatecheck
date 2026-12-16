@@ -62,8 +62,9 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 
 **Do not `npm install stellar-preflight`**: the unscoped name on npm
 belongs to a different project, not this one. This project is not
-published to npm yet (a scoped publish name is undecided; the prepared
-candidate and the exact publish steps are documented in
+published to npm yet (the scoped name
+`@mohamad824/stellar-preflight` is prepared on branch
+`npm-scoped-1.0.0-rc.8` but not published; see
 [docs/npm-publishing.md](docs/npm-publishing.md)) — install from source
 as above and import from clone paths.
 

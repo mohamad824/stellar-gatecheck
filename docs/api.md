@@ -8,7 +8,8 @@ rejected by validation).
 
 > Not published to npm yet; the unscoped npm name `stellar-preflight`
 > belongs to a different project — do not install it. Clone this repo
-> and import from its paths (a scoped publish name is undecided); the
+> and import from its paths (scoped name `@mohamad824/stellar-preflight`
+> prepared, not published); the
 > specifiers below show the package-export shape.
 
 ```js

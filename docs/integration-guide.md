@@ -4,7 +4,7 @@ One rule for every surface: **pre-flight before signing, re-check if time
 passes, never treat `ERROR` as GO, and keep signing in your own wallet /
 signer.** Pre-Flight holds no keys and submits nothing.
 
-Install: **Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (a scoped publish name is undecided) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone. Import from the repo paths (examples use
+Install: **Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (scoped name `@mohamad824/stellar-preflight` prepared, not published) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone. Import from the repo paths (examples use
 relative imports so they run from a clone unchanged).
 
 ## JavaScript / TypeScript SDK
