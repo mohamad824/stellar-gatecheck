@@ -29,9 +29,9 @@ test("v081 version consistency: package, lock, REST, MCP, CLI, docs", () => {
   assert.match(read("mcp.mjs"), /serverInfo: \{ name: "stellar-gatecheck", version: VERSION \}/);
   assert.equal(execFileSync("node", ["cli.mjs", "--version"],
     { cwd: new URL("..", import.meta.url), encoding: "utf8" }).trim(), VERSION);
-  assert.match(read("CHANGELOG.md"), new RegExp(`## ${VERSION.replace(/\./g, "\\.")} `));
-  assert.match(read("evidence.html"), new RegExp(`Package version ${VERSION.replace(/\./g, "\\.")}`));
-  assert.match(read("README.md"), new RegExp(`v${VERSION.replace(/\./g, "\\.")}`));
+  assert.match(read("CHANGELOG.md"), new RegExp(`## ${VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `));
+  assert.match(read("evidence.html"), new RegExp(`Package version ${VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  assert.match(read("README.md"), new RegExp(`v${VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 });
 
 const result = (status = "GO") => ({ status,

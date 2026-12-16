@@ -12,15 +12,31 @@
 
 ## Reporting a vulnerability
 
-Please report security issues privately first — via a GitHub security
-advisory on this repository if available, otherwise a GitHub issue
-**without** exploit details or secrets, asking for a private channel.
-Include: affected surface (web / CLI / SDK / MCP), version or commit,
-network, and a minimal reproduction using testnet or read-only mainnet
-data. Do not include secret keys or other people's personal data.
+Report privately via GitHub private vulnerability reporting:
+https://github.com/mohamad824/stellar-gatecheck/security/advisories/new
+(enabled on this repository 2026-12-16). If that is unavailable, open
+a GitHub issue **without** exploit details or secrets, asking for a
+private channel. Include: affected surface (web / CLI / SDK / MCP /
+REST), version or commit, network, and a minimal reproduction using
+testnet or read-only mainnet data. Do not include secret keys or
+other people's personal data.
 
-We will acknowledge, investigate, and credit reporters who want credit.
-There is no bug-bounty program and no reward is promised.
+Scope: this repository's code (core verdict logic, repair/XDR
+building, MCP/REST surfaces, demo page) at supported versions.
+Out of scope: Stellar network/Horizon/RPC infrastructure, third-party
+wallets and signers, and issues requiring a victim's secret key.
+
+This is a solo-maintainer project. Honest response targets, not a
+contractual SLA: acknowledge within 7 days, triage verdict within
+14 days, fix or documented mitigation for confirmed high-severity
+issues within 30 days where feasible. Reporters who want credit are
+credited in the fix commit/release notes. There is no bug-bounty
+program and no reward is promised. Please allow a reasonable
+disclosure window before publishing details.
+
+Related: [independent validation](INDEPENDENT-VALIDATION.md),
+[quality gates](docs/quality-gates.md),
+[security audit notes](docs/security-audit.md).
 
 ## Security-relevant design notes
 
@@ -60,11 +76,16 @@ There is no bug-bounty program and no reward is promised.
 
 ## Supported versions
 
-Only the latest release (currently v2.1.1 in this repo) / latest
-commit on the default branch is supported. Pin a commit or tag if
-you embed the SDK, and re-run `npm test` after updating. npm serves
-`stellar-gatecheck@2.1.0` (published 2026-12-16, maintainer
-mzul7734); v2.1.1 is not published to npm yet.
+| Version | Supported |
+|---|---|
+| 2.1.x (latest: v2.1.2) | Yes |
+| < 2.1.0 | No |
+
+Only the latest 2.1.x release / latest commit on the default branch
+is supported. Pin a commit or tag if you embed the SDK, and re-run
+`npm test` after updating. npm serves `stellar-gatecheck@2.1.0`
+(published 2026-12-16, maintainer mzul7734); v2.1.2 is not published
+to npm yet.
 
 ## Approval & host identity (v0.8.1)
 

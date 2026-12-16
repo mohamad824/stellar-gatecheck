@@ -7,7 +7,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, writeFileSync, openSync, closeSync, fstatSync, readSync,
+  writeSync, ftruncateSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMcpPolicyGate, validateToolArguments, authorizeTool }
@@ -109,19 +110,35 @@ test("reservation store: file persistence, 0600, corrupt fails closed", () => {
   const a = createFileSpendingReservationStore(path);
   const r = a.tryReserve({ ...base, amount: "100" }).reservation;
   a.bind(r.id, "digest-file");
-  assert.equal(statSync(path).mode & 0o777, 0o600);
+  // Inspect via an open fd, not check-then-use on the path (CodeQL
+  // js/file-system-race): the fd pins the inode we assert on.
+  // The store persists via tmp+rename, so each inspection opens a
+  // fresh fd and asserts on that fd (no check-then-use on the path).
+  let fd = openSync(path, "r");
+  try { assert.equal(fstatSync(fd).mode & 0o777, 0o600); }
+  finally { closeSync(fd); }
   // A new instance (restart) sees the reservation and its binding.
   const b = createFileSpendingReservationStore(path);
   assert.equal(b.getByBinding("digest-file").id, r.id);
   assert.equal(b.tryReserve({ ...base, amount: "100" }).ok, false);
   assert.equal(b.commit(r.id).ok, true);
-  assert.equal(JSON.parse(readFileSync(path, "utf8")).records[0].state,
-    "committed");
-  writeFileSync(path, "{corrupt");
-  assert.throws(() => createFileSpendingReservationStore(path),
-    /corrupt.*refusing to reset/);
-  writeFileSync(path, JSON.stringify({ schema: "x", records: [] }));
-  assert.throws(() => createFileSpendingReservationStore(path), /corrupt/);
+  fd = openSync(path, "r+");
+  try {
+    const size = fstatSync(fd).size;
+    const buf = Buffer.alloc(size);
+    readSync(fd, buf, 0, size, 0);
+    assert.equal(JSON.parse(buf.toString("utf8")).records[0].state,
+      "committed");
+    const overwrite = (text) => {
+      ftruncateSync(fd, 0);
+      writeSync(fd, text, 0, "utf8");
+    };
+    overwrite("{corrupt");
+    assert.throws(() => createFileSpendingReservationStore(path),
+      /corrupt.*refusing to reset/);
+    overwrite(JSON.stringify({ schema: "x", records: [] }));
+    assert.throws(() => createFileSpendingReservationStore(path), /corrupt/);
+  } finally { closeSync(fd); }
 });
 
 // ---------- gate integration ----------
