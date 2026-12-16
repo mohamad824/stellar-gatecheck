@@ -1,6 +1,7 @@
 // AI Agent Payment Guardian helpers: XDR validation, receipt verification,
 // untrusted-data defenses. The MCP server never signs and never holds keys.
-import { canonicalJson, sha256Hex, validateAddress } from "./core.js";
+import { canonicalJson, sha256Hex, validateAddress, toStroops, fmtStroops } from "./core.js";
+import { createAgentRiskPolicy, evaluateAgentPolicy } from "./policy.js";
 import { memoText } from "./xdr.js";
 import { NETWORK_PASSPHRASES, resolveNetworkPassphrase } from "./provider.js";
 
@@ -216,7 +217,12 @@ const RESERVED_PARAMS = new Set(["now", "clockSkewSeconds", "allowedOpSources",
   "policy", "riskPolicy", "spendingState", "spentToday",
   "spentTodayByAsset", "recipientAllowlist", "recipientBlocklist",
   "allowedAssets", "blockedAssets", "spendingLimit", "spendingLimits",
-  "approvalThreshold", "approvalThresholds", "observability"]);
+  "approvalThreshold", "approvalThresholds", "observability",
+  "policyGate", "policyPath", "spendingStateProvider",
+  "approved", "bypass", "override", "ignorePolicy", "force",
+  // Webhook delivery is host-configured opt-in (src/webhooks.js);
+  // a tool caller must never inject a callback target or secret.
+  "webhook", "webhookUrl", "webhookSecret", "callbackUrl"]);
 const NUMERIC_BOUNDS = { claimableWindowDays: [0, 3650],
   paymentsPerBatch: [0, 1e7], batchesPerMonth: [0, 1e5],
   paymentsPerMonth: [0, 1e9], costPerFailureUsd: [0, 1e7],
@@ -275,9 +281,14 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
         if (!p || typeof p !== "object") problems.push(`payments[${i}] must be an object`);
         else if (!p.destination || p.amount === undefined)
           problems.push(`payments[${i}] requires destination and amount`);
-        else for (const k of STRING_FIELDS)
-          if (p[k] !== undefined && typeof p[k] !== "string")
-            problems.push(`payments[${i}].${k} must be a string`);
+        else {
+          for (const k of STRING_FIELDS)
+            if (p[k] !== undefined && typeof p[k] !== "string")
+              problems.push(`payments[${i}].${k} must be a string`);
+          for (const k of Object.keys(p))
+            if (RESERVED_PARAMS.has(k))
+              problems.push(`payments[${i}].${k} is a host-only parameter and must not be supplied by tool callers`);
+        }
       });
     }
   }
@@ -302,6 +313,15 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
   for (const k of Object.keys(args))
     if (RESERVED_PARAMS.has(k))
       problems.push(`argument ${k} is a host-only parameter and must not be supplied by tool callers`);
+  // Same for the payment inside a model-supplied proposal: policy
+  // knobs smuggled there are refused, not merely ignored.
+  const proposalPayment = args.proposal && typeof args.proposal === "object" &&
+    !Array.isArray(args.proposal) ? args.proposal.payment : null;
+  if (proposalPayment && typeof proposalPayment === "object" &&
+      !Array.isArray(proposalPayment))
+    for (const k of Object.keys(proposalPayment))
+      if (RESERVED_PARAMS.has(k))
+        problems.push(`proposal.payment.${k} is a host-only parameter and must not be supplied by tool callers`);
   // Secret material must never enter tool arguments, at any depth.
   scanSecrets(args, "args", problems);
   return { valid: problems.length === 0, problems };
@@ -346,4 +366,205 @@ export function guardianDiagnosis(result, plan, simulation) {
     provenance: result?.provenance || null,
     fundControl: "none: diagnosis only; no signing, submission, or custody",
     nextStep: "Human reviews findings; if repair is wanted, create a proposal (preflight_propose) and obtain human approval before any signing handoff." };
+}
+
+// --- Server-side agent risk policy gate for MCP tools ---
+// Connects src/policy.js to the tool surface: when the HOST configures
+// a policy (mcp.mjs: PREFLIGHT_POLICY_PATH file), every payment-bearing
+// tool call is evaluated against it BEFORE any ledger read or signing
+// material is produced. The policy, limits, lists, thresholds and
+// spending state come only from host configuration; tool arguments
+// carrying them are refused by validateToolArguments above, and the
+// intent handed to the policy is built from a whitelist of payment
+// fields, so nothing the model sends can loosen its own limits.
+//
+// Semantics (fail-closed):
+// - DENY refuses the tool call, on every gated tool, including
+//   read-only checks (no limit-probing oracle, no XDR for payments
+//   outside policy).
+// - REQUIRE_APPROVAL (amount at/above the host threshold) is reported
+//   on the result and still allows read-only checks, proposal
+//   creation (the proposal is what a human approves) and signing
+//   handoff (which independently requires + verifies a human
+//   approval record in approval.js). It REFUSES preflight_repair
+//   with includeXdr: unsigned XDR is signing material and must go
+//   through the propose -> human approval -> handoff flow instead.
+// - Batch rows are evaluated with intra-batch accumulation: each
+//   row's projected spend includes the rows before it, so splitting
+//   one payment into many rows cannot slip under the daily limit.
+//   (Per-transaction limits still apply per row by design; hosts
+//   that need an aggregate cap set a daily limit.)
+// - A spending-state provider that throws yields no state, which
+//   policy evaluation denies whenever a daily limit applies; a
+//   broken audit log refuses the call rather than deciding unaudited.
+// Tools with no payment intent (asset_verify, claimable_audit,
+// savings_simulation, validate_xdr, verify_receipt,
+// preflight_confirm, failure_risk without a payment) are not gated.
+export const POLICY_GATED_TOOLS = Object.freeze({
+  preflight_check: "single", preflight_repair: "single",
+  preflight_propose: "single", diagnose_payment: "single",
+  failure_risk: "single",
+  preflight_batch: "batch", preflight_batch_repair: "batch",
+  batch_intelligence: "batch", batch_optimize: "batch",
+  preflight_signing_handoff: "handoff",
+});
+function policyIntentFrom(payment, network) {
+  const p = payment && typeof payment === "object" && !Array.isArray(payment)
+    ? payment : {};
+  const issuer = typeof p.assetIssuer === "string" && p.assetIssuer
+    ? p.assetIssuer : undefined;
+  return {
+    destination: p.destination,
+    amount: p.amount,
+    // Native XLM default only when neither code nor issuer is given;
+    // an issuer with an empty/missing code is malformed and policy
+    // evaluation denies it instead of guessing the asset.
+    assetCode: p.assetCode ? p.assetCode : (issuer ? p.assetCode : "XLM"),
+    ...(issuer ? { assetIssuer: issuer } : {}),
+    ...(typeof p.source === "string" && p.source ? { source: p.source } : {}),
+    network: network || "mainnet",
+  };
+}
+const assetKeyOf = (intent) => intent.assetIssuer
+  ? `${intent.assetCode}:${intent.assetIssuer}` : intent.assetCode;
+const GATE_KEYS = new Set(["policy", "spendingState",
+  "spendingStateProvider", "auditLog", "now"]);
+/**
+ * Build the host-side policy gate. Throws on invalid host config
+ * (including an invalid policy) so misconfiguration fails at
+ * startup, not silently at payment time.
+ *   createMcpPolicyGate({ policy, spendingState? |
+ *     spendingStateProvider?: () => state | Promise<state>,
+ *     auditLog?: createPolicyAuditLog(), now? })
+ * gate.enforce(toolName, args) -> Promise<{
+ *   gated, allowed, requiresApproval, policyId, decisions,
+ *   decision (single/handoff), reasonCodes, message? }>
+ */
+export function createMcpPolicyGate(config = {}) {
+  if (!config || typeof config !== "object" || Array.isArray(config))
+    throw new TypeError("policy gate config must be an object");
+  for (const k of Object.keys(config))
+    if (!GATE_KEYS.has(k))
+      throw new TypeError(`unknown policy gate config key "${k}" (refusing to guess its meaning)`);
+  if (config.spendingState !== undefined &&
+      config.spendingStateProvider !== undefined)
+    throw new TypeError("supply spendingState or spendingStateProvider, not both");
+  if (config.spendingStateProvider !== undefined &&
+      typeof config.spendingStateProvider !== "function")
+    throw new TypeError("spendingStateProvider must be a function returning host spending state");
+  const policy = createAgentRiskPolicy(config.policy); // throws if invalid
+  const auditLog = config.auditLog ?? null;
+  if (auditLog !== null && typeof auditLog.record !== "function")
+    throw new TypeError("auditLog must provide record(decision) (see createPolicyAuditLog)");
+  const nowOpt = () => config.now === undefined ? {}
+    : { now: typeof config.now === "function" ? config.now() : config.now };
+
+  async function hostState() {
+    try {
+      const state = config.spendingStateProvider
+        ? await config.spendingStateProvider() : config.spendingState;
+      return state && typeof state === "object" && !Array.isArray(state)
+        ? state : null; // null state denies wherever a daily limit applies
+    } catch { return null; }
+  }
+  // Per-row state with intra-batch accumulation. When the host base
+  // figure for an asset is absent/unparseable the original state is
+  // passed through untouched so policy evaluation reports the exact
+  // missing/invalid reason instead of an invented zero.
+  function rowState(base, intent, addedByAsset) {
+    if (!base) return null;
+    const key = assetKeyOf(intent);
+    const byAsset = base.spentTodayByAsset;
+    const baseRaw = byAsset && typeof byAsset === "object" &&
+        !Array.isArray(byAsset) ? byAsset[key] : base.spentToday;
+    const baseStroops = typeof baseRaw === "string" ? toStroops(baseRaw) : null;
+    if (baseStroops === null) return base;
+    return { spentToday: fmtStroops(baseStroops + (addedByAsset.get(key) ?? 0n)),
+      ...(base.window !== undefined ? { window: base.window } : {}),
+      ...(base.asOf !== undefined ? { asOf: base.asOf } : {}) };
+  }
+
+  async function enforce(toolName, args = {}) {
+    const kind = POLICY_GATED_TOOLS[toolName];
+    const a = args && typeof args === "object" && !Array.isArray(args) ? args : {};
+    const ungated = { gated: false, allowed: true, requiresApproval: false,
+      policyId: policy.id, decisions: [], decision: null, reasonCodes: [] };
+    if (!kind) return ungated;
+    if (toolName === "failure_risk" && !(a.destination && a.amount))
+      return ungated; // classification only, no payment intent
+
+    const state = await hostState();
+    const decisions = [];
+    const syntheticDeny = (code, message) => Object.freeze({
+      decision: "DENY", allowed: false, requiresApproval: false,
+      policyId: policy.id, reasonCodes: Object.freeze([code]),
+      reasons: Object.freeze([Object.freeze(
+        { code, severity: "deny", message })]) });
+
+    if (kind === "batch") {
+      const rows = Array.isArray(a.payments) ? a.payments : [];
+      const addedByAsset = new Map();
+      for (const row of rows) {
+        const intent = policyIntentFrom(row, a.network);
+        decisions.push(evaluateAgentPolicy(policy, intent,
+          rowState(state, intent, addedByAsset), nowOpt()));
+        const stroops = typeof intent.amount === "string"
+          ? toStroops(intent.amount) : null;
+        if (stroops !== null && stroops > 0n) {
+          const key = assetKeyOf(intent);
+          addedByAsset.set(key, (addedByAsset.get(key) ?? 0n) + stroops);
+        }
+      }
+      if (rows.length === 0)
+        decisions.push(syntheticDeny("intent_invalid",
+          "batch carries no payments to evaluate against policy"));
+    } else if (kind === "handoff") {
+      const proposal = a.proposal && typeof a.proposal === "object" &&
+        !Array.isArray(a.proposal) ? a.proposal : {};
+      if (a.network && proposal.network && a.network !== proposal.network)
+        decisions.push(syntheticDeny("network_mismatch",
+          `tool network ${a.network} differs from proposal network ${proposal.network}; refusing handoff under ambiguous network`));
+      decisions.push(evaluateAgentPolicy(policy,
+        policyIntentFrom(proposal.payment, proposal.network || a.network),
+        state, nowOpt()));
+    } else {
+      decisions.push(evaluateAgentPolicy(policy,
+        policyIntentFrom(a, a.network), state, nowOpt()));
+    }
+
+    if (auditLog) {
+      try { for (const d of decisions) if (d.auditEvent) auditLog.record(d); }
+      catch {
+        return { gated: true, allowed: false, requiresApproval: false,
+          policyId: policy.id, decisions,
+          decision: decisions.length === 1 ? decisions[0] : null,
+          reasonCodes: ["policy_audit_unavailable"],
+          message: `policy gate refused ${toolName}: audit log unavailable (fail-closed, decision not recorded)` };
+      }
+    }
+    const denied = decisions.filter((d) => d.decision === "DENY");
+    const requiresApproval = decisions.some(
+      (d) => d.decision === "REQUIRE_APPROVAL");
+    const reasonCodes = [...new Set(decisions.flatMap((d) => d.reasonCodes))];
+    const base = { gated: true, requiresApproval, policyId: policy.id,
+      decisions, decision: decisions.length === 1 ? decisions[0] : null,
+      reasonCodes };
+    if (denied.length) {
+      const detail = denied.flatMap((d) => d.reasons.map((r) => r.message))
+        .slice(0, 5).join("; ");
+      return { ...base, allowed: false,
+        message: `policy DENY (${policy.id}) for ${toolName}: ` +
+          `${[...new Set(denied.flatMap((d) => d.reasonCodes))].join(", ")}` +
+          (detail ? ` — ${detail}` : "") };
+    }
+    if (requiresApproval && toolName === "preflight_repair" &&
+        a.includeXdr === true)
+      return { ...base, allowed: false,
+        message: `policy REQUIRE_APPROVAL (${policy.id}) for ${toolName}: ` +
+          "amount is at/above the host approval threshold, so unsigned XDR " +
+          "is not produced directly; use preflight_propose and obtain human " +
+          "approval, then preflight_signing_handoff" };
+    return { ...base, allowed: true };
+  }
+  return Object.freeze({ policyId: policy.id, policy, enforce });
 }

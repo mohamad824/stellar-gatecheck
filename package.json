@@ -84,7 +84,8 @@
     },
     "./nonce-store": "./src/nonce-store.js",
     "./policy": "./src/policy.js",
-    "./observability": "./src/observability.js"
+    "./observability": "./src/observability.js",
+    "./webhooks": "./src/webhooks.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -126,7 +127,8 @@
     "src/concurrency.js",
     "src/nonce-store.js",
     "src/policy.js",
-    "src/observability.js"
+    "src/observability.js",
+    "src/webhooks.js"
   ],
   "engines": {
     "node": ">=22.12.0"

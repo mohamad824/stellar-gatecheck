@@ -144,4 +144,19 @@ Stable vocabulary (`POLICY_REASON_CODES`): `policy_invalid`,
   trust and re-evaluate.
 - The REST routes deliberately do not enforce policy: they are
   read-only, and policy state must come from the host, never from a
-  request body an agent controls.
+  request body an agent controls. The MCP server does enforce it
+  when the host opts in (below).
+
+## MCP server enforcement (opt-in)
+
+`mcp.mjs` enforces a host policy server-side when
+`PREFLIGHT_POLICY_PATH` points at a host-controlled JSON file
+(`{ "policy": {...}, "spendingState": {...} }`, or a bare policy
+object). `createMcpPolicyGate` in `src/guardian.js` evaluates every
+payment-bearing tool before dispatch: `DENY` refuses the call,
+`REQUIRE_APPROVAL` is attached to the result (and refuses direct
+unsigned-XDR repair), batch rows accumulate intra-batch spend
+against the daily limit, and a missing/broken spending state or
+policy file fails closed. Policy knobs in tool arguments are
+refused as host-only parameters, so the model cannot loosen its
+own limits. Full details: [mcp.md](mcp.md).

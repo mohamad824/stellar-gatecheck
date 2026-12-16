@@ -40,3 +40,52 @@ Concurrency: tool calls run in a bounded queue (default 4,
 one slow batch; replies are correlated by JSON-RPC id and may arrive
 out of order. `preflight_signing_handoff` stays serialized
 (anti-replay), and provider clients are shared per network.
+
+## Server-side agent risk policy (opt-in)
+
+Set `PREFLIGHT_POLICY_PATH` to a JSON file the **host** controls:
+
+```json
+{ "policy": { "id": "support-agent-1", "network": "mainnet",
+              "recipientAllowlist": ["G..."],
+              "spendingLimit": { "perTransaction": "100", "daily": "500" },
+              "approvalThreshold": "50" },
+  "spendingState": { "spentToday": "120.5", "window": "2026-12-16" } }
+```
+
+(a bare policy object is also accepted; use `spentTodayByAsset` for
+multi-asset policies — a bare `spentToday` is applied to whichever
+asset is evaluated). The policy is loaded and validated once at
+startup; `spendingState` is re-read from the file on every gated
+call so the host can update daily spend without a restart. See
+[agent-risk-policies.md](agent-risk-policies.md) for the policy
+schema.
+
+When configured, every payment-bearing tool (`preflight_check`,
+`preflight_repair`, `preflight_propose`, `diagnose_payment`,
+`failure_risk` with a payment, `preflight_batch`,
+`preflight_batch_repair`, `batch_intelligence`, `batch_optimize`,
+`preflight_signing_handoff`) is evaluated against the policy
+**before** any ledger read or signing material is produced:
+
+- `DENY` refuses the call (including read-only checks — no
+  limit-probing oracle, no XDR for payments outside policy).
+- `REQUIRE_APPROVAL` attaches `policyDecision` +
+  `policyRequiresApproval` to the result and still allows read-only
+  checks, proposal creation, and signing handoff (which
+  independently verifies the human approval record). It refuses
+  `preflight_repair` with `includeXdr`: unsigned XDR is signing
+  material and must go through propose → human approval → handoff.
+- Batch rows accumulate intra-batch spend, so splitting one payment
+  into many rows cannot slip under the daily limit.
+- Decisions are logged to stderr as masked `policyDecision` audit
+  events (no full addresses, memos, or secrets).
+
+The model cannot loosen its own limits: policy/limit/state/webhook
+knobs in tool arguments (including nested in batch rows and
+`proposal.payment`) are refused as host-only parameters, and the
+intent evaluated is built from a whitelist of payment fields. A
+configured-but-unreadable or invalid policy file fails closed:
+gated tools are refused, non-payment tools keep working. Without
+`PREFLIGHT_POLICY_PATH` no policy is enforced and behaviour is
+unchanged.

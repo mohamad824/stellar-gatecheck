@@ -12,7 +12,7 @@ import { simulateSavings } from "./src/savings.js";
 import { analyzeBatch } from "./src/intelligence.js";
 import { assetIntelligence } from "./src/asset.js";
 import { classifyFailure, historicalRiskSignal } from "./src/failure-intelligence.js";
-import { validateUnsignedXdr, verifyReceipt, authorizeTool, sanitizeUntrusted, looksLikeInjection, validateToolArguments, createRateLimiter, guardianDiagnosis } from "./src/guardian.js";
+import { validateUnsignedXdr, verifyReceipt, authorizeTool, sanitizeUntrusted, looksLikeInjection, validateToolArguments, createRateLimiter, guardianDiagnosis, createMcpPolicyGate, POLICY_GATED_TOOLS } from "./src/guardian.js";
 import { optimizeBatch } from "./src/batch-optimizer.js";
 import { simulateRepair, explainPlan } from "./src/repair-simulation.js";
 import { readFileSync } from "node:fs";
@@ -34,6 +34,44 @@ if (process.env.PREFLIGHT_NONCE_STORE_PATH) {
   } catch (e) {
     HANDOFF_STORE_ERROR = e;
     console.error(`nonce store unavailable (handoff fail-closed): ${e.message}`);
+  }
+}
+
+// Server-side agent risk policy (opt-in, host-configured): set
+// PREFLIGHT_POLICY_PATH to a JSON file the HOST controls:
+//   { "policy": { ...src/policy.js config... },
+//     "spendingState": { "spentToday": "0", "window": "2026-12-16" } }
+// (a bare policy object is also accepted). The policy is loaded and
+// validated once at startup; spendingState is re-read from the file
+// on every gated call so the host can update daily spend without a
+// restart. When configured, every payment-bearing tool (see
+// POLICY_GATED_TOOLS in src/guardian.js) is evaluated against the
+// policy before any ledger read: DENY refuses the call,
+// REQUIRE_APPROVAL is attached to the result (and refuses direct
+// unsigned-XDR repair). Tool arguments can never carry or loosen the
+// policy (guardian reserved-parameter refusal). A configured-but-
+// unreadable/invalid policy file fails closed: gated tools are
+// refused, non-payment tools keep working. Without the env var no
+// policy is enforced and behaviour is unchanged.
+let POLICY_GATE = null, POLICY_GATE_ERROR = null;
+if (process.env.PREFLIGHT_POLICY_PATH) {
+  const policyPath = process.env.PREFLIGHT_POLICY_PATH;
+  const readPolicyFile = () => JSON.parse(readFileSync(policyPath, "utf8"));
+  try {
+    const parsed = readPolicyFile();
+    const policyConfig = parsed && typeof parsed === "object" &&
+      parsed.policy && typeof parsed.policy === "object"
+      ? parsed.policy : parsed;
+    POLICY_GATE = createMcpPolicyGate({
+      policy: policyConfig,
+      // Re-read per call; a throw here yields no state, which policy
+      // evaluation denies wherever a daily limit applies.
+      spendingStateProvider: () => readPolicyFile()?.spendingState,
+    });
+    console.error(`agent risk policy enforced (id=${POLICY_GATE.policyId}) for: ${Object.keys(POLICY_GATED_TOOLS).join(", ")}`);
+  } catch (e) {
+    POLICY_GATE_ERROR = e;
+    console.error(`agent risk policy unavailable (gated tools fail-closed): ${e.message}`);
   }
 }
 const TOOLS = [
@@ -121,7 +159,7 @@ const clientFor = (network) => {
   return clients.get(network);
 };
 
-async function callTool(name, a) {
+async function dispatchTool(name, a) {
   const auth = authorizeTool(name, { humanApproval: a.approval });
   if (!auth.allowed) throw new Error(auth.reason);
   const validation = validateToolArguments(name, a);
@@ -249,6 +287,41 @@ async function callTool(name, a) {
       result: pub, plan };
   }
   throw new Error(`unknown tool ${name}`);
+}
+
+async function callTool(name, a) {
+  if (POLICY_GATE || POLICY_GATE_ERROR) {
+    // Validate first so reserved policy knobs in tool arguments are
+    // refused outright, then enforce the host policy before dispatch
+    // (no ledger read, no signing material for denied payments).
+    const validation = validateToolArguments(name, a);
+    if (!validation.valid)
+      throw new Error(`invalid arguments: ${validation.problems.join("; ")}`);
+    if (POLICY_GATED_TOOLS[name]) {
+      if (POLICY_GATE_ERROR)
+        throw new Error(`policy gate refused ${name} (fail-closed): host policy file unavailable: ${POLICY_GATE_ERROR.message}`);
+      const gate = await POLICY_GATE.enforce(name, a);
+      if (gate.gated) {
+        for (const d of gate.decisions)
+          if (d.auditEvent)
+            console.error(JSON.stringify({ policyDecision: d.auditEvent }));
+        if (!gate.allowed) throw new Error(gate.message);
+        const out = await dispatchTool(name, a);
+        if (out && typeof out === "object" && !Array.isArray(out)) {
+          try {
+            if (gate.decision) out.policyDecision = gate.decision;
+            else out.policyDecisions = gate.decisions;
+            if (gate.requiresApproval) out.policyRequiresApproval = true;
+            return out;
+          } catch { /* frozen result: wrap instead of mutating */ }
+        }
+        return { result: out, policyDecision: gate.decision,
+          policyDecisions: gate.decisions,
+          ...(gate.requiresApproval ? { policyRequiresApproval: true } : {}) };
+      }
+    }
+  }
+  return dispatchTool(name, a);
 }
 
 const rl = createInterface({ input: process.stdin });
