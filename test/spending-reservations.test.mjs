@@ -124,10 +124,14 @@ test("reservation store: file persistence, 0600, corrupt fails closed", () => {
   assert.equal(b.commit(r.id).ok, true);
   fd = openSync(path, "r+");
   try {
-    const size = fstatSync(fd).size;
-    const buf = Buffer.alloc(size);
-    readSync(fd, buf, 0, size, 0);
-    assert.equal(JSON.parse(buf.toString("utf8")).records[0].state,
+    const chunks = [];
+    const buf = Buffer.alloc(65536);
+    let n;
+    while ((n = readSync(fd, buf, 0, buf.length, null)) > 0) {
+      chunks.push(Buffer.from(buf.subarray(0, n)));
+    }
+    assert.equal(
+      JSON.parse(Buffer.concat(chunks).toString("utf8")).records[0].state,
       "committed");
     const overwrite = (text) => {
       ftruncateSync(fd, 0);
