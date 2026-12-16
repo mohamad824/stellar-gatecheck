@@ -404,6 +404,13 @@ roadmap (in `docs/`).
 - Docs: `docs/architecture.md`, `docs/provider-matrix.md`,
   `docs/api.md`, `docs/mcp.md`, `docs/metrics.md`.
 
+## v0.9.3 Dependency Security Patch (16 Dec 2026)
+
+Transitive `axios` pinned to **1.22.0** via `overrides` (the SDK pins
+1.20.0, in the affected range of 16 advisories, 7 High; manual
+advisory check after `npm audit` was registry-policy blocked).
+Lockfile updated; no schema changes. Tag `v0.9.2` preserved.
+
 ## v0.9.2 Verdict/Provider Hardening (16 Dec 2026)
 
 Independent verdict/provider audit fixes: RPC liabilities from

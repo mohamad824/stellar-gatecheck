@@ -57,7 +57,7 @@ node cli.mjs batch payments.csv --json   # exit 1 if any row WILL FAIL
 
 - [ ] Run `npm test` and `npm run demo` locally.
 - [ ] Check one known-good and one known-bad destination on testnet
-      (`--testnet` where supported / `new HorizonClient("testnet")`).
+      (`--testnet` where supported / `new HorizonProvider("testnet")`).
 - [ ] Decide your policy for `RISKY` (block, warn, or allow with logging)
       and for `ERROR` (retry — never treat ERROR as GO).
 - [ ] Wire the gate **before** signing, and re-run pre-flight immediately

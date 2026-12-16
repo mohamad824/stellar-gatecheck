@@ -12,7 +12,7 @@ rejected by validation).
 > specifiers below show the package-export shape.
 
 ```js
-import { preflightOne, preflightBatch, HorizonClient } from "stellar-preflight";
+import { preflightOne, preflightBatch, HorizonProvider } from "stellar-preflight";
 import { optimizeBatch, batchOptimizerCsv, batchManifest }
   from "stellar-preflight/batch-optimizer";
 import { classifyFailure, parseResultCodes, failurePatterns,

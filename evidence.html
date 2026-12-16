@@ -55,7 +55,7 @@
   assumptions, never proven savings. Pilot program targets are goals, not achieved results
   (see <a href="docs/pilot-validation.md">docs/pilot-validation.md</a>).</p></section>
   <section id="compatibility"><h2>SDK compatibility</h2>
-  <p class="sub">Node ≥20; core is dependency-free ESM and also runs in the browser. Only runtime
+  <p class="sub">Node ≥22.12; core is dependency-free ESM and also runs in the browser. Only runtime
   dependency: <code>@stellar/stellar-sdk</code> ^17.5.0 (unsigned-XDR building, injected). TypeScript
   declarations ship for the core entry and the <code>/provider</code>, <code>/repair</code>,
   <code>/claimable</code>, <code>/tracking</code> and <code>/xdr</code> subpaths (package
@@ -63,7 +63,7 @@
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
   degraded). Not published to npm yet: the unscoped npm name <code>stellar-preflight</code> is a
-  different project — clone the repo. Package version 0.9.2 (pre-1.0; pin a commit).</p></section>
+  different project — clone the repo. Package version 0.9.3 (pre-1.0; pin a commit).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch

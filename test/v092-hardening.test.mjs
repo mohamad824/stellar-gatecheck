@@ -109,10 +109,13 @@ test("v092 M2/M3/M6: fail-closed context, mint/burn, fee floor", () => {
   assert.equal(validateFeeEstimate("100", "100", "test").malformed, undefined);
 });
 
-test("v092 version consistency: all surfaces at 0.9.2", () => {
-  assert.equal(VERSION, "0.9.2");
+test("v093 version consistency: all surfaces at 0.9.3 + axios override pinned", () => {
+  assert.equal(VERSION, "0.9.3");
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.9.2");
+  assert.equal(pkg.version, "0.9.3");
+  assert.equal(pkg.overrides?.axios, "1.22.0");
+  const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"));
+  assert.equal(lock.packages["node_modules/axios"].version, "1.22.0");
   for (const f of ["README.md", "CHANGELOG.md", "evidence.html"])
-    assert.ok(readFileSync(new URL(`../${f}`, import.meta.url), "utf8").includes("0.9.2"), f);
+    assert.ok(readFileSync(new URL(`../${f}`, import.meta.url), "utf8").includes("0.9.3"), f);
 });

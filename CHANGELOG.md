@@ -2,8 +2,20 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.9.2 currently). Metrics below are
+`package.json` (0.9.3 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 0.9.3 — Dependency Security Patch (2026-12-16)
+
+`overrides` pins transitive `axios` (via `@stellar/stellar-sdk` 17.5.0,
+which pins 1.20.0) to **1.22.0**: 1.20.0 falls in the affected range
+of 16 published advisories (7 High / 8 Medium / 1 Low; fixes from
+1.21.0) found by manual advisory-database check after `npm audit`
+was blocked by registry policy (403). Lockfile updated (axios 1.22.0,
+`proxy-from-env` dropped upstream); no verdict/proposal/REST/MCP
+schema changes. Docs aligned: provider examples use `HorizonProvider`
+(LedgerProvider abstraction; `HorizonClient` remains a back-compat
+alias export). Tag `v0.9.2` preserved.
 
 ## 0.9.2 — Verdict/Provider Hardening (2026-12-16)
 

@@ -9,11 +9,11 @@ relative imports so they run from a clone unchanged).
 
 ## JavaScript / TypeScript SDK
 
-Subpath exports keep bundles small; core is dependency-free (Node ≥20 +
+Subpath exports keep bundles small; core is dependency-free (Node ≥22.12 +
 browser), XDR building takes the Stellar SDK as an injected dependency.
 
 ```js
-import { HorizonClient, preflightOne, preflightBatch } from "stellar-preflight";
+import { HorizonProvider, preflightOne, preflightBatch } from "stellar-preflight";
 import { buildRepairPlan, buildBatchRepairPlan } from "stellar-preflight/repair";
 import { simulateSavings } from "stellar-preflight/savings";
 import { createProposal, signingHandoff, confirmTransaction } from "stellar-preflight/approval";
@@ -25,7 +25,7 @@ Runnable: `examples/js-sdk.mjs` (plain JS) and
 `examples/typescript/preflight.ts` (typed, against `src/core.d.ts`).
 
 ```js
-const client = new HorizonClient("mainnet"); // or "testnet"
+const client = new HorizonProvider("mainnet"); // or "testnet"
 const result = await preflightOne(
   { destination, amount: "25", assetCode: "USDC", assetIssuer, source },
   client, { includeContext: true });
@@ -126,7 +126,7 @@ reach the ledger).
 
 ## Compatibility
 
-- Node ≥20 (`engines` in `package.json`); core also runs in browsers
+- Node ≥22.12 (`engines` in `package.json`); core also runs in browsers
   (dependency-free ESM). `@stellar/stellar-sdk` ^17.5.0 is the only
   runtime dependency, used for unsigned-XDR building.
 - Networks: Stellar mainnet + testnet. All ledger reads go through the
