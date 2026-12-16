@@ -60,7 +60,7 @@ There is no bug-bounty program and no reward is promised.
 
 ## Supported versions
 
-Only the latest release (currently v2.0.2) / latest commit on the
+Only the latest release (currently v2.0.3) / latest commit on the
 default branch is supported. Pin a commit or tag if you embed the
 SDK, and re-run `npm test` after updating. The scoped npm name
 `@mohamad824/stellar-preflight` is integrated but not yet published;
@@ -92,9 +92,19 @@ server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
 
+## v2.0.3
+
+CLI XDR fix release (495 tests; v2.0.2 tag carried 494): `check
+--repair --xdr --json` (and batch) now attach the unsigned XDR to each
+repair step in the JSON payload — previously it was only built while
+printing text, so JSON integrations lost the signing material.
+Exclusive-alternative material stays withheld in every surface;
+`--xdr` implies `--repair` instead of being silently dropped. Gates
+unchanged: A–E conditional, F Adoption not ready.
+
 ## v2.0.2
 
-Evaluation-fix release (494 tests; v2.0.1 tag carried 479): approval
+Evaluation-fix release (494-test state; v2.0.1 tag carried 479): approval
 handoff validates TOTAL outflow against the approved amount (explicit
 `approvedTotalAmount` only, never derived), exclusive repair
 alternatives cannot be issued alongside primary material, claimable

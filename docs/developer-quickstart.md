@@ -4,7 +4,7 @@ Pre-Flight checks whether a Stellar payment **can** succeed
 (recipient + optional sender readiness) before anything is signed,
 and produces a **Repair Plan** (ordered, signer-labelled, unsigned
 XDR) for rows that would fail. It never holds keys, never signs,
-never submits. Current version: **v2.0.2** (final packaging; not yet on npm).
+never submits. Current version: **v2.0.3** (final packaging; not yet on npm).
 
 > ⚠️ **Install from source — npm is not published yet.**
 > Do **not** run `npm install stellar-preflight`: the unscoped name

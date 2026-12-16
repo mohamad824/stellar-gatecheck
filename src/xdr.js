@@ -305,6 +305,27 @@ export async function buildStepXdr(step, input, client, SDK, opts = {}) {
   }
 }
 
+// Attach unsigned XDR to every signable repair step in place, the
+// one shape every surface (CLI text/JSON, MCP) presents:
+// step.unsignedXdr on success, step.xdrError when the build fails,
+// step.unsignedXdr=null + step.xdrWithheld for exclusive alternatives
+// (signing both the alternative and the primary payment pays twice;
+// choose the alternative explicitly to issue its material instead).
+// Instruction-only steps (no signer, top_up_sender) are left bare.
+export async function attachUnsignedXdr(plan, input, client, SDK) {
+  for (const st of plan.steps) {
+    if (!st.signer || st.kind === "top_up_sender") continue;
+    if (st.execution === "alternative") {
+      st.unsignedXdr = null;
+      st.xdrWithheld = "exclusive alternative step: material withheld beside the primary payment; choose this path explicitly (e.g. preferClaimable) to issue it instead";
+      continue;
+    }
+    try { st.unsignedXdr = await buildStepXdr(st, input, client, SDK); }
+    catch (e) { st.xdrError = String(e.message || e); }
+  }
+  return plan;
+}
+
 export function decodeXdrSummary(xdr, SDK, network, opts = {}) {
   const tx = SDK.TransactionBuilder.fromXDR(xdr, resolveNetworkPassphrase(network, opts));
   return summarizeTransaction(tx);

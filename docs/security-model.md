@@ -2,7 +2,7 @@
 
 > Pasangan `docs/threat-model.md` (ancaman) — dokumen ini menyatakan
 > prinsip, invarian, dan kontrol yang diimplementasikan repo pada versi
-> **2.0.2**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
+> **2.0.3**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
 > `SECURITY.md`; laporan audit self-audit ada di `docs/security-v091.md`
 > dan `docs/security-audit.md`. Tidak ada klaim audit eksternal atau
 > siap produksi hosted.
@@ -169,7 +169,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (2.0.2), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (2.0.3), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios

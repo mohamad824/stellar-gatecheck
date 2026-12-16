@@ -1,11 +1,32 @@
 # Release history — Stellar Pre-Flight
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.0.2 evaluation fixes (adoption gate still not ready — see
+v2.0.3 CLI XDR JSON fix (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.0.2 currently). Metrics below are
+`package.json` (2.0.3 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 2.0.3 — CLI XDR JSON fix (2026-12-16)
+
+Fix release on top of v2.0.2 (tag preserved, 494 tests; v2.0.1 tag
+carried 479): master, tag `v2.0.3`, GitHub Release, and package
+metadata aligned at the 495-test state (1 new regression in
+`test/cli-xdr-json.test.mjs`).
+
+- CLI `check --repair --xdr --json` dropped the unsigned XDR (it was
+  only built while printing text), so JSON integrations lost the
+  signing material. XDR is now attached to each repair step before
+  output via one shared helper (`attachUnsignedXdr` in `src/xdr.js`,
+  also used by MCP): `step.unsignedXdr` on success, `step.xdrError`
+  on build failure, exclusive alternatives withheld
+  (`unsignedXdr: null` + `xdrWithheld`) in every surface. Batch
+  `--repair --xdr` attaches the same way; `--xdr` implies `--repair`
+  instead of being silently dropped.
+
+Gates unchanged: A–E conditional, F Adoption not ready (pilot zero,
+npm scoped integrated NOT published, no demo video published, no
+external review; self-approval remains a host boundary).
 
 ## 2.0.2 — evaluation fixes (2026-12-16)
 

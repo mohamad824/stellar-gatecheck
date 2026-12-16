@@ -5,7 +5,7 @@ export interface RepairStep {
   reserveLockedXlm: string | null; feePayer: string;
   prerequisites: string[]; params: Record<string, unknown>;
   warning: string | null; idempotencyKey: string | null;
-  unsignedXdr?: string; xdrError?: string;
+  unsignedXdr?: string | null; xdrError?: string; xdrWithheld?: string;
 }
 export type RepairStatus = "GO" | "GO_AFTER_REPAIR" | "BLOCKED_ON_RECIPIENT" | "BLOCKED_ON_ISSUER" | "WILL_FAIL_NO_REPAIR";
 export interface RepairPlan {

@@ -1,6 +1,6 @@
 # Deployment — Stellar Pre-Flight
 
-> Keadaan repo pada versi **2.0.2**. Dokumen ini menjelaskan mode jalan
+> Keadaan repo pada versi **2.0.3**. Dokumen ini menjelaskan mode jalan
 > yang benar-benar ada di repo dan batasnya. **Tidak ada layanan hosted
 > yang disediakan proyek, tidak ada paket npm yang diterbitkan, tidak ada
 > Dockerfile/compose/manifest platform.** CI proyek berjalan di GitHub Actions (`.github/workflows/ci.yml`: typecheck + tes + verify:benchmarks).
@@ -13,7 +13,7 @@
 |---|---|---|---|
 | Web statis | Sajikan folder repo dengan server statis apa pun, atau demo GitHub Pages yang dinyatakan README | Pemeriksaan manual di browser | Browser memanggil Horizon langsung; SDK XDR dimuat dari CDN jsDelivr 17.5.0 tanpa SRI; batch unik besar dibatasi laju Horizon publik. |
 | CLI dari clone | `npm install`, lalu `node cli.mjs ...` | Operator batch, CI gate milik pengguna | Instal dari sumber; nama npm tak ber-scope milik proyek lain. |
-| Library/SDK dari clone | Impor path repo / subpath ekspor `package.json` | Gateway, wallet, backend yang menyematkan | Pin commit/tag (mis. `v2.0.2`). Seluruh 35 ekspor ber-`.d.ts` (`npm run typecheck`). |
+| Library/SDK dari clone | Impor path repo / subpath ekspor `package.json` | Gateway, wallet, backend yang menyematkan | Pin commit/tag (mis. `v2.0.3`). Seluruh 35 ekspor ber-`.d.ts` (`npm run typecheck`). |
 | MCP stdio | `npm run mcp` (`node mcp.mjs`) | Host agen lokal | Stdio, bukan server jaringan; host wajib membatasi persetujuan manusia; anti-replay persisten opsional via env. |
 | REST loopback | `node cli.mjs rest [port]` — satu-satunya perintah REST kanonis (default 8787, host 127.0.0.1) | Integrasi lokal/sidecar | HTTP polos; limit per-IP/per-proses; bukan multi-tenant. |
 | REST di belakang proxy operator | Bind non-loopback + `PREFLIGHT_AUTH_TOKEN`, TLS/auth/rate-limit terdistribusi di proxy operator | Tim yang meng-host sendiri | Seluruh pengerasan jaringan, observabilitas, dan penskalaan adalah pekerjaan operator; repo tidak menyediakan manifestnya. |
@@ -35,8 +35,8 @@
 git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
-npm test                 # 494 tes (master = tag v2.0.2)
-node cli.mjs --version   # 2.0.2
+npm test                 # 495 tes (master = tag v2.0.3)
+node cli.mjs --version   # 2.0.3
 ```
 
 ## 3. Konfigurasi (variabel lingkungan yang benar-benar dibaca kode)
@@ -169,7 +169,7 @@ clone sampai publikasi npm ber-scope diumumkan.
 
 Hanya rilis/commit terbaru di branch default yang didukung
 (`SECURITY.md`). Embedder sebaiknya pin tag/commit (tag yang ada di repo:
-`v0.8.1`, `v0.9.0`–`v0.9.3`, `v1.0.0-rc.1`–`v1.0.0-rc.8`, `v2.0.0`, `v2.0.1`, `v2.0.2`),
+`v0.8.1`, `v0.9.0`–`v0.9.3`, `v1.0.0-rc.1`–`v1.0.0-rc.8`, `v2.0.0`, `v2.0.1`, `v2.0.2`, `v2.0.3`),
 membaca `CHANGELOG.md` dan `docs/migration-guide.md`, lalu menjalankan
 `npm test`. Rollback adalah kembali ke pin sebelumnya; tidak ada migrasi
 data produk selain format nonce store JSONL dan skema `rest@1` yang
@@ -179,9 +179,9 @@ persetujuan v1 dinyatakan kompatibel lintas versi di
 
 ## 8. Verifikasi pasca-deploy (smoke check operator)
 
-1. `node cli.mjs --version` mencetak versi yang dipin (2.0.2 untuk repo
+1. `node cli.mjs --version` mencetak versi yang dipin (2.0.3 untuk repo
    ini).
-2. `npm test` lulus 494/494 pada master dan pin tag `v2.0.2`.
+2. `npm test` lulus 495/495 pada master dan pin tag `v2.0.3`.
 3. REST: `GET /health` mengembalikan versi; `GET /v1/schema` (dengan
    token bila diatur) mencantumkan route `rest@1`; request tanpa token ke
    route terlindungi mengembalikan 401.

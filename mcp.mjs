@@ -4,7 +4,7 @@ process.stdout.on("error", () => process.exit(0));
 // 19 tools (check/batch/repair/claimable/guardian/approval/intelligence/policy/anchor). No keys, no signing.
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
-import { buildStepXdr } from "./src/xdr.js";
+import { buildStepXdr, attachUnsignedXdr } from "./src/xdr.js";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
 import { createProposal, signingHandoff, confirmTransaction, paymentDigestFor } from "./src/approval.js";
 import { simulateSavings } from "./src/savings.js";
@@ -260,19 +260,7 @@ async function dispatchTool(name, a) {
     }
     if (a.includeXdr) {
       const SDK = await import("@stellar/stellar-sdk");
-      for (const st of plan.steps) {
-        if (!st.signer || st.kind === "top_up_sender") continue;
-        if (st.execution === "alternative") {
-          // Exclusive alternative: withhold material beside the
-          // primary payment (signing both pays twice). Choosing the
-          // alternative is explicit (e.g. preferClaimable).
-          st.unsignedXdr = null;
-          st.xdrWithheld = "exclusive alternative step: material withheld beside the primary payment; choose this path explicitly (e.g. preferClaimable) to issue it instead";
-          continue;
-        }
-        try { st.unsignedXdr = await buildStepXdr(st, result.input, client, SDK); }
-        catch (e) { st.xdrError = String(e.message || e); }
-      }
+      await attachUnsignedXdr(plan, result.input, client, SDK);
     }
     const { context, ...pub } = result;
     return { result: pub, plan, planReceipt: await repairReceipt(plan, client.network) };

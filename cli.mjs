@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairManifestCsv, repairReceipt } from "./src/repair.js";
-import { buildStepXdr } from "./src/xdr.js";
+import { attachUnsignedXdr } from "./src/xdr.js";
 import { VERSION } from "./src/version.js";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
 
@@ -37,21 +37,15 @@ const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 async function printPlan(result, plan) {
   console.log(`\nRepair plan: ${plan.status} — ${plan.note}`);
   for (const b of plan.blockers) console.log(`  BLOCKER: ${b}`);
-  let SDK = null;
   for (const [j, st] of plan.steps.entries()) {
     console.log(`  ${j + 1}. [${st.signerRole}] ${st.title}\n     ${st.detail}`);
     if (st.warning) console.log(`     warning: ${st.warning}`);
-    if (args.includes("--xdr") && st.execution === "alternative") {
-      // Exclusive alternative: never print its XDR beside the primary
-      // payment material (signing both pays twice). Choose it
-      // explicitly instead (e.g. --claimable makes claimable primary).
+    // XDR material is attached before output (attachUnsignedXdr) so
+    // text and --json present exactly the same unsigned XDR.
+    if (st.unsignedXdr) console.log(`     unsigned XDR: ${st.unsignedXdr}`);
+    else if (st.xdrWithheld)
       console.log("     unsigned XDR withheld: exclusive alternative step (sign instead of the primary payment, never in addition; re-run choosing this path to issue its material)");
-    } else if (args.includes("--xdr") && st.signer && st.kind !== "top_up_sender") {
-      try {
-        SDK ||= await import("@stellar/stellar-sdk");
-        console.log(`     unsigned XDR: ${await buildStepXdr(st, result.input, client, SDK)}`);
-      } catch (e) { console.log(`     XDR unavailable: ${e.message}`); }
-    }
+    else if (st.xdrError) console.log(`     XDR unavailable: ${st.xdrError}`);
   }
   if (plan.executionNote) console.log(`  ${plan.executionNote}`);
   for (const o of plan.advisoryOptions || []) {
@@ -75,7 +69,9 @@ if (cmd === "check") {
   try {
     const results = [await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "", source: fromIdx >= 0 ? args[fromIdx + 1] || "" : "" }, client, { includeContext: true })];
     const { context, ...pub } = results[0];
-    if (args.includes("--repair")) {
+    // --xdr asks for signing material, which only exists on a repair
+    // plan; it implies --repair instead of being silently dropped.
+    if (args.includes("--repair") || args.includes("--xdr")) {
       // Revalidate against fresh ledger state immediately before planning.
       let plan = await buildRepairPlanFresh(results[0], client, repairOpts());
       const { freshResult } = plan;
@@ -87,6 +83,10 @@ if (cmd === "check") {
             slippageBps: opt("--slippage-bps")
               ? Number(opt("--slippage-bps")) : undefined });
         plan = attachPathQuoteOption(plan, quote);
+      }
+      if (args.includes("--xdr")) {
+        const SDK = await import("@stellar/stellar-sdk");
+        await attachUnsignedXdr(plan, freshResult.input, client, SDK);
       }
       const { freshResult: _fr, ...planPub } = plan;
       if (json) console.log(JSON.stringify({ result: pub, plan: planPub, planReceipt: await repairReceipt(plan, client.network) }, null, 2));
@@ -105,11 +105,16 @@ if (cmd === "check") {
   if (!inputs.length) { console.error("ERROR: no payment rows parsed from CSV."); process.exit(2); }
   const results = await preflightBatch(inputs, client, { includeContext: true, onProgress: (d, t) => process.stderr.write(`\rchecked ${d}/${t}`) });
   process.stderr.write("\n");
-  if (args.includes("--repair")) {
+  if (args.includes("--repair") || args.includes("--xdr")) {
     const batch = buildBatchRepairPlan(results, repairOpts());
+    if (args.includes("--xdr")) {
+      const SDK = await import("@stellar/stellar-sdk");
+      for (const plan of batch.plans)
+        await attachUnsignedXdr(plan, plan.input, client, SDK);
+    }
     if (opt("--manifest")) { const { writeFileSync } = await import("node:fs"); writeFileSync(opt("--manifest"), opt("--manifest").endsWith(".csv") ? repairManifestCsv(batch) : JSON.stringify(batch, null, 2)); console.error(`manifest written: ${opt("--manifest")}`); }
     if (json) console.log(JSON.stringify({ summary: summarize(results), repair: batch }, null, 2));
-    else { print(results.map(({ context, ...r }) => r)); console.log(`\nBatch repair: ${batch.summary}`); for (const [role, steps] of Object.entries(batch.groupedBySigner)) console.log(`  ${role}: ${steps.length} unique steps`); }
+    else { print(results.map(({ context, ...r }) => r)); console.log(`\nBatch repair: ${batch.summary}`); for (const [role, steps] of Object.entries(batch.groupedBySigner)) { console.log(`  ${role}: ${steps.length} unique steps`); for (const st of steps) { if (st.unsignedXdr) console.log(`    [${st.kind}] unsigned XDR: ${st.unsignedXdr}`); else if (st.xdrError) console.log(`    [${st.kind}] XDR unavailable: ${st.xdrError}`); } } }
   } else print(results.map(({ context, ...r }) => r));
   process.exitCode = results.some((r) => r.status === "WILL_FAIL" || r.status === "ERROR") ? 1 : 0;
 } else if (cmd === "audit-claimable") {

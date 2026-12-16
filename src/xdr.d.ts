@@ -13,6 +13,9 @@ export function buildStepXdr(step: RepairStep, input: PaymentInput,
   client: LedgerProvider | Record<string, unknown>, SDK: unknown,
   opts?: { feeStroops?: number; timeoutSeconds?: number; trancheIndex?: number;
     balanceId?: string; networkPassphrase?: string }): Promise<string>;
+export function attachUnsignedXdr(plan: { steps: RepairStep[] },
+  input: PaymentInput, client: LedgerProvider | Record<string, unknown>,
+  SDK: unknown): Promise<{ steps: RepairStep[] }>;
 export function decodeXdrSummary(xdr: string, SDK: unknown, network: string,
   opts?: { networkPassphrase?: string }): {
   feeBump: boolean; source: string; feeSource: string | null;

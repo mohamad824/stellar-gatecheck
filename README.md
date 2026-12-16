@@ -9,13 +9,13 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.0.2** (not yet published to npm —
+no execution. Current version: **v2.0.3** (not yet published to npm —
 see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-preflight/ ·
 Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html ·
-Release: https://github.com/mohamad824/stellar-preflight/releases/tag/v2.0.2
+Release: https://github.com/mohamad824/stellar-preflight/releases/tag/v2.0.3
 (final, with tarball asset)
 
 ## The problem (30 seconds)
@@ -135,12 +135,13 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 494/494 unit tests pass (`npm test`) on master and at the tagged
-  v2.0.2 release (master = tag v2.0.2; the v2.0.1 tag was the
-  479-test state — v2.0.2 fixes the evaluation defects: approval total-outflow
-  + exclusive alternatives, SDP verdict binding/freshness/filtered
-  payable, REST deadline slot lifetime, complete MIT LICENSE,
-  TypeScript typecheck in CI).
+  mock-tested only). 495/495 unit tests pass (`npm test`) on master and at the tagged
+  v2.0.3 release (master = tag v2.0.3; the v2.0.1 tag was the
+  479-test state, v2.0.2 the 494-test evaluation fixes — approval
+  total-outflow + exclusive alternatives, SDP verdict
+  binding/freshness/filtered payable, REST deadline slot lifetime,
+  complete MIT LICENSE, TypeScript typecheck in CI; v2.0.3 fixes CLI
+  `--xdr --json` dropping the unsigned XDR).
 - **Benchmark, per tier** ([docs/benchmark.md](docs/benchmark.md)):
   mock 128 rows accuracy 96.1%, recall 98.5%, FPR 6.7% (re-run
   2026-12-16); preserved testnet 26 rows accuracy 96.2%, recall 94.4%,
@@ -211,7 +212,7 @@ simulation, not proven savings; measure your own failure rate first.
   [SEP-41/SAC verification](docs/sep41-sac-verification.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
+  [release notes v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·
   [benchmark reproducibility](docs/benchmark-reproducibility.md) ·
