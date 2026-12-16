@@ -81,7 +81,8 @@
     "./version": "./src/version.js",
     "./concurrency": {
       "default": "./src/concurrency.js"
-    }
+    },
+    "./nonce-store": "./src/nonce-store.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -120,7 +121,8 @@
     "src/version.js",
     "src/benchmark-v2.js",
     "data/benchmark-v2.json",
-    "src/concurrency.js"
+    "src/concurrency.js",
+    "src/nonce-store.js"
   ],
   "engines": {
     "node": ">=20"

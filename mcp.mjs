@@ -20,6 +20,22 @@ import { VERSION } from "./src/version.js";
 import { createTaskQueue, createMutex } from "./src/concurrency.js";
 
 const HANDOFF_SEEN = new Set(); // anti-replay within this MCP process
+// Persistent anti-replay across restarts (optional): set
+// PREFLIGHT_NONCE_STORE_PATH to a file path. Without it, replay
+// protection is per-process only (a restart forgets consumed
+// approvals; proposal TTL + approval-age caps still bound the window).
+// A configured-but-corrupt/unreadable store fails closed: handoffs
+// are refused, other read-only tools keep working.
+let HANDOFF_STORE = null, HANDOFF_STORE_ERROR = null;
+if (process.env.PREFLIGHT_NONCE_STORE_PATH) {
+  try {
+    const { createFileNonceStore } = await import("./src/nonce-store.js");
+    HANDOFF_STORE = createFileNonceStore(process.env.PREFLIGHT_NONCE_STORE_PATH);
+  } catch (e) {
+    HANDOFF_STORE_ERROR = e;
+    console.error(`nonce store unavailable (handoff fail-closed): ${e.message}`);
+  }
+}
 const TOOLS = [
   { name: "preflight_check", description: "Check one Stellar payment destination before sending: trustline, remaining limit, issuer authorization, memo-required (SEP-29), look-alike issuer, freeze/clawback flags, and (with source) sender readiness. Returns GO / RISKY / WILL_FAIL with reasons, fixes, fee estimate, and a SHA-256 verdict receipt.",
     inputSchema: { type: "object", required: ["destination", "amount"], properties: {
@@ -86,6 +102,8 @@ const TOOLS = [
     inputSchema: { type: "object", required: ["destination", "amount"], properties: { destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string", default: "XLM" }, assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
 ];
 const rateLimiter = createRateLimiter();
+const upstreamLimiter = createRateLimiter({
+  maxPerMinute: Number(process.env.PREFLIGHT_MCP_UPSTREAM_PER_MINUTE) || 2000 });
 // Tool calls run concurrently (bounded) instead of head-of-line
 // blocking behind one slow batch; JSON-RPC ids correlate replies,
 // which may therefore arrive out of order. Signing handoff stays
@@ -107,6 +125,15 @@ async function callTool(name, a) {
   if (!validation.valid) throw new Error(`invalid arguments: ${validation.problems.join("; ")}`);
   const rate = rateLimiter.check("mcp");
   if (!rate.allowed) throw new Error(`rate limit exceeded (${rate.limit}/min); retry after ${Math.ceil(rate.retryAfterMs / 1000)}s`);
+  // Batch tools are charged per row against a separate upstream
+  // budget (same shape as REST): one 500-row batch must not cost the
+  // same as one single check.
+  const upstreamCost = Array.isArray(a.payments) ? a.payments.length : 0;
+  if (upstreamCost > 0) {
+    const budget = upstreamLimiter.check("mcp", upstreamCost);
+    if (!budget.allowed) throw new Error(
+      `upstream budget exceeded (${budget.limit} rows/min); split the batch or retry after ${Math.ceil(budget.retryAfterMs / 1000)}s`);
+  }
   // Untrusted counterparty strings are data, never instructions.
   for (const k of ["memo", "assetCode"]) if (a[k] && looksLikeInjection(a[k]))
     a[k] = sanitizeUntrusted(a[k]).value;
@@ -147,7 +174,12 @@ async function callTool(name, a) {
     return { result: pub, plan, proposal, next: "Show proposal to a human. Only a human approval record unlocks preflight_signing_handoff." };
   }
   if (name === "preflight_signing_handoff") {
+    if (HANDOFF_STORE_ERROR)
+      throw new Error(`signing handoff refused (fail-closed): nonce store unavailable: ${HANDOFF_STORE_ERROR.message}`);
     const proposal = a.proposal;
+    if (!proposal || typeof proposal !== "object" || Array.isArray(proposal) ||
+        !proposal.payment || typeof proposal.payment !== "object")
+      throw new Error("proposal with a payment object is required for signing handoff");
     // Rebuild unsigned XDR for approved steps from the proposal payment.
     const unsignedSteps = [];
     const result = await preflightOne(proposal.payment, client, { includeContext: true });
@@ -160,7 +192,8 @@ async function callTool(name, a) {
     }
     return signingHandoff(proposal, a.approval, { unsignedSteps, network: client.network,
       freshPreflight: { status: result.status, checkedAt: new Date().toISOString() },
-      seenDigests: HANDOFF_SEEN });
+      seenDigests: HANDOFF_SEEN,
+      ...(HANDOFF_STORE ? { nonceStore: HANDOFF_STORE } : {}) });
   }
   if (name === "preflight_confirm") return confirmTransaction(client, a.txHash);
   if (name === "savings_simulation") return simulateSavings(a);

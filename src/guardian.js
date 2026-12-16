@@ -172,7 +172,11 @@ export const TOOL_POLICY = {
 export function authorizeTool(name, context = {}) {
   const policy = TOOL_POLICY[name];
   if (!policy) return { allowed: false, reason: `unknown tool ${name}` };
-  if (policy === "requires_human_approval_record" && !context.humanApproval)
+  // A truthy non-object (string/number) is not an approval record;
+  // the record itself is still fully verified in approval.js.
+  if (policy === "requires_human_approval_record" &&
+      (!context.humanApproval || typeof context.humanApproval !== "object" ||
+       Array.isArray(context.humanApproval)))
     return { allowed: false, reason: "signing handoff requires a human approval record gated by the host to an authenticated human" };
   return { allowed: true, policy };
 }
@@ -190,6 +194,49 @@ export const RESOURCE_LIMITS = {
 const STRING_FIELDS = ["destination", "amount", "assetCode", "assetIssuer", "memo",
   "source", "sponsor", "correctedMemo", "muxedDestination", "address", "code",
   "txHash", "expectedSource", "preset"];
+const BOOLEAN_FIELDS = ["includeXdr", "preferClaimable"];
+// Host-only knobs an untrusted caller must never inject through tool
+// arguments: each would weaken a check (timebounds, op sources,
+// freshness, replay, approval verification) if a surface ever passed
+// arguments through wholesale. Surfaces whitelist explicitly; this is
+// defense in depth at the shared validator.
+const RESERVED_PARAMS = new Set(["now", "clockSkewSeconds", "allowedOpSources",
+  "networkPassphrase", "trustedVerifier", "seenDigests", "nonceStore",
+  "consumeReplay", "freshPreflight", "unsignedSteps", "provider",
+  "providerFactory", "authToken", "humanApproval"]);
+const NUMERIC_BOUNDS = { claimableWindowDays: [0, 3650],
+  paymentsPerBatch: [0, 1e7], batchesPerMonth: [0, 1e5],
+  paymentsPerMonth: [0, 1e9], costPerFailureUsd: [0, 1e7],
+  failureRate: [0, 1], preventionRate: [0, 1],
+  retryMinutesPerFailure: [0, 1e5], operatorCostPerHourUsd: [0, 1e6],
+  xlmPriceUsd: [0, 1e6] };
+// Recursive secret scan: nested objects (payments rows, proposal,
+// approval, extras) must not smuggle secret-shaped keys or Stellar
+// secret seeds past the top-level check. Depth/node caps keep hostile
+// payloads cheap to refuse. `provider` is reserved only as a tool
+// argument knob; REST strips it before validation (see rest.js), and
+// a nested proposal/approval never legitimately carries these keys.
+function scanSecrets(value, path, problems, depth = 0, budget = { nodes: 20000 }) {
+  if (depth > 12 || --budget.nodes < 0) {
+    problems.push("arguments nested too deeply / too large to validate");
+    return;
+  }
+  if (typeof value === "string") {
+    if (/\bS[A-Z2-7]{55}\b/.test(value))
+      problems.push(`argument ${path} looks like a Stellar secret seed; never pass keys to tools`);
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    value.forEach((v, i) => scanSecrets(v, `${path}[${i}]`, problems, depth + 1, budget));
+    return;
+  }
+  for (const [k, v] of Object.entries(value)) {
+    if (/secret|seed|private_?key|mnemonic/i.test(k))
+      problems.push(`argument ${path}.${k} looks like secret material; never pass keys to tools`);
+    scanSecrets(v, `${path}.${k}`, problems, depth + 1, budget);
+  }
+}
 export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS) {
   const problems = [];
   if (!TOOL_POLICY[name] && name !== "batch_optimize" && name !== "diagnose_payment")
@@ -226,10 +273,24 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
     problems.push(`limit must be 1..${limits.maxClaimableLimit}`);
   if (args.txHash !== undefined && !/^[0-9a-fA-F]{64}$/.test(String(args.txHash)))
     problems.push("txHash must be 64 hex characters");
-  // Secret material must never enter tool arguments.
+  // Boolean flags must be real booleans: a truthy string like "false"
+  // must not silently enable XDR output / claimable fallback.
+  for (const k of BOOLEAN_FIELDS)
+    if (args[k] !== undefined && typeof args[k] !== "boolean")
+      problems.push(`${k} must be a boolean`);
+  for (const [k, [lo, hi]] of Object.entries(NUMERIC_BOUNDS))
+    if (args[k] !== undefined &&
+        (typeof args[k] !== "number" || !Number.isFinite(args[k]) ||
+         args[k] < lo || args[k] > hi))
+      problems.push(`${k} must be a finite number in ${lo}..${hi}`);
+  if (args.role !== undefined && !["sponsor", "claimant"].includes(args.role))
+    problems.push("role must be sponsor|claimant");
+  // Reserved host-only parameters are refused outright, on every tool.
   for (const k of Object.keys(args))
-    if (/secret|seed|private_?key|mnemonic/i.test(k))
-      problems.push(`argument ${k} looks like secret material; never pass keys to tools`);
+    if (RESERVED_PARAMS.has(k))
+      problems.push(`argument ${k} is a host-only parameter and must not be supplied by tool callers`);
+  // Secret material must never enter tool arguments, at any depth.
+  scanSecrets(args, "args", problems);
   return { valid: problems.length === 0, problems };
 }
 // Simple fixed-window rate limiter (per MCP process / REST server).

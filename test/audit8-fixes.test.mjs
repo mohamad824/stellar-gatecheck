@@ -59,7 +59,7 @@ test("audit8-2: guardian caps clockSkewSeconds at 300", () => {
     { expectedSource: recent.source, clockSkewSeconds: 100000 }).valid, true);
 });
 
-test("audit8-2: REST validate-xdr ignores caller now/skew/allowedOpSources", async () => {
+test("audit8-2: REST validate-xdr refuses caller now/skew/allowedOpSources (v0.9 reserved params)", async () => {
   const { xdr, source, maxTime } = expiredXdr(3600);
   const srv = createRestServer();
   await new Promise((r) => srv.listen(0, r));
@@ -70,8 +70,18 @@ test("audit8-2: REST validate-xdr ignores caller now/skew/allowedOpSources", asy
         now: (maxTime - 60) * 1000, clockSkewSeconds: 100000,
         allowedOpSources: [SRC] }) });
     const body = await res.json();
-    assert.equal(body.valid, false);
-    assert.match(body.problems.join(" "), /expired/);
+    // v0.9: reserved host-only params are refused outright (stronger
+    // than the previous ignore-and-validate behaviour).
+    assert.equal(res.status, 400);
+    assert.equal(body.code, "invalid_arguments");
+    assert.match(body.error, /host-only parameter/);
+    // Without them, the expired XDR is still reported expired.
+    const res2 = await fetch(`http://127.0.0.1:${srv.address().port}/v1/validate-xdr`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ xdr, network: "testnet", expectedSource: source }) });
+    const body2 = await res2.json();
+    assert.equal(body2.valid, false);
+    assert.match(body2.problems.join(" "), /expired/);
   } finally { srv.close(); }
 });
 
@@ -88,9 +98,8 @@ test("audit8-2/7: MCP validate_xdr whitelist + tools/list is 16", () => {
     { cwd: new URL("..", import.meta.url), input, encoding: "utf8", timeout: 30000 });
   const [list, call] = out.trim().split("\n").map((l) => JSON.parse(l));
   assert.equal(list.result.tools.length, 16);
-  const verdict = JSON.parse(call.result.content[0].text);
-  assert.equal(verdict.valid, false);
-  assert.match(verdict.problems.join(" "), /expired/);
+  // v0.9: reserved params refused at the guardian, not just ignored.
+  assert.match(call.error.message, /host-only parameter/);
 });
 
 test("audit8-3: repair/optimizer CSV neutralizes formula cells", () => {

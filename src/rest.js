@@ -266,7 +266,10 @@ export function createRestServer(opts = {}) {
         "/v1/batch": "preflight_batch", "/v1/batch-optimize": "batch_optimize",
         "/v1/asset": "asset_verify", "/v1/failure-classify": "failure_risk",
         "/v1/validate-xdr": "validate_xdr", "/v1/verify-receipt": "verify_receipt" };
-      const validation = validateToolArguments(toolForRoute[url.pathname], a);
+      // `provider` is a REST-level selector validated above, not a tool
+      // argument; the guardian refuses it as a host-only parameter.
+      const { provider: _providerSelector, ...toolArgs } = a;
+      const validation = validateToolArguments(toolForRoute[url.pathname], toolArgs);
       if (!validation.valid) return fail(400, "invalid_arguments",
         validation.problems.join("; "), { problems: validation.problems });
       // Field validation precedes provider resolution/capability checks.

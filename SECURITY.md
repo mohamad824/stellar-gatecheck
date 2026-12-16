@@ -73,3 +73,13 @@ and `createSignatureApprovalVerifier` for host/wallet signatures over
 the canonical approval payload; the signing key stays outside
 Pre-Flight, and proving that key belongs to an authenticated human
 remains the host's responsibility.
+
+## Anti-replay persistence (v0.9.0)
+
+Consumed approvals are remembered in-process by default. For replay
+protection that survives restarts, pass a persistent `nonceStore`
+(`createFileNonceStore(path)` from `src/nonce-store.js`, or a
+host-provided `{has, consume}` store with atomic consume) to
+`signingHandoff`, or set `PREFLIGHT_NONCE_STORE_PATH` for the MCP
+server. Store errors fail closed: handoff is refused, never treated
+as "not replayed". Full audit: `docs/security-audit.md`.

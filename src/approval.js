@@ -38,6 +38,21 @@ function toNow(v) {
   if (typeof v === "number" || typeof v === "string") { const d = new Date(v); if (!Number.isNaN(d.getTime())) return d; }
   return new Date();
 }
+// Anti-replay keys: proposal digest alone and digest:nonce. A
+// nonceStore (host-provided or createFileNonceStore from
+// src/nonce-store.js) makes consumption survive process restarts;
+// seenDigests (a Set) is the legacy in-process equivalent. Any store
+// error is fail-closed: "cannot check" never means "not replayed".
+export function replayKeysFor(proposal, approval) {
+  if (!proposal?.proposalDigest) return [];
+  const keys = [proposal.proposalDigest];
+  if (nonBlank(approval?.nonce)) keys.push(`${proposal.proposalDigest}:${approval.nonce}`);
+  return keys;
+}
+function validNonceStore(store) {
+  return store && typeof store === "object" &&
+    typeof store.has === "function" && typeof store.consume === "function";
+}
 export async function paymentDigestFor(network, payment) {
   return sha256Hex(canonicalJson({ network, payment: payment ?? null }));
 }
@@ -219,6 +234,21 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
          opts.seenDigests.has(`${proposal.proposalDigest}:${approval.nonce}`)))
         errors.push("approval replay: this proposal digest/nonce was already consumed");
     }
+    if (opts.nonceStore !== undefined) {
+      if (!validNonceStore(opts.nonceStore))
+        errors.push("opts.nonceStore must provide has(key) and consume(key) functions (fail-closed)");
+      else {
+        try {
+          for (const key of replayKeysFor(proposal, approval))
+            if (await opts.nonceStore.has(key)) {
+              errors.push("approval replay: this proposal digest/nonce was already consumed (nonce store)");
+              break;
+            }
+        } catch (e) {
+          errors.push(`nonce store check failed (fail-closed): ${e.message}`);
+        }
+      }
+    }
     // Timing.
     const approvedAt = parseTime(approval.approvedAt);
     if (Number.isNaN(approvedAt)) errors.push("approval.approvedAt must be an ISO timestamp");
@@ -289,12 +319,15 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
 // Required opts: network (must equal proposal.network), freshPreflight
 // {status, checkedAt} no older than 120s and no worse than the proposal
 // verdict, unsignedSteps matching proposal step id/kind in order.
-// Optional: trustedVerifier, seenDigests (consumed on success unless
-// opts.consumeReplay === false, e.g. for a pre-check call), now.
+// Optional: trustedVerifier, seenDigests / nonceStore (consumed on
+// success unless opts.consumeReplay === false, e.g. for a pre-check
+// call; nonceStore consumption is atomic and fail-closed, so two
+// concurrent handoffs of one approval cannot both succeed), now.
 export async function signingHandoff(proposal, approval, opts = {}) {
   const now = toNow(opts.now);
   const v = await verifyApproval(proposal, approval,
-    { now, trustedVerifier: opts.trustedVerifier, seenDigests: opts.seenDigests });
+    { now, trustedVerifier: opts.trustedVerifier, seenDigests: opts.seenDigests,
+      nonceStore: opts.nonceStore });
   const errors = [...v.errors];
   // Approval freshness at handoff: an approval older than 5 minutes must
   // be re-confirmed by the human against fresh state, even inside the
@@ -354,9 +387,31 @@ export async function signingHandoff(proposal, approval, opts = {}) {
   if (errors.length)
     return { ok: false, status: "BLOCKED_NO_VALID_APPROVAL", errors, warnings: v.warnings,
       hostIdentityBoundary: HOST_IDENTITY_BOUNDARY };
-  if (opts.seenDigests instanceof Set && opts.consumeReplay !== false) {
-    opts.seenDigests.add(proposal.proposalDigest);
-    opts.seenDigests.add(`${proposal.proposalDigest}:${approval.nonce}`);
+  // Consume replay keys only once every other check passed, so a
+  // refused handoff never burns a still-valid approval. Store consume
+  // is the atomic gate: a concurrent/restarted replay loses here even
+  // if it passed the earlier has() check.
+  if (opts.consumeReplay !== false) {
+    if (opts.nonceStore !== undefined) {
+      try {
+        for (const key of replayKeysFor(proposal, approval)) {
+          const consumed = await opts.nonceStore.consume(key,
+            { expiresAt: proposal.expiresAt ?? null });
+          if (consumed !== true)
+            return { ok: false, status: "BLOCKED_NO_VALID_APPROVAL",
+              errors: ["approval replay: this proposal digest/nonce was already consumed (nonce store)"],
+              warnings: v.warnings, hostIdentityBoundary: HOST_IDENTITY_BOUNDARY };
+        }
+      } catch (e) {
+        return { ok: false, status: "BLOCKED_NO_VALID_APPROVAL",
+          errors: [`nonce store consume failed (fail-closed): ${e.message}`],
+          warnings: v.warnings, hostIdentityBoundary: HOST_IDENTITY_BOUNDARY };
+      }
+    }
+    if (opts.seenDigests instanceof Set) {
+      opts.seenDigests.add(proposal.proposalDigest);
+      opts.seenDigests.add(`${proposal.proposalDigest}:${approval.nonce}`);
+    }
   }
   return {
     ok: true, status: "READY_FOR_WALLET_SIGNING",
