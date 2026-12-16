@@ -48,7 +48,7 @@ Status saat ini terhadap 2.1.1 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
-- [x] Tes penuh lulus pada pin dan hasilnya tercatat (499/499 pada
+- [x] Tes penuh lulus pada pin dan hasilnya tercatat (501/501 pada
   master v2.1.1; ulangi pada pin berikutnya).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   + `npm run verify:benchmarks`
