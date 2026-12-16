@@ -1,6 +1,6 @@
 # Integration examples
 
-Install from source: **Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (a scoped publish name is undecided) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone.
+Install from source: **Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (scoped name `@mohamad824/stellar-preflight` integrated, publish pending) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone.
 
 ```bash
 git clone https://github.com/mohamad824/stellar-preflight

@@ -1,5 +1,27 @@
 # Migration guide
 
+## 1.0.0-rc.4 → 2.0.0
+
+Additive/opt-in, no verdict status, REST `rest@1`, proposal, or
+approval format changes. New subpaths `./ssrf`, `./redact`, `./sep41`,
+`./anchor`, `./path-quote` (root + 34 subpath exports; TypeScript
+declarations now also for `./sep41`). MCP grows 18 → 19 tools
+(read-only `receipt_anchor_status`, host-configured contract only;
+optional `anchorInfo` on signing handoff, never automatic anchoring).
+CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
+UNKNOWN, never a repair step or execution guarantee). Package name is
+now scoped `@mohamad824/stellar-preflight` in `package.json` but **not
+published** — install from source; do not `npm install
+stellar-preflight` (different project). Evidence added, not behaviour:
+held-out benchmarks #1 (93 rows, 90.3%) and #2 (198 rows, 89.9%),
+wild-account mainnet measurement (500 rows, not accuracy), live
+Horizon throughput run, SEP-41 transfer/admin testnet ground truth
+23/23, and `npm run verify:benchmarks` (68 offline recomputation
+checks). Approval tamper/security regression hardening (RC.9) makes
+malformed/reforged proposals, circular receipts, and hostile getters
+fail closed instead of throwing/passing — well-formed host flows are
+unaffected.
+
 ## v1.0.0-rc.2 → 1.0.0-rc.4
 
 Additive/opt-in: new `./webhooks`, `./anomaly`, `./fee-advice`, and

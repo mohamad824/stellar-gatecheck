@@ -34,8 +34,8 @@ have happened yet.
    reserve/fee, batch capacity, duplicates and input format. 128 labelled
    mock-Horizon rows + 26 real testnet rows with attempts, hashes and result
    codes (ground truth confirmed 26/26). Measured per tier (never
-   combined across provenance/dates): mock accuracy **93.8%**, recall
-   **98.5%**, FPR **11.7%**; testnet accuracy **96.2%**, recall
+   combined across provenance/dates): mock accuracy **96.1%**, recall
+   **98.5%**, FPR **6.7%** (re-run 16 Dec 2026); testnet accuracy **96.2%**, recall
    **94.4%**, FPR **0/8** (small n). Native SDK build-only baseline:
    mock 56.3% accuracy / 19.1% recall, testnet 42.3% / 16.7%. Classic
    payments have no Horizon dry-run endpoint and Soroban
@@ -44,7 +44,12 @@ have happened yet.
    `rpc.preflightPayment`, not exported by SDK 17.5.0 at audit time,
    so it is not yet in the baseline (see `docs/benchmark.md`).
    Misses are published, not
-   hidden. The benchmark found three real product gaps — exact-duplicate
+   hidden. Hash-locked held-out sets the rules were not tuned on:
+   #1 93 rows 90.3% (9 misses) and #2 198 rows 89.9% (21 misses);
+   wild-account mainnet measurement 500 rows (GO 295 / RISKY 37 /
+   WILL_FAIL 168, verdict mix not accuracy); SEP-41 transfer/admin
+   testnet ground truth 23/23; `npm run verify:benchmarks` recomputes
+   stored numbers offline (68 checks, 0 failures). The benchmark found three real product gaps — exact-duplicate
    payments unflagged, lowercase `usdc` look-alike bypass, non-native `XLM`
    asset — all three fixed with regression tests and the mock suite re-run.
 5. **Cost calculator** — web + CLI + MCP; monthly volume, batch size,
@@ -73,7 +78,7 @@ have happened yet.
   program and templates exist; **none completed**.
 - CI badge (workflow ready, blocked on GitHub token scope), npm publish
   (package ready, needs maintainer account), demo video (script ready).
-- SAC/SEP-41 asset coverage, where the namesake competitor is ahead.
+- Broader SAC/SEP-41 asset coverage wired into verdicts (today: minimal opt-in verification + testnet transfer/admin ground truth), where the namesake competitor is ahead.
 - Any pricing or willingness-to-pay evidence.
 
 ## Honest score movement

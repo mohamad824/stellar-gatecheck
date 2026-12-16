@@ -1,6 +1,6 @@
 # Pemecahan Masalah — Stellar Pre-Flight
 
-> Berlaku untuk repo versi **1.0.0-rc.7**. Aturan pertama: verdict `ERROR`
+> Berlaku untuk repo versi **2.0.0**. Aturan pertama: verdict `ERROR`
 > berarti pemeriksaan tidak selesai — **jangan mengirim pembayaran
 > berdasarkan hasil itu**. `RISKY` berarti berhenti dan tinjau, bukan
 > lanjut diam-diam. Kode finding dan kode error dirinci di
@@ -11,7 +11,7 @@
 | Gejala | Penyebab yang mungkin | Tindakan |
 |---|---|---|
 | `npm install stellar-preflight` menghasilkan paket yang tidak dikenal | Nama tak ber-scope di npm milik proyek lain; proyek ini belum diterbitkan ke npm. | Hapus paket itu. Instal dari clone: `git clone https://github.com/mohamad824/stellar-preflight && cd stellar-preflight && npm install`. Lihat `docs/npm-publishing.md`. |
-| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (317 tes). |
+| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (474 tes). |
 | `npm run demo` keluar dengan kode 1 | Secara desain: demo memuat baris look-alike `WILL_FAIL`. | Bukan kegagalan instalasi. Periksa output verdict-nya; exit 1 adalah perilaku CI-gate yang benar. |
 | `node cli.mjs` tanpa perintah mencetak bantuan, perintah salah keluar 2 | Kesalahan penggunaan (usage). | Ikuti format di bantuan/`README.md`. Exit 2 = argumen salah; exit 1 = ada `WILL_FAIL`/`ERROR` atau pemeriksaan gagal. |
 | Web: verdict jalan tetapi tombol XDR gagal | SDK browser dimuat dari CDN jsDelivr; CDN terblokir/gagal. | Gunakan link SEP-7, atau bangun XDR lewat CLI (`--repair --xdr`). Periksa konsol browser untuk error muat modul. |
@@ -40,7 +40,7 @@
 | Error parse dengan nomor baris | Parser RFC4180 menolak CSV malformed (kutip tak tertutup dsb.) dan menyebut barisnya. Perbaiki file sumber; jangan paksa parse longgar — file disbursement harus berarti satu hal di mana-mana. |
 | `RangeError` ukuran/baris CSV | Batas default 10.000.000 karakter / 100.000 baris terlampaui. Pecah file. Untuk MCP/REST, batch maks. 500 baris per panggilan. |
 | Jumlah ditolak `invalid_amount` | Jumlah harus desimal polos positif, maks. 7 digit pecahan, dalam int64 stroops. Bentuk eksponen/heksadesimal/pemisah ribuan ditolak secara desain. |
-| Batch besar lambat | Horizon publik membatasi laju (README: 500 tujuan unik bisa memakan menit). Dedupe membantu tujuan berulang. Pecah batch, hindari pengulangan pemeriksaan yang tidak perlu dalam TTL cache 15 detik, dan jangan naikkan concurrency melewati clamp 32 — kuota upstream tetap batasnya. |
+| Batch besar lambat | Horizon publik membatasi laju dan throughput bervariasi (satu run terukur 500 baris/27,31 dtk di bawah cap pacing sendiri, `docs/perf-live.md`; 500 tujuan unik tetap bisa memakan menit). Dedupe membantu tujuan berulang. Pecah batch, hindari pengulangan pemeriksaan yang tidak perlu dalam TTL cache 15 detik, dan jangan naikkan concurrency melewati clamp 32 — kuota upstream tetap batasnya. |
 | Manifest/ekspor terlihat aneh di spreadsheet | Output CSV dibuat aman-formula; bila Anda mengimpor ulang dengan alat lain, pertahankan sanitasi itu. JSON adalah format yang tidak ambigu untuk otomasi. |
 
 ## 4. Repair, XDR, dan claimable
@@ -69,7 +69,7 @@
 | REST 501 `capability_unavailable` | Provider terpilih (biasanya RPC) tidak mendukung route itu, mis. statistik aset. Gunakan `provider: "horizon"` untuk route tersebut. Tidak ada data parsial yang dikembalikan. |
 | REST 400 `provider_network_mismatch` | Provider yang diinjeksikan terikat network lain dari yang diminta body. Samakan network; server menolak menjawab untuk network yang salah. |
 | REST 400 `invalid_arguments` dengan `problems[]` | Validasi Guardian menolak argumen (termasuk parameter reserved host-only dan argumen berbentuk secret). Perbaiki argumen sesuai `problems[]`; jangan kirim secret key ke tool mana pun. |
-| MCP: tool tidak dikenal / error JSON-RPC `-32601`, `-32700`, `-32000` | Periksa nama tool (18 tool, `docs/mcp.md`), JSON per baris di stdio, dan pesan error tool. Handoff yang diblokir adalah hasil tool normal `ok: false`, bukan error transport. |
+| MCP: tool tidak dikenal / error JSON-RPC `-32601`, `-32700`, `-32000` | Periksa nama tool (19 tool, `docs/mcp.md`), JSON per baris di stdio, dan pesan error tool. Handoff yang diblokir adalah hasil tool normal `ok: false`, bukan error transport. |
 | MCP lambat saat batch besar | Antrean tool terbatas (default 4) dan budget upstream per-baris berlaku; handoff diserialkan. Naikkan `PREFLIGHT_MCP_CONCURRENCY` hanya bila upstream sanggup. |
 | RPC verdict tidak pernah `GO` untuk aset non-native (versi lama) | Bug liabilities RPC diperbaiki di v0.9.2 (`ext.v1`). Perbarui ke 0.9.3 dan jalankan `npm test`. |
 

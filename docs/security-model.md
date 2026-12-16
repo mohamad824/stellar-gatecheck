@@ -2,7 +2,7 @@
 
 > Pasangan `docs/threat-model.md` (ancaman) — dokumen ini menyatakan
 > prinsip, invarian, dan kontrol yang diimplementasikan repo pada versi
-> **1.0.0-rc.7**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
+> **2.0.0**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
 > `SECURITY.md`; laporan audit self-audit ada di `docs/security-v091.md`
 > dan `docs/security-audit.md`. Tidak ada klaim audit eksternal atau
 > siap produksi hosted.
@@ -59,7 +59,7 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
 - **CLI**: exit code membedakan hasil (`WILL_FAIL`/`ERROR` → 1; kesalahan
   penggunaan → 2); pesan error menyatakan jangan mengirim berdasarkan
   hasil yang tidak mencapai verdict.
-- **MCP**: 18 tool dengan kebijakan `TOOL_POLICY` — 16 `read_only`, 1
+- **MCP**: 19 tool dengan kebijakan `TOOL_POLICY` — 17 `read_only`, 1
   membuat proposal, 1 mensyaratkan record persetujuan manusia. Antrean
   tool terbatas (default 4, `PREFLIGHT_MCP_CONCURRENCY`), handoff
   diserialkan mutex, budget upstream per-baris (default 2.000
@@ -78,9 +78,9 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
   ber-kredensial tidak pernah dipantulkan (lihat
   `docs/error-codes.md`). Transport HTTP polos — TLS adalah tanggung
   jawab proxy operator.
-- **SDK**: ekspor subpath di `package.json`; hanya 6 dari 28 ekspor
-  mempunyai deklarasi TypeScript (`.d.ts` untuk core, provider, repair,
-  claimable, tracking, xdr).
+- **SDK**: ekspor subpath di `package.json` (root + 34 subpath); hanya
+  7 dari 35 ekspor mempunyai deklarasi TypeScript (`.d.ts` untuk core,
+  provider, repair, claimable, tracking, xdr, sep41).
 
 ### Lapisan B — Guardian & persetujuan
 
@@ -169,7 +169,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (1.0.0-rc.7), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (2.0.0), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios
@@ -196,7 +196,7 @@ record yang diterbitkan host.
 4. Periksa ulang tepat sebelum menandatangani; perlakukan `RISKY`/`ERROR`
    sebagai berhenti, bukan lanjut; bangun ulang XDR setelah sequence
    sumber bergerak.
-5. Pin commit/tag bila menyematkan SDK (pra-1.0; hanya commit terbaru di
+5. Pin commit/tag bila menyematkan SDK (hanya rilis/commit terbaru di
    branch default yang didukung menurut `SECURITY.md`), jalankan
    `npm test` setelah memperbarui, dan jalankan `npm audit` dari jaringan
    tak terbatas sebelum mengklaim apa pun tentang dependensi.

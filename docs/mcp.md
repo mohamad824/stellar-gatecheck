@@ -11,6 +11,7 @@ arguments are rejected before any ledger read.
 | asset_verify, failure_risk, claimable_audit, savings_simulation | read_only |
 | validate_xdr, verify_receipt, preflight_confirm | read_only |
 | policy_status, policy_reserve_preview | read_only (host policy aggregates / dry-run; cannot loosen limits or create/release reservations) |
+| receipt_anchor_status | read_only (host-configured Receipt Anchor contract/RPC/network/source; never tool arguments, never anchors or signs) |
 | preflight_propose | creates proposal; requires human approval next |
 | preflight_signing_handoff | requires human approval record; host must gate approval to an authenticated human (default stdio alone does not prevent agent self-approval) |
 

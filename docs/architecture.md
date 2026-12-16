@@ -1,6 +1,6 @@
 # Arsitektur — Stellar Pre-Flight
 
-> Konsolidasi dokumentasi V4 terhadap repo versi **1.0.0-rc.7**. Lapisan A–F di
+> Konsolidasi dokumentasi V4, disinkronkan terhadap repo versi **2.0.0**. Lapisan A–F di
 > bawah adalah pengelompokan dokumentasi atas modul yang ada, bukan lapisan
 > kode baru: tidak ada modul yang dipindah atau diubah oleh dokumen ini.
 > Prinsip yang tidak berubah: mesin verdict murni, satu-satunya pembicara
@@ -34,15 +34,15 @@ validasi B untuk argumen tak tepercaya.
 | Komponen | Berkas | Catatan |
 |---|---|---|
 | Web statis | `index.html`, `app.js`, `styles.css`, `evidence.html`, `src/web-ux.js` | Browser memanggil Horizon langsung; SDK XDR dari CDN jsDelivr 17.5.0 tanpa SRI. `src/web-ux.js` khusus web: tidak diekspor `package.json` dan tidak masuk allowlist `files`. Render dibatasi 100 kartu, pill freshness basi >60 dtk. |
-| CLI | `cli.mjs` | `check`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, `--version`/`--help`. Exit 1 untuk `WILL_FAIL`/`ERROR`, 2 untuk kesalahan penggunaan. |
-| MCP | `mcp.mjs` | Stdio JSON-RPC 2.0, protokol `2024-11-05`, 18 tool. Antrean terbatas, handoff diserialkan, klien provider bersama per network, policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`, fail-closed). |
+| CLI | `cli.mjs` | `check`, `path-quote`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, `--version`/`--help`. Exit 1 untuk `WILL_FAIL`/`ERROR`, 2 untuk kesalahan penggunaan. |
+| MCP | `mcp.mjs` | Stdio JSON-RPC 2.0, protokol `2024-11-05`, 19 tool. Antrean terbatas, handoff diserialkan, klien provider bersama per network, policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`, fail-closed). |
 | REST | `src/rest.js` | Skema `stellar-preflight/rest@1`, 10 route. Bind loopback default, token Bearer untuk non-loopback, limit per-IP + budget upstream per-baris, 501 untuk kapabilitas provider yang tidak ada. |
-| SDK | `package.json` `exports` | Root + 27 subpath. Diimpor dari clone; belum diterbitkan ke npm. Hanya core/provider/repair/claimable/tracking/xdr ber-`.d.ts`. |
+| SDK | `package.json` `exports` | Root + 34 subpath. Diimpor dari clone; nama scoped `@mohamad824/stellar-preflight` terintegrasi belum diterbitkan ke npm. Hanya core/provider/repair/claimable/tracking/xdr/sep41 ber-`.d.ts`. |
 | Contoh | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Bukan jalur produk dan bukan plugin SDP resmi. |
 
 ## Lapisan B — Guardian & persetujuan
 
-- `src/guardian.js` — kebijakan tool (`TOOL_POLICY`: 14 read-only, proposal,
+- `src/guardian.js` — kebijakan tool (`TOOL_POLICY`: 17 read-only, proposal,
   handoff berpersetujuan), validasi argumen (enum network, batas
   string/batch/XDR, boolean/numerik ketat), pemindaian secret rekursif,
   penolakan parameter reserved host-only, sanitasi string tak tepercaya,
@@ -136,7 +136,9 @@ validasi B untuk argumen tak tepercaya.
 - rc.3: truncasi pagination eksplisit di semua list read, cache negatif
   404 ber-provenance (TTL min(cache, 5 dtk)), paritas error Horizon/RPC
   satu taksonomi `ProviderError`, derivasi SAC hanya via SDK injeksi
-  (SEP-41/SAC minimal terverifikasi live rc.7, src/sep41.js; transfer/admin belum diuji), resolusi federation SEP-2
+  (SEP-41/SAC minimal terverifikasi live rc.7, src/sep41.js; ground
+  truth transfer/admin testnet 23/23 rc.8, token Wasm generik hanya
+  mock-tested), resolusi federation SEP-2
   read-only (hasil = klaim server domain). Matriks: `docs/provider-matrix.md`.
 - Batch memakai snapshot per-chunk (default 100 baris) dengan ledger
   pembuka/penutup, dedupe lookup per-chunk, concurrency clamp 1–32
@@ -145,9 +147,12 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan E — Data & bukti
 
-- `data/*.json` — validasi testnet (25+5+12+12, plus signer 3/3 terpisah), benchmark mock/testnet
-  per-tier, benchmark v2, metrik, perf batch, stress, scan claimable,
-  sampel kegagalan. Setiap berkas membawa tanggal/provenance run-nya;
+- `data/*.json` — validasi testnet (25+5+12+12, plus signer 3/3 dan
+  SEP-41 23/23 terpisah), benchmark mock/testnet per-tier, held-out
+  #1/#2 terkunci hash, wild mainnet 500 baris, throughput live,
+  benchmark v2, metrik, perf batch, stress, scan claimable, sampel
+  kegagalan. `npm run verify:benchmarks` (68 checks) menghitung ulang
+  angka benchmark/held-out dari baris mentah secara offline. Setiap berkas membawa tanggal/provenance run-nya;
   angka gabungan lintas tanggal tidak menjadi headline.
 - `scripts/` — seeding/validasi testnet, stress mainnet read-only,
   benchmark, metrik, perf, scan claimable, pengumpulan kegagalan. Kunci
@@ -156,7 +161,7 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan F — Operasional
 
-- `src/version.js` — sumber versi tunggal 1.0.0-rc.7 untuk package, REST
+- `src/version.js` — sumber versi tunggal 2.0.0 untuk package, REST
   `/health`, MCP `serverInfo`, CLI `--version`; dijaga tes konsistensi.
 - `package.json`/`package-lock.json` — Node `>=22.12.0`, satu dependensi
   runtime `@stellar/stellar-sdk ^17.5.0`, override axios 1.22.0, allowlist

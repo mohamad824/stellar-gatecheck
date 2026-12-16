@@ -1,6 +1,8 @@
 # Release history — Stellar Pre-Flight
 
-Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
+Built during Stellar Hacks: Full Orbit (Dec 2026); current release
+v2.0.0 final packaging (adoption gate still not ready — see
+docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
 `package.json` (2.0.0 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.

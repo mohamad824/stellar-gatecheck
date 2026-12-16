@@ -1,4 +1,4 @@
-# Error code reference (through 1.0.0-rc.4)
+# Error code reference (through 2.0.0)
 
 Stable machine-readable codes across web, CLI, SDK, MCP, and REST.
 Finding `code` values and verdict statuses are additive within a
@@ -40,6 +40,7 @@ the payment is predicted to produce.
 | `op_src_no_trust` / `op_src_not_authorized` / `op_underfunded` | fail | Sender holds none / unauthorized / spendable balance below amount (+fee/reserve for XLM). |
 | `aggregate_op_underfunded` | fail | Batch rows from one sender jointly exceed spendable balance. |
 | `sender_fee_underfunded` | fail | Spendable XLM above reserve does not cover the estimated fee. |
+| `fee_headroom_below_p90` | risk | Spendable XLM covers amount + minimum fee but not amount + p90 fee estimate; may land only if the charged fee stays below p90. |
 | `source_not_found` / `source_unavailable` | fail / risk | Sender missing / unreadable. |
 | `destination_below_min_reserve` | info | Receiving succeeds; account cannot send until topped up. |
 | `muxed_destination` / `muxed_plus_memo` | info / risk | Muxed id present; both muxed id and memo set. |
@@ -141,3 +142,16 @@ carries `status` + `retryable: false`). Webhook delivery codes
 `ready`, `insufficient_available_weight`, `structurally_sufficient`,
 and fail-closed `unknown`. Fee advice `status: "unavailable"` means no
 recommendation was invented from unreadable fee data.
+
+## rc.6–2.0.0 additions
+
+Dynamic issuer verification (SEP-1, opt-in): `IDENTITY_VERIFIED` /
+`IDENTITY_MISMATCH` / `UNKNOWN` with `safetyLabel: null` — identity is
+never a safety label. SEP-41/SAC minimal verification:
+`INTERFACE_VERIFIED_MINIMAL` or fail-closed `UNKNOWN` (transfer/admin
+ground truth on testnet 23/23; generic Wasm tokens mock-tested only).
+Receipt Anchor status: `ANCHORED` / `NOT_ANCHORED` / `UNKNOWN`
+(first-anchor-wins; proves digest existence by that ledger, not
+verdict correctness). Path quote advisory: quote with exact slippage
+bound + TTL, `UNKNOWN` fail-closed on stale/unreadable data — never a
+repair step or execution guarantee.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stellar Pre-Flight — Evidence</title>
 <meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Pre-Flight.">
-<link rel="stylesheet" href="styles.css?v=20261216rc3">
+<link rel="stylesheet" href="styles.css?v=20261216v200">
 </head>
 <body>
 <header class="topbar">
@@ -54,6 +54,13 @@
   dates and are not combined across dates — 128 designed mock rows (re-run 2026-12-16) accuracy 96.1%,
   recall 98.5%; 26 testnet ground-truth rows (run 2026-12-15, preserved) accuracy 96.2%, recall 94.4%.
   Misses are published in the JSON, not hidden.</p>
+  <p class="sub">Hash-locked held-out sets (rules not tuned on them, misses
+  published): #1 93 rows accuracy 90.3%, precision 85.7%, recall 95.5%
+  (9 misses, docs/heldout-benchmark.md); #2 198 rows accuracy 89.9%,
+  precision 88.1%, recall 91.8%, exact verdict match 89.4% (21 misses,
+  docs/heldout-benchmark-2.md). <code>npm run verify:benchmarks</code>
+  recomputes all stored benchmark/held-out numbers from the raw rows
+  offline: 68 checks, 0 failures (docs/benchmark-reproducibility.md).</p>
   <p class="sub">How to read the labels: <strong>mock</strong> = 128 designed rows against
   in-memory mock Horizon fixtures (expected outcomes from protocol result-code semantics,
   not live attempts); <strong>testnet ground truth</strong> = 26 real testnet payment attempts
@@ -72,27 +79,31 @@
   probability); fee advisory (wallet owns the final fee); signer/multisig readiness (fail-closed,
   testnet 2-of-2 ground truth 3/3 in <a href="data/signer-validation.json">signer-validation.json</a>,
   counted separately from the 54/54 above); explicit provider pagination truncation, cached-404
-  provenance, Horizon/RPC error parity, SAC derivation via injected SDK + minimal SEP-41/SAC verification live (native + USDC mainnet, fail-closed UNKNOWN); Receipt Anchor Soroban contract on testnet (CDOVYVW5…2KC) binding receipt digests, first anchor wins, SEP-2 federation read-only resolution. Surfaces: web UI, CLI, MCP server,
+  provenance, Horizon/RPC error parity, SAC derivation via injected SDK + minimal SEP-41/SAC verification live (native + USDC mainnet, fail-closed UNKNOWN) and SEP-41 transfer/admin ground truth on testnet 23/23 (data/sep41-testnet-validation.json; generic Wasm SEP-41 tokens mock-tested only); path payment quote advisory (slippage bound + TTL, fail-closed UNKNOWN, never a repair step); Receipt Anchor Soroban contract on testnet (CDOVYVW5…2KC) binding receipt digests, first anchor wins, SEP-2 federation read-only resolution. Surfaces: web UI, CLI, MCP server,
   REST, JS/TS SDK (subpath exports incl. <code>/provider</code> <code>/repair</code> <code>/claimable</code>
   <code>/savings</code> <code>/approval</code> <code>/sdp</code> <code>/tracking</code> <code>/xdr</code>
-  <code>/guardian</code> <code>/csv</code> <code>/policy</code> <code>/observability</code> <code>/webhooks</code> <code>/anomaly</code> <code>/fee-advice</code> <code>/signer-readiness</code> <code>/sep41</code> <code>/anchor</code>). No keys, no custody, never signs.</p></section>
+  <code>/guardian</code> <code>/csv</code> <code>/policy</code> <code>/observability</code> <code>/webhooks</code> <code>/anomaly</code> <code>/fee-advice</code> <code>/signer-readiness</code> <code>/sep41</code> <code>/anchor</code> <code>/path-quote</code> and the remaining subpaths in docs/api.md — root + 34 subpath exports). No keys, no custody, never signs.</p></section>
   <section id="limitations"><h2>Limitations</h2>
   <p class="sub">Seeded testnet ground truth, not wild-account accuracy. A separate wild-account
   measurement (<code>npm run wild-accounts</code>, <a href="docs/wild-accounts.md">docs/wild-accounts.md</a>,
   <code>data/wild-accounts.json</code>) re-checks recent real mainnet payments read-only
-  (2026-12-16: 50 rows, GO 39 / RISKY 2 / WILL_FAIL 9 / ERROR 0) — verdict mix on real
+  (2026-12-16: 500 rows, GO 295 / RISKY 37 / WILL_FAIL 168 / ERROR 0,
+  40.94 s, 12.2 rows/s) — verdict mix on real
   accounts, explicitly not ground truth and never merged with seeded numbers. GO is readiness at the checked
   ledger, not a guarantee — re-check before signing. Memo <em>content</em> correctness cannot be proven
   on-chain. Look-alike detection covers 19 verified issuer codes (MGUSD/USDe/DAI/WBTC/XAUT/EURT deliberately unregistered); unregistered codes get no verdict
-  either way. Sender checks run only when a source is provided. Large unique batches take minutes at
-  public Horizon rates (~2–3 req/s observed). Savings figures are labelled simulation on stated
+  either way. Sender checks run only when a source is provided. Public
+  Horizon throughput varies: one measured run checked 500 disbursement-shaped
+  rows in 27.31 s under a self-imposed 20 req/s pacing cap (docs/perf-live.md,
+  not an SLA), while an earlier run saw ~2.2 req/s from the same environment;
+  large unique batches can still take minutes. Savings figures are labelled simulation on stated
   assumptions, never proven savings. Pilot program targets are goals, not achieved results
   (see <a href="docs/pilot-validation.md">docs/pilot-validation.md</a>).</p></section>
   <section id="compatibility"><h2>SDK compatibility</h2>
   <p class="sub">Node ≥22.12; core is dependency-free ESM and also runs in the browser. Only runtime
   dependency: <code>@stellar/stellar-sdk</code> ^17.5.0 (unsigned-XDR building, injected). TypeScript
   declarations ship for the core entry and the <code>/provider</code>, <code>/repair</code>,
-  <code>/claimable</code>, <code>/tracking</code> and <code>/xdr</code> subpaths (package
+  <code>/claimable</code>, <code>/tracking</code>, <code>/xdr</code> and <code>/sep41</code> subpaths (package
   <code>exports</code> types conditions); remaining subpaths are plain ESM. Networks: Stellar mainnet +
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
@@ -110,7 +121,8 @@
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
   <code>npm run scan-claimable</code> (mainnet stranded scan) ·
-  <code>npm run validate-signer</code> (signer/multisig readiness, 3 scenarios). Verified totals: 25/25 + 5/5 + 12/12 +
+  <code>npm run validate-signer</code> (signer/multisig readiness, 3 scenarios) ·
+  <code>npm run verify:benchmarks</code> (68 offline recomputation checks). Verified totals: 25/25 + 5/5 + 12/12 +
   12/12 = <strong>54/54 ground truth</strong>; mainnet oldest-5,000 claimable scan 2,780 PROVABLY_DEAD /
   1,889.5 XLM reserve locked; 50-row mainnet stress batch 0 ERROR; signer readiness 3/3 testnet (separate from the 54/54).
   Benchmark mock tier re-run on rc.4 code 2026-12-16: mock FPR 11.7% → 6.7% after root-cause
@@ -186,6 +198,7 @@ document.addEventListener("click", async (e) => {
       stat("mainnet stress rows", b.total ?? "—") +
       stat("GO", b.GO ?? "—") + stat("WILL FAIL", b.WILL_FAIL ?? "—") +
       stat("errors", b.ERROR ?? "—") +
+      ((rp && cv) ? stat("ground truth total", `${v.correct + s.correct + rp.passed + cv.passed}/${v.total + s.total + rp.total + cv.total}`) : "") +
       (st.batch50?.elapsedMs ? stat("batch time", `${st.batch50.elapsedMs} ms`) : "") +
       `</div>`;
     const rpRows = rp ? rp.results.map((r) => {

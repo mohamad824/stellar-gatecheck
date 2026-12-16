@@ -1,10 +1,10 @@
 # AI Agent Payment Guardian (MCP)
-18 tools: preflight_check, preflight_batch, preflight_repair,
+19 tools: preflight_check, preflight_batch, preflight_repair,
 preflight_batch_repair, batch_intelligence, batch_optimize,
 diagnose_payment, asset_verify, failure_risk, validate_xdr,
 verify_receipt, claimable_audit, savings_simulation, preflight_propose,
 preflight_signing_handoff, preflight_confirm, policy_status,
-policy_reserve_preview.
+policy_reserve_preview, receipt_anchor_status.
 Workflow: payment request → preflight → diagnosis → repair proposal
 (digest-bound, expires 15 min) → HUMAN approval → wallet signing handoff
 (SEP-7 + unsigned XDR, structurally validated) → on-chain confirmation.

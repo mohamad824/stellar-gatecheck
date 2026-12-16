@@ -7,13 +7,13 @@
 > dokumen ini. Penilaian gerbang ada di
 > `docs/quality-gates.md`.
 
-## 1. Penilaian kesiapan produksi (jujur, pada 1.0.0-rc.8)
+## 1. Penilaian kesiapan produksi (jujur, pada 2.0.0)
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
-| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 426 tes lulus, ground truth seeded 54/54 + signer 3/3 terpisah, benchmark per-tier dengan miss diterbitkan (mock di-run ulang pada rc.3, tak berubah), hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
+| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 474 tes lulus, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1/#2 dengan miss diterbitkan, verify:benchmarks 68 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
-| Distribusi npm | **Not ready** | Belum diterbitkan; nama tak ber-scope milik proyek lain; nama ber-scope belum diputuskan/dimiliki terverifikasi (`docs/npm-publishing.md`). |
+| Distribusi npm | **Not ready** | Belum diterbitkan; nama tak ber-scope milik proyek lain; nama ber-scope `@mohamad824/stellar-preflight` terintegrasi tetapi kepemilikan scope belum terverifikasi (`docs/npm-publishing.md`). |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
 | Agen yang membayar otonom tanpa manusia | **Not ready** | Alur dirancang berhenti pada persetujuan manusia; modul tidak dapat membuktikan identitas manusia (batas host). Handoff tanpa host yang membatasi atestasi tidak aman untuk diklaim otonom. |
 | Audit claimable sebagai alat analisis | **Conditionally ready** | Klasifikasi konservatif, fuzz dan ground truth 12/12 tercatat, scan mainnet ber-provenance. `UNKNOWN` tetap mungkin; nilai aset tidak dihargai. |
@@ -30,48 +30,47 @@ pengujian akhir sebelum 1.0, dengan klaim yang eksplisit. Kerangka ini
 mengusulkan pembekuan berikut untuk diputuskan maintainer:
 
 - **Skema**: verdict/finding codes aditif, REST `stellar-preflight/rest@1`,
-  MCP 18 tool protokol `2024-11-05`, format proposal v2, payload
+  MCP 19 tool protokol `2024-11-05`, format proposal v2, payload
   persetujuan v1, skema benchmark `@2`.
-- **Permukaan**: ekspor `package.json` (root + 27 subpath), perintah CLI,
+- **Permukaan**: ekspor `package.json` (root + 34 subpath), perintah CLI,
   route REST, dan tool MCP sebagaimana pada pin RC; perubahan breaking
   setelah RC menaikkan versi dan dicatat di `CHANGELOG.md` +
   `docs/migration-guide.md`.
 - **Klaim**: hanya yang didukung gerbang A–F pada pin RC. Klaim adopsi,
   penghematan, dan kesiapan hosted dilarang kecuali buktinya masuk repo.
-- **Dukungan**: kebijakan versi yang didukung diperbarui dari "commit
-  terbaru pra-1.0" menjadi kebijakan 1.0 yang tertulis di `SECURITY.md`.
+- **Dukungan**: kebijakan versi yang didukung tertulis di
+  `SECURITY.md` (rilis/commit terbaru di branch default).
 
 ## 3. Kriteria masuk RC (checklist)
 
 Semua item harus terbukti di repo pada pin RC, bukan sekadar direncanakan.
-Status saat ini terhadap 1.0.0-rc.8 dinyatakan apa adanya.
+Status saat ini terhadap 2.0.0 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
-- [ ] Tes penuh lulus pada pin RC dan hasilnya tercatat (saat ini:
-  426/426 pada 1.0.0-rc.8 — perlu diulang pada pin RC berikutnya).
+- [x] Tes penuh lulus pada pin dan hasilnya tercatat (474/474 pada
+  v2.0.0; ulangi pada pin berikutnya).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   pada Node yang dinyatakan `engines` (saat ini: workflow belum
   ter-track — push ditolak tanpa scope `workflow`, gerbang B/F).
 - [ ] `npm audit` dijalankan dari jaringan tak terbatas dan hasilnya
   tercatat, termasuk disposisi setiap advisory (saat ini: belum
   terverifikasi, 403 policy).
-- [ ] Dokumen tertinggal diselaraskan: `docs/version-compatibility.md`
-  (masih v0.9.0, Node `>=20`), `docs/security-reliability.md` (71/71
-  tes), `docs/migration-guide.md`/`docs/error-codes.md`/
-  `docs/npm-publishing.md` (berhenti v0.9.0), daftar subpath/kode error
-  `docs/api.md`, bagian Architecture/Integration README, komentar kepala
-  `mcp.mjs`, label `packageVersion` data benchmark, dan penyajian
-  gabungan 154 di `docs/metrics.md`.
+- [x] Dokumen tertinggal diselaraskan ke v2.0.0 (versi/angka
+  benchmark/held-out/wild/tools/tes disapu 16 Des 2026; dokumen
+  historis bertanggal mempertahankan angka zamannya). Sisa yang
+  diketahui: penyajian gabungan 154 di `docs/metrics.md` berlabel
+  jangan-headline.
 - [ ] Keputusan distribusi tertulis: menerbitkan nama npm ber-scope
   (dengan kepemilikan scope terverifikasi, `publishConfig`, 2FA,
   provenance) **atau** menyatakan clone-only sebagai keputusan 1.0 dan
   menyesuaikan semua petunjuk instalasi.
 - [ ] Keputusan cakupan tipe TypeScript: lengkapi `.d.ts` untuk subpath
-  yang diklaim, atau nyatakan batas 6 dari 28 ekspor secara eksplisit di
+  yang diklaim, atau nyatakan batas 7 dari 35 ekspor secara eksplisit di
   dokumen integrasi.
-- [x] Benchmark tier mock dijalankan ulang pada kode rc.3 per-tier
-  (tak berubah, nol beda verdict/finding; testnet preserved). Baseline
+- [x] Benchmark tier mock dijalankan ulang 16 Des 2026 pada kode rc.4
+  per-tier (FPR 11,67%→6,67%; testnet preserved) + held-out #1/#2
+  terkunci hash dengan miss diterbitkan. Baseline
   `rpc.preflightPayment` tetap belum terukur karena SDK 17.5.0 tidak
   mengekspornya — waiver berbasis bukti SDK itu, bukan klaim baseline.
 - [ ] Sisa audit terdokumentasi (M4, M7–M10 addendum v0.9.2) diperbaiki

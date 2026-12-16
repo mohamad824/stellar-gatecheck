@@ -8,8 +8,9 @@ rejected by validation).
 
 > Not published to npm yet; the unscoped npm name `stellar-preflight`
 > belongs to a different project — do not install it. Clone this repo
-> and import from its paths (a scoped publish name is undecided); the
-> specifiers below show the package-export shape.
+> and import from its paths (scoped name
+> `@mohamad824/stellar-preflight` is integrated in `package.json`, not
+> yet published); the specifiers below show the package-export shape.
 
 ```js
 import { preflightOne, preflightBatch, HorizonProvider } from "../src/core.js";
@@ -80,7 +81,7 @@ with stable codes (`invalid_json`, `invalid_arguments`,
 `rate_limited`, `upstream_budget_exceeded`, `unauthorized`,
 `capability_unavailable`, `provider_network_mismatch`,
 `too_many_concurrent_requests`, `deadline_exceeded`,
-`request_failed`, `not_found`). Unexpected failures return a generic
+`request_failed`, `not_found`, `invalid_body`, `invalid_provider`). Unexpected failures return a generic
 `request_failed` message with a correlation id — upstream messages
 and credentialed provider URLs are never echoed.
 Success bodies are stable within `rest@1`; additive fields may appear.

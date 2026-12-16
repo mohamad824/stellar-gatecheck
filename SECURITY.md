@@ -60,8 +60,11 @@ There is no bug-bounty program and no reward is promised.
 
 ## Supported versions
 
-Pre-1.0: only the latest commit on the default branch is supported.
-Pin a commit if you embed the SDK, and re-run `npm test` after updating.
+Only the latest release (currently v2.0.0) / latest commit on the
+default branch is supported. Pin a commit or tag if you embed the
+SDK, and re-run `npm test` after updating. The scoped npm name
+`@mohamad824/stellar-preflight` is integrated but not yet published;
+do not install the unscoped `stellar-preflight` (different project).
 
 ## Approval & host identity (v0.8.1)
 
@@ -88,47 +91,6 @@ host-provided `{has, consume}` store with atomic consume) to
 server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
-
-## v0.9.3 dependency security patch
-
-`npm audit` is blocked by registry policy in the build environment
-(403 `policy_denied`), so dependencies were checked manually against
-public advisory databases: transitive `axios` 1.20.0 (pinned by
-`@stellar/stellar-sdk` 17.5.0) is in the affected range of 16
-advisories (7 High / 8 Medium / 1 Low, fixes from 1.21.0). v0.9.3
-pins `axios` to **1.22.0** via `overrides` in `package.json`
-(lockfile verified: `axios@1.22.0 overridden`); other checked
-packages were clean at installed versions. Manual checking is not a
-full substitute for `npm audit`; re-run it from an unrestricted
-network/CI. Tag `v0.9.2` preserved.
-
-## v0.9.2 verdict/provider hardening
-
-See the addendum in `docs/security-v091.md` (H1–H5, M1–M6 fixed with regressions in `test/v092-hardening.test.mjs`).
-
-## v0.9.1 independent hardening audit
-
-Phase 0–10 audit of v0.9.0 with confirmed findings, fixes, regression
-tests, remaining risks and a production-readiness checklist:
-`docs/security-v091.md`. Self-audit by the project agent, not an
-external audit; no absolute-security or production-ready claim.
-
-## v1.0.0-rc.1 release candidate
-
-Agent risk policies fail closed and cannot be loosened via MCP tool arguments (reserved parameters); observability redaction cannot be disabled and never logs secrets/memos/full addresses by default. Host identity, daily-spend state truth, and serialization remain host responsibilities. Not production-ready as a hosted service; see `docs/quality-gates.md`.
-
-## v1.0.0-rc.2
-
-Signing handoff validates every handed-off XDR (unsigned, operation
-allowlist, destination/amount/asset against the approved payment) even
-when no XDR digest was bound, and requires the fresh pre-flight to be
-digest-bound to the proposal payment. Verdict inputs redact
-apiKey/token/authorization/mnemonic material and label memo content
-untrusted. REST bounds concurrency and rate-limits GET routes; the MCP
-tool queue bounds pending calls. Provider failover is opt-in only and
-sticky per cooldown so one verdict never mixes two providers'
-snapshots. Still not production-ready as a hosted service; see
-`docs/quality-gates.md`.
 
 ## v2.0.0
 
@@ -204,3 +166,43 @@ needs an injected SDK (SEP-41 on-chain unverified), and SEP-2
 federation results are the domain server's claim, not on-chain proof.
 Still not production-ready as a hosted service, not published to npm,
 pilot: none, CI untracked; see `docs/quality-gates.md`.
+## v1.0.0-rc.2
+
+Signing handoff validates every handed-off XDR (unsigned, operation
+allowlist, destination/amount/asset against the approved payment) even
+when no XDR digest was bound, and requires the fresh pre-flight to be
+digest-bound to the proposal payment. Verdict inputs redact
+apiKey/token/authorization/mnemonic material and label memo content
+untrusted. REST bounds concurrency and rate-limits GET routes; the MCP
+tool queue bounds pending calls. Provider failover is opt-in only and
+sticky per cooldown so one verdict never mixes two providers'
+snapshots. Still not production-ready as a hosted service; see
+`docs/quality-gates.md`.
+
+## v1.0.0-rc.1 release candidate
+
+Agent risk policies fail closed and cannot be loosened via MCP tool arguments (reserved parameters); observability redaction cannot be disabled and never logs secrets/memos/full addresses by default. Host identity, daily-spend state truth, and serialization remain host responsibilities. Not production-ready as a hosted service; see `docs/quality-gates.md`.
+
+## v0.9.3 dependency security patch
+
+`npm audit` is blocked by registry policy in the build environment
+(403 `policy_denied`), so dependencies were checked manually against
+public advisory databases: transitive `axios` 1.20.0 (pinned by
+`@stellar/stellar-sdk` 17.5.0) is in the affected range of 16
+advisories (7 High / 8 Medium / 1 Low, fixes from 1.21.0). v0.9.3
+pins `axios` to **1.22.0** via `overrides` in `package.json`
+(lockfile verified: `axios@1.22.0 overridden`); other checked
+packages were clean at installed versions. Manual checking is not a
+full substitute for `npm audit`; re-run it from an unrestricted
+network/CI. Tag `v0.9.2` preserved.
+
+## v0.9.2 verdict/provider hardening
+
+See the addendum in `docs/security-v091.md` (H1–H5, M1–M6 fixed with regressions in `test/v092-hardening.test.mjs`).
+
+## v0.9.1 independent hardening audit
+
+Phase 0–10 audit of v0.9.0 with confirmed findings, fixes, regression
+tests, remaining risks and a production-readiness checklist:
+`docs/security-v091.md`. Self-audit by the project agent, not an
+external audit; no absolute-security or production-ready claim.

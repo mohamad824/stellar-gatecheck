@@ -83,7 +83,7 @@ would reach for instead.*
   intelligence Pre-Flight does not. It does not address an operator's
   500-row CSV, aggregate capacity, repair coordination across signers, or
   claimable predicates. Pre-Flight's RISKY look-alike flag is narrower
-  (known-issuer registry, 7 codes) than Blockaid's screening and should
+  (known-issuer registry, 19 codes) than Blockaid's screening and should
   not be marketed as anti-scam protection.
 
 ## 4. Explorers
@@ -170,15 +170,21 @@ would reach for instead.*
 
 ## 9. Where Pre-Flight is weaker (stated plainly)
 
-- No SAC/SEP-41 token checks, no federation resolution, no archived-state
-  detection — the Instawards namesake reports all three.
+- SAC/SEP-41 coverage is minimal and opt-in (interface verification +
+  transfer/admin testnet ground truth 23/23, not wired into core
+  verdicts; generic Wasm tokens mock-tested only), federation is
+  read-only resolution (domain-server claim), and there is no
+  archived-state detection — the Instawards namesake reports broader
+  coverage of all three.
 - No execution, custody, registration, KYC, or ramp — SDP/Anchor Platform
   territory, deliberately out of scope.
 - No threat intelligence — Blockaid territory; RISKY is registry evidence,
   not a scam verdict.
-- Public Horizon throughput (~2–3 req/s observed) makes very large unique-
-  recipient batches slow without a self-hosted Horizon/RPC migration
-  (README limitations).
-- Known-issuer registry covers seven codes; unregistered codes get no
+- Public Horizon throughput varies (one measured 500-row run in
+  27.31 s under a self-imposed 20 req/s pacing cap; an earlier run saw
+  ~2.2 req/s) and very large unique-recipient batches can still be
+  slow without a self-hosted Horizon/RPC migration (README
+  limitations).
+- Known-issuer registry covers 19 codes; unregistered codes get no
   look-alike verdict.
 - No users, integrators, or revenue verified at time of writing.

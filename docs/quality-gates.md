@@ -14,8 +14,8 @@
 | A. Functionality | **conditional** | 474 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track (push workflow ditolak tanpa scope `workflow`), dan batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
-| D. Performance | **conditional** | Perf batch mock dan latensi per-tier tercatat; benchmark mock di-run ulang pada kode rc.3 dengan hasil per-tier tak berubah, tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted. |
-| E. Experience | **conditional** | rc.3 menambah subpath/dokumen webhook, anomaly, fee-advice, signer-readiness dan policy gate MCP; tetapi instalasi hanya dari clone, tipe TypeScript parsial (6 dari 28 ekspor), tanpa uji pengguna. |
+| D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
+| E. Experience | **conditional** | Quickstart 5 menit + dokumen lengkap; tetapi instalasi hanya dari clone (npm scoped terintegrasi belum publish), tipe TypeScript parsial (7 dari 35 ekspor), tanpa uji pengguna. |
 | F. Adoption | **not ready** | Pilot nol, npm belum diterbitkan, CI belum ter-track, tidak ada bukti pengguna/integrasi eksternal di repo. |
 
 Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
@@ -38,16 +38,20 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
   dan provider/registry rc.3.
 - Ground truth testnet seeded 54/54 (25 penerima + 5 pengirim + 12 repair
   + 12 claimable, 15 Des 2026), verdict dihitung sebelum percobaan.
-- Benchmark per-tier: mock 128 baris akurasi 93,75%, recall 98,53%, FPR
-  11,67% (7 FP, 1 FN); testnet 26 baris akurasi 96,15%, recall 94,44%,
-  FPR 0/8. Miss diterbitkan di `docs/benchmark.md`. Tier mock di-run ulang
-  pada kode rc.3 (16 Des 2026, `--mock-only --preserve-testnet`): hasil
-  per-tier tak berubah dan nol beda verdict/finding per baris, jadi data
-  tercatat dipertahankan; baris testnet tidak di-run ulang.
-- Permukaan: web, CLI 11 perintah, MCP 18 tool (policy gate server-side
-  opt-in), REST 10 route `rest@1`, SDK root + 27 subpath ekspor
-  (termasuk `./webhooks`, `./anomaly`, `./fee-advice`,
-  `./signer-readiness`), contoh integrasi.
+- Benchmark per-tier: mock 128 baris akurasi 96,09%, recall 98,53%, FPR
+  6,67% (4 FP, 1 FN; run ulang 16 Des 2026 pada kode rc.4, FPR turun
+  11,67%→6,67% karena perbaikan akar sah); testnet 26 baris akurasi
+  96,15%, recall 94,44%, FPR 0/8 (run 15 Des 2026, dipertahankan
+  verbatim, tidak di-run ulang). Miss diterbitkan di
+  `docs/benchmark.md`. Held-out terkunci hash: #1 93 baris akurasi
+  90,32% (9 miss), #2 198 baris akurasi 89,9%/exact 89,39% (21 miss);
+  `npm run verify:benchmarks` menghitung ulang semua angka tersimpan
+  dari baris mentah (68 checks, 0 gagal).
+- Permukaan: web, CLI 12 perintah (termasuk `path-quote`), MCP 19 tool
+  (policy gate server-side opt-in), REST 10 route `rest@1`, SDK root +
+  34 subpath ekspor (termasuk `./webhooks`, `./anomaly`, `./fee-advice`,
+  `./signer-readiness`, `./sep41`, `./anchor`, `./path-quote`), contoh
+  integrasi.
 - Signer/multisig readiness: ground truth testnet 2-of-2 3/3
   (`data/signer-validation.json`), dihitung terpisah dari 54/54.
 - Scan claimable mainnet dan sampel kegagalan historis tercatat dengan
@@ -63,10 +67,13 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 - Registry look-alike 19 kode terverifikasi (bukti Horizon per entri;
   MGUSD/USDe/DAI/WBTC/XAUT/EURT sengaja tak terdaftar); kode tak
   terdaftar tetap tanpa verdict look-alike.
-- SAC hanya derivasi contract-id via SDK injeksi (perilaku SEP-41
-  on-chain belum terverifikasi/simulasi); federation SEP-2 read-only
-  (hasil = klaim server domain, bukan bukti on-chain); tidak ada
-  pemeriksaan path payment.
+- SEP-41/SAC: derivasi contract-id via SDK injeksi + verifikasi
+  interface minimal live (native+USDC mainnet) + ground truth
+  transfer/admin testnet 23/23 (SAC PF41); token Wasm SEP-41 generik
+  hanya mock-tested dan modul tidak terhubung ke verdict inti.
+  Federation SEP-2 read-only (hasil = klaim server domain, bukan bukti
+  on-chain). Path payment hanya quote advisory (slippage bound + TTL,
+  fail-closed UNKNOWN), bukan pemeriksaan/eksekusi path payment.
 - Anomaly scan heuristik berlabel asumsi tanpa probabilitas
   terkalibrasi; fee advisory bukan bidding (wallet pemilik fee akhir);
   signer readiness tidak membuktikan kepemilikan kunci dan RPC tanpa
@@ -175,8 +182,8 @@ provider yang diklaim, dengan batas yang dinyatakan ke pengguna.
 
 **Bukti (per-tier, tidak digabung):**
 
-- Benchmark mock: median 0,335 ms, p95 0,743 ms per baris (komputasi
-  lokal atas fixture, tanpa jaringan).
+- Benchmark mock: median 0,635 ms, p95 1,726 ms per baris (komputasi
+  lokal atas fixture, tanpa jaringan; run ulang 16 Des 2026).
 - Benchmark testnet: median 664,684 ms, p95 2.784,72 ms per baris
   termasuk pembacaan Horizon (run 15 Des 2026).
 - Perf batch mock deterministik (`data/perf-batch.json`): 500 baris unik
@@ -184,13 +191,20 @@ provider yang diklaim, dengan batas yang dinyatakan ke pengguna.
   287,1 ms/1.023 request (rc.5 385,1 ms, 1,34x); 500 duplikat atas
   50 tujuan 101,1 ms/63 request (rc.5 193,9 ms, 1,92x). Jumlah request
   deterministik; waktu absolut bervariasi antar-sesi.
+- Wild mainnet 500 baris: 40,94 dtk (12,2 baris/dtk, bentuk baris
+  independen); throughput Horizon live satu run bentuk disbursement:
+  50 baris 4,83 dtk, 100 baris 5,27 dtk, 500 baris 27,31 dtk
+  (18,3 baris/dtk, cap pacing sendiri 20 req/dtk, nol error HTTP;
+  `docs/perf-live.md` — bukan SLA).
 - Render web dibatasi 100 kartu; pill freshness basi >60 dtk.
 
 **Yang gagal/kurang:**
 
-- Latensi live didominasi Horizon publik (README: sekitar 2–3
-  request/detik teramati; 500 tujuan unik bisa memakan menit). Tidak ada
-  angka throughput hosted yang dapat dijanjikan.
+- Latensi live didominasi Horizon publik dan bervariasi (satu run
+  18,3 baris/dtk di bawah cap pacing sendiri; run wild lebih awal
+  melihat ~2,2 req/dtk dari lingkungan yang sama; 500 tujuan unik bisa
+  memakan menit). Tidak ada angka throughput hosted/SLA yang dapat
+  dijanjikan.
 - Jumlah request per-baris benchmark tidak tercatat (`null` di
   `data/metrics.json`); throughput serial-equivalent bukan throughput
   konkuren terukur.
@@ -211,7 +225,7 @@ selaras versi.
 **Bukti:**
 
 - Permukaan lengkap untuk evaluasi: web statis, CLI dengan exit code,
-  MCP 18 tool, REST `rest@1` dengan skema mesin, SDK subpath, contoh
+  MCP 19 tool, REST `rest@1` dengan skema mesin, SDK subpath, contoh
   gateway/wallet/SDP/CI-CD/MCP/TypeScript, onboarding dan panduan
   integrasi (`docs/developer-onboarding.md`, `docs/integration-guide.md`).
 - Kode error stabil dan terdokumentasi (`docs/error-codes.md`);
@@ -231,22 +245,15 @@ selaras versi.
 
 - Instalasi hanya dari clone; nama npm yang intuitif milik proyek lain —
   gesekan dan risiko salah instal yang nyata.
-- Tipe TypeScript hanya untuk 6 dari 28 ekspor; embedder TS pada subpath
-  lain tanpa deklarasi.
-- Inkonsistensi dokumen yang ditemukan audit V4 (sebagian diselaraskan
-  versi di rc.2; sisa isi belum tuntas): `docs/version-compatibility.md` berhenti di v0.9.0
-  dan menyatakan Node `>=20` padahal `engines` sekarang `>=22.12.0`;
-  `docs/security-reliability.md` kini menyatakan jumlah tes RC;
-  `docs/migration-guide.md`, `docs/error-codes.md`, dan
-  `docs/npm-publishing.md` berjudul/berhenti di v0.9.0;
-  `docs/api.md` daftar subpath dan ringkasan kode error REST tidak
-  lengkap terhadap `package.json`/`docs/error-codes.md`; bagian
-  Architecture/Integration README tidak mencantumkan semua modul,
-  perintah CLI, dan subpath; komentar kepala `mcp.mjs` menyebut 2 tool
-  padahal ada 16; `data/benchmark-v2.json` mencatat
-  `packageVersion: 0.9.2`; `docs/metrics.md` menampilkan baris gabungan
-  154 di tabel utama (berlabel, tetapi mudah salah kutip melawan aturan
-  per-tier).
+- Tipe TypeScript hanya untuk 7 dari 35 ekspor (root + provider/repair/
+  claimable/tracking/xdr/sep41); embedder TS pada subpath lain tanpa
+  deklarasi.
+- `docs/metrics.md` menampilkan baris gabungan 154 di tabel utama
+  (berlabel jangan-headline, tetapi mudah salah kutip melawan aturan
+  per-tier). Dokumen versi/angka disapu sinkron ke v2.0.0 pada
+  16 Des 2026 (benchmark/held-out/wild/tools/tes/versi); dokumen
+  historis bertanggal (release notes lama, audit v0.9.1, master-upgrade)
+  sengaja mempertahankan angka zamannya.
 - Tidak ada bukti uji pengguna; pengalaman dinilai dari artefak, bukan
   dari pengguna nyata.
 
@@ -269,8 +276,10 @@ pengembang / 3 batch pilot / 2 integrasi SDK / 1 pilot terdokumentasi
 **Yang gagal (gerbang ini memang belum lulus):**
 
 - Pilot: **nol**. Target program adalah tujuan, bukan hasil.
-- npm: belum diterbitkan; nama ber-scope belum diputuskan/dimiliki
-  terverifikasi.
+- npm: belum diterbitkan; nama ber-scope
+  `@mohamad824/stellar-preflight` sudah terintegrasi di `package.json`
+  tetapi kepemilikan scope/akun belum terverifikasi dan publish
+  menunggu persetujuan eksplisit.
 - CI: belum ter-track/berjalan dari repo (scope `workflow`); tidak
   ada badge/status yang dapat dirujuk pengguna.
 - Tidak ada integrasi eksternal, testimoni, atau data penggunaan yang
@@ -287,7 +296,7 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 Status gerbang adalah penilaian pada 2.0.0, bukan janji roadmap.
 Adoption (gerbang F) tetap **not ready**: pilot nol, npm belum
-diterbitkan, CI belum ter-track — rc.3 tidak mengubah bukti adopsi. Menaikkan
+diterbitkan, CI belum ter-track — v2.0.0 tidak mengubah bukti adopsi. Menaikkan
 status memerlukan bukti baru di repo (tes, data bertanggal, dokumen
 selaras), bukan sekadar perubahan kata. Setiap rilis berikutnya sebaiknya
 memperbarui tabel ringkasan dan menyebut bukti yang mengubah status.

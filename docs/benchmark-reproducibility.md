@@ -16,11 +16,7 @@ Exit code is `0` when everything recomputes, `1` on any mismatch, missing
 file, or unparseable JSON. Each mismatch is reported with its exact path,
 e.g. `benchmark.summary.preflight.accuracy: stored=0.9999 recomputed=0.961`.
 
-Suggested wiring (not yet in `package.json`):
-
-```json
-"verify:benchmarks": "node scripts/verify-benchmarks.mjs"
-```
+Wired in `package.json` as `npm run verify:benchmarks`.
 
 It is safe to run in CI on every commit: it never writes, never touches the
 network, and does not re-run any benchmark producer (several producers hit

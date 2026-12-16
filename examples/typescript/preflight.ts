@@ -1,8 +1,8 @@
 // TypeScript SDK example. Types ship for core, provider, repair,
-// claimable, tracking and xdr entries (package "exports" types
+// claimable, tracking, xdr and sep41 entries (package "exports" types
 // conditions); remaining subpaths are plain ESM.
 //   Do NOT npm install stellar-preflight: that unscoped npm name is a
-//   different project. Not published yet (scoped name undecided):
+//   different project. Not published yet (scoped name integrated, publish pending):
 //   git clone this repo + npm install; imports below are relative
 //   clone paths (no bare "stellar-preflight" specifier until a scoped
 //   package is published).

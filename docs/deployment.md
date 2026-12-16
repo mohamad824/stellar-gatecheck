@@ -1,6 +1,6 @@
 # Deployment — Stellar Pre-Flight
 
-> Keadaan repo pada versi **1.0.0-rc.7**. Dokumen ini menjelaskan mode jalan
+> Keadaan repo pada versi **2.0.0**. Dokumen ini menjelaskan mode jalan
 > yang benar-benar ada di repo dan batasnya. **Tidak ada layanan hosted
 > yang disediakan proyek, tidak ada paket npm yang diterbitkan, tidak ada
 > Dockerfile/compose/manifest platform, dan CI belum ter-track di repo (push workflow ditolak tanpa scope `workflow`).**
@@ -13,7 +13,7 @@
 |---|---|---|---|
 | Web statis | Sajikan folder repo dengan server statis apa pun, atau demo GitHub Pages yang dinyatakan README | Pemeriksaan manual di browser | Browser memanggil Horizon langsung; SDK XDR dimuat dari CDN jsDelivr 17.5.0 tanpa SRI; batch unik besar dibatasi laju Horizon publik. |
 | CLI dari clone | `npm install`, lalu `node cli.mjs ...` | Operator batch, CI gate milik pengguna | Instal dari sumber; nama npm tak ber-scope milik proyek lain. |
-| Library/SDK dari clone | Impor path repo / subpath ekspor `package.json` | Gateway, wallet, backend yang menyematkan | Pra-1.0: pin commit/tag. Hanya 6 dari 28 ekspor ber-`.d.ts`. |
+| Library/SDK dari clone | Impor path repo / subpath ekspor `package.json` | Gateway, wallet, backend yang menyematkan | Pin commit/tag (mis. `v2.0.0`). Hanya 7 dari 35 ekspor ber-`.d.ts`. |
 | MCP stdio | `npm run mcp` (`node mcp.mjs`) | Host agen lokal | Stdio, bukan server jaringan; host wajib membatasi persetujuan manusia; anti-replay persisten opsional via env. |
 | REST loopback | `node cli.mjs rest [port]` — satu-satunya perintah REST kanonis (default 8787, host 127.0.0.1) | Integrasi lokal/sidecar | HTTP polos; limit per-IP/per-proses; bukan multi-tenant. |
 | REST di belakang proxy operator | Bind non-loopback + `PREFLIGHT_AUTH_TOKEN`, TLS/auth/rate-limit terdistribusi di proxy operator | Tim yang meng-host sendiri | Seluruh pengerasan jaringan, observabilitas, dan penskalaan adalah pekerjaan operator; repo tidak menyediakan manifestnya. |
@@ -35,8 +35,8 @@
 git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
-npm test                 # 317 tes
-node cli.mjs --version   # 1.0.0-rc.7
+npm test                 # 474 tes
+node cli.mjs --version   # 2.0.0
 ```
 
 ## 3. Konfigurasi (variabel lingkungan yang benar-benar dibaca kode)
@@ -48,6 +48,11 @@ node cli.mjs --version   # 1.0.0-rc.7
 | `PREFLIGHT_NONCE_STORE_PATH` | `mcp.mjs` | Path file nonce store persisten anti-replay handoff MCP. Tanpa ini, anti-replay hanya per-proses. File korup → handoff ditolak (fail-closed), tool read-only tetap jalan. |
 | `PREFLIGHT_MCP_CONCURRENCY` | `mcp.mjs` | Ukuran antrean tool MCP. Default 4. |
 | `PREFLIGHT_MCP_UPSTREAM_PER_MINUTE` | `mcp.mjs` | Budget upstream per-baris MCP. Default 2.000 baris/menit. |
+| `PREFLIGHT_POLICY_PATH` | `mcp.mjs` | File policy host untuk policy gate MCP server-side (fail-closed bila rusak). Tanpa ini tidak ada policy yang ditegakkan. |
+| `PREFLIGHT_SPENDING_RESERVATION_PATH` | `mcp.mjs` | Store reservasi spend persisten untuk policy gate; tanpa ini reservasi hanya di memori proses. |
+| `PREFLIGHT_ANCHOR_CONTRACT_ID` / `PREFLIGHT_ANCHOR_NETWORK` / `PREFLIGHT_ANCHOR_RPC_URL` / `PREFLIGHT_ANCHOR_SOURCE_ACCOUNT` | `mcp.mjs` | Konfigurasi host untuk tool read-only `receipt_anchor_status`; tidak pernah dari argumen tool. |
+| `PREFLIGHT_MCP_MAX_PENDING` / `PREFLIGHT_MCP_MAX_LINE_BYTES` | `mcp.mjs` | Batas antrean pending dan ukuran baris stdio MCP. |
+| `PREFLIGHT_WEBHOOK_URL` / `PREFLIGHT_WEBHOOK_SECRET` / `PREFLIGHT_WEBHOOK_ALLOWED_HOSTS` | `src/webhooks.js` (host) | Konfigurasi webhook keluar opt-in host-only; secret tidak pernah dilog. |
 | `PREFLIGHT_REST` | `examples/rest-client.mjs` saja | Base URL untuk contoh klien, bukan konfigurasi server. |
 
 Tidak ada file `.env` yang dibaca produk; `.env*` di-gitignore. Jangan
@@ -120,9 +125,12 @@ mengembalikan 501 `capability_unavailable`, bukan data parsial.
 
 ## 5. Penskalaan dan batas operasional yang diketahui
 
-- **Provider adalah bottleneck.** Horizon publik membatasi laju; README
-  mencatat throughput teramati sekitar 2–3 request/detik dari lingkungan
-  tes proyek dan batch 500 tujuan unik dapat memakan menit. Dedupe
+- **Provider adalah bottleneck.** Horizon publik membatasi laju dan
+  throughput bervariasi: satu run terukur 500 baris bentuk disbursement
+  dalam 27,31 dtk di bawah cap pacing sendiri 20 req/dtk
+  (`docs/perf-live.md`, bukan SLA), run wild lebih awal melihat
+  ~2,2 req/dtk dari lingkungan yang sama, dan batch 500 tujuan unik
+  dapat memakan menit. Dedupe
   per-chunk, cache TTL 15 detik, dan concurrency batch (clamp 1–32,
   default 16) membantu file disbursement nyata yang mengulang
   tujuan/aset, tetapi tidak mengubah kuota upstream.
@@ -156,27 +164,25 @@ clone sampai publikasi npm ber-scope diumumkan.
 
 ## 7. Upgrade dan rollback
 
-Pra-1.0: hanya commit terbaru di branch default yang didukung
+Hanya rilis/commit terbaru di branch default yang didukung
 (`SECURITY.md`). Embedder sebaiknya pin tag/commit (tag yang ada di repo:
-`v0.8.1`, `v0.9.0`, `v0.9.1`, `v0.9.2`, `v0.9.3`), membaca `CHANGELOG.md`
-dan `docs/migration-guide.md` (catatan: panduan migrasi saat ini berhenti
-di v0.9.0; perubahan 0.9.1–0.9.3 ada di `CHANGELOG.md`), lalu menjalankan
+`v0.8.1`, `v0.9.0`–`v0.9.3`, `v1.0.0-rc.1`–`v1.0.0-rc.8`, `v2.0.0`),
+membaca `CHANGELOG.md` dan `docs/migration-guide.md`, lalu menjalankan
 `npm test`. Rollback adalah kembali ke pin sebelumnya; tidak ada migrasi
 data produk selain format nonce store JSONL dan skema `rest@1` yang
 aditif dalam minor version. Proposal/approval format v2 dan payload
-persetujuan v1 dinyatakan kompatibel lintas 0.8.1→0.9.0 di
-`docs/version-compatibility.md` (dokumen itu sendiri belum diperbarui ke
-0.9.3 — lihat daftar inkonsistensi di `docs/quality-gates.md`).
+persetujuan v1 dinyatakan kompatibel lintas versi di
+`docs/version-compatibility.md`.
 
 ## 8. Verifikasi pasca-deploy (smoke check operator)
 
-1. `node cli.mjs --version` mencetak versi yang dipin (1.0.0-rc.7 untuk repo
+1. `node cli.mjs --version` mencetak versi yang dipin (2.0.0 untuk repo
    ini).
-2. `npm test` lulus 317/317 pada pin tersebut.
+2. `npm test` lulus 474/474 pada pin tersebut.
 3. REST: `GET /health` mengembalikan versi; `GET /v1/schema` (dengan
    token bila diatur) mencantumkan route `rest@1`; request tanpa token ke
    route terlindungi mengembalikan 401.
-4. MCP: `tools/list` mencantumkan 18 tool; panggilan read-only
+4. MCP: `tools/list` mencantumkan 19 tool; panggilan read-only
    `preflight_check` terhadap tujuan testnet mengembalikan verdict
    ber-provenance.
 5. Satu pemeriksaan batch kecil yang diketahui hasilnya (mis. baris

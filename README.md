@@ -114,19 +114,34 @@ large market (`data/claimable-scan.json`, `npm run scan-claimable`).
   `data/repair-validation.json`, `data/claimable-validation.json`;
   reproduce with `npm run seed`, `npm run validate-repair`,
   `npm run validate-claimable`). Signer readiness ground truth is a
-  separate 3/3 (`data/signer-validation.json`).
+  separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
+  ground truth on testnet is a separate 23/23
+  (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
+  mock-tested only). 474/474 unit tests pass (`npm test`).
 - **Benchmark, per tier** ([docs/benchmark.md](docs/benchmark.md)):
   mock 128 rows accuracy 96.1%, recall 98.5%, FPR 6.7% (re-run
   2026-12-16); preserved testnet 26 rows accuracy 96.2%, recall 94.4%,
   FPR 0/8 (small n, run 2026-12-15, not re-run). The two tiers are
   never combined into one headline — they differ in provenance and
-  date. Misses are published, not hidden.
+  date. Misses are published, not hidden. Hash-locked held-out sets the
+  rules were not tuned on: #1 93 rows accuracy 90.3% (9 misses,
+  [docs/heldout-benchmark.md](docs/heldout-benchmark.md)) and #2 198 rows
+  accuracy 89.9%, exact verdict match 89.4% (21 misses,
+  [docs/heldout-benchmark-2.md](docs/heldout-benchmark-2.md)).
+  `npm run verify:benchmarks` recomputes every stored benchmark /
+  held-out number from the raw rows offline (68 checks, 0 failures;
+  [docs/benchmark-reproducibility.md](docs/benchmark-reproducibility.md)).
 - **Wild-account measurement** ([docs/wild-accounts.md](docs/wild-accounts.md),
   `npm run wild-accounts`): recent real mainnet payments sampled from
   public Horizon and re-checked read-only. This measures verdict mix
   and provider load on real accounts; it is **not** ground truth and
   not an accuracy claim, and it is kept separate from the seeded
-  numbers above.
+  numbers above. Recorded run (2026-12-16): 500 rows re-checked,
+  GO 295 / RISKY 37 / WILL_FAIL 168 / ERROR 0 in 40.94 s (12.2 rows/s)
+  — verdict mix on drifted current state, not an accuracy rate. One
+  live-Horizon throughput run (disbursement shape, self-imposed
+  20 req/s pacing cap, not an SLA): 500 rows in 27.31 s (18.3 rows/s,
+  zero HTTP errors; [docs/perf-live.md](docs/perf-live.md)).
 - Full claim → evidence mapping, testnet tx hashes, limitations and
   reproduction commands: [evidence.html](evidence.html) and
   [docs/quality-gates.md](docs/quality-gates.md). Adoption is honestly
@@ -136,8 +151,12 @@ large market (`data/claimable-scan.json`, `npm run scan-claimable`).
 
 Memo **content** correctness cannot be proven on-chain. RISKY is
 evidence, not proof a destination is wrong. Public Horizon throughput
-is ~2–3 req/s from our test environment; large unique batches take
-minutes (dedupe helps real disbursement files). Horizon is nearing
+varies by network and hour: one measured run checked a 500-row
+disbursement-shaped batch in 27.31 s under a self-imposed 20 req/s
+pacing cap (docs/perf-live.md), while an earlier wild-account run saw
+~2.2 req/s from the same environment — neither is an SLA, and large
+unique batches can still take minutes (dedupe helps real disbursement
+files). Horizon is nearing
 end-of-life upstream; all reads go through the `LedgerProvider`
 abstraction (`src/provider.js`: Horizon full capability, Stellar RPC
 via injected SDK with typed capability gaps, never partial data). The
@@ -164,7 +183,11 @@ simulation, not proven savings; measure your own failure rate first.
   [market validation](docs/market-validation-report.md) ·
   [pilot program](docs/pilot-validation.md) (targets, zero completed) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes draft](docs/release-notes-1.0.0-rc.3.md)
+  [release notes v2.0.0](docs/release-notes-2.0.0.md) ·
+  [held-out #1](docs/heldout-benchmark.md) ·
+  [held-out #2](docs/heldout-benchmark-2.md) ·
+  [benchmark reproducibility](docs/benchmark-reproducibility.md) ·
+  [live throughput](docs/perf-live.md)
 - History: [CHANGELOG.md](CHANGELOG.md)
 
 MIT licensed. Built during Stellar Hacks: Full Orbit (Dec 2026).

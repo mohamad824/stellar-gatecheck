@@ -1,10 +1,13 @@
 # Ringkasan Produk — Stellar Pre-Flight
 
-> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.7**
+> Status dokumen: disinkronkan terhadap repo pada versi **2.0.0**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
-> dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight adalah
-> proyek **pra-1.0**: belum diterbitkan ke npm, belum mempunyai pilot yang
-> terdokumentasi, dan tidak diklaim siap produksi sebagai layanan hosted.
+> dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight
+> v2.0.0 adalah final packaging: belum diterbitkan ke npm (nama scoped
+> `@mohamad824/stellar-preflight` terintegrasi, publish menunggu
+> verifikasi akun/scope + persetujuan eksplisit), belum mempunyai pilot
+> yang terdokumentasi, dan tidak diklaim siap produksi sebagai layanan
+> hosted.
 
 ## 1. Apa produk ini
 
@@ -70,9 +73,9 @@ ke arah mana pun); tanpa `source`, pengirim tidak diperiksa.
 | Permukaan | Implementasi | Catatan jujur |
 |---|---|---|
 | Web statis | `index.html`, `app.js`, `styles.css`, modul `src/` | Browser memanggil Horizon langsung (keyless, CORS). XDR dibangun dengan SDK yang dimuat dari CDN jsDelivr versi 17.5.0 di `app.js`; tidak ada proxy/API key. Repo menyatakan demo di GitHub Pages; audit ini tidak memverifikasi ketersediaan live-nya. |
-| CLI | `cli.mjs` | Perintah: `check`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, plus `--version`/`--help`. Exit code 1 bila ada `WILL_FAIL`/`ERROR` pada batch; `demo` keluar 1 secara desain. |
-| SDK/library | `package.json` `exports` (root + 27 subpath) | Diimpor dari clone repo. **Belum diterbitkan ke npm**; nama tak ber-scope `stellar-preflight` di npm milik proyek lain — jangan diinstal mengharapkan proyek ini (lihat `docs/npm-publishing.md`). |
-| MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 18 tool; policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`); read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
+| CLI | `cli.mjs` | Perintah: `check`, `path-quote`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, plus `--version`/`--help`. Exit code 1 bila ada `WILL_FAIL`/`ERROR` pada batch; `demo` keluar 1 secara desain. |
+| SDK/library | `package.json` `exports` (root + 34 subpath) | Diimpor dari clone repo. **Belum diterbitkan ke npm**; nama tak ber-scope `stellar-preflight` di npm milik proyek lain — jangan diinstal mengharapkan proyek ini (lihat `docs/npm-publishing.md`). |
+| MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 19 tool; policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`); read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
 | REST | `src/rest.js`, skema `stellar-preflight/rest@1` | 10 route (`GET /health`, `GET /v1/schema`, 8 route `POST /v1/...`). Bind default loopback; bind non-loopback tanpa token ditolak. Ini server yang dijalankan operator sendiri, bukan layanan hosted yang disediakan proyek. |
 | Contoh integrasi | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Contoh SDP **bukan plugin resmi SDF** dan tidak mempunyai akses ke instans SDP produksi. |
 
@@ -106,11 +109,15 @@ lintas provenance/tanggal.
 
 | Bukti | Hasil tercatat |
 |---|---|
-| Tes otomatis | **317 tes**, lulus pada rc.3 (`npm test`, `node --test`). |
+| Tes otomatis | **474 tes**, lulus pada v2.0.0 (`npm test`, `node --test`). |
 | Signer readiness | Ground truth testnet 2-of-2 **3/3** (`data/signer-validation.json`), terpisah dari 54/54. |
-| Benchmark sebelum/sesudah rc.3 | Tier mock di-run ulang pada kode rc.3: per-tier tak berubah (mock 93,75%/98,53%/FPR 11,67%), nol beda verdict/finding; testnet preserved, tidak di-run ulang. |
+| Benchmark sebelum/sesudah rc.4 | Tier mock di-run ulang 16 Des 2026 pada kode rc.4: FPR 11,67%→6,67% (perbaikan akar sah), recall tetap 98,53%; testnet preserved verbatim, tidak di-run ulang. Verifikasi offline: `npm run verify:benchmarks` 68 checks, 0 gagal. |
 | Ground truth testnet | **54/54**: 25 skenario penerima + 5 pengirim + 12 repair + 12 claimable (`data/validation.json`, `data/sender-validation.json`, `data/repair-validation.json`, `data/claimable-validation.json`, dijalankan 15 Des 2026). Skenario seeded, bukan akurasi akun liar. |
-| Benchmark mock | 128 baris fixture terdesain (run 16 Des 2026): akurasi 93,75%, detection/recall 98,53%, FPR 11,67% (7 FP, 1 FN); median latensi 0,335 ms, p95 0,743 ms (komputasi lokal atas fixture). |
+| Benchmark mock | 128 baris fixture terdesain (run 16 Des 2026): akurasi 96,09%, detection/recall 98,53%, FPR 6,67% (4 FP, 1 FN); median latensi 0,635 ms, p95 1,726 ms (komputasi lokal atas fixture). |
+| Held-out terkunci hash | #1 93 baris akurasi 90,32%, precision 85,71%, recall 95,45% (9 miss diterbitkan); #2 198 baris akurasi 89,9%, precision 88,12%, recall 91,75%, exact 89,39% (21 miss diterbitkan). Aturan tidak di-tuning pada kedua set. |
+| Wild mainnet (bukan akurasi) | 500 pembayaran nyata terbaru di-re-check read-only: GO 295 / RISKY 37 / WILL_FAIL 168 / ERROR 0, 40,94 dtk (12,2 baris/dtk). Campuran verdict pada state saat ini, bukan ground truth. |
+| Throughput Horizon live | Satu run bentuk disbursement, cap pacing sendiri 20 req/dtk (bukan SLA): 50 baris 4,83 dtk, 100 baris 5,27 dtk, 500 baris 27,31 dtk (18,3 baris/dtk, nol error HTTP). |
+| SEP-41 transfer/admin | Ground truth testnet **23/23** langkah (SAC PF41; simulasi memprediksi dua kegagalan), terpisah dari 54/54; token Wasm generik hanya mock-tested. |
 | Benchmark testnet | 26 baris percobaan nyata (run 15 Des 2026, dipertahankan verbatim): akurasi 96,15%, recall 94,44%, FPR 0/8 (n kecil, interval kepercayaan lebar); median 664,684 ms, p95 2.784,72 ms termasuk pembacaan Horizon. |
 | Baseline SDK | `sdkBuild` (konstruksi lokal saja) detection 19,12% mock / 16,67% testnet; `sdkMemoGuard` 22,22% pada baris testnet saja. `rpc.preflightPayment` terdokumentasi di SDK resmi tetapi tidak diekspor SDK 17.5.0, jadi belum menjadi baseline. |
 | Scan claimable mainnet | 5.000 entri tertua: 2.780 (55,6%) `PROVABLY_DEAD`, mengunci 1.889,5 XLM reserve sponsor; didominasi token airdrop lama bernilai kecil. 1.000 entri terbaru: 837 claimable now, 96 recoverable by sponsor, 0 provably dead (`data/claimable-scan.json`). |
@@ -135,9 +142,11 @@ Bukan sasaran/bukan klaim:
 - bukan wallet, executor, atau penandatangan; tidak pernah memegang kunci;
 - bukan jaminan `GO` berhasil, bukan bukti aset `RISKY` adalah penipuan;
 - bukan plugin SDP resmi, bukan layanan hosted, bukan paket npm tersedia;
-- SAC derivasi contract-id via SDK injeksi + verifikasi SEP-41/SAC minimal live rc.7 (transfer/admin belum
-  terverifikasi), federation SEP-2 read-only (klaim server domain), dan
-  tidak memeriksa path payment;
+- SEP-41/SAC: derivasi contract-id via SDK injeksi + verifikasi
+  interface minimal live + ground truth transfer/admin testnet 23/23,
+  tetapi modul tidak terhubung ke verdict inti dan token Wasm generik
+  hanya mock-tested; federation SEP-2 read-only (klaim server domain);
+  path payment hanya quote advisory, bukan eksekusi;
 - registry issuer 19 kode dan tetap tidak lengkap; Horizon adalah provider utama dan RPC
   masih parsial (lihat `docs/provider-matrix.md`).
 
@@ -152,7 +161,7 @@ git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
 npm test
-node cli.mjs --version   # 1.0.0-rc.7
+node cli.mjs --version   # 2.0.0
 npm run demo             # read-only mainnet; keluar 1 secara desain
 ```
 
