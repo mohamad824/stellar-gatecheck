@@ -75,8 +75,7 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 This project is not published to npm yet (checked 2026-12-16: `stellar-gatecheck` returns 404 on
 the npm registry). The unscoped name
 `stellar-gatecheck` is integrated in `package.json` and
-ready to publish, but publishing waits for the maintainer's npm
-login and explicit final go-ahead
+ready to publish; the maintainer npm account (mzul7734, 2FA active) is ready, and publishing waits only for the explicit final go-ahead
 ([docs/npm-publishing.md](docs/npm-publishing.md)) — until then install
 from source as above. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
@@ -139,7 +138,7 @@ ledger, not that the verdict was correct;
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
   mock-tested only). 495/495 unit tests pass (`npm test`) on master and at the tagged
-  v2.1.0 release (master = tag v2.1.0; v2.1.0 is the rename release —
+  v2.1.0 release (master is one post-tag commit ahead: the unscoped npm package name prepared for publish, no product-code change; v2.1.0 is the rename release —
   product, repo, package, MCP tools, and env vars renamed to Stellar
   Gatecheck to avoid a namesake collision with a separately funded
   Instawards project; the v2.0.3 tag was the 495-test CLI `--xdr --json`

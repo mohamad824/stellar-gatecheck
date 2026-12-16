@@ -35,7 +35,7 @@
 git clone https://github.com/mohamad824/stellar-gatecheck
 cd stellar-gatecheck
 npm install
-npm test                 # 495 tes (master = tag v2.1.0)
+npm test                 # 495 tes (master satu commit pasca-tag v2.1.0 (nama package npm unscoped disiapkan, tanpa ubah kode produk))
 node cli.mjs --version   # 2.1.0
 ```
 
