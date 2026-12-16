@@ -28,16 +28,16 @@ const GO = { status: "GO", findings: [], checkedAt: new Date().toISOString(),
   input: { destination: DEST, amount: "10", assetCode: "XLM", assetIssuer: "", source: "" },
   provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } };
 
-test("audit8-1: npm published v2.1.0 / v2.1.2 not yet, stated consistently", () => {
+test("audit8-1: npm published v2.1.0 / v2.1.3 not yet, stated consistently", () => {
   for (const f of ["README.md", "examples/README.md",
     "examples/typescript/gatecheck.ts", "examples/ci-cd/gatecheck-gate.example.yml"]) {
     const s = read(f);
     assert.match(s, /stellar-gatecheck@2\.1\.0|published on npm/i, f);
-    // v2.1.0 is published; only v2.1.2 may be stated not-yet-published.
+    // v2.1.0 is published; only v2.1.3 may be stated not-yet-published.
     assert.doesNotMatch(s, /2\.1\.0[^.]*not (yet )?published to npm/i, f);
   }
   assert.match(read("README.md"), /npm install stellar-gatecheck/);
-  assert.match(read("README.md"), /v2\.1\.2 is not\s+published to npm yet/);
+  assert.match(read("README.md"), /v2\.1\.3 is not\s+published to npm yet/);
 });
 
 function expiredXdr(secondsAgo) {

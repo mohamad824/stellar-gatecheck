@@ -1,6 +1,6 @@
 {
   "name": "stellar-gatecheck",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "Stellar payment gatecheck + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -36,7 +36,8 @@
     "perf:live": "node scripts/perf-live.mjs",
     "validate-sep41": "node scripts/validate-sep41-testnet.mjs",
     "verify:benchmarks": "node scripts/verify-benchmarks.mjs",
-    "typecheck": "tsc --noEmit -p examples/typescript-consumer/tsconfig.json"
+    "typecheck": "tsc --noEmit -p examples/typescript-consumer/tsconfig.json",
+    "fuzz": "node scripts/fuzz.mjs --seconds 60"
   },
   "keywords": [
     "stellar",

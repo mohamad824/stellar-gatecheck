@@ -8,3 +8,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # TypeScript 7.0.2 broke `npm run typecheck` (PR #2, CI run
+      # 49808435805); revisit when the consumer tsconfig is migrated.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: cargo
+    directory: /contracts/receipt-anchor
+    schedule:
+      interval: weekly

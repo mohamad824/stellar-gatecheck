@@ -1,6 +1,6 @@
 # Pemecahan Masalah — Stellar Gatecheck
 
-> Berlaku untuk repo versi **2.1.2** (npm masih v2.1.0). Aturan pertama: verdict `ERROR`
+> Berlaku untuk repo versi **2.1.3** (npm masih v2.1.0). Aturan pertama: verdict `ERROR`
 > berarti pemeriksaan tidak selesai — **jangan mengirim pembayaran
 > berdasarkan hasil itu**. `RISKY` berarti berhenti dan tinjau, bukan
 > lanjut diam-diam. Kode finding dan kode error dirinci di
@@ -10,8 +10,8 @@
 
 | Gejala | Penyebab yang mungkin | Tindakan |
 |---|---|---|
-| `npm install stellar-gatecheck` menghasilkan paket yang tidak dikenal | Versi lama ter-cache, atau registry mirror belum sinkron. Paket resmi: `stellar-gatecheck@2.1.0`, maintainer mzul7734, terbit 16 Des 2026 (v2.1.2 belum publish). | Verifikasi `npm view stellar-gatecheck version maintainer`, bersihkan cache, instal ulang. Alternatif dari clone: `git clone https://github.com/mohamad824/stellar-gatecheck && cd stellar-gatecheck && npm install`. |
-| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (518 tes). |
+| `npm install stellar-gatecheck` menghasilkan paket yang tidak dikenal | Versi lama ter-cache, atau registry mirror belum sinkron. Paket resmi: `stellar-gatecheck@2.1.0`, maintainer mzul7734, terbit 16 Des 2026 (v2.1.3 belum publish). | Verifikasi `npm view stellar-gatecheck version maintainer`, bersihkan cache, instal ulang. Alternatif dari clone: `git clone https://github.com/mohamad824/stellar-gatecheck && cd stellar-gatecheck && npm install`. |
+| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (519 tes). |
 | `npm run demo` keluar dengan kode 1 | Secara desain: demo memuat baris look-alike `WILL_FAIL`. | Bukan kegagalan instalasi. Periksa output verdict-nya; exit 1 adalah perilaku CI-gate yang benar. |
 | `node cli.mjs` tanpa perintah mencetak bantuan, perintah salah keluar 2 | Kesalahan penggunaan (usage). | Ikuti format di bantuan/`README.md`. Exit 2 = argumen salah; exit 1 = ada `WILL_FAIL`/`ERROR` atau pemeriksaan gagal. |
 | Web: verdict jalan tetapi tombol XDR gagal | SDK browser dimuat dari CDN jsDelivr; CDN terblokir/gagal. | Gunakan link SEP-7, atau bangun XDR lewat CLI (`--repair --xdr`). Periksa konsol browser untuk error muat modul. |

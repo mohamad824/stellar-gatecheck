@@ -78,13 +78,13 @@ Related: [independent validation](INDEPENDENT-VALIDATION.md),
 
 | Version | Supported |
 |---|---|
-| 2.1.x (latest: v2.1.2) | Yes |
+| 2.1.x (latest: v2.1.3) | Yes |
 | < 2.1.0 | No |
 
 Only the latest 2.1.x release / latest commit on the default branch
 is supported. Pin a commit or tag if you embed the SDK, and re-run
 `npm test` after updating. npm serves `stellar-gatecheck@2.1.0`
-(published 2026-12-16, maintainer mzul7734); v2.1.2 is not published
+(published 2026-12-16, maintainer mzul7734); v2.1.3 is not published
 to npm yet.
 
 ## Approval & host identity (v0.8.1)
@@ -113,9 +113,17 @@ server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
 
+## v2.1.3
+
+Scorecard-hardening release (519 tests): ClusterFuzzLite fuzz
+target for parser surfaces, SLSA-signed release workflow,
+soroban-sdk 26 (both Rust Dependabot alerts cleared), tighter
+branch protection. No verdict-behaviour change. Not published to
+npm yet (npm serves v2.1.0).
+
 ## v2.1.2
 
-Gap-fix release (518 tests on master): signer/threshold readiness in the
+Gap-fix release (518-test state on master): signer/threshold readiness in the
 verdict, sequential batch chain-state simulation, provider format
 strictness, impossible-ledger-state detection, input-type and
 fee/reserve edges; held-out #5 202 rows exact 96.0% hash-locked

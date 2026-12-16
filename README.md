@@ -1,10 +1,10 @@
 # Stellar Gatecheck
 
 [![CI](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.2)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.3)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 518](https://img.shields.io/badge/tests-518%2F518-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 519](https://img.shields.io/badge/tests-519%2F519-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -13,14 +13,14 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.1.2** (held-out #4 gap fixes; npm still serves
-`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.2 is not
+no execution. Current version: **v2.1.3** (Scorecard hardening: fuzzing, signed releases, Rust deps; v2.1.2 held-out #4 gap fixes; npm still serves
+`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.3 is not
 published to npm yet, pending maintainer go-ahead; see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
 Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
-Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.2
+Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.3
 
 ## The problem (30 seconds)
 
@@ -74,7 +74,7 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 
 Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
 (maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`
-installs v2.1.0 — v2.1.2 in this repo is not published to npm yet).
+installs v2.1.0 — v2.1.3 in this repo is not published to npm yet).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
@@ -135,7 +135,7 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 518/518 unit tests pass (`npm test`) on master (v2.1.2 held-out #4
+  mock-tested only). 519/519 unit tests pass (`npm test`) on master (v2.1.3; v2.1.2 held-out #4
   gap fixes: signer/threshold readiness wired into the verdict,
   sequential batch chain-state simulation, provider format
   strictness, impossible-ledger-state detection, input-type and
@@ -167,7 +167,7 @@ ledger, not that the verdict was correct;
   were the measured gaps) and #5 202 rows accuracy 96.0%, precision
   94.9%, recall 99.2%, F1 97.0%, exact verdict match 96.0% (8 misses,
   [docs/heldout-benchmark-5.md](docs/heldout-benchmark-5.md); dataset
-  hash-locked 2026-12-16T12:21:20Z before the v2.1.2 gap fixes;
+  hash-locked 2026-12-16T12:21:20Z before the v2.1.3 gap fixes;
   first run 94.1% exact with three implementation bugs fixed
   transparently, remaining misses are policy/fixture adjudications
   published in the doc; #4 is now in-sample for the fixed mechanisms).
@@ -234,7 +234,7 @@ simulation, not proven savings; measure your own failure rate first.
   [SEP-41/SAC verification](docs/sep41-sac-verification.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.1.2](docs/release-notes-2.1.2.md) · [v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
+  [release notes v2.1.3](docs/release-notes-2.1.3.md) · [v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·
   [held-out #3](docs/heldout-benchmark-3.md) ·

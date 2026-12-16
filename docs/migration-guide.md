@@ -12,7 +12,7 @@ CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
 UNKNOWN, never a repair step or execution guarantee). Package name is
 unscoped `stellar-gatecheck`, published on npm at v2.1.0 on
 2026-12-16 (`npm install stellar-gatecheck` installs v2.1.0;
-v2.1.2 gap fixes in this repo are not published to npm yet);
+v2.1.3 gap fixes in this repo are not published to npm yet);
 install from source also works. Evidence added, not behaviour:
 held-out benchmarks #1 (93 rows, 90.3%), #2 (198 rows, 89.9%), and
 #3 (208 rows, exact 93.8%, hash-locked before the v2.1.1 fixes),

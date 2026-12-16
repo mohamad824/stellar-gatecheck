@@ -1,19 +1,19 @@
 # Kerangka Release Candidate v1.0.0-rc — Stellar Gatecheck
 
 > Dokumen ini adalah **kerangka** menuju calon rilis `v1.0.0-rc`, bukan
-> pengumuman bahwa RC itu ada. Versi repo saat ini **2.1.2** (perbaikan akurasi; npm masih v2.1.0 terbit 16 Des 2026, v2.1.2 belum publish; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
+> pengumuman bahwa RC itu ada. Versi repo saat ini **2.1.3** (perbaikan akurasi; npm masih v2.1.0 terbit 16 Des 2026, v2.1.3 belum publish; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
 > `v1.0.0-rc.4`/`v1.0.0-rc.3`/`v1.0.0-rc.2`/`v1.0.0-rc.1`/`v0.9.3` (semua preserved); tidak ada
 > publikasi npm, pilot, atau klaim siap produksi yang dibuat oleh
 > dokumen ini. Penilaian gerbang ada di
 > `docs/quality-gates.md`.
 
-## 1. Penilaian kesiapan produksi (jujur, pada 2.1.2)
+## 1. Penilaian kesiapan produksi (jujur, pada 2.1.3)
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
-| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 518 tes lulus di master v2.1.2, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1–#5 dengan miss diterbitkan (#4 blind 192 baris exact 73,4% (51 miss), #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan)), verify:benchmarks 125 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
+| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 519 tes lulus di master v2.1.3, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1–#5 dengan miss diterbitkan (#4 blind 192 baris exact 73,4% (51 miss), #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan)), verify:benchmarks 125 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
-| Distribusi npm | **Ready** | `stellar-gatecheck@2.1.0` terbit 16 Des 2026, maintainer mzul7734, terverifikasi registry (dist-tag latest 2.1.0; v2.1.2 belum publish, menunggu go-ahead maintainer). Unduhan/pengguna belum terbukti. |
+| Distribusi npm | **Ready** | `stellar-gatecheck@2.1.0` terbit 16 Des 2026, maintainer mzul7734, terverifikasi registry (dist-tag latest 2.1.0; v2.1.3 belum publish, menunggu go-ahead maintainer). Unduhan/pengguna belum terbukti. |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
 | Agen yang membayar otonom tanpa manusia | **Not ready** | Alur dirancang berhenti pada persetujuan manusia; modul tidak dapat membuktikan identitas manusia (batas host). Handoff tanpa host yang membatasi atestasi tidak aman untuk diklaim otonom. |
 | Audit claimable sebagai alat analisis | **Conditionally ready** | Klasifikasi konservatif, fuzz dan ground truth 12/12 tercatat, scan mainnet ber-provenance. `UNKNOWN` tetap mungkin; nilai aset tidak dihargai. |
@@ -44,12 +44,12 @@ mengusulkan pembekuan berikut untuk diputuskan maintainer:
 ## 3. Kriteria masuk RC (checklist)
 
 Semua item harus terbukti di repo pada pin RC, bukan sekadar direncanakan.
-Status saat ini terhadap 2.1.2 dinyatakan apa adanya.
+Status saat ini terhadap 2.1.3 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
-- [x] Tes penuh lulus pada pin dan hasilnya tercatat (518/518 pada
-  master v2.1.2; ulangi pada pin berikutnya).
+- [x] Tes penuh lulus pada pin dan hasilnya tercatat (519/519 pada
+  master v2.1.3; ulangi pada pin berikutnya).
 - [x] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   + `npm run verify:benchmarks` di GitHub Actions (workflow
   `.github/workflows/ci.yml`; run segar dicatat di
@@ -57,7 +57,7 @@ Status saat ini terhadap 2.1.2 dinyatakan apa adanya.
 - [x] `npm audit` dijalankan di GitHub Actions terhadap registry resmi
   dan hasilnya tercatat di `INDEPENDENT-VALIDATION.md` (run lokal dari
   VM build terblokir 403 policy, dinyatakan apa adanya).
-- [x] Dokumen tertinggal diselaraskan ke v2.1.2 (versi/angka
+- [x] Dokumen tertinggal diselaraskan ke v2.1.3 (versi/angka
   benchmark/held-out/wild/tools/tes disapu 16 Des 2026; dokumen
   historis bertanggal mempertahankan angka zamannya). Sisa yang
   diketahui: penyajian gabungan 154 di `docs/metrics.md` berlabel

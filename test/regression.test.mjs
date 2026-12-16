@@ -153,7 +153,7 @@ test("regression: near-duplicates are not duplicates (memo, amount, source, dest
 });
 
 test("regression: duplicate of a failing row is a retry, not a double payment", async () => {
-  // Sequential semantics (v2.1.2): a WILL_FAIL row is assumed not
+  // Sequential semantics (v2.1.3): a WILL_FAIL row is assumed not
   // submitted, so an identical later row is a retry — no
   // duplicate_payment flag; it still fails on its own arithmetic.
   const rows = await gatecheckBatch([batchRow({ amount: "2000" }), batchRow({ amount: "2000" })], batchClient());
