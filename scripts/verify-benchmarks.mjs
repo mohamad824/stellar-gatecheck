@@ -498,13 +498,23 @@ const held1 = verifyHeldout({
   docRel: "docs/heldout-benchmark.md",
   priorNameSets: [benchNames],
 });
-verifyHeldout({
+const held2 = verifyHeldout({
   label: "held-out #2 (data/heldout2-benchmark.json)",
   benchRel: "data/heldout2-benchmark.json",
   datasetRel: "data/heldout2-scenarios.json",
   runnerRel: "scripts/heldout2-benchmark.mjs",
   docRel: "docs/heldout-benchmark-2.md",
   priorNameSets: [benchNames, (held1?.scenarios ?? []).map((s) => s.name)],
+});
+verifyHeldout({
+  label: "held-out #3 (data/heldout3-benchmark.json)",
+  benchRel: "data/heldout3-benchmark.json",
+  datasetRel: "data/heldout3-scenarios.json",
+  runnerRel: "scripts/heldout3-benchmark.mjs",
+  docRel: "docs/heldout-benchmark-3.md",
+  priorNameSets: [benchNames,
+    (held1?.scenarios ?? []).map((s) => s.name),
+    (held2?.scenarios ?? []).map((s) => s.name)],
 });
 
 // ---------- report ----------

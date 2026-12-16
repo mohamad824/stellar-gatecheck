@@ -90,8 +90,10 @@ test("v092 H5: batch aggregation charges cumulative native fees", () => {
   const rows = [mk(), mk()];
   aggregateBatchCapacity(rows);
   assert.equal(rows[0].status, "GO");
-  assert.equal(rows[1].status, "WILL_FAIL");
-  assert.ok(rows[1].findings.some((f) => f.code === "aggregate_op_underfunded"));
+  // Cumulative p90 fee estimates overflow the pool: uncertainty
+  // (RISKY), not proven failure — only the minimum fee is certain.
+  assert.equal(rows[1].status, "RISKY");
+  assert.ok(rows[1].findings.some((f) => f.code === "aggregate_fee_headroom_below_p90"));
 });
 
 test("v092 M2/M3/M6: fail-closed context, mint/burn, fee floor", () => {

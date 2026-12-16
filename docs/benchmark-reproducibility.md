@@ -110,7 +110,7 @@ stored as `null`, not `0`, and the verifier expects exactly that.
 | `data/heldout-scenarios.json` | locked dataset | locked 2026-12-16T03:14:14Z | `d4c5b0c60330db79a2217f0def9756c77a39b5f6fd4a666041b10d5c9f230618` |
 | `data/heldout2-benchmark.json` | 198 (168 scenarios) | accuracy 0.899, precision 0.8812, recall 0.9175, F1 0.899, exact 0.8939, 21 misses | `67b917b4c8a638cdb4c8b1818a87d29df870cfb33095393d351fa6bb01ee9561` |
 | `data/heldout2-scenarios.json` | locked dataset | locked 2026-12-16T03:52:35Z | `4c2b88de82580ee72c02c9d2acc8c8cc94b5b9d8945582db841b82dcbe4a1712` |
-| `data/heldout3-benchmark.json` | 208 | accuracy 0.952, precision 0.964, recall 0.947, F1 0.955, exact 0.938, 13 misses | `1e7ba27900eed55fda001729f19f56bcfe48a8ad0f05f58d8f2378e952f33bf8` |
+| `data/heldout3-benchmark.json` | 208 | accuracy 0.952, precision 0.964, recall 0.947, F1 0.955, exact 0.938, 13 misses | `faf4b431253a9029566ec217f2ee120c085e854d6d15cdd0fc95822123ce1e55` |
 | `data/heldout3-scenarios.json` | locked dataset | locked 2026-12-16T11:37:26Z | `eaa8ea7a7593106b48606ee006c581f953298d96213c4520b208977ccd003cf1` |
 | `data/failure-intelligence.json` | 1,292 sampled failures | byCode sums and shares recompute | `ed858d41556d38607f7b5311e3d04dacbf6b31fb83c8fd7d74790d15caeca7ee` |
 
