@@ -51,7 +51,7 @@ have happened yet.
    wild-account mainnet measurement 500 rows (GO 295 / RISKY 37 /
    WILL_FAIL 168, verdict mix not accuracy); SEP-41 transfer/admin
    testnet ground truth 23/23; `npm run verify:benchmarks` recomputes
-   stored numbers offline (87 checks, 0 failures). The benchmark found three real product gaps — exact-duplicate
+   stored numbers offline (125 checks, 0 failures). The benchmark found three real product gaps — exact-duplicate
    payments unflagged, lowercase `usdc` look-alike bypass, non-native `XLM`
    asset — all three fixed with regression tests and the mock suite re-run.
 5. **Cost calculator** — web + CLI + MCP; monthly volume, batch size,

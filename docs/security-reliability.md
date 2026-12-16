@@ -16,10 +16,12 @@
   54/54 + signer readiness 3/3 + SEP-41 transfer/admin 23/23
   (separate), benchmark per-tier with published misses (mock 128 rows
   96.09% re-run 2026-12-16; testnet 26 rows 96.15% preserved),
-  held-out #1 93 rows 90.32%, #2 198 rows 89.9%, and #3 208 rows
-  exact 93.8% / binary 95.2% (hash-locked before the v2.1.1 fixes)
-  misses published,
-  `npm run verify:benchmarks` 87 offline checks 0 failures.
+  held-out #1 93 rows 90.32%, #2 198 rows 89.9%, #3 208 rows
+  exact 93.8% / binary 95.2% (hash-locked before the v2.1.1 fixes),
+  #4 blind 192 rows exact 73.4% (51 misses; fresh mechanisms exposed
+  real gaps), #5 202 rows exact 96.0% / F1 97.0% (8 misses;
+  hash-locked before the v2.1.2 gap fixes), all misses published,
+  `npm run verify:benchmarks` 125 offline checks 0 failures.
 - Known risks: Horizon public rate limits and EOL direction (RPC migration
   planned); registry of 19 verified codes, still incomplete; SAC
   derivation only via injected SDK, SEP-41 minimal verification +
@@ -27,7 +29,7 @@
   mock-tested only, not wired into core verdicts), SEP-2
   federation read-only (domain-server claim); webhook has no persistent
   outbox; anomaly thresholds are labelled assumptions; pilot zero;
-  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm v2.1.0 published 2026-12-16 (v2.1.1 not yet).
+  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm v2.1.0 published 2026-12-16 (v2.1.2 not yet).
 - Master Upgrade P0/P1: provider retry = exponential backoff + full
   jitter + Retry-After floor (capped 30s); circuit breaker (5 final
   failures → 30s fail-fast, half-open probe); LRU-bounded cache;
