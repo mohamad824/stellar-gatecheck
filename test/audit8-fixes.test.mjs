@@ -36,7 +36,7 @@ test("audit8-1: npm not-published warning, no install instruction for unpublishe
     assert.doesNotMatch(s, /once published/, f);
     assert.doesNotMatch(s, /^\s*npm install stellar-gatecheck/m, f);
   }
-  assert.match(read("README.md"), /@mohamad824\/stellar-gatecheck` is integrated/);
+  assert.match(read("README.md"), /unscoped name\s+`stellar-gatecheck` is integrated/);
   assert.match(read("README.md"), /not yet published to npm|not published to npm yet/);
 });
 

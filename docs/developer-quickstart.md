@@ -8,12 +8,12 @@ never submits. Current version: **v2.1.0** (final packaging; not yet on npm).
 
 > ⚠️ **Install from source — npm is not published yet.**
 > Do **not** run `npm install stellar-gatecheck` yet: nothing is
-> published under that name (registry 404, checked 2026-12-16). The prepared scoped
-> candidate name is `@mohamad824/stellar-gatecheck`, but it is **not
-> published** (registry 404; scope ownership not yet verified — see
+> published under that name (registry 404, checked 2026-12-16). The prepared unscoped
+> name is `stellar-gatecheck`, but it is **not
+> published** yet (registry 404 — see
 > [npm-publishing.md](npm-publishing.md)), so
-> `npm install @mohamad824/stellar-gatecheck` will not work either.
-> Until a scoped publish is announced, clone this repo and import
+> `npm install stellar-gatecheck` will not work yet.
+> Until publish is announced, clone this repo and import
 > from clone paths, exactly as below. Do not use bare
 > `"stellar-gatecheck"` import specifiers.
 
@@ -58,7 +58,7 @@ or `BLOCKED ON RECIPIENT/ISSUER` as GO. Full CLI surface:
 
 ## Minute 2–4: SDK — embed it in your service
 
-Imports are relative clone paths until the scoped package is
+Imports are relative clone paths until the unscoped package is
 published. Save this as `quickstart.mjs` in the clone root:
 
 ```js

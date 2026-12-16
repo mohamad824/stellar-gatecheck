@@ -4,7 +4,7 @@
 // Not published to npm yet (registry 404 for both names, checked
 // 2026-12-16) — do not use bare "stellar-gatecheck" import specifiers.
 // Imports are relative clone
-// paths until a scoped package is published.
+// paths until the unscoped package is published.
 import { HorizonProvider, gatecheckOne, gatecheckBatch, summarize } from "../src/core.js";
 import { buildRepairPlan } from "../src/repair.js";
 import { simulateSavings } from "../src/savings.js";

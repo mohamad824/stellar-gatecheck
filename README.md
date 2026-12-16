@@ -72,12 +72,11 @@ MCP server for agents (`npm run mcp`, 19 tools: `gatecheck_check`,
 imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 `src/claimable.js`, …; full list in [docs/api.md](docs/api.md)).
 
-This project is not published to npm yet (checked 2026-12-16: both
-`stellar-gatecheck` and `@mohamad824/stellar-gatecheck` return 404 on
-the npm registry). The scoped name
-`@mohamad824/stellar-gatecheck` is integrated in `package.json` and
+This project is not published to npm yet (checked 2026-12-16: `stellar-gatecheck` returns 404 on
+the npm registry). The unscoped name
+`stellar-gatecheck` is integrated in `package.json` and
 ready to publish, but publishing waits for the maintainer's npm
-account/scope verification and explicit go-ahead
+login and explicit final go-ahead
 ([docs/npm-publishing.md](docs/npm-publishing.md)) — until then install
 from source as above. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);

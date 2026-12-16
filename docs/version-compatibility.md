@@ -1,14 +1,14 @@
 # Version compatibility matrix (through 2.1.0)
 
 Pin a commit or tag if you embed the SDK (current: `v2.1.0`; the
-scoped npm name `@mohamad824/stellar-gatecheck` is integrated but not
+unscoped npm name `stellar-gatecheck` is integrated but not
 yet published). Verdict/finding codes and REST success bodies are
 additive within a minor version; breaking changes are listed in
 `CHANGELOG.md` + `docs/migration-guide.md`.
 
 | Surface | Version marker | v0.8.1 (tag `v0.8.1`, `de89fbd`) | v0.9.0 | 2.1.0 (current; rc.1–rc.8 tags preserved) |
 |---|---|---|---|---|
-| Package | `package.json` / `src/version.js` `VERSION` | 0.8.1 | 0.9.0 | 2.1.0, scoped name `@mohamad824/stellar-gatecheck` integrated, not published (0.9.1–0.9.3, rc.1–rc.8 tags preserved) |
+| Package | `package.json` / `src/version.js` `VERSION` | 0.8.1 | 0.9.0 | 2.1.0, unscoped name `stellar-gatecheck` integrated, not published (0.9.1–0.9.3, rc.1–rc.8 tags preserved) |
 | REST schema | `stellar-gatecheck/rest@1`, `x-gatecheck-schema` header, `GET /v1/schema` | rest@1 | rest@1 (additive: reserved-parameter refusal) | rest@1 (additive: `/health` outside concurrency cap, byte-counted body cap, `504 deadline_exceeded`, generic `request_failed`; success bodies unchanged) |
 | MCP | protocol `2024-11-05`, `serverInfo.version`, 19 tools | 0.8.1 | 0.9.0, same 16 tools | 2.1.0, 19 tools (incl. read-only `receipt_anchor_status`), optional server-side policy gate (`GATECHECK_POLICY_PATH`) |
 | CLI | `node cli.mjs --version` | 0.8.1 | 0.9.0 | 2.1.0 (adds `path-quote`) |

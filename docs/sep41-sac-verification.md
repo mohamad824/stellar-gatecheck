@@ -1,6 +1,6 @@
 # Minimal SEP-41 / SAC verification (`src/sep41.js`)
 
-Isolated, opt-in module. Exported as `@mohamad824/stellar-gatecheck/sep41` (scoped name integrated, not yet published; import from the clone until then). It is **not** wired into core verdicts, `asset.js`,
+Isolated, opt-in module. Exported as `stellar-gatecheck/sep41` (unscoped name integrated, not yet published; import from the clone until then). It is **not** wired into core verdicts, `asset.js`,
 CLI, MCP, or REST — wiring it into verdict paths
 is a separate step. Importing it changes no
 existing behaviour.

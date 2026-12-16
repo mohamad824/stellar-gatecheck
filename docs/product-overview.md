@@ -3,8 +3,8 @@
 > Status dokumen: disinkronkan terhadap repo pada versi **2.1.0**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
 > dapat ditelusur ke kode, tes, atau data di repo. Stellar Gatecheck
-> v2.1.0 adalah final packaging: belum diterbitkan ke npm (nama scoped
-> `@mohamad824/stellar-gatecheck` terintegrasi, publish menunggu
+> v2.1.0 adalah final packaging: belum diterbitkan ke npm (nama unscoped
+> `stellar-gatecheck` terintegrasi, publish menunggu
 > verifikasi akun/scope + persetujuan eksplisit), belum mempunyai pilot
 > yang terdokumentasi, dan tidak diklaim siap produksi sebagai layanan
 > hosted.

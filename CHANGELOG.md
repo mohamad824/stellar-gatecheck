@@ -7,6 +7,16 @@ grouped from the public git history; package version is in
 `package.json` (2.1.0 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 
+## Unreleased — npm unscoped name prepared (2026-12-16)
+
+Maintainer chose the unscoped npm name: `package.json` /
+`package-lock.json` name is now `stellar-gatecheck` (was
+`@mohamad824/stellar-gatecheck` at v2.1.0), TypeScript consumer
+imports and docs/install examples synced. **Not published yet** —
+publish waits for maintainer `npm login` verification
+(`npm whoami`) plus explicit final go-ahead; see
+`docs/npm-publishing.md`. No behaviour change.
+
 ## 2.1.0 — Rename to Stellar Gatecheck (2026-12-16)
 
 Rename release, no behaviour change: the product was renamed from

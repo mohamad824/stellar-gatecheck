@@ -6,8 +6,8 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const pkg = JSON.parse(read("package.json"));
 const lock = JSON.parse(read("package-lock.json"));
 
-test("npm scoped: name, publishConfig, bin, lock in sync", () => {
-  assert.equal(pkg.name, "@mohamad824/stellar-gatecheck");
+test("npm unscoped: name, publishConfig, bin, lock in sync", () => {
+  assert.equal(pkg.name, "stellar-gatecheck");
   assert.deepEqual(pkg.publishConfig, { access: "public" });
   assert.equal(pkg.bin["stellar-gatecheck"], "cli.mjs");
   assert.equal(lock.name, pkg.name);
@@ -19,12 +19,12 @@ test("npm scoped: name, publishConfig, bin, lock in sync", () => {
   assert.ok(!pkg.files.some((f) => f.startsWith("test") || f.startsWith(".github")), "no tests/CI in tarball");
 });
 
-test("npm scoped: docs say prepared, not published", () => {
+test("npm unscoped: docs say prepared, not published", () => {
   const doc = read("docs/npm-publishing.md");
   assert.match(doc, /NOT published/);
   assert.match(doc, /npm publish --access public/);
   assert.match(doc, /npm whoami/);
-  assert.doesNotMatch(read("README.md"), /scoped publish name is undecided/);
+  assert.doesNotMatch(read("README.md"), /publish name is undecided/);
   // TS consumer project imports every export; paths point at real declarations.
   const consumer = read("examples/typescript-consumer/consumer.ts");
   const tsconfig = JSON.parse(read("examples/typescript-consumer/tsconfig.json"));

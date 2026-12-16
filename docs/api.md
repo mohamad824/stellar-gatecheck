@@ -8,8 +8,8 @@ rejected by validation).
 
 > Not published to npm yet (registry 404 for both names, checked
 > 2026-12-16). Clone this repo
-> and import from its paths (scoped name
-> `@mohamad824/stellar-gatecheck` is integrated in `package.json`, not
+> and import from its paths (unscoped name
+> `stellar-gatecheck` is integrated in `package.json`, not
 > yet published); the specifiers below show the package-export shape.
 
 ```js

@@ -62,8 +62,8 @@ There is no bug-bounty program and no reward is promised.
 
 Only the latest release (currently v2.1.0) / latest commit on the
 default branch is supported. Pin a commit or tag if you embed the
-SDK, and re-run `npm test` after updating. The scoped npm name
-`@mohamad824/stellar-gatecheck` is integrated but not yet published;
+SDK, and re-run `npm test` after updating. The unscoped npm name
+`stellar-gatecheck` is integrated but not yet published;
 nothing is published under the unscoped `stellar-gatecheck` name yet (registry 404, checked 2026-12-16).
 
 ## Approval & host identity (v0.8.1)

@@ -10,7 +10,7 @@ declarations now also for `./sep41`). MCP grows 18 → 19 tools
 optional `anchorInfo` on signing handoff, never automatic anchoring).
 CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
 UNKNOWN, never a repair step or execution guarantee). Package name is
-now scoped `@mohamad824/stellar-gatecheck` in `package.json` but **not
+now unscoped `stellar-gatecheck` in `package.json` but **not
 published** — install from source; do not `npm install
 stellar-gatecheck` (nothing published under that name yet; registry 404, checked 2026-12-16). Evidence added, not behaviour:
 held-out benchmarks #1 (93 rows, 90.3%) and #2 (198 rows, 89.9%),
