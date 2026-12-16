@@ -86,3 +86,47 @@ at master `fe92a04` (518 tests; CI run 49810224930, CodeQL run
   Vulnerabilities (OSV axios count vs npm audit 0, both shown above);
   Branch-Protection scored -1 (inconclusive) in that run although
   protection was enabled minutes earlier.
+
+## Scorecard-hardening addendum (2026-12-17)
+
+v2.1.3 (tag `v2.1.3`, master `da70d0b` after Dependabot merges;
+519 tests, CI + CodeQL + fuzz green):
+
+- **Fuzzing 0 → 10.** ClusterFuzzLite target `fuzz/fuzz_parsers.js`
+  (amount/CSV/TOML/asset-spec/federation/address invariants) runs in
+  CI (run 49924100857 pass) plus scheduled mutation fuzzing
+  (`scripts/fuzz.mjs`). The first coverage-guided run found a real
+  bug after ~395k execs: amounts above int64 stroops were accepted
+  and broke format/reparse roundtrip. Fixed in `toStroops`, crash
+  input kept as corpus seed.
+- **Signed-Releases 0 → 3.** v2.1.3 release carries the tarball plus
+  SLSA provenance (`stellar-gatecheck-2.1.3.tgz.intoto.jsonl`,
+  slsa-github-generator). Score is 3 because only 1 of the last 3
+  releases is signed; it rises as signed releases accumulate.
+  npm publish remains a separate maintainer decision (npm: 2.1.0).
+- **Rust vulnerabilities cleared.** soroban-sdk 25 → 26
+  (stellar-xdr 26.0.1, soroban-env-host 26.1.4), `cargo test` pass,
+  both Dependabot alerts closed; deployed testnet contract not
+  redeployed. Dependabot now also covers cargo. New `tar` alerts
+  from the jazzer dev-dependency chain were cleared by overriding
+  tar 8.0.2; open Dependabot alerts: 0. Scorecard Vulnerabilities
+  remains 0: OSV reports 13 RUSTSEC entries against the Rust
+  dependency tree that Dependabot does not flag — both numbers
+  shown, neither hidden.
+- **Branch protection tightened** (linear history, conversation
+  resolution, dismiss stale reviews, CODEOWNERS, required CI +
+  CodeQL, admins enforced). Scorecard Branch-Protection remains
+  -1: its token cannot read classic protection rules (documented
+  scorecard-action limitation), not an absence of protection.
+- **CII-Best-Practices remains 0.** Answers prepared in
+  `docs/cii-best-practices-checklist.md`; badge registration needs
+  the maintainer's own bestpractices.dev account.
+- **OpenSSF Scorecard: 5.6 → 6.3 / 10** (2026-12-16T22:55:51Z,
+  commit `da70d0b`, run 49925985156). Fuzzing 10, CI-Tests 10,
+  Signed-Releases 3, Pinned-Dependencies 8 (SLSA reusable workflow
+  must be tag-referenced; fuzz base image now digest-pinned).
+  Remaining zeros: Maintained (repo created 2026-12-15, 90-day
+  criterion ~mid-March 2027), Code-Review + Contributors (solo
+  maintainer, no second reviewer — self-merge is not review),
+  CII-Best-Practices (badge not registered), Vulnerabilities (OSV
+  count above). 8.5 is not reachable honestly today.
