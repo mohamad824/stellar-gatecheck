@@ -17,3 +17,8 @@ updates:
     directory: /contracts/receipt-anchor
     schedule:
       interval: weekly
+    ignore:
+      # soroban-sdk majors track protocol releases; upgrade manually
+      # with cargo test + snapshot review (26 done 2026-12-17).
+      - dependency-name: soroban-sdk
+        update-types: ["version-update:semver-major"]

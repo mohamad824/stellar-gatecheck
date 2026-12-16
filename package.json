@@ -298,7 +298,8 @@
     "@stellar/stellar-sdk": "^17.5.0"
   },
   "overrides": {
-    "axios": "1.22.0"
+    "axios": "1.22.0",
+    "tar": "8.0.2"
   },
   "publishConfig": {
     "access": "public"
