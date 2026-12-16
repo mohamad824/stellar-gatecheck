@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0-rc.3",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {

@@ -1,14 +1,14 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216rc2";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216rc2";
-import { buildStepXdr } from "./src/xdr.js?v=20261216rc2";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216rc2";
-import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216rc2";
-import { responsibleParty } from "./src/intelligence.js?v=20261216rc2";
-import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216rc2";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216rc3";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216rc3";
+import { buildStepXdr } from "./src/xdr.js?v=20261216rc3";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216rc3";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216rc3";
+import { responsibleParty } from "./src/intelligence.js?v=20261216rc3";
+import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216rc3";
 import { freshnessPillState, renderWindow, RENDER_CAP, escapeHtml, riskLabel,
   groupFindings, recommendedActions, repairExplanation, batchPreview,
   createSessionActivity, recordInspections, recordBatch, recordProviderCheck,
-  recordGuardian, summarizeSession } from "./src/web-ux.js?v=20261216rc2";
+  recordGuardian, summarizeSession } from "./src/web-ux.js?v=20261216rc3";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -609,7 +609,7 @@ $("providerCheckBtn").addEventListener("click", async (e) => {
 renderDashboard();
 
 // Savings simulation calculator (honest model, assumptions shown).
-import("./src/savings.js?v=20261216rc2").then(({ simulateSavings }) => {
+import("./src/savings.js?v=20261216rc3").then(({ simulateSavings }) => {
   const btn = $("savingsRun"); if (!btn) return;
   btn.addEventListener("click", () => {
     const numOrUndef = (id) => { const v = $(id).value.trim(); return v === "" ? undefined : Number(v); };

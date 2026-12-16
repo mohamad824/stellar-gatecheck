@@ -5,8 +5,8 @@ import { VERSION } from "../src/version.js";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
-test("v1.0.0-rc.2 version consistency across surfaces", () => {
-  assert.equal(VERSION, "1.0.0-rc.2");
+test("v1.0.0-rc.3 version consistency across surfaces", () => {
+  assert.equal(VERSION, "1.0.0-rc.3");
   const pkg = JSON.parse(read("package.json"));
   const lock = JSON.parse(read("package-lock.json"));
   assert.equal(pkg.version, VERSION);
@@ -17,4 +17,6 @@ test("v1.0.0-rc.2 version consistency across surfaces", () => {
   }
   assert.ok(pkg.exports["./policy"]);
   assert.ok(pkg.exports["./observability"]);
+  for (const s of ["./webhooks", "./anomaly", "./fee-advice", "./signer-readiness"])
+    assert.ok(pkg.exports[s], s);
 });

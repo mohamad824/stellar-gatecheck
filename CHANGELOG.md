@@ -2,8 +2,67 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (1.0.0-rc.2 currently). Metrics below are
+`package.json` (1.0.0-rc.3 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 1.0.0-rc.3 — webhooks + policy gate, anomaly/fee/signer, provider/registry (2026-12-16)
+
+Separate release candidate on top of rc.2; tag `v1.0.0-rc.2` preserved
+(as are `v1.0.0-rc.1` and `v0.9.3`). Not published to npm; pilot: none;
+CI workflow still untracked.
+
+- Webhooks opt-in, host-only (`src/webhooks.js`, `./webhooks`,
+  `docs/webhooks.md`): HMAC-SHA256 + per-attempt timestamp, anti-SSRF
+  (https only, public-unicast IP/DNS answers only, DNS pinning,
+  redirects never followed), bounded retry (hard cap 5, `Retry-After`
+  honoured to a cap), secret never in results/errors/logs, payloads
+  carrying the secret or a secret-seed-shaped string refused unsent.
+  No MCP tool or REST route can trigger a webhook; no persistent
+  outbox (host queues).
+- MCP server-side policy gate (`PREFLIGHT_POLICY_PATH`,
+  `createMcpPolicyGate` in `src/guardian.js`): host policy enforced on
+  every payment-bearing tool before dispatch — `DENY` refuses,
+  `REQUIRE_APPROVAL` attached to the result and refuses direct
+  unsigned-XDR repair, batch rows accumulate intra-batch spend against
+  the daily limit, missing/broken policy or spending state fails
+  closed, policy knobs in tool arguments refused as host-only. Without
+  the env var behaviour is unchanged.
+- Anomaly heuristic scan (`src/anomaly.js`, `./anomaly`): batch signals
+  vs explicitly labelled assumption thresholds; no calibrated
+  probability or fraud verdict claimed.
+- Fee advisory (`src/fee-advice.js`, `./fee-advice`): fee_stats
+  mode/p90 range + surge labelling (assumption thresholds stated);
+  advisory only, wallet/signer owns the final fee; unreadable fee data
+  is `unavailable`, never guessed.
+- Signer/multisig readiness (`src/signer-readiness.js`,
+  `./signer-readiness`): fail-closed threshold/weight assessment
+  (`unknown` on missing/malformed signer data, incl. RPC accounts);
+  testnet 2-of-2 ground truth 3/3 (`data/signer-validation.json`,
+  `npm run validate-signer`), `op_bad_auth` classified in failure
+  intelligence.
+- Provider/registry: explicit pagination truncation on all list reads
+  (malformed page = `PROVIDER_UNAVAILABLE`; legacy no-report =
+  `truncated: null`), cached-404 provenance + negative TTL
+  min(cache, 5s) with verdict labelling, Horizon/RPC error parity (one
+  `ProviderError` taxonomy, deterministic 4xx `retryable: false`, no
+  failover, raw SDK errors never escape), SAC `deriveSacContractId`
+  only via injected SDK (SEP-41 on-chain unverified, stated), SEP-2
+  federation read-only resolution (https, private/IP domains refused,
+  result = domain server's claim), explicit `C...`/`name*domain`
+  destination findings, known-issuer registry 7 → 19 verified codes
+  with per-entry Horizon evidence (MGUSD/USDe/DAI/WBTC/XAUT/EURT
+  deliberately unregistered).
+- Benchmark before/after: mock tier re-run on rc.3 code
+  (2026-12-16, `--mock-only --preserve-testnet`); per-tier results
+  unchanged from recorded rc.2 figures (mock 128: accuracy 93.8%,
+  recall 98.5%, FPR 11.7%, TP 67/FP 7/TN 53/FN 1; preserved testnet 26:
+  96.2%/94.4%/0.0%), zero row-level verdict/finding differences, so
+  recorded `data/benchmark.json`/`docs/benchmark.md` kept; testnet rows
+  not re-run.
+- Quality gates updated honestly: functionality/security/reliability/
+  performance/experience remain conditional, adoption remains
+  **not ready** (pilot zero, npm unpublished, CI untracked).
+  Tests 270 → 317.
 
 ## 1.0.0-rc.2 — 8-direction simulation fixes (2026-12-16)
 

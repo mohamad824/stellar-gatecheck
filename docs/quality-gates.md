@@ -1,7 +1,7 @@
 # Gerbang Kualitas — Stellar Pre-Flight
 
-> Penilaian berbasis bukti repo pada versi **1.0.0-rc.2** (audit dokumentasi
-> V4). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
+> Penilaian berbasis bukti repo pada versi **1.0.0-rc.3** (audit dokumentasi
+> V4, disegarkan untuk rc.3). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
 > gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
 > ada celah yang diketahui), **not ready** (celah menghalangi klaim
 > gerbang ini), **not verified** (repo tidak memuat bukti untuk menilai).
@@ -11,11 +11,11 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 270 tes + ground truth 54/54 + benchmark per-tier, tetapi RPC parsial, registry 7 issuer, dan miss benchmark diterbitkan. |
-| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat, tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track (push workflow ditolak tanpa scope `workflow`), dan batas identitas host tidak terpecahkan di modul. |
-| C. Reliability | **conditional** | Ketahanan provider teruji unit, tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
-| D. Performance | **conditional** | Perf batch mock dan latensi per-tier tercatat, tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted. |
-| E. Experience | **conditional** | rc.2 memperbaiki impor relatif docs/contoh, satu perintah REST kanonis, evidence statis, dan UX mobile; tetapi instalasi hanya dari clone, tipe TypeScript parsial, tanpa uji pengguna. |
+| A. Functionality | **conditional** | 317 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier (run ulang mock rc.3 tak berubah), registry 19 kode, tetapi RPC parsial, SAC/SEP-41 belum terverifikasi on-chain, dan miss benchmark diterbitkan. |
+| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track (push workflow ditolak tanpa scope `workflow`), dan batas identitas host tidak terpecahkan di modul. |
+| C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
+| D. Performance | **conditional** | Perf batch mock dan latensi per-tier tercatat; benchmark mock di-run ulang pada kode rc.3 dengan hasil per-tier tak berubah, tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted. |
+| E. Experience | **conditional** | rc.3 menambah subpath/dokumen webhook, anomaly, fee-advice, signer-readiness dan policy gate MCP; tetapi instalasi hanya dari clone, tipe TypeScript parsial (6 dari 28 ekspor), tanpa uji pengguna. |
 | F. Adoption | **not ready** | Pilot nol, npm belum diterbitkan, CI belum ter-track, tidak ada bukti pengguna/integrasi eksternal di repo. |
 
 Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
@@ -31,16 +31,24 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 270 tes lulus (`npm test` pada audit ini), mencakup verdict, repair,
+- 317 tes lulus (`npm test` pada rc.3), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
-  dan regresi hardening v0.8–v0.9.3.
+  regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
+  dan provider/registry rc.3.
 - Ground truth testnet seeded 54/54 (25 penerima + 5 pengirim + 12 repair
   + 12 claimable, 15 Des 2026), verdict dihitung sebelum percobaan.
 - Benchmark per-tier: mock 128 baris akurasi 93,75%, recall 98,53%, FPR
   11,67% (7 FP, 1 FN); testnet 26 baris akurasi 96,15%, recall 94,44%,
-  FPR 0/8. Miss diterbitkan di `docs/benchmark.md`.
-- Permukaan: web, CLI 11 perintah, MCP 16 tool, REST 10 route `rest@1`,
-  SDK root + 21 subpath ekspor, contoh integrasi.
+  FPR 0/8. Miss diterbitkan di `docs/benchmark.md`. Tier mock di-run ulang
+  pada kode rc.3 (16 Des 2026, `--mock-only --preserve-testnet`): hasil
+  per-tier tak berubah dan nol beda verdict/finding per baris, jadi data
+  tercatat dipertahankan; baris testnet tidak di-run ulang.
+- Permukaan: web, CLI 11 perintah, MCP 16 tool (policy gate server-side
+  opt-in), REST 10 route `rest@1`, SDK root + 27 subpath ekspor
+  (termasuk `./webhooks`, `./anomaly`, `./fee-advice`,
+  `./signer-readiness`), contoh integrasi.
+- Signer/multisig readiness: ground truth testnet 2-of-2 3/3
+  (`data/signer-validation.json`), dihitung terpisah dari 54/54.
 - Scan claimable mainnet dan sampel kegagalan historis tercatat dengan
   provenance (`data/claimable-scan.json`, `data/failure-intelligence.json`).
 
@@ -51,8 +59,17 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
   testnet n=26 kecil; bukan sampel akun liar.
 - RPC parsial: claimable listing, statistik aset, konfirmasi level
   operasi tidak tersedia (501 bertipe). Horizon tetap jalur penuh.
-- Registry look-alike hanya 7 kode; kode tak terdaftar tanpa verdict.
-- Tidak ada pemeriksaan SAC/SEP-41, federation, path payment.
+- Registry look-alike 19 kode terverifikasi (bukti Horizon per entri;
+  MGUSD/USDe/DAI/WBTC/XAUT/EURT sengaja tak terdaftar); kode tak
+  terdaftar tetap tanpa verdict look-alike.
+- SAC hanya derivasi contract-id via SDK injeksi (perilaku SEP-41
+  on-chain belum terverifikasi/simulasi); federation SEP-2 read-only
+  (hasil = klaim server domain, bukan bukti on-chain); tidak ada
+  pemeriksaan path payment.
+- Anomaly scan heuristik berlabel asumsi tanpa probabilitas
+  terkalibrasi; fee advisory bukan bidding (wallet pemilik fee akhir);
+  signer readiness tidak membuktikan kepemilikan kunci dan RPC tanpa
+  signers/thresholds menghasilkan `unknown`.
 - Baseline `rpc.preflightPayment` belum terukur (tidak diekspor SDK
   17.5.0); perbandingan kelengkapan terhadap SDK resmi belum tuntas.
 - Simulasi penghematan dan intelijen kegagalan adalah model/observasi,
@@ -80,12 +97,18 @@ serta dapat dioperasikan host.
 - Anti-replay persisten fail-closed, penolakan secret rekursif, parameter
   reserved ditolak, REST non-loopback fail-closed, validator XDR menolak
   envelope bertanda tangan/kedaluwarsa/asing.
+- rc.3: webhook keluar opt-in host-only dengan pertahanan SSRF
+  (https/publik-saja/DNS-pinning/tanpa redirect, HMAC+timestamp, retry
+  terbatas, secret tak dilog; tanpa pemicu MCP/REST) dan policy gate
+  MCP server-side fail-closed (`DENY` menolak sebelum ledger read,
+  `REQUIRE_APPROVAL` menolak repair XDR langsung, akumulasi batch
+  harian).
 
 **Yang gagal/kurang:**
 
 - **Not verified:** `npm audit` tidak dapat dijalankan dari lingkungan
   build (403 policy registry). Cek advisory manual bukan pengganti.
-- CI `.github/workflows/ci.yml` belum ter-track: push rc.2 ditolak
+- CI `.github/workflows/ci.yml` belum ter-track: push workflow ditolak
   GitHub karena token tanpa scope `workflow` (file siap di working
   tree dengan `permissions: contents: read`). Action dipin tag mutable,
   belum ada Dependabot/Renovate (dicatat audit v0.9.1).
@@ -95,7 +118,10 @@ serta dapat dioperasikan host.
 - SDK web dari CDN jsDelivr tanpa SRI; REST HTTP polos tanpa TLS bawaan;
   limit rate per-proses/per-IP.
 - Sisa audit yang terdokumentasi belum diperbaiki (M4, M7–M10 di
-  addendum v0.9.2, termasuk readiness signer/threshold).
+  addendum v0.9.2; readiness signer/threshold kini dikerjakan di rc.3
+  dengan ground truth 3/3, sisanya tetap terbuka).
+- Webhook tanpa outbox persisten (durabilitas antrean = tanggung jawab
+  host); policy gate bergantung file/state host yang benar.
 
 **Kriteria keluar ke ready:** `npm audit` bersih/tercatat dari jaringan
 tak terbatas, CI ter-track dan hijau dengan pin yang lebih kuat,
@@ -109,6 +135,12 @@ provider dan beban berkelanjutan pada mode deployment yang diklaim.
 
 **Bukti:**
 
+- Provider rc.3: truncasi pagination eksplisit di semua list read
+  (halaman malformed = `PROVIDER_UNAVAILABLE`, legacy tanpa laporan =
+  `truncated: null`), cache negatif 404 ber-provenance TTL
+  min(cache, 5 dtk) dengan label verdict, paritas error Horizon/RPC
+  satu taksonomi `ProviderError` (4xx deterministik `retryable: false`,
+  tanpa failover).
 - Provider: timeout mencakup body, retry backoff/jitter/`Retry-After`,
   circuit breaker 5/30 dtk, cache LRU terbatas TTL 15 dtk, dedupe
   in-flight dan per-chunk, snapshot ledger pembuka/penutup per chunk,
@@ -197,7 +229,7 @@ selaras versi.
 
 - Instalasi hanya dari clone; nama npm yang intuitif milik proyek lain —
   gesekan dan risiko salah instal yang nyata.
-- Tipe TypeScript hanya untuk 6 dari 22 ekspor; embedder TS pada subpath
+- Tipe TypeScript hanya untuk 6 dari 28 ekspor; embedder TS pada subpath
   lain tanpa deklarasi.
 - Inkonsistensi dokumen yang ditemukan audit V4 (sebagian diselaraskan
   versi di rc.2; sisa isi belum tuntas): `docs/version-compatibility.md` berhenti di v0.9.0
@@ -251,7 +283,9 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 ## Cara membaca gerbang ini
 
-Status gerbang adalah penilaian pada 1.0.0-rc.2, bukan janji roadmap. Menaikkan
+Status gerbang adalah penilaian pada 1.0.0-rc.3, bukan janji roadmap.
+Adoption (gerbang F) tetap **not ready**: pilot nol, npm belum
+diterbitkan, CI belum ter-track — rc.3 tidak mengubah bukti adopsi. Menaikkan
 status memerlukan bukti baru di repo (tes, data bertanggal, dokumen
 selaras), bukan sekadar perubahan kata. Setiap rilis berikutnya sebaiknya
 memperbarui tabel ringkasan dan menyebut bukti yang mengubah status.

@@ -1,5 +1,22 @@
 # Migration guide
 
+## v1.0.0-rc.2 → 1.0.0-rc.3
+
+Additive/opt-in: new `./webhooks`, `./anomaly`, `./fee-advice`, and
+`./signer-readiness` subpaths; optional MCP server-side policy gate via
+`PREFLIGHT_POLICY_PATH` (unset = unchanged behaviour; set-but-broken
+fails closed for gated tools); provider list reads now report
+pagination truncation explicitly and cached 404s carry provenance
+(additive fields); Horizon/RPC errors share one `ProviderError`
+taxonomy (deterministic 4xx is `retryable: false` and no longer
+triggers failover); `C...`/`name*domain` destinations get explicit
+findings instead of a generic invalid-address verdict; known-issuer
+registry expands 7 → 19 codes (look-alike verdicts may newly appear
+for the 12 added codes). No verdict status, REST `rest@1`, proposal,
+approval, or MCP tool schema changes. Webhooks have no persistent
+outbox; anomaly thresholds are labelled assumptions; fee advice does
+not bid (wallet owns the final fee).
+
 ## v0.9.3 → 1.0.0-rc.2
 
 Additive only: new `./policy` and `./observability` subpaths, dashboard/risk-label display over the unchanged verdict schema, REST correlation-id header + additive health/schema fields. No verdict, proposal, approval, REST `rest@1`, or MCP tool schema changes. Policy daily-spend state must come from the host; observability redaction cannot be disabled.

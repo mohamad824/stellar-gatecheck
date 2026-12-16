@@ -9,11 +9,18 @@
 - Conservative claimable classification: PROVABLY_DEAD only when proven for
   every predicate anchor and clawback disabled; otherwise weaker labels.
 - Provenance on every verdict; GO explicitly not a guarantee.
-- Tests: 270/270 unit/integration (RC 1.0.0-rc.2), ground truth
-  54/54, benchmark 154 rows with published misses.
+- rc.3: host-only signed webhooks (anti-SSRF, no MCP/REST trigger),
+  MCP server-side policy gate fail-closed, explicit pagination
+  truncation, cached-404 provenance, Horizon/RPC error parity.
+- Tests: 317/317 unit/integration (RC 1.0.0-rc.3), ground truth
+  54/54 + signer readiness 3/3 (separate), benchmark per-tier with
+  published misses (mock re-run on rc.3 unchanged; testnet preserved).
 - Known risks: Horizon public rate limits and EOL direction (RPC migration
-  planned); registry of 7 issuers; no SAC/SEP-41/federation checks yet;
-  CI badge pending workflow-scope authorization; npm publish pending account.
+  planned); registry of 19 verified codes, still incomplete; SAC
+  derivation only via injected SDK (SEP-41 on-chain unverified), SEP-2
+  federation read-only (domain-server claim); webhook has no persistent
+  outbox; anomaly thresholds are labelled assumptions; pilot zero;
+  CI untracked pending workflow-scope authorization; npm not published.
 - Master Upgrade P0/P1: provider retry = exponential backoff + full
   jitter + Retry-After floor (capped 30s); circuit breaker (5 final
   failures → 30s fail-fast, half-open probe); LRU-bounded cache;

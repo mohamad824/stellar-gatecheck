@@ -1,4 +1,4 @@
-# Error code reference (through 1.0.0-rc.2)
+# Error code reference (through 1.0.0-rc.3)
 
 Stable machine-readable codes across web, CLI, SDK, MCP, and REST.
 Finding `code` values and verdict statuses are additive within a
@@ -114,7 +114,7 @@ refusals that throw before verification); parse errors `-32700`,
 unknown methods `-32601`. A blocked handoff is a normal tool result
 with `ok: false`, not a transport error.
 
-## Agent policy reason codes (added in 1.0.0-rc.2; reference introduced in 0.9.0)
+## Agent policy reason codes (MCP server-side enforcement added in 1.0.0-rc.3; policy module in rc.1/rc.2, reference introduced in 0.9.0)
 
 `evaluateAgentPolicy` (`src/policy.js`) returns `ALLOW`,
 `REQUIRE_APPROVAL`, or `DENY` with stable reason codes from
@@ -122,3 +122,20 @@ with `ok: false`, not a transport error.
 approval-threshold, reserved-parameter, and spending-state classes).
 DENY wins over REQUIRE_APPROVAL; missing/stale host spending state denies.
 See `docs/agent-risk-policies.md`.
+
+## rc.3 additions
+
+Destination-shape findings: `contract_destination_not_classic_payment`
+(`C...` Soroban contract destination; SEP-41/SAC readiness not verified
+by this preflight) and `federation_destination_unresolved`
+(`name*domain` SEP-2 address must be resolved first, then the resolved
+account + federation memo preflighted). Provider failures share one
+taxonomy across Horizon/RPC: `PROVIDER_UNAVAILABLE`,
+`CAPABILITY_UNAVAILABLE`, `INVALID_NETWORK` (deterministic Horizon 4xx
+carries `status` + `retryable: false`). Webhook delivery codes
+(host-only): `delivered`, `invalid_url`, `ssrf_refused`,
+`payload_refused`, `redirect_refused`, `http_error`, `network_error`,
+`dns_error` (`docs/webhooks.md`). Signer readiness values include
+`ready`, `insufficient_available_weight`, `structurally_sufficient`,
+and fail-closed `unknown`. Fee advice `status: "unavailable"` means no
+recommendation was invented from unreadable fee data.

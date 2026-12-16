@@ -38,9 +38,11 @@ There is no bug-bounty program and no reward is promised.
   before signing (stale XDR is rejected `tx_bad_seq`, proven in ground
   truth). Claimable-balance fallbacks lock reserve and are public
   on-chain; sponsor reserve stays locked until revoked.
-- **Known-issuer registry** covers seven verified codes; unregistered
-  codes get no look-alike verdict either way. RISKY is evidence, not
-  proof an asset is a scam.
+- **Known-issuer registry** covers 19 verified codes (per-entry Horizon
+  evidence in `src/core.js`, verified 2026-12-16;
+  MGUSD/USDe/DAI/WBTC/XAUT/EURT deliberately unregistered);
+  unregistered codes get no look-alike verdict either way. RISKY is
+  evidence, not proof an asset is a scam.
 - **MCP/REST Guardian:** tools are read-only by default; argument
   validation rejects secret-looking fields, oversized batches
   (>500 rows) and unknown networks before any ledger read; rate limits
@@ -127,3 +129,30 @@ tool queue bounds pending calls. Provider failover is opt-in only and
 sticky per cooldown so one verdict never mixes two providers'
 snapshots. Still not production-ready as a hosted service; see
 `docs/quality-gates.md`.
+
+## v1.0.0-rc.3
+
+Outbound webhooks are opt-in and host-only (`src/webhooks.js`): no MCP
+tool or REST route can trigger one, and the model/agent never supplies
+the URL, secret, or retry policy. Delivery is https-only to
+public-unicast addresses (every DNS answer validated, connection
+pinned to the validated IP with hostname TLS verification, redirects
+never followed), payloads are HMAC-SHA256-signed with a per-attempt
+timestamp (receivers must verify signature + timestamp freshness and
+dedupe on the event id), retries are bounded (hard cap 5), and the
+secret never appears in results, errors, or logs. There is no
+persistent outbox; hosts queue durably themselves. The MCP server can
+enforce a host agent-risk policy server-side
+(`PREFLIGHT_POLICY_PATH`): `DENY` refuses before any ledger read,
+`REQUIRE_APPROVAL` refuses direct unsigned-XDR repair, batch spend
+accumulates intra-batch, and unreadable policy/state fails closed;
+policy knobs in tool arguments are refused. Anomaly scan output is a
+labelled-assumption heuristic, not a probability; fee advice is
+advisory (the wallet owns the final fee); signer readiness fails
+closed to `unknown` and never verifies key possession. Provider list
+reads report pagination truncation explicitly, cached 404s carry
+provenance, Horizon/RPC errors share one taxonomy, SAC derivation
+needs an injected SDK (SEP-41 on-chain unverified), and SEP-2
+federation results are the domain server's claim, not on-chain proof.
+Still not production-ready as a hosted service, not published to npm,
+pilot: none, CI untracked; see `docs/quality-gates.md`.

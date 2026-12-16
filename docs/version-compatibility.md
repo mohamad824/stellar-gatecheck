@@ -1,4 +1,4 @@
-# Version compatibility matrix (through 1.0.0-rc.2)
+# Version compatibility matrix (through 1.0.0-rc.3)
 
 Pre-1.0: pin a commit or tag if you embed the SDK. Within a minor
 version, verdict/finding codes and REST success bodies are additive;
@@ -38,4 +38,4 @@ Compatibility rules:
   from this repo until a scoped package is published
   (`docs/npm-publishing.md`).
 
-| Package (current) | `package.json` / `VERSION` | 0.9.1–0.9.3 tags preserved | 1.0.0-rc.2 release candidate; verdict/REST/MCP schemas unchanged, additive `./policy` + `./observability` subpaths |
+| Package (current) | `package.json` / `VERSION` | 0.9.1–0.9.3, rc.1, rc.2 tags preserved | 1.0.0-rc.3 release candidate; verdict/REST/MCP schemas unchanged, additive `./policy`/`./observability` (rc.1) + `./webhooks`/`./anomaly`/`./fee-advice`/`./signer-readiness` (rc.3) subpaths; registry 19 codes; optional MCP policy gate |

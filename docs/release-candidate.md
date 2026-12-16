@@ -1,16 +1,17 @@
 # Kerangka Release Candidate v1.0.0-rc — Stellar Pre-Flight
 
 > Dokumen ini adalah **kerangka** menuju calon rilis `v1.0.0-rc`, bukan
-> pengumuman bahwa RC itu ada. Versi repo saat ini **1.0.0-rc.2** (RC ini); tag `v1.0.0-rc.2` terpisah dari `v0.9.3`; tidak ada
-> bump versi, tag RC, publikasi npm, pilot, atau klaim siap produksi yang
-> dibuat oleh dokumen ini. Penilaian gerbang ada di
+> pengumuman bahwa RC itu ada. Versi repo saat ini **1.0.0-rc.3**; tag `v1.0.0-rc.3` terpisah dari
+> `v1.0.0-rc.2`/`v1.0.0-rc.1`/`v0.9.3` (semua preserved); tidak ada
+> publikasi npm, pilot, atau klaim siap produksi yang dibuat oleh
+> dokumen ini. Penilaian gerbang ada di
 > `docs/quality-gates.md`.
 
-## 1. Penilaian kesiapan produksi (jujur, pada 1.0.0-rc.2)
+## 1. Penilaian kesiapan produksi (jujur, pada 1.0.0-rc.3)
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
-| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 270 tes lulus, ground truth seeded 54/54, benchmark per-tier dengan miss diterbitkan, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
+| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 317 tes lulus, ground truth seeded 54/54 + signer 3/3 terpisah, benchmark per-tier dengan miss diterbitkan (mock di-run ulang pada rc.3, tak berubah), hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
 | Distribusi npm | **Not ready** | Belum diterbitkan; nama tak ber-scope milik proyek lain; nama ber-scope belum diputuskan/dimiliki terverifikasi (`docs/npm-publishing.md`). |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
@@ -31,7 +32,7 @@ mengusulkan pembekuan berikut untuk diputuskan maintainer:
 - **Skema**: verdict/finding codes aditif, REST `stellar-preflight/rest@1`,
   MCP 16 tool protokol `2024-11-05`, format proposal v2, payload
   persetujuan v1, skema benchmark `@2`.
-- **Permukaan**: ekspor `package.json` (root + 21 subpath), perintah CLI,
+- **Permukaan**: ekspor `package.json` (root + 27 subpath), perintah CLI,
   route REST, dan tool MCP sebagaimana pada pin RC; perubahan breaking
   setelah RC menaikkan versi dan dicatat di `CHANGELOG.md` +
   `docs/migration-guide.md`.
@@ -43,12 +44,12 @@ mengusulkan pembekuan berikut untuk diputuskan maintainer:
 ## 3. Kriteria masuk RC (checklist)
 
 Semua item harus terbukti di repo pada pin RC, bukan sekadar direncanakan.
-Status saat ini terhadap 1.0.0-rc.2 dinyatakan apa adanya.
+Status saat ini terhadap 1.0.0-rc.3 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
 - [ ] Tes penuh lulus pada pin RC dan hasilnya tercatat (saat ini:
-  270/270 pada 1.0.0-rc.2 — perlu diulang pada pin RC).
+  317/317 pada 1.0.0-rc.3 — perlu diulang pada pin RC berikutnya).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   pada Node yang dinyatakan `engines` (saat ini: workflow belum
   ter-track — push ditolak tanpa scope `workflow`, gerbang B/F).
@@ -67,11 +68,12 @@ Status saat ini terhadap 1.0.0-rc.2 dinyatakan apa adanya.
   provenance) **atau** menyatakan clone-only sebagai keputusan 1.0 dan
   menyesuaikan semua petunjuk instalasi.
 - [ ] Keputusan cakupan tipe TypeScript: lengkapi `.d.ts` untuk subpath
-  yang diklaim, atau nyatakan batas 6 dari 22 ekspor secara eksplisit di
+  yang diklaim, atau nyatakan batas 6 dari 28 ekspor secara eksplisit di
   dokumen integrasi.
-- [ ] Benchmark dijalankan ulang atau dinyatakan ulang pada pin RC
-  per-tier, dengan baseline `rpc.preflightPayment` terukur bila SDK yang
-  tersedia mengekspornya, atau waiver tertulis berbasis bukti SDK.
+- [x] Benchmark tier mock dijalankan ulang pada kode rc.3 per-tier
+  (tak berubah, nol beda verdict/finding; testnet preserved). Baseline
+  `rpc.preflightPayment` tetap belum terukur karena SDK 17.5.0 tidak
+  mengekspornya — waiver berbasis bukti SDK itu, bukan klaim baseline.
 - [ ] Sisa audit terdokumentasi (M4, M7–M10 addendum v0.9.2) diperbaiki
   atau diterima tertulis sebagai risiko RC.
 - [ ] `CHANGELOG.md`, `SECURITY.md`, dan dokumen V4 (ringkasan produk,
@@ -126,7 +128,7 @@ Status saat ini terhadap 1.0.0-rc.2 dinyatakan apa adanya.
 | Horizon EOL/kuota, RPC parsial | Degradasi ketersediaan/kapabilitas | Keputusan jalur provider 1.0; celah RPC dinyatakan, bukan disembunyikan. |
 | Dependensi transitif rentan berikutnya | Kerentanan rantai pasok | CI + audit terjadwal + kebijakan update; override axios ditinjau saat SDK naik. |
 | Salah instal paket npm nama sama | Pengguna menjalankan kode pihak lain | Keputusan distribusi + peringatan dipertahankan sampai publikasi ber-scope nyata. |
-| Registry issuer basi/salah | Look-alike lolos atau alarm palsu | Metode verifikasi registry publik dan jadwal tinjauan; registry tetap 7 sampai terbukti. |
+| Registry issuer basi/salah | Look-alike lolos atau alarm palsu | Metode verifikasi registry publik dan jadwal tinjauan; registry 19 kode berbukti Horizon per entri (16 Des 2026), jadwal tinjauan tetap dibutuhkan. |
 | Dokumen tertinggal versi | Pengguna mengikuti petunjuk salah | Checklist §3; tes konsistensi dokumen diperluas bila memungkinkan. |
 | Tidak ada pilot | Nilai operasional belum terbukti | Program pilot etis; klaim nilai dibatasi simulasi/observasi sampai ada data. |
 | CDN SDK web tanpa SRI | XDR browser dari kode yang diubah | Pin + SRI/self-host diputuskan sebelum klaim web produksi. |

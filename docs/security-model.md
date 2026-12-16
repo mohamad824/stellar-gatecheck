@@ -67,7 +67,7 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
   body maks. 1 MB default; error terstruktur `{error, code, schema}`
   (lihat `docs/error-codes.md`). Transport HTTP polos — TLS adalah
   tanggung jawab proxy operator.
-- **SDK**: ekspor subpath di `package.json`; hanya 6 dari 22 ekspor
+- **SDK**: ekspor subpath di `package.json`; hanya 6 dari 28 ekspor
   mempunyai deklarasi TypeScript (`.d.ts` untuk core, provider, repair,
   claimable, tracking, xdr).
 
@@ -158,7 +158,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (1.0.0-rc.2), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (1.0.0-rc.3), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios
@@ -199,3 +199,18 @@ security advisory bila tersedia, atau issue tanpa detail eksploitasi
 meminta kanal privat), sertakan permukaan, versi/commit, network, dan
 reproduksi minimal testnet/read-only. Tidak ada program bug bounty dan
 tidak ada reward yang dijanjikan.
+
+## rc.3: webhook, policy gate, anomaly/fee/signer
+
+Webhook keluar opt-in host-only: tidak ada pemicu MCP/REST, agen tidak
+pernah memasok URL/secret/kebijakan retry; https + alamat publik saja,
+DNS-pinning, tanpa redirect, HMAC+timestamp, retry terbatas, secret tak
+dilog, tanpa outbox persisten (antrean durabel = host). Policy gate MCP
+server-side (`PREFLIGHT_POLICY_PATH`) menegakkan policy host sebelum
+ledger read: `DENY` menolak, `REQUIRE_APPROVAL` menolak repair XDR
+langsung, akumulasi batch harian, file/state rusak fail-closed, knob
+policy di argumen tool ditolak. Anomaly scan adalah heuristik berlabel
+asumsi (bukan probabilitas), fee advisory tidak bidding (wallet pemilik
+fee akhir), signer readiness fail-closed `unknown` dan tidak
+membuktikan kepemilikan kunci. Detail: `docs/webhooks.md`,
+`docs/mcp.md`, `SECURITY.md`.

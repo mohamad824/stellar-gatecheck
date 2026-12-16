@@ -1,6 +1,6 @@
 # Pemecahan Masalah — Stellar Pre-Flight
 
-> Berlaku untuk repo versi **1.0.0-rc.2**. Aturan pertama: verdict `ERROR`
+> Berlaku untuk repo versi **1.0.0-rc.3**. Aturan pertama: verdict `ERROR`
 > berarti pemeriksaan tidak selesai — **jangan mengirim pembayaran
 > berdasarkan hasil itu**. `RISKY` berarti berhenti dan tinjau, bukan
 > lanjut diam-diam. Kode finding dan kode error dirinci di
@@ -11,7 +11,7 @@
 | Gejala | Penyebab yang mungkin | Tindakan |
 |---|---|---|
 | `npm install stellar-preflight` menghasilkan paket yang tidak dikenal | Nama tak ber-scope di npm milik proyek lain; proyek ini belum diterbitkan ke npm. | Hapus paket itu. Instal dari clone: `git clone https://github.com/mohamad824/stellar-preflight && cd stellar-preflight && npm install`. Lihat `docs/npm-publishing.md`. |
-| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (270 tes). |
+| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (317 tes). |
 | `npm run demo` keluar dengan kode 1 | Secara desain: demo memuat baris look-alike `WILL_FAIL`. | Bukan kegagalan instalasi. Periksa output verdict-nya; exit 1 adalah perilaku CI-gate yang benar. |
 | `node cli.mjs` tanpa perintah mencetak bantuan, perintah salah keluar 2 | Kesalahan penggunaan (usage). | Ikuti format di bantuan/`README.md`. Exit 2 = argumen salah; exit 1 = ada `WILL_FAIL`/`ERROR` atau pemeriksaan gagal. |
 | Web: verdict jalan tetapi tombol XDR gagal | SDK browser dimuat dari CDN jsDelivr; CDN terblokir/gagal. | Gunakan link SEP-7, atau bangun XDR lewat CLI (`--repair --xdr`). Periksa konsol browser untuk error muat modul. |
@@ -23,7 +23,7 @@
 |---|---|---|
 | `RISKY` dengan `stale_ledger_data` / `ledger_unavailable` / `base_reserve_unavailable` / `fee_estimate_unavailable` | Data yang dibutuhkan `GO` tidak terbaca atau ledger basi (>60 dtk). Sistem fail-closed: tidak ada default reserve/fee yang diasumsikan. | Tunggu lalu periksa ulang; periksa status Horizon/RPC; jangan perlakukan sebagai `GO`. Bila persisten, provider mungkin lagging — coba provider/network lain yang Anda percayai. |
 | `RISKY` `issuer_flags_unavailable` / `memo_required_unavailable` | Flag issuer atau flag memo-required tidak terbaca. | Periksa ulang. `GO` tidak diberikan tanpa pemeriksaan flag. |
-| `RISKY` `lookalike_issuer` padahal aset terasa benar | Issuer tidak cocok dengan registry 7 issuer dikenal untuk kode itu (atau varian kasus/`XLM` ber-issuer). Pembayaran akan berhasil dengan aset yang salah. | Verifikasi issuer dari sumber resmi penerbit sebelum lanjut. Bila memang issuer sah di luar registry, keputusan risiko ada pada Anda; registry tidak lengkap. |
+| `RISKY` `lookalike_issuer` padahal aset terasa benar | Issuer tidak cocok dengan registry 19 kode issuer terverifikasi untuk kode itu (atau varian kasus/`XLM` ber-issuer). Pembayaran akan berhasil dengan aset yang salah. | Verifikasi issuer dari sumber resmi penerbit sebelum lanjut. Bila memang issuer sah di luar registry, keputusan risiko ada pada Anda; registry tidak lengkap. |
 | `WILL_FAIL` `memo_required_missing` | Akun tujuan pooled mensyaratkan memo (SEP-29) dan tidak ada memo/muxed id. | Minta memo yang benar dari penerima; gunakan repair dengan `--corrected-memo`. Mesin tidak pernah mengarang memo, dan isi memo tidak dapat dibuktikan on-chain. |
 | `WILL_FAIL` `op_line_full` / `aggregate_op_line_full` | Jumlah melebihi sisa kapasitas trustline (limit − saldo − buying liabilities), sendiri atau gabungan batch. | Penerima menaikkan limit (repair), atau pecah tranche — tranche tidak menciptakan kapasitas; tranche lanjutan kondisional pada penurunan saldo. |
 | `WILL_FAIL` sender (`op_underfunded`, `sender_fee_underfunded`, `op_src_no_trust`) | Pemeriksaan pengirim aktif karena `source`/`--from` diberikan dan pengirim tidak dapat mendanai jumlah+fee di atas reserve. | Danai pengirim, kurangi jumlah, atau gunakan jalur fee-bump sponsor bila sesuai. Tanpa `source`, pengirim tidak diperiksa — `GO` penerima saja dapat tetap gagal di pengirim. |

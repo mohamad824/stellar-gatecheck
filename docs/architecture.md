@@ -1,6 +1,6 @@
 # Arsitektur — Stellar Pre-Flight
 
-> Konsolidasi dokumentasi V4 terhadap repo versi **1.0.0-rc.2**. Lapisan A–F di
+> Konsolidasi dokumentasi V4 terhadap repo versi **1.0.0-rc.3**. Lapisan A–F di
 > bawah adalah pengelompokan dokumentasi atas modul yang ada, bukan lapisan
 > kode baru: tidak ada modul yang dipindah atau diubah oleh dokumen ini.
 > Prinsip yang tidak berubah: mesin verdict murni, satu-satunya pembicara
@@ -35,9 +35,9 @@ validasi B untuk argumen tak tepercaya.
 |---|---|---|
 | Web statis | `index.html`, `app.js`, `styles.css`, `evidence.html`, `src/web-ux.js` | Browser memanggil Horizon langsung; SDK XDR dari CDN jsDelivr 17.5.0 tanpa SRI. `src/web-ux.js` khusus web: tidak diekspor `package.json` dan tidak masuk allowlist `files`. Render dibatasi 100 kartu, pill freshness basi >60 dtk. |
 | CLI | `cli.mjs` | `check`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, `--version`/`--help`. Exit 1 untuk `WILL_FAIL`/`ERROR`, 2 untuk kesalahan penggunaan. |
-| MCP | `mcp.mjs` | Stdio JSON-RPC 2.0, protokol `2024-11-05`, 16 tool. Antrean terbatas, handoff diserialkan, klien provider bersama per network. |
+| MCP | `mcp.mjs` | Stdio JSON-RPC 2.0, protokol `2024-11-05`, 16 tool. Antrean terbatas, handoff diserialkan, klien provider bersama per network, policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`, fail-closed). |
 | REST | `src/rest.js` | Skema `stellar-preflight/rest@1`, 10 route. Bind loopback default, token Bearer untuk non-loopback, limit per-IP + budget upstream per-baris, 501 untuk kapabilitas provider yang tidak ada. |
-| SDK | `package.json` `exports` | Root + 21 subpath. Diimpor dari clone; belum diterbitkan ke npm. Hanya core/provider/repair/claimable/tracking/xdr ber-`.d.ts`. |
+| SDK | `package.json` `exports` | Root + 27 subpath. Diimpor dari clone; belum diterbitkan ke npm. Hanya core/provider/repair/claimable/tracking/xdr ber-`.d.ts`. |
 | Contoh | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Bukan jalur produk dan bukan plugin SDP resmi. |
 
 ## Lapisan B — Guardian & persetujuan
@@ -65,7 +65,7 @@ validasi B untuk argumen tak tepercaya.
 ## Lapisan C — Mesin domain
 
 - `src/core.js` — verdict murni atas record ternormalisasi: validasi lokal,
-  kesiapan penerima/pengirim, registry 7 issuer dikenal, agregasi kapasitas
+  kesiapan penerima/pengirim, registry 19 kode issuer terverifikasi, agregasi kapasitas
   batch + fee kumulatif + pengelompokan muxed per akun dasar, penandaan
   duplikat, provenance, receipt SHA-256, SEP-7, parser CSV pembayaran.
   Tanpa dependensi, aman browser, tanpa path jaringan sendiri.
@@ -102,6 +102,14 @@ validasi B untuk argumen tak tepercaya.
 - `src/csv.js` — parser RFC4180 tunggal (kutip, multiline, BOM, deteksi
   `;`, cap 10.000.000 karakter/100.000 baris, error bernomor baris) dan
   output CSV aman-formula.
+- `src/webhooks.js` — webhook keluar opt-in host-only (HMAC+timestamp,
+  anti-SSRF https/publik-saja/DNS-pinning/tanpa redirect, retry terbatas;
+  tanpa pemicu MCP/REST, tanpa outbox persisten).
+- `src/anomaly.js` / `src/fee-advice.js` / `src/signer-readiness.js` —
+  scan anomali heuristik berlabel asumsi (tanpa probabilitas
+  terkalibrasi), advisory fee mode/p90+surge (wallet pemilik fee akhir),
+  readiness signer/multisig fail-closed (`unknown` bila data signer tak
+  ada/malformed).
 - `src/metrics.js` / `src/benchmark-v2.js` — metrik publikasi dan benchmark
   v2 dihitung ulang hanya dari data tercatat, per-tier, nilai tak tercatat
   tetap `null`.
@@ -125,6 +133,11 @@ validasi B untuk argumen tak tepercaya.
   regresi sequence, span chunk, atau data wajib tidak terbaca menurunkan
   verdict ke `RISKY`/`ERROR`. Tidak ada reserve/fee default yang
   diasumsikan; fee malformed di bawah floor 100 stroops ditolak.
+- rc.3: truncasi pagination eksplisit di semua list read, cache negatif
+  404 ber-provenance (TTL min(cache, 5 dtk)), paritas error Horizon/RPC
+  satu taksonomi `ProviderError`, derivasi SAC hanya via SDK injeksi
+  (SEP-41 on-chain belum terverifikasi), resolusi federation SEP-2
+  read-only (hasil = klaim server domain). Matriks: `docs/provider-matrix.md`.
 - Batch memakai snapshot per-chunk (default 100 baris) dengan ledger
   pembuka/penutup, dedupe lookup per-chunk, concurrency clamp 1–32
   (default 16), dan pembatalan kooperatif `AbortSignal` (baris belum
@@ -132,7 +145,7 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan E — Data & bukti
 
-- `data/*.json` — validasi testnet (25+5+12+12), benchmark mock/testnet
+- `data/*.json` — validasi testnet (25+5+12+12, plus signer 3/3 terpisah), benchmark mock/testnet
   per-tier, benchmark v2, metrik, perf batch, stress, scan claimable,
   sampel kegagalan. Setiap berkas membawa tanggal/provenance run-nya;
   angka gabungan lintas tanggal tidak menjadi headline.
@@ -143,7 +156,7 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan F — Operasional
 
-- `src/version.js` — sumber versi tunggal 1.0.0-rc.2 untuk package, REST
+- `src/version.js` — sumber versi tunggal 1.0.0-rc.3 untuk package, REST
   `/health`, MCP `serverInfo`, CLI `--version`; dijaga tes konsistensi.
 - `package.json`/`package-lock.json` — Node `>=22.12.0`, satu dependensi
   runtime `@stellar/stellar-sdk ^17.5.0`, override axios 1.22.0, allowlist

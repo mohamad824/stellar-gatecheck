@@ -16,26 +16,78 @@ merchants, DAO treasuries, and agents that pay.
 
 Live demo: https://mohamad824.github.io/stellar-preflight/ · Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
 
-## v1.0.0-rc.2 — simulation-fix release candidate
+## v1.0.0-rc.3 — webhooks, policy gate, anomaly/fee/signer, provider/registry
 
-Release candidate, not a stable 1.0 and not published to npm. Consolidates
-the existing product: honest session dashboard (empty states, no fabricated
-statistics), payment inspection + risk report (GO/RISKY/BLOCKED/STALE display
-labels over the unchanged verdict schema), repair center, batch preview/cancel,
-AI-agent risk policies (`src/policy.js`: spending limits, recipient
-allowlist, asset restrictions, approval thresholds, fail-closed), and
-observability (`src/observability.js`: structured redacted logging,
-correlation IDs, health, metrics, privacy-conscious audit trail). Threat model,
-security model, quality gates A–F, and RC readiness: `docs/threat-model.md`,
-`docs/security-model.md`, `docs/quality-gates.md`, `docs/release-candidate.md`.
-rc.2 fixes the 8-direction simulation defects of rc.1 (docs import paths,
-SDP decision labels/duplicate-paymentID hard block, always-validated
-signing-handoff XDR, verdict redaction, Horizon header timeout, REST/MCP
-concurrency caps, mobile UX) and adds opt-in provider failover, seeded
-fuzz/differential tests, and an offline REST load smoke
-(`docs/repository-evolution.md`). Quality gates are conditional/not-ready
-where evidence says so (pilot: none; npm: not published). Tests: 270/270.
-Tags `v1.0.0-rc.1` and `v0.9.3` preserved.
+Release candidate, not a stable 1.0 and not published to npm. rc.3 is a
+separate release on top of rc.2 (tag `v1.0.0-rc.2` preserved, as are
+`v1.0.0-rc.1` and `v0.9.3`) and adds, all opt-in or additive:
+
+- **Outbound webhooks, host-only** (`src/webhooks.js`, `./webhooks`,
+  `docs/webhooks.md`): HMAC-SHA256 + timestamp signing, anti-SSRF
+  (https only, public-unicast DNS answers only, DNS pinning, redirects
+  never followed), bounded retry (hard cap 5), secret never logged.
+  No MCP tool or REST route can trigger one; there is no persistent
+  outbox — durability is the host's queue.
+- **MCP server-side policy gate** (`PREFLIGHT_POLICY_PATH`,
+  `docs/mcp.md`, `docs/agent-risk-policies.md`): the host's agent risk
+  policy is enforced before any ledger read — `DENY` refuses the call,
+  `REQUIRE_APPROVAL` is attached to the result and refuses direct
+  unsigned-XDR repair, batch rows accumulate intra-batch spend against
+  the daily limit, and a missing/broken policy or spending state fails
+  closed. Without the env var, behaviour is unchanged.
+- **Anomaly heuristic scan** (`src/anomaly.js`, `./anomaly`): batch
+  pattern signals against explicitly labelled assumption thresholds.
+  No calibrated probability, fraud verdict, or failure forecast is
+  claimed — no labelled outcome data exists to calibrate against.
+- **Fee advisory** (`src/fee-advice.js`, `./fee-advice`): mode/p90
+  fee_stats range with surge labelling (assumption thresholds stated
+  in every result). Advisory only — it never bids, signs, or submits;
+  the wallet/signer owns the final fee. Unreadable fee data yields
+  `unavailable`, never an invented recommendation.
+- **Signer/multisig readiness** (`src/signer-readiness.js`,
+  `./signer-readiness`): threshold/weight assessment, fail-closed
+  (`unknown`, never `ready`, on missing/malformed signer data; RPC
+  accounts without signers/thresholds report `unknown`). Testnet
+  ground truth 2-of-2: 3/3 (`data/signer-validation.json`,
+  `npm run validate-signer`; master-only signature failed
+  `op_bad_auth` as predicted, both signatures and the single-signer
+  control succeeded). `op_bad_auth` is now classified in failure
+  intelligence.
+- **Provider/registry hardening** (`docs/provider-matrix.md`):
+  explicit pagination truncation (`truncated`/`truncationReason` on
+  every list read; malformed page = `PROVIDER_UNAVAILABLE`, legacy
+  client without completeness reporting = `truncated: null`), cached
+  404 provenance with a negative-cache TTL (min(cache, 5s); verdicts
+  label cached not-found reads), Horizon/RPC error parity (one
+  `ProviderError` taxonomy; deterministic 4xx carries
+  `retryable: false` and does not trigger failover), SAC contract-id
+  derivation only via an injected SDK (SEP-41 on-chain behaviour
+  unverified, stated), SEP-2 federation resolution read-only (https,
+  private/IP domains refused; the result is the domain server's claim,
+  not on-chain proof; `C...` and `name*domain` destinations get
+  explicit findings), and the known-issuer registry expanded 7 → 19
+  verified codes with per-entry Horizon evidence in `src/core.js`
+  (MGUSD/USDe/DAI/WBTC/XAUT/EURT deliberately unregistered).
+
+Benchmark before/after: the mock tier was re-run on rc.3 code
+(2026-12-16, `--mock-only --preserve-testnet`) and per-tier results are
+unchanged from the recorded rc.2 figures — mock 128 rows accuracy
+93.8%, recall 98.5%, FPR 11.7% (TP 67/FP 7/TN 53/FN 1); preserved
+testnet 26 rows accuracy 96.2%, recall 94.4%, FPR 0.0% — with zero
+verdict/finding-code differences row by row, so the recorded
+`data/benchmark.json` / `docs/benchmark.md` are kept as-is (testnet
+rows were not re-run). Quality gates stay conditional/not-ready where
+evidence says so (adoption: pilot none, npm not published, CI not
+tracked — `docs/quality-gates.md`). Tests: 317/317 (270 at rc.2).
+
+rc.2 (preserved tag) fixed the 8-direction simulation defects of rc.1
+and added opt-in provider failover, seeded fuzz/differential tests,
+and an offline REST load smoke; rc.1 consolidated the honest session
+dashboard, payment inspection/risk report, repair center, agent risk
+policies, and observability. Threat model, security model, quality
+gates A–F, and RC readiness: `docs/threat-model.md`,
+`docs/security-model.md`, `docs/quality-gates.md`,
+`docs/release-candidate.md`, `docs/repository-evolution.md`.
 
 ## The problem
 
@@ -66,7 +118,7 @@ ordered repair plans (see docs/competitor-comparison.md). This is that layer —
 | Trustline authorized by issuer | WILL FAIL `op_not_authorized` |
 | Amount vs remaining capacity (limit − balance − buying liabilities), exact stroop arithmetic | WILL FAIL `op_line_full` |
 | SEP-29 `config.memo_required` without memo/muxed id | WILL FAIL (uncredited) |
-| Look-alike issuer vs known-issuer registry (USDC, EURC, PYUSD, AQUA, yXLM, BENJI, USDT0) | RISKY |
+| Look-alike issuer vs known-issuer registry (19 verified codes: USDC, EURC, PYUSD, AQUA, yXLM, BENJI, USDT0, yUSDC, yETH, yBTC, SHX, MOBI, ARST, NGNC, FRED, LSP, CETES, USTRY, USDGLO) | RISKY |
 | Issuer clawback enabled **and** this trustline clawback-enabled | RISKY (info if trustline predates the flag) |
 | Issuer account does not exist on this network | WILL FAIL `issuer_not_found` |
 | Issuer flags unreadable (provider error) | RISKY — never a silent flag-unchecked GO |
@@ -287,7 +339,7 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - It does not claim a GO payment will succeed end-to-end: chain state can change between check and send, and without a `source` the sender is unchecked. A verdict receipt proves what was checked, not that a payment will succeed; it is a digest, not a signature.
 - It does not claim a RISKY asset is a scam or a look-alike destination is wrong — RISKY is evidence (unregistered issuer, clawback enabled), not proof.
 - It does not claim memo content is correct, only whether a memo/muxed id is required and present.
-- It does not claim the known-issuer registry is complete: it covers seven verified codes; unregistered codes get no look-alike verdict either way.
+- It does not claim the known-issuer registry is complete: it covers 19 verified codes (per-entry Horizon evidence in `src/core.js`; MGUSD/USDe/DAI/WBTC/XAUT/EURT deliberately unregistered); unregistered codes get no look-alike verdict either way.
 - It does not claim wild-account accuracy: 25/25 is seeded testnet ground truth, stated as such.
 - It is not a wallet, executor, or anti-scam signer screen, and it never holds keys or funds. Repair plans are conditional: GO AFTER REPAIR only after every step confirms on-chain and re-pre-flight passes; BLOCKED ON RECIPIENT/ISSUER is not GO.
 - It does not claim demand for a paid standalone product: documented demand is for this as a feature inside payout/batch platforms (SDP manual-retry troubleshooting, batch-pay pre-flight requests).
@@ -374,7 +426,13 @@ Verdict computed before each attempt; hashes are the actual payment transactions
 - `src/repair.js` — Repair Plan planner (pure). `src/claimable.js` — stranded audit + reclaim planner (pure, isolated from verdict core). `src/xdr.js` — unsigned XDR
   builder + `wrapFeeBump` (SDK injected). `src/tracking.js` — execution
   tracking state machine.
-- `cli.mjs` — check / batch / demo / audit-claimable (+ `--repair`). `mcp.mjs` — MCP stdio server.
+- `src/webhooks.js` — opt-in host-only signed webhooks (anti-SSRF).
+  `src/anomaly.js` — heuristic batch anomaly scan (labelled assumptions).
+  `src/fee-advice.js` — fee advisory (wallet owns the final fee).
+  `src/signer-readiness.js` — signer/multisig threshold readiness
+  (fail-closed). `src/policy.js` / `src/observability.js` — agent risk
+  policies / redacted observability.
+- `cli.mjs` — check / batch / demo / audit-claimable (+ `--repair`). `mcp.mjs` — MCP stdio server (16 tools; optional server-side policy gate via `PREFLIGHT_POLICY_PATH`).
 - `index.html`, `app.js`, `styles.css` — static web UI (GitHub Pages).
 - `scripts/seed-testnet.mjs` — friendbot-seeded validation scenarios.
 - `test/` — unit tests (`node --test`).
