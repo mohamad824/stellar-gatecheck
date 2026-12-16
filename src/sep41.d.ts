@@ -197,3 +197,64 @@ export function simulateSep41TransferAdmin(
   input: Sep41TransferInput,
   opts?: Sep41TransferOptions,
 ): Promise<Sep41TransferResult>;
+
+// --- Read-only allowance check (before transfer_from) ---
+export type Sep41AllowanceStatus =
+  | "ALLOWANCE_SUFFICIENT"
+  | "ALLOWANCE_INSUFFICIENT"
+  | "ALLOWANCE_EXPIRED"
+  | "INTERFACE_MISMATCH"
+  | "NOT_DEPLOYED"
+  | "UNKNOWN";
+
+export const SEP41_ALLOWANCE_STATUSES: readonly Sep41AllowanceStatus[];
+
+export interface Sep41AllowanceResult {
+  status: Sep41AllowanceStatus;
+  reason: string;
+  explanation: string;
+  confidence: "high" | "medium" | "none";
+  /** Always null: no status here is a safety label. */
+  safetyLabel: null;
+  contractId: string | null;
+  assetCode: string | null;
+  assetIssuer: string | null;
+  from: string | null;
+  spender: string | null;
+  fromMuxedContract: { address: string; contractId: string;
+    muxedId: string } | null;
+  spenderMuxedContract: { address: string; contractId: string;
+    muxedId: string } | null;
+  allowanceRaw: string | null;
+  requiredAmountRaw: string | null;
+  sufficientForRequired: boolean | null;
+  readyForTransferFrom: boolean;
+  /** Caller-supplied only: SEP-41 allowance() exposes no expiration. */
+  expirationLedger: number | null;
+  expirationSource: "caller_supplied" | "not_exposed_by_sep41";
+  expirationState: "active" | "expired" | "unknown";
+  ledgersRemaining: number | null;
+  ledgerSequence: number | null;
+  minimalVerification: Sep41VerificationResult | null;
+  note: string;
+  limitations: string[];
+  timestamp: string;
+}
+
+export interface Sep41AllowanceInput extends Sep41Input {
+  from: string;
+  spender: string;
+  requiredAmountRaw?: string | bigint | number;
+  amountRaw?: string | bigint | number;
+  knownExpirationLedger?: number;
+  expirationLedger?: number;
+}
+
+export interface Sep41AllowanceOptions extends Sep41Options {
+  requireKnownExpiration?: boolean;
+}
+
+export function checkSep41Allowance(
+  input: Sep41AllowanceInput,
+  opts?: Sep41AllowanceOptions,
+): Promise<Sep41AllowanceResult>;

@@ -45,7 +45,8 @@
 // opts.networkPassphrase required — a custom endpoint is never
 // silently assumed to be mainnet).
 import { RPC_NETWORKS, NETWORK_PASSPHRASES, deriveSacContractId,
-  isAccountAddress, isContractAddress, parseLedgerSequence,
+  isAccountAddress, isContractAddress, isMuxedContractAddress,
+  decodeMuxedContractAddress, parseLedgerSequence,
   assessFreshness } from "./provider.js";
 import { validatePublicHttpsUrl } from "./ssrf.js";
 
@@ -262,9 +263,12 @@ export async function verifySep41Sac(input = {}, opts = {}) {
     if (hasAsset && !native && !isAccountAddress(assetIssuer))
       return unknown("invalid_asset_issuer",
         "Classic asset issuer is not a valid G... account address (native XLM needs no issuer).");
-    if (contractId !== null && !isContractAddress(contractId))
-      return unknown("invalid_contract_id",
-        "contractId is not a valid C... contract address (StrKey checksum/version check failed).");
+    if (contractId !== null && !isContractAddress(contractId)) {
+      const muxed = decodeMuxedContractAddress(contractId);
+      return unknown("invalid_contract_id", muxed
+        ? `contractId "${contractId}" is a muxed contract (W...) address for contract ${muxed.contractId} with muxed id ${muxed.muxedId}; the token contract itself must be the C... address — pass the W... address as balanceFor/from/to/spender instead, preserving its muxed id.`
+        : "contractId is not a valid C... contract address (StrKey checksum/version check failed).");
+    }
     if (!hasAsset && contractId === null)
       return unknown("missing_contract_or_asset",
         "Supply contractId, or assetCode (+ assetIssuer for a classic asset) to derive its SAC.");
@@ -348,9 +352,13 @@ export async function verifySep41Sac(input = {}, opts = {}) {
         "A valid existing G... sourceAccount (or sourceAccountObject) is required to build unsigned simulation envelopes; no default third-party account is used and nothing is signed or submitted.");
     const balanceFor = opts.balanceFor == null ? sourceAccount
       : String(opts.balanceFor).trim();
-    if (!isAccountAddress(balanceFor) && !isContractAddress(balanceFor))
+    // W... muxed-contract subjects are first-class SEP-41
+    // addresses (CAP-84): balance(W) reads the muxed sub-account
+    // balance at the pooled contract, id preserved verbatim.
+    if (!isAccountAddress(balanceFor) && !isContractAddress(balanceFor) &&
+        !isMuxedContractAddress(balanceFor))
       return unknown("invalid_balance_address",
-        "balanceFor must be a valid G... account or C... contract address.");
+        "balanceFor must be a valid G... account, C... contract, or W... muxed-contract address.");
 
     const server = opts.rpcServer ||
       (sdk.rpc?.Server ? new sdk.rpc.Server(rpcUrl) : null);
@@ -754,7 +762,8 @@ function authEntryAddress(entry, sdk) {
         const parsed = sdk.Address.fromScAddress(addr);
         const s = typeof parsed?.toString === "function"
           ? parsed.toString() : null;
-        if (s && (isAccountAddress(s) || isContractAddress(s))) return s;
+        if (s && (isAccountAddress(s) || isContractAddress(s) ||
+            isMuxedContractAddress(s))) return s;
       } catch { /* plain shape: fall through to StrKey encoding */ }
     }
     // Plain shape: {address: {type:"scAddressTypeAccount",
@@ -765,6 +774,22 @@ function authEntryAddress(entry, sdk) {
     const contractBytes = bytesOf(xdrField(addr, "contractId"));
     if (contractBytes?.length === 32 && sdk?.StrKey?.encodeContract)
       return sdk.StrKey.encodeContract(contractBytes);
+    // Plain muxed-contract shape (CAP-84):
+    // {type:"scAddressTypeMuxedContract", value:{contractId, id}}.
+    if (xdrType(addr) === "scAddressTypeMuxedContract") {
+      const muxed = xdrField(addr, "value");
+      const baseBytes = bytesOf(xdrField(muxed, "contractId"));
+      const idRaw = xdrField(muxed, "id");
+      const id = typeof idRaw === "bigint" ? idRaw
+        : Number.isSafeInteger(idRaw) ? BigInt(idRaw) : null;
+      if (baseBytes?.length === 32 && id !== null &&
+          sdk?.StrKey?.encodeContract && sdk?.StrKey?.encodeMuxedContract) {
+        const raw = new Uint8Array(40);
+        raw.set(baseBytes, 0);
+        new DataView(raw.buffer).setBigUint64(32, id);
+        return sdk.StrKey.encodeMuxedContract(raw);
+      }
+    }
   } catch { /* unparsed: null, never guessed */ }
   return null;
 }
@@ -817,17 +842,20 @@ export async function simulateSep41TransferAdmin(input = {}, opts = {}) {
     finish("UNKNOWN", reason, explanation, "none", extra);
 
   try {
+    // G.../C.../W... subjects: a muxed-contract (W...) from/to/
+    // spender keeps its muxed id through every simulated call.
     const validAddr = (a) => a !== null &&
-      (isAccountAddress(a) || isContractAddress(a));
+      (isAccountAddress(a) || isContractAddress(a) ||
+       isMuxedContractAddress(a));
     if (!validAddr(from))
       return unknown("invalid_from_address",
-        "from must be a valid G... account or C... contract address.");
+        "from must be a valid G... account, C... contract, or W... muxed-contract address.");
     if (!validAddr(to))
       return unknown("invalid_to_address",
-        "to must be a valid G... account or C... contract address.");
+        "to must be a valid G... account, C... contract, or W... muxed-contract address.");
     if (spender !== null && !validAddr(spender))
       return unknown("invalid_spender_address",
-        "spender must be a valid G... account or C... contract address.");
+        "spender must be a valid G... account, C... contract, or W... muxed-contract address.");
     if (amount === null)
       return unknown("invalid_amount",
         "amountRaw must be a non-negative i128 integer in raw units (string, bigint, or safe integer).");
@@ -842,9 +870,11 @@ export async function simulateSep41TransferAdmin(input = {}, opts = {}) {
         "expirationLedger must be a u32 ledger sequence.");
     const expectedAdmin = input.expectedAdmin == null ? null
       : String(input.expectedAdmin).trim() || null;
-    if (expectedAdmin !== null && !validAddr(expectedAdmin))
+    if (expectedAdmin !== null &&
+        !(isAccountAddress(expectedAdmin) ||
+          isContractAddress(expectedAdmin)))
       return unknown("invalid_expected_admin",
-        "expectedAdmin must be a valid G... account or C... contract address.");
+        "expectedAdmin must be a valid G... account or C... contract address (a muxed W... address cannot hold the admin role).");
 
     const sdk = opts.sdk || null;
     const sourceAccount = opts.sourceAccount ??
@@ -990,7 +1020,8 @@ export async function simulateSep41TransferAdmin(input = {}, opts = {}) {
           : value && typeof value === "object" &&
               typeof value.toString === "function" &&
               (isAccountAddress(value.toString()) ||
-               isContractAddress(value.toString()))
+               isContractAddress(value.toString()) ||
+               isMuxedContractAddress(value.toString()))
             ? value.toString()
             : value === undefined ? null : value;
         record.nativeValue = value;
@@ -1159,4 +1190,276 @@ export async function simulateSep41TransferAdmin(input = {}, opts = {}) {
 }
 function stripSafe(simulations) {
   for (const r of simulations) delete r.nativeValue;
+}
+
+// ---------------------------------------------------------------------
+// Read-only SEP-41 allowance check for an agent about to call
+// transfer_from(spender, from, to, amount): how much allowance does
+// `spender` currently hold over `from`, is it enough for the
+// intended amount, and has it expired?
+//
+// Honest interface limit, stated in every result: SEP-41 exposes
+// allowance(from, spender) -> i128 only. The expiration ledger set
+// by approve(from, spender, amount, expiration_ledger) has NO
+// standard getter, and the storage layout that holds it is
+// implementation-specific, so this checker never invents an
+// expiration read. Expiration is judged only from a caller-supplied
+// knownExpirationLedger (recorded by the host when the approve
+// transaction was built/submitted) against the checked ledger; a
+// positive allowance at the checked ledger additionally implies
+// "not yet expired at that ledger" for a compliant token (which
+// returns 0 once expired) — labelled as that inference, not as a
+// read expiration. Hosts that need expiration proof can pass
+// opts.requireKnownExpiration and get UNKNOWN without one.
+//
+// Read-only like the rest of this module: minimal verification plus
+// one unsigned allowance() simulation; never signs or submits.
+export const SEP41_ALLOWANCE_STATUSES = Object.freeze([
+  "ALLOWANCE_SUFFICIENT", "ALLOWANCE_INSUFFICIENT",
+  "ALLOWANCE_EXPIRED", "INTERFACE_MISMATCH", "NOT_DEPLOYED",
+  "UNKNOWN",
+]);
+const ALLOWANCE_NOTE = "SEP-41 allowance check is unsigned simulateTransaction evidence at one ledger: allowance(from, spender) amount only. The approve expiration ledger has no SEP-41 getter and was not read on-chain; expiration is judged only from a caller-supplied knownExpirationLedger. Nothing was signed or submitted, and this is not a safety label. Re-check immediately before transfer_from.";
+const ALLOWANCE_LIMITATIONS = Object.freeze([
+  "SEP-41 allowance() returns the amount only; the expiration ledger is not exposed by the interface and is never guessed from contract storage (implementation-specific).",
+  "A positive allowance implies not-yet-expired at the checked ledger only for a compliant token implementation; a non-compliant contract can return any amount.",
+  "Allowance, balance, authorization/freeze state, fees and sequence can all change after the checked ledger; a sufficient allowance does not prove transfer_from will succeed.",
+  "Simulation assumes no authorization for the read-only allowance() call; auth entries on it are treated as unverified interface behaviour (UNKNOWN).",
+]);
+
+/**
+ * Check a SEP-41 allowance read-only before transfer_from.
+ * Never throws for upstream/hostile input; never signs/submits.
+ *
+ * @param {object} input verifySep41Sac input (contractId or
+ *   assetCode/assetIssuer) plus {from (G.../C.../W..., required),
+ *   spender (G.../C.../W..., required), requiredAmountRaw
+ *   (optional i128 raw units the agent intends to move;
+ *   amountRaw accepted as alias), knownExpirationLedger
+ *   (optional u32 recorded at approve time; expirationLedger
+ *   accepted as alias)}.
+ * @param {object} opts verifySep41Sac opts plus
+ *   {requireKnownExpiration (boolean)}.
+ */
+export async function checkSep41Allowance(input = {}, opts = {}) {
+  const now = typeof opts.now === "function" ? opts.now : Date.now;
+  const checkedAt = new Date(now()).toISOString();
+  const from = input.from == null ? null : String(input.from).trim() || null;
+  const spender = input.spender == null ? null
+    : String(input.spender).trim() || null;
+  const requiredRaw = input.requiredAmountRaw ?? input.amountRaw ?? null;
+  const required = requiredRaw === null ? null
+    : parseI128Amount(requiredRaw);
+  const knownExpiration = input.knownExpirationLedger ??
+    input.expirationLedger ?? null;
+  const base = (extra = {}) => ({
+    safetyLabel: null, contractId: input.contractId ?? null,
+    assetCode: input.assetCode ?? input.code ?? null,
+    assetIssuer: input.assetIssuer ?? input.issuer ?? null,
+    from, spender,
+    fromMuxedContract: from ? decodeMuxedContractAddress(from) : null,
+    spenderMuxedContract: spender
+      ? decodeMuxedContractAddress(spender) : null,
+    allowanceRaw: null,
+    requiredAmountRaw: required?.toString() ?? null,
+    sufficientForRequired: null, readyForTransferFrom: false,
+    expirationLedger: knownExpiration,
+    expirationSource: knownExpiration === null
+      ? "not_exposed_by_sep41" : "caller_supplied",
+    expirationState: "unknown", ledgersRemaining: null,
+    ledgerSequence: null, minimalVerification: null,
+    note: ALLOWANCE_NOTE, limitations: [...ALLOWANCE_LIMITATIONS],
+    timestamp: checkedAt, ...extra });
+  const finish = (status, reason, explanation, confidence, extra) =>
+    ({ ...base(extra), status, reason, explanation, confidence });
+  const unknown = (reason, explanation, extra) =>
+    finish("UNKNOWN", reason, explanation, "none", extra);
+
+  try {
+    const validAddr = (a) => a !== null &&
+      (isAccountAddress(a) || isContractAddress(a) ||
+       isMuxedContractAddress(a));
+    if (!validAddr(from))
+      return unknown("invalid_from_address",
+        "from must be a valid G... account, C... contract, or W... muxed-contract address.");
+    if (!validAddr(spender))
+      return unknown("invalid_spender_address",
+        "spender must be a valid G... account, C... contract, or W... muxed-contract address.");
+    if (requiredRaw !== null && required === null)
+      return unknown("invalid_required_amount",
+        "requiredAmountRaw must be a non-negative i128 integer in raw units (string, bigint, or safe integer).");
+    if (knownExpiration !== null &&
+        (!Number.isInteger(knownExpiration) || knownExpiration < 0 ||
+         knownExpiration > 0xffffffff))
+      return unknown("invalid_expiration_ledger",
+        "knownExpirationLedger must be a u32 ledger sequence.");
+    if (opts.requireKnownExpiration === true &&
+        knownExpiration === null)
+      return unknown("expiration_not_exposed",
+        "SEP-41 allowance() does not expose the approve expiration ledger, and no knownExpirationLedger was supplied; expiration is unproven and requireKnownExpiration refuses to proceed without it. Record the expiration ledger when the approve transaction is built.");
+
+    const sdk = opts.sdk || null;
+    const sourceAccount = opts.sourceAccount ??
+      (isAccountAddress(from) ? from
+        : isAccountAddress(spender) ? spender : null);
+    const minimal = await verifySep41Sac(input, {
+      ...opts, sourceAccount, balanceFor: from });
+    if (minimal.status !== "INTERFACE_VERIFIED_MINIMAL")
+      return finish(minimal.status, minimal.reason,
+        `Minimal SEP-41/SAC verification did not pass (${minimal.status}/${minimal.reason}): ${minimal.explanation} Allowance was not read.`,
+        minimal.confidence,
+        { contractId: minimal.contractId, minimalVerification: minimal,
+          ledgerSequence: minimal.provenance.ledgerSequence });
+
+    const contractId = minimal.contractId;
+    const passphrase = minimal.provenance.networkPassphrase;
+    const ledgerSequence = minimal.provenance.ledgerSequence;
+    const withMinimal = { contractId, minimalVerification: minimal,
+      ledgerSequence };
+
+    let server = opts.rpcServer || null;
+    if (!server) {
+      const rpcUrl = opts.rpcUrl
+        ? String(opts.rpcUrl).trim().replace(/\/$/, "")
+        : RPC_NETWORKS[opts.network ?? "mainnet"] ?? null;
+      if (!rpcUrl || !sdk?.rpc?.Server)
+        return unknown("rpc_capability_unavailable",
+          "RPC server could not be rebuilt for the allowance simulation.",
+          withMinimal);
+      server = new sdk.rpc.Server(rpcUrl);
+    }
+    if (typeof server.simulateTransaction !== "function" ||
+        (!opts.sourceAccountObject &&
+         typeof server.getAccount !== "function"))
+      return unknown("rpc_capability_unavailable",
+        "RPC server does not expose getAccount/simulateTransaction; allowance is unverified.",
+        withMinimal);
+
+    const timeoutRaw = Number(opts.timeoutMs ?? 20000);
+    const timeoutMs = Number.isFinite(timeoutRaw)
+      ? Math.min(60000, Math.max(100, Math.floor(timeoutRaw))) : 20000;
+    const deadlineAt = now() + timeoutMs;
+    const call = async (label, fn) => {
+      const remaining = deadlineAt - now();
+      if (remaining <= 0)
+        throw Object.assign(new Error(`${label} timed out (${timeoutMs} ms deadline)`),
+          { sep41Timeout: true });
+      let timer;
+      try {
+        return await Promise.race([
+          Promise.resolve().then(fn),
+          new Promise((_, rej) => {
+            timer = setTimeout(() => rej(Object.assign(
+              new Error(`${label} timed out (${timeoutMs} ms deadline)`),
+              { sep41Timeout: true })), remaining);
+          })]);
+      } finally { clearTimeout(timer); }
+    };
+
+    let account = opts.sourceAccountObject || null;
+    if (!account) {
+      try {
+        account = await call("RPC getAccount",
+          () => server.getAccount(sourceAccount));
+      } catch (e) {
+        return unknown(e?.sep41Timeout ? "timeout" : "rpc_unavailable",
+          `RPC getAccount (simulation source) failed (${String(e?.message || e).slice(0, 200)}); allowance is unverified.`,
+          withMinimal);
+      }
+    }
+
+    let sim;
+    try {
+      const addr = (a) => sdk.nativeToScVal(
+        sdk.Address.fromString(a), { type: "address" });
+      const tx = new sdk.TransactionBuilder(account, {
+        fee: sdk.BASE_FEE || "100", networkPassphrase: passphrase,
+      }).addOperation(new sdk.Contract(contractId)
+        .call("allowance", addr(from), addr(spender)))
+        .setTimeout(30).build();
+      sim = await call("RPC simulateTransaction allowance()",
+        () => server.simulateTransaction(tx));
+    } catch (e) {
+      return unknown(e?.sep41Timeout ? "timeout" : "rpc_unavailable",
+        `RPC simulateTransaction allowance() failed (${String(e?.message || e).slice(0, 200)}); allowance is unverified, not zero.`,
+        withMinimal);
+    }
+    const simLedger = parseLedgerSequence(sim?.latestLedger);
+    if (!sim || typeof sim !== "object" || simLedger === null ||
+        (ledgerSequence !== null &&
+         (simLedger < ledgerSequence - 10 ||
+          simLedger > ledgerSequence + 1000)))
+      return unknown("simulation_response_malformed",
+        "simulateTransaction allowance() returned no consistent latestLedger; allowance is unverified.",
+        withMinimal);
+    if (sim.error)
+      return unknown("allowance_simulation_failed",
+        `Simulating allowance(${from}, ${spender}) failed (${String(sim.error).slice(0, 300)}); this may mean a missing allowance method or archived state, so the allowance is UNKNOWN, not zero.`,
+        { ...withMinimal, ledgerSequence: simLedger });
+    const auth = sim.result?.auth;
+    if (auth != null && (!Array.isArray(auth) || auth.length > 0))
+      return unknown("simulation_auth_unexpected",
+        "Simulating read-only allowance() required authorization entries; refusing to sign anything and treating the allowance as unverified.",
+        { ...withMinimal, ledgerSequence: simLedger });
+    const retval = sim.result?.retval;
+    if (retval == null)
+      return unknown("simulation_no_return_value",
+        "Simulating allowance() returned no value; allowance is unverified.",
+        { ...withMinimal, ledgerSequence: simLedger });
+    const retType = xdrType(retval);
+    if (retType !== null && retType !== "scvI128")
+      return finish("INTERFACE_MISMATCH", "allowance_return_type_mismatch",
+        `allowance() returned ${retType}; SEP-41 requires scvI128.`,
+        "medium", { ...withMinimal, ledgerSequence: simLedger });
+    let value;
+    try { value = sdk.scValToNative(retval); }
+    catch {
+      return unknown("return_value_undecodable",
+        "allowance() return value could not be decoded; allowance is unverified.",
+        { ...withMinimal, ledgerSequence: simLedger });
+    }
+    const allowance = parseI128Amount(value);
+    if (allowance === null)
+      return finish("INTERFACE_MISMATCH", "allowance_malformed",
+        `allowance(${from}, ${spender}) returned a negative or non-i128 value (${String(value)}); SEP-41 allowances are non-negative i128.`,
+        "medium", { ...withMinimal, ledgerSequence: simLedger });
+
+    // Expiration judgement: caller-supplied ledger only. The
+    // allowance is valid through its expiration ledger and expired
+    // once the checked ledger passes it.
+    let expirationState = "unknown", ledgersRemaining = null;
+    if (knownExpiration !== null) {
+      ledgersRemaining = knownExpiration - simLedger;
+      expirationState = ledgersRemaining < 0 ? "expired" : "active";
+    }
+    const sufficientForRequired = required === null ? null
+      : allowance >= required;
+    const judged = { ...withMinimal, ledgerSequence: simLedger,
+      allowanceRaw: allowance.toString(), sufficientForRequired,
+      expirationState, ledgersRemaining };
+    const expiryText = knownExpiration !== null
+      ? ` Caller-supplied expiration ledger ${knownExpiration} is ${expirationState} at ledger ${simLedger} (${ledgersRemaining} ledgers remaining).`
+      : " Expiration ledger is not exposed by SEP-41 allowance() and was not supplied, so expiry beyond this ledger is unproven" +
+        (allowance > 0n
+          ? " (a positive allowance implies not-yet-expired at this ledger for a compliant token)."
+          : ".");
+    if (expirationState === "expired")
+      return finish("ALLOWANCE_EXPIRED", "allowance_expired",
+        `allowance(${from}, ${spender})=${allowance} raw at ledger ${simLedger}, but the caller-supplied expiration ledger ${knownExpiration} has passed; transfer_from would fail until ${from} approves again. Re-approve with a future expiration ledger. This is not a safety label.`,
+        "medium", judged);
+    if (required !== null && !sufficientForRequired)
+      return finish("ALLOWANCE_INSUFFICIENT", "allowance_insufficient",
+        `allowance(${from}, ${spender})=${allowance} raw at ledger ${simLedger} is below the required ${required} raw; transfer_from of that amount would fail. ${from} must approve at least ${required} raw (with a future expiration ledger) first.${expiryText} This is not a safety label.`,
+        "medium", judged);
+    if (required === null && allowance === 0n)
+      return finish("ALLOWANCE_INSUFFICIENT", "allowance_zero",
+        `allowance(${from}, ${spender})=0 raw at ledger ${simLedger}; no transfer_from amount can move until ${from} approves the spender.${expiryText} This is not a safety label.`,
+        "medium", judged);
+    return finish("ALLOWANCE_SUFFICIENT", "allowance_sufficient",
+      `allowance(${from}, ${spender})=${allowance} raw at ledger ${simLedger}${required !== null ? ` covers the required ${required} raw` : ""}; ready for transfer_from at this ledger, subject to balance/authorization/fees at submission.${expiryText} Simulation only: nothing was signed or submitted, and this is not a safety label.`,
+      minimal.confidence, { ...judged, readyForTransferFrom: true });
+  } catch (e) {
+    return unknown("allowance_check_failed",
+      `SEP-41 allowance check failed unexpectedly (${String(e?.message || e).slice(0, 200)}); allowance is unverified.`);
+  }
 }

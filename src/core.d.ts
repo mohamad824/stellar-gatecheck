@@ -9,8 +9,13 @@ export { NETWORKS, RPC_NETWORKS, NETWORK_PASSPHRASES, PROVIDER_CAPABILITIES,
   PROVIDER_ERROR_CODES, normalizeProviderError,
   UNCERTAINTY, HorizonProvider, RpcProvider, FailoverProvider, createProvider, asProvider,
   ProviderError, resolveNetworkPassphrase, assessFreshness,
-  isContractAddress, isAccountAddress, deriveSacContractId,
+  isContractAddress, isAccountAddress, isMuxedAddress,
+  isMuxedContractAddress,
+  decodeMuxedContractAddress, encodeMuxedContractAddress,
+  deriveSacContractId,
   parseFederationAddress, resolveFederationAddress } from "./provider.js";
+export type { MuxedContractAddress } from "./provider.js";
+import type { MuxedContractAddress } from "./provider.js";
 export const HorizonClient: typeof HorizonProvider;
 
 export interface PaymentInput {
@@ -32,12 +37,26 @@ export interface Finding {
   /** Internal uncertainty state when the finding is about unread/stale data. */
   uncertainty?: UncertaintyState;
 }
+export interface Sep8RegulatedAsset {
+  regulated: boolean;
+  approvalRequired: boolean;
+  approvalServer: string | null;
+  approvalServerValid: boolean;
+  approvalCriteria: string | null;
+  source: string;
+  note: string;
+}
 export interface VerdictReceipt {
   v: 1;
   network: string;
   checkedAt: string;
   status: VerdictStatus;
   payment: Required<PaymentInput>;
+  /** Present only for a W... muxed-contract destination. */
+  destinationMuxedContract?: MuxedContractAddress;
+  /** Present only when the verdict judged a SEP-8 regulated asset. */
+  sep8?: { regulated: true; approvalServer: string | null;
+    approvalServerValid: boolean };
   codes: string[];
   ledgerSequence: number | null;
   ledgerClosedAt: string | null;
@@ -118,6 +137,11 @@ export interface Verdict {
   provenance?: Provenance;
   receipt?: VerdictReceipt;
   context?: VerdictContext;
+  /** Present only for a W... muxed-contract destination. */
+  destinationMuxedContract?: MuxedContractAddress;
+  /** Present only when the SEP-1/SEP-8 check was requested. */
+  issuerVerification?: unknown;
+  regulatedAsset?: Sep8RegulatedAsset | null;
 }
 export interface EvaluateContext {
   account: AccountRecord | null;
@@ -136,12 +160,26 @@ export interface EvaluateContext {
   ledgerUnavailable?: boolean;
   freshness?: Freshness;
   snapshotInconsistent?: { from: number; to: number } | null;
+  /** SEP-8: result of verifyIssuerIdentity, or its regulatedAsset
+   * summary. Presence requests the regulated-asset finding:
+   * regulated = RISKY, unproven = RISKY, proven non-regulated =
+   * no finding. */
+  issuerVerification?: { status: string; reason: string;
+    regulatedAsset?: Sep8RegulatedAsset | null } | null;
+  regulatedAsset?: Sep8RegulatedAsset | null;
+  sep8CheckRequested?: boolean;
 }
 export interface GatecheckOpts {
   registry?: Record<string, { issuer: string; name: string }>;
   includeContext?: boolean;
   maxLedgerAgeSeconds?: number;
   maxSnapshotSpanLedgers?: number;
+  /** Opt-in SEP-1 stellar.toml read (incl. SEP-8 detection) via
+   * the issuer home_domain; nothing is sent to an approval server. */
+  dynamicIssuerVerification?: boolean | {
+    fetchFn?: typeof fetch; cache?: Map<string, unknown>;
+    ttlMs?: number; timeoutMs?: number; now?: () => number };
+  fetchFn?: typeof fetch;
 }
 export interface KnownIssuer {
   issuer: string; name: string;
@@ -154,6 +192,7 @@ export const KNOWN_ISSUERS: Record<string, KnownIssuer>;
 export function lookupKnownIssuer(registry: Record<string, { issuer: string; name: string }>, code: string): { code: string; issuer: string; name: string; exactCase: boolean } | null;
 export function aggregateBatchCapacity(results: Verdict[]): Verdict[];
 export function flagDuplicatePayments(results: Verdict[]): Verdict[];
+/** Classic G.../M... only; C.../W... are not ok here (see decodeMuxedContractAddress). */
 export function validateAddress(addr: string): { ok: boolean; kind: "account" | "muxed" | null };
 export function muxedBaseAccount(addr: string): string | null;
 export function parseCsv(text: string): Required<PaymentInput>[];
@@ -181,7 +220,6 @@ export function verdictReceipt(result: Verdict, network: string): Promise<Verdic
 // Declared for completeness (runtime exports added after the typed core):
 export declare function computeRetryDelayMs(...args: any[]): any;
 export declare function createCircuitBreaker(...args: any[]): any;
-export declare function isMuxedAddress(...args: any[]): any;
 export declare function parseLedgerSequence(...args: any[]): any;
 export declare function parseRetryAfterMs(...args: any[]): any;
 export declare function sanitizeVerdictInput(...args: any[]): any;

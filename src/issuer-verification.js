@@ -66,6 +66,7 @@ export function unverifiedIssuerIdentity({ assetCode, assetIssuer,
     assetIssuer: String(assetIssuer || "").trim() || null,
     homeDomain: normalizeHomeDomain(homeDomain), tomlUrl: null,
     matchedCurrency: null, listedIssuersForCode: [],
+    regulatedAsset: null,
     confidence: "none", safetyLabel: null, note: NOTE, timestamp: at,
     provenance: { source: "issuer home_domain (no stellar.toml fetched)",
       method: "issuer account home_domain -> https://<domain>/.well-known/stellar.toml [[CURRENCIES]] code+issuer exact match",
@@ -186,11 +187,27 @@ const KEY_RE =
 const ASSET_CODE_RE = /^[A-Za-z0-9]{1,12}$/;
 const ISSUER_RE = /^G[A-Z2-7]{55}$/;
 
+// SEP-8 regulated-asset fields inside [[CURRENCIES]] (SEP-1):
+// regulated (bool; missing = false), approval_server (URL of the
+// SEP-8 approval service), approval_criteria (human-readable
+// string). Uppercase spellings are accepted as aliases (some
+// issuers publish REGULATED/APPROVAL_SERVER/APPROVAL_CRITERIA);
+// giving both spellings of one field is a duplicate. Wrong types
+// (e.g. regulated = "true" as a string) make the document
+// malformed: half-reading a regulated claim as "not regulated"
+// would be exactly the fail-open this parser exists to prevent.
+const SEP8_KEY_ALIASES = { regulated: "regulated", REGULATED: "regulated",
+  approval_server: "approvalServer", APPROVAL_SERVER: "approvalServer",
+  approval_criteria: "approvalCriteria",
+  APPROVAL_CRITERIA: "approvalCriteria" };
+
 /**
  * Parse the [[CURRENCIES]] entries (and a legacy single
  * [CURRENCIES] table) out of a stellar.toml document.
- * Returns { ok, currencies: [{code, issuer}], networkPassphrase,
- * problems }. ok:false means malformed: callers must treat the
+ * Returns { ok, currencies: [{code, issuer, regulated?,
+ * approvalServer?, approvalCriteria?}], networkPassphrase,
+ * problems }. SEP-8 fields are present only when the toml states
+ * them. ok:false means malformed: callers must treat the
  * document as UNKNOWN, never as a mismatch.
  */
 export function parseStellarTomlCurrencies(text) {
@@ -216,7 +233,13 @@ export function parseStellarTomlCurrencies(text) {
       problems.push(`CURRENCIES entry has invalid asset code "${entry.code}"`);
     else if (!ISSUER_RE.test(entry.issuer))
       problems.push(`CURRENCIES entry ${entry.code} has invalid issuer`);
-    else currencies.push({ code: entry.code, issuer: entry.issuer });
+    else {
+      const currency = { code: entry.code, issuer: entry.issuer };
+      for (const field of ["regulated", "approvalServer",
+        "approvalCriteria"])
+        if (entry[field] !== undefined) currency[field] = entry[field];
+      currencies.push(currency);
+    }
     entry = null;
   };
   for (const rawLine of lines) {
@@ -257,16 +280,32 @@ export function parseStellarTomlCurrencies(text) {
       continue;
     }
     const key = rawKey.replace(/^["']|["']$/g, "").replace(/\s+/g, "");
-    if (seenKeys.has(key)) {
+    // SEP-8 aliases canonicalize for duplicate detection, so
+    // regulated + REGULATED in one entry is a duplicate, not a
+    // last-one-wins override.
+    const sep8Field = section === "currencies"
+      ? SEP8_KEY_ALIASES[key] : undefined;
+    const seenKey = sep8Field ? `sep8:${sep8Field}` : key;
+    if (seenKeys.has(seenKey)) {
       problems.push(`duplicate key "${key}"`);
       continue;
     }
-    seenKeys.add(key);
+    seenKeys.add(seenKey);
     if (section === "currencies" && (key === "code" || key === "issuer")) {
       const s = parseStringValue(value);
       if (s === null || s === "")
         problems.push(`CURRENCIES ${key} is not a non-empty string`);
       else entry[key] = s;
+    } else if (sep8Field === "regulated") {
+      const m = /^(true|false)\s*(?:#.*)?$/.exec(value);
+      if (!m)
+        problems.push(`CURRENCIES regulated is not a boolean (true/false): ${value.slice(0, 40)}`);
+      else entry.regulated = m[1] === "true";
+    } else if (sep8Field) {
+      const s = parseStringValue(value);
+      if (s === null || s === "")
+        problems.push(`CURRENCIES ${key} is not a non-empty string`);
+      else entry[sep8Field] = s;
     } else if (section === "top" && key === "NETWORK_PASSPHRASE") {
       const s = parseStringValue(value);
       if (s === null)
@@ -279,6 +318,40 @@ export function parseStellarTomlCurrencies(text) {
   finishEntry();
   return { ok: problems.length === 0, currencies, networkPassphrase,
     problems };
+}
+
+/**
+ * SEP-8 regulated-asset summary for one matched [[CURRENCIES]]
+ * entry, or null when there is no matched entry (regulated status
+ * unproven — never defaulted to "not regulated"). A matched entry
+ * without a regulated field is explicitly not regulated (SEP-1:
+ * missing = false). approvalServerValid is a shape check only
+ * (https URL, no credentials/fragment): nothing is ever sent to
+ * the approval server by this module, and a regulated asset with
+ * a missing/invalid approval server is still regulated — the
+ * approval path is just not usable as advertised.
+ */
+export function sep8RegulatedAssetInfo(currency, tomlUrl = null) {
+  if (!currency || typeof currency !== "object") return null;
+  const regulated = currency.regulated === true;
+  const approvalServer = typeof currency.approvalServer === "string"
+    && currency.approvalServer ? currency.approvalServer : null;
+  let approvalServerValid = false;
+  if (approvalServer) {
+    try {
+      const u = new URL(approvalServer);
+      approvalServerValid = u.protocol === "https:" && !u.username &&
+        !u.password && !u.hash;
+    } catch { approvalServerValid = false; }
+  }
+  return { regulated, approvalRequired: regulated,
+    approvalServer, approvalServerValid,
+    approvalCriteria: typeof currency.approvalCriteria === "string"
+      && currency.approvalCriteria ? currency.approvalCriteria : null,
+    source: tomlUrl
+      ? `SEP-1 stellar.toml [[CURRENCIES]] at ${tomlUrl}`
+      : "SEP-1 stellar.toml [[CURRENCIES]]",
+    note: "SEP-8: a regulated asset transaction must be approved by the issuer's approval server (POST <approval_server>/tx-approve) before submission; the server may approve, revise, reject, or require action. Gatecheck reads the stellar.toml advertisement only and sends nothing to the approval server." };
 }
 
 // --- Fetch (anti-SSRF, capped, deadline-bounded) -------------------
@@ -355,8 +428,8 @@ export async function verifyIssuerIdentity(input = {}, opts = {}) {
   const homeDomain = normalizeHomeDomain(input.homeDomain);
   const base = { assetCode: code, assetIssuer: issuer || null,
     homeDomain, tomlUrl: null, matchedCurrency: null,
-    listedIssuersForCode: [], safetyLabel: null, note: NOTE,
-    timestamp: checkedAt };
+    listedIssuersForCode: [], regulatedAsset: null,
+    safetyLabel: null, note: NOTE, timestamp: checkedAt };
   const provenance = (extra = {}) => ({
     source: base.tomlUrl
       ? `SEP-1 stellar.toml at ${base.tomlUrl}`
@@ -419,6 +492,9 @@ export async function verifyIssuerIdentity(input = {}, opts = {}) {
       listedIssuersForCode: listed.slice(0, 20),
       listedIssuersTruncated: listed.length > 20,
       currenciesListed: doc.currencies.length,
+      // SEP-8 summary only from a matched entry: a mismatch/unknown
+      // proves nothing about regulated status (regulatedAsset null).
+      regulatedAsset: sep8RegulatedAssetInfo(matched, base.tomlUrl),
       provenance: provenance(prov) };
     if (matched)
       return { ...result, status: "IDENTITY_VERIFIED",
