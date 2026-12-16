@@ -1,0 +1,31 @@
+name: Bug report
+description: A verdict, repair step, XDR, or surface behaves incorrectly
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      description: e.g. v2.0.3 or the commit hash you ran
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface
+      options: [Web demo, CLI, MCP, SDK, REST, SDP adapter, Docs]
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Exact command or inputs (never paste secret keys or seed phrases)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true

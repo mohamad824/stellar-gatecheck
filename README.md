@@ -1,6 +1,10 @@
 # Stellar Pre-Flight
 
 [![CI](https://github.com/mohamad824/stellar-preflight/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-preflight/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-preflight)](https://github.com/mohamad824/stellar-preflight/releases/tag/v2.0.3)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
+[![Tests 495](https://img.shields.io/badge/tests-495%2F495-brightgreen.svg)](https://mohamad824.github.io/stellar-preflight/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
