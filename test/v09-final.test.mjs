@@ -10,6 +10,8 @@ import { createProposal, verifyApproval, signingHandoff } from "../src/approval.
 import { createFileNonceStore, createMemoryNonceStore } from "../src/nonce-store.js";
 import { validateToolArguments, authorizeTool } from "../src/guardian.js";
 import { KNOWN_ISSUERS } from "../src/core.js";
+import { freshnessPillState, renderWindow, RENDER_CAP, STALE_AFTER_SECONDS }
+  from "../src/web-ux.js";
 
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const result = () => ({ status: "GO",
@@ -117,4 +119,31 @@ test("v09 guardian: nested secrets, reserved params, typed flags refused", () =>
   assert.equal(authorizeTool("preflight_signing_handoff",
     { humanApproval: { decision: "approved" } }).allowed, true);
   assert.ok(KNOWN_ISSUERS.USDC.issuer);
+});
+
+
+test("v09 web UX: freshness pill goes stale after 60s, render is capped", () => {
+  const t0 = Date.parse("2026-12-16T00:00:00Z");
+  const iso = new Date(t0).toISOString();
+  assert.equal(STALE_AFTER_SECONDS, 60);
+  assert.deepEqual(freshnessPillState(iso, t0 + 59_000),
+    { stale: false, ageSeconds: 59 });
+  assert.deepEqual(freshnessPillState(iso, t0 + 61_000),
+    { stale: true, ageSeconds: 61 });
+  assert.deepEqual(freshnessPillState("garbage", t0),
+    { stale: false, ageSeconds: null });
+  assert.deepEqual(renderWindow(500),
+    { shown: RENDER_CAP, hidden: 500 - RENDER_CAP, hasMore: true,
+      nextLimit: RENDER_CAP * 2 });
+  assert.deepEqual(renderWindow(3),
+    { shown: 3, hidden: 0, hasMore: false, nextLimit: 3 + RENDER_CAP });
+  // Wiring: app ages pills in place and caps verdict rendering;
+  // mobile hero is compact so the checker sits closer to the hero.
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(app, /data-checked-at/);
+  assert.match(app, /setInterval/);
+  assert.match(app, /renderWindow\(results\.length/);
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.pill\.fresh-stale/);
+  assert.match(css, /@media \(max-width:640px\)\{\s*\n\s*\.hero\{padding:26px 0 14px\}/);
 });

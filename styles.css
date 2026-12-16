@@ -224,3 +224,21 @@ input[type="checkbox"]{width:18px;height:18px;flex:none;margin:0;padding:0;accen
   .trunc{max-width:22ch}
   .finding-head{flex-wrap:wrap}
 }
+
+/* v0.9 UX: stale freshness pill, render cap, checker closer to hero on mobile */
+.pill.fresh-stale{color:var(--fail,#d64545);border-color:currentColor;text-transform:none;letter-spacing:0}
+.render-cap-note{display:grid;justify-items:center;gap:8px;padding:14px 0 4px;text-align:center}
+@media (max-width:640px){
+  .hero{padding:26px 0 14px}
+  .eyebrow{margin-bottom:8px;font-size:.74rem}
+  .hero h1{font-size:1.85rem;margin-bottom:10px}
+  .lede{font-size:1rem;margin-bottom:16px}
+  .hero-actions{margin-bottom:14px}
+  .trust-strip{gap:6px 16px;margin-bottom:16px;font-size:.84rem}
+  .hero-stats{grid-template-columns:repeat(3,1fr);gap:8px}
+  .hero-stats>div{padding:10px 12px}
+  .hero-stats strong{font-size:1.15rem}
+  .hero-stats span{font-size:.76rem}
+  .grid{margin-top:10px}
+  main .card:first-child{margin-top:10px}
+}

@@ -1,10 +1,11 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216h";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216h";
-import { buildStepXdr } from "./src/xdr.js?v=20261216h";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216h";
-import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216h";
-import { responsibleParty } from "./src/intelligence.js?v=20261216h";
-import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216h";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216i";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216i";
+import { buildStepXdr } from "./src/xdr.js?v=20261216i";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216i";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216i";
+import { responsibleParty } from "./src/intelligence.js?v=20261216i";
+import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216i";
+import { freshnessPillState, renderWindow, RENDER_CAP } from "./src/web-ux.js?v=20261216i";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -59,12 +60,29 @@ function showError(id, message, retryFn) {
 function freshnessPill(r) {
   const f = r.provenance && r.provenance.freshness;
   if (!f) return "";
+  const checkedAt = r.provenance.checkedAt || "";
+  const { stale, ageSeconds } = freshnessPillState(checkedAt);
+  if (stale)
+    return `<span class="pill fresh-stale" data-checked-at="${esc(checkedAt)}" title="Verdict describes ledger state at check time; re-run before signing">stale · checked ${ageSeconds}s ago — re-run</span>`;
   const age = f.ageSeconds == null ? "" : ` · ledger age ${f.ageSeconds}s`;
   const cls = f.state === "FRESH" ? "fresh-ok" : "fresh-warn";
-  return `<span class="pill ${cls}" title="${esc(f.reason || "Ledger read was fresh at check time")}">freshness: ${esc(f.state)}${age}</span>`;
+  return `<span class="pill ${cls}" data-checked-at="${esc(checkedAt)}" title="${esc(f.reason || "Ledger read was fresh at check time")}">freshness: ${esc(f.state)}${age}</span>`;
 }
+// Pills age in place: once a verdict is >60s old it must stop
+// reading FRESH even if the user never re-runs the check.
+setInterval(() => {
+  document.querySelectorAll(".pill[data-checked-at]").forEach((el) => {
+    const { stale, ageSeconds } = freshnessPillState(el.dataset.checkedAt);
+    if (!stale) return;
+    el.className = "pill fresh-stale";
+    el.textContent = `stale · checked ${ageSeconds}s ago — re-run`;
+    el.title = "Verdict describes ledger state at check time; re-run before signing";
+  });
+}, 5000);
 
-function render(results, { scroll = true } = {}) {
+let renderLimit = RENDER_CAP;
+function render(results, { scroll = true, limit = RENDER_CAP } = {}) {
+  renderLimit = limit;
   lastResults = results;
   lastPlans = results.map((r) => { try { return buildRepairPlan(r, repairOpts()); } catch { return null; } });
   trackers = {};
@@ -93,7 +111,8 @@ function render(results, { scroll = true } = {}) {
     } catch { /* summary extras are best-effort; verdicts already rendered */ }
   }
 
-  $("results").innerHTML = results.length ? results.map((r, i) => `
+  const win = renderWindow(results.length, renderLimit);
+  $("results").innerHTML = results.length ? results.slice(0, win.shown).map((r, i) => `
     <article class="verdict ${r.status}">
       <div class="verdict-top">
         <span class="badge">${ICONS[r.status] || ""}${r.status.replace("_", " ")}</span>
@@ -150,6 +169,17 @@ function render(results, { scroll = true } = {}) {
       <div class="mono xdrOut" aria-live="polite"></div>` : ""}
     </article>`).join("")
     : `<div class="empty"><p><strong>No rows to check.</strong></p><p class="sub">Add a destination or paste CSV rows, then run again.</p></div>`;
+  if (win.hasMore) {
+    const more = document.createElement("div");
+    more.className = "render-cap-note";
+    more.innerHTML = `<p class="sub">Showing ${win.shown} of ${results.length} verdicts (render cap; summary and exports cover all rows).</p>`;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn btn-ghost";
+    btn.textContent = `Show ${Math.min(RENDER_CAP, win.hidden)} more verdicts`;
+    btn.addEventListener("click", () => render(lastResults, { scroll: false, limit: win.nextLimit }));
+    more.append(btn);
+    $("results").append(more);
+  }
 
   document.querySelectorAll(".copy-val").forEach((btn) => btn.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; }
@@ -334,7 +364,8 @@ $("claimableForm").addEventListener("submit", async (e) => {
       `<span class="stat"><strong>${lastAudit.summary.reserveLockedXlm}</strong> XLM reserve locked</span>`,
       `<span class="stat"><strong>${plan.eligibleCount}</strong> reclaimable by you now</span>`,
     ].join("");
-    $("auditResults").innerHTML = lastAudit.rows.length ? lastAudit.rows.map((r) => `
+    const auditWin = renderWindow(lastAudit.rows.length);
+    $("auditResults").innerHTML = lastAudit.rows.length ? lastAudit.rows.slice(0, auditWin.shown).map((r) => `
       <article class="verdict ${r.class === "PROVABLY_DEAD" ? "WILL_FAIL" : r.class === "CLAIMABLE_NOW" || r.class.startsWith("RECOVERABLE") ? "GO" : "RISKY"}">
         <div class="verdict-top"><span class="badge">${esc(r.class.replaceAll("_", " "))}</span>
         <span class="verdict-amount">${esc(r.amount)} ${esc(r.asset.split(":")[0])}</span>
@@ -343,6 +374,9 @@ $("claimableForm").addEventListener("submit", async (e) => {
         ${r.claimants.map((c) => `<div class="source">${c.isSponsor ? "sponsor" : "claimant"} ${esc(short(c.destination))} · ${esc(c.predicate)} · now: ${c.trueNow} · ever: ${c.everTrue}${c.blockers.length ? ` · blocked: ${esc(c.blockers.join(", "))}` : ""}</div>`).join("")}
       </article>`).join("")
       : `<div class="empty"><p><strong>No claimable balances found for this address.</strong></p></div>`;
+    if (auditWin.hasMore)
+      $("auditResults").insertAdjacentHTML("beforeend",
+        `<p class="sub">Showing ${auditWin.shown} of ${lastAudit.rows.length} balances (render cap; summary covers all).</p>`);
     $("auditXdrBtn").disabled = !plan.chunks.length;
     document.querySelectorAll("#auditResults .copy-val").forEach((btn) => btn.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; }
@@ -366,7 +400,7 @@ $("auditXdrBtn").addEventListener("click", async () => {
 });
 
 // Savings simulation calculator (honest model, assumptions shown).
-import("./src/savings.js?v=20261216h").then(({ simulateSavings }) => {
+import("./src/savings.js?v=20261216i").then(({ simulateSavings }) => {
   const btn = $("savingsRun"); if (!btn) return;
   btn.addEventListener("click", () => {
     const numOrUndef = (id) => { const v = $(id).value.trim(); return v === "" ? undefined : Number(v); };
