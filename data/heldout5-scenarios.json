@@ -1,0 +1,5598 @@
+{
+  "addressSeedNamespace": "stellar-gatecheck-heldout-v5:",
+  "defaults": {
+    "accountShapeNote": "Same materialization contract as held-out #1/#2/#3/#4: complete Horizon-shaped flags and trustline fields unless a scenario overrides a field to model malformed provider data. data values are plaintext; runner base64-encodes them. Symbolic addresses: bare label, MUX:LABEL:id, empty string = absent. Signer/threshold specs pass through with signer keys resolved from labels.",
+    "accounts": {
+      "DEST": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          },
+          {
+            "balance": "12.2500000",
+            "code": "USDC",
+            "issuer": "ISS",
+            "limit": "250.0000000"
+          }
+        ],
+        "sub": 1
+      },
+      "DEST2": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          },
+          {
+            "balance": "12.2500000",
+            "code": "USDC",
+            "issuer": "ISS",
+            "limit": "250.0000000"
+          }
+        ],
+        "sub": 1
+      },
+      "DEST3": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          },
+          {
+            "balance": "12.2500000",
+            "code": "USDC",
+            "issuer": "ISS",
+            "limit": "250.0000000"
+          }
+        ],
+        "sub": 1
+      },
+      "EISS": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          }
+        ],
+        "sub": 0
+      },
+      "FAKE": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          }
+        ],
+        "sub": 0
+      },
+      "GHOST": null,
+      "ISS": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          }
+        ],
+        "sub": 0
+      },
+      "SENDER": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          },
+          {
+            "balance": "180.0000000",
+            "code": "USDC",
+            "issuer": "ISS",
+            "limit": "50000.0000000"
+          }
+        ],
+        "sub": 1
+      },
+      "SENDER2": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          },
+          {
+            "balance": "180.0000000",
+            "code": "USDC",
+            "issuer": "ISS",
+            "limit": "50000.0000000"
+          }
+        ],
+        "sub": 1
+      },
+      "UISS": {
+        "balances": [
+          {
+            "native": "41.0000000"
+          }
+        ],
+        "sub": 0
+      }
+    },
+    "baseReserveXlm": 0.5,
+    "feeStroops": 100,
+    "input": {
+      "amount": "10",
+      "assetCode": "USDC",
+      "assetIssuer": "ISS",
+      "destination": "DEST",
+      "memo": "",
+      "source": "SENDER"
+    },
+    "registry": {
+      "EURC": "EISS",
+      "USDC": "ISS"
+    }
+  },
+  "lockNote": "Expected verdicts and rationales were written from Stellar protocol semantics (result-code behaviour, medium-threshold signer authorization, SEP-29, trustline/liability/reserve arithmetic, sequential batch state including incoming-credit and capacity-freeing, int64 stroop bounds, fail-closed provider-data handling) BEFORE any held-out-5 row was run through gatecheckOne/gatecheckBatch and BEFORE any product change motivated by held-out #4's published misses. The runner verifies the sha256 of this exact file against a constant recorded before the first run and refuses to run if it differs. No label was adjusted to code behaviour; misses are published as-is. Policy-disputed areas are labelled CONSISTENTLY WITH DECLARED FAIL-CLOSED POLICY, stated here rather than silently favouring the product: (1) impossible/inconsistent ledger states (liabilities beyond balance/limit, sponsored exceeding subentries+2, subentry count below trustline/data/signer entries, duplicate signer keys, muxed signer keys, thresholds above 255, own-asset trustline on an issuer, data keys over 64 bytes) are RISKY unreadable data, not proven failure, on any account read for the verdict; (2) non-string amount/assetCode/memo input (except memo null = absent) is WILL_FAIL local validation, per the documented string input contract; amount text tolerates ASCII-space padding only; (3) non-canonical provider decimal strings (not exactly seven decimals, leading zeros, exponent/comma/empty/signed forms) and non-boolean flags/counts are RISKY, while malformed entries for assets/accounts that do not bind the payment do not block it; (4) SEP-29 values other than '1'/'0' are RISKY; (5) a fee estimate above spendable is RISKY while the 100-stroop protocol minimum fee is certain, and a zero/non-numeric fee estimate or non-numeric base reserve is RISKY unreadable data; (6) signer readiness is labelled from protocol authorization semantics: sum of ed25519 signer weights below med_threshold is WILL_FAIL, unreadable signer/threshold data is RISKY, and preauth_tx/hash_x weight alone is RISKY because the preauthorized hash/preimage is not in evidence; (7) batch rows assume sequential submission in row order, including chain funding, capacity freeing, failed rows changing no state, and per-row fees from each source; duplicate identity is (base source, destination including muxed id where present, asset, amount, memo), so a muxed-source repeat is a duplicate while plain-vs-muxed destination repeats are not. The author had read held-out #1/#2/#3/#4 results and product documentation, so this is not a blinded evaluation; mechanisms are fresh variants not copied from prior suites (zero scenario-name overlap, enforced by the runner). Materialization limits: the shared materializer cannot express invalid-checksum/federation/contract addresses, missing flag fields (defaults merge), missing liability fields, invalid-base64 data values, account sequence/home_domain, provider errors or stale ledgers, or distinct mode-vs-p90 fee estimates; those mechanisms are out of scope for this set.",
+  "lockedAt": "2026-12-16T12:21:20Z",
+  "scenarios": [
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 255
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 255
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N001",
+      "inputs": [
+        {}
+      ],
+      "name": "sender medium threshold 255 master weight 255",
+      "rationale": "Payment is medium-threshold; master weight 255 meets med_threshold 255 exactly (both at the uint8 maximum)."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 254
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 255
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N002",
+      "inputs": [
+        {}
+      ],
+      "name": "sender medium threshold 255 master weight 254",
+      "rationale": "Total signer weight 254 is one below med_threshold 255, so the source cannot authorize a payment."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 200
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 55
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 255
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N003",
+      "inputs": [
+        {}
+      ],
+      "name": "sender threshold 255 weights 200 plus 55",
+      "rationale": "Signer weights 200+55 sum to med_threshold 255 exactly; co-signing reaches the threshold."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 200
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 54
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 255
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N004",
+      "inputs": [
+        {}
+      ],
+      "name": "sender threshold 255 weights 200 plus 54",
+      "rationale": "Signer weights 200+54=254 fall one short of med_threshold 255 even with every signer signing."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 9
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 10
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N005",
+      "inputs": [
+        {}
+      ],
+      "name": "sender threshold ten master one co-signer nine",
+      "rationale": "Weights 1+9 meet med_threshold 10 exactly."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 8
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 10
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N006",
+      "inputs": [
+        {}
+      ],
+      "name": "sender threshold ten master one co-signer eight",
+      "rationale": "Weights 1+8=9 are below med_threshold 10; no signature combination can authorize the payment."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 10,
+            "med_threshold": 1
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N007",
+      "inputs": [
+        {}
+      ],
+      "name": "sender low threshold ten medium one master one",
+      "rationale": "Payment uses the medium threshold only; low_threshold 10 does not bind it and weight 1 meets med_threshold 1."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 1
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N008",
+      "inputs": [
+        {}
+      ],
+      "name": "sender thresholds reported without signer list",
+      "rationale": "Thresholds are present but the signer list is absent from the provider record; authorization readiness is unreadable, so fail-closed RISKY rather than GO."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N009",
+      "inputs": [
+        {}
+      ],
+      "name": "sender signer list reported without thresholds",
+      "rationale": "Signers are present but thresholds are absent from the provider record; the required weight is unreadable, so fail-closed RISKY."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N010",
+      "inputs": [
+        {}
+      ],
+      "name": "sender thresholds missing medium field",
+      "rationale": "The thresholds object omits med_threshold, the field that binds a payment; readiness is unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": true
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N011",
+      "inputs": [
+        {}
+      ],
+      "name": "sender medium threshold reported as boolean",
+      "rationale": "med_threshold true is not a uint8 weight; the authorization requirement is unreadable provider data."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": null
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N012",
+      "inputs": [
+        {}
+      ],
+      "name": "sender medium threshold reported as null",
+      "rationale": "med_threshold null is not a uint8 weight; readiness cannot be verified."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 255
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 256
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N013",
+      "inputs": [
+        {}
+      ],
+      "name": "sender medium threshold 256 above uint8",
+      "rationale": "Thresholds are uint8 (0-255) on-ledger; med_threshold 256 is an impossible provider record, RISKY unreadable rather than proven failure."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 2
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 1.5
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N014",
+      "inputs": [
+        {}
+      ],
+      "name": "sender medium threshold fractional value",
+      "rationale": "med_threshold 1.5 is not an integer weight; the record is unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": "2"
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N015",
+      "inputs": [
+        {}
+      ],
+      "name": "sender signer weight reported as text two",
+      "rationale": "A signer weight of \"2\" (text) is not the numeric uint8 Horizon reports; total weight is unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": null
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 1
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N016",
+      "inputs": [
+        {}
+      ],
+      "name": "sender signer weight reported as null",
+      "rationale": "A null signer weight makes total authorization weight unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key"
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 1
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N017",
+      "inputs": [
+        {}
+      ],
+      "name": "sender signer entry missing weight field",
+      "rationale": "A signer entry without a weight field cannot be summed against the threshold; unreadable record."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N018",
+      "inputs": [
+        {}
+      ],
+      "name": "sender duplicate signer key entries weights sum",
+      "rationale": "Signer keys are unique per account on-ledger; the same key listed twice (1+1 vs threshold 2) is an impossible record, not two votes."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 0
+            },
+            {
+              "key": "DEST2",
+              "type": "preauth_tx",
+              "weight": 2
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N019",
+      "inputs": [
+        {}
+      ],
+      "name": "sender preauth signer alone meets threshold weight",
+      "rationale": "Declared policy: a preauth_tx signer's weight counts only for its one preauthorized transaction hash, which is not in evidence; readiness is uncertain (RISKY), not proven."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 0
+            },
+            {
+              "key": "DEST2",
+              "type": "hash_x",
+              "weight": 2
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N020",
+      "inputs": [
+        {}
+      ],
+      "name": "sender hash signer alone meets threshold weight",
+      "rationale": "Declared policy: a hash_x signer's weight counts only when its preimage is revealed, which is not in evidence; readiness is uncertain (RISKY)."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 0
+            },
+            {
+              "key": "MUX:DEST2:7",
+              "type": "ed25519_public_key",
+              "weight": 2
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N021",
+      "inputs": [
+        {}
+      ],
+      "name": "sender signer key is muxed address weight two",
+      "rationale": "Signer keys are G/preauth/hash keys, never muxed M addresses; a muxed signer key is an impossible provider record."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N022",
+      "inputs": [
+        {
+          "destination": "ISS"
+        }
+      ],
+      "name": "burn source below medium threshold to issuer",
+      "rationale": "Burning back to the issuer is still a payment operation from the holder; weight 1 < med_threshold 2 cannot authorize it."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N023",
+      "inputs": [
+        {
+          "amount": "1",
+          "assetCode": "XLM",
+          "assetIssuer": ""
+        }
+      ],
+      "name": "native payment source below medium threshold",
+      "rationale": "A native payment is also medium-threshold; weight 1 < med_threshold 2 fails authorization regardless of ample XLM."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "ISS",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N024",
+      "inputs": [
+        {
+          "source": "ISS"
+        }
+      ],
+      "name": "issuer mint threshold met by co-signer weight",
+      "rationale": "Minting is a payment from the issuer; issuer weights 1+1 meet its med_threshold 2 and the destination trustline is open."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "signer-threshold-5",
+      "expected": [
+        "WILL_FAIL",
+        "GO"
+      ],
+      "id": "N025",
+      "inputs": [
+        {},
+        {
+          "destination": "DEST2",
+          "source": "SENDER2"
+        }
+      ],
+      "name": "batch first source below threshold second clean",
+      "rationale": "Sequential batch: row 1's source cannot authorize (weight 1 < threshold 2) and changes no state; row 2 from a clean source succeeds."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "DEST2": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "GO",
+        "GO"
+      ],
+      "id": "N026",
+      "inputs": [
+        {},
+        {
+          "amount": "9",
+          "destination": "DEST2",
+          "source": "DEST"
+        },
+        {
+          "amount": "8",
+          "destination": "DEST3",
+          "source": "DEST2"
+        }
+      ],
+      "name": "batch three hop chain each forwards received funds",
+      "rationale": "Sequential state: DEST starts at 0, receives 10, forwards 9; DEST2 starts at 0, receives 9, forwards 8. Each later row is funded by the earlier credit."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "5.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "WILL_FAIL",
+        "GO"
+      ],
+      "id": "N027",
+      "inputs": [
+        {},
+        {
+          "amount": "16",
+          "destination": "DEST2",
+          "source": "DEST"
+        },
+        {
+          "amount": "15",
+          "destination": "DEST3",
+          "source": "DEST"
+        }
+      ],
+      "name": "batch middle over-forwards then exact remainder",
+      "rationale": "DEST holds 5 and receives 10 (15 total): forwarding 16 fails and debits nothing, so forwarding the exact 15 afterwards succeeds."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "250.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "GO"
+      ],
+      "id": "N028",
+      "inputs": [
+        {
+          "amount": "40",
+          "destination": "ISS",
+          "source": "DEST"
+        },
+        {
+          "amount": "40"
+        }
+      ],
+      "name": "batch destination burns then receives refill",
+      "rationale": "DEST trustline is full (250/250); burning 40 to the issuer frees 40 capacity, so the following 40 payment fits exactly."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "250.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "WILL_FAIL",
+        "WILL_FAIL"
+      ],
+      "id": "N029",
+      "inputs": [
+        {
+          "amount": "300",
+          "destination": "DEST2",
+          "source": "DEST"
+        },
+        {}
+      ],
+      "name": "batch failed outgoing does not free capacity",
+      "rationale": "DEST is full and its outgoing 300 exceeds its 250 balance, so it fails and frees nothing; the incoming 10 still hits a full trustline."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "GO",
+        "RISKY"
+      ],
+      "id": "N030",
+      "inputs": [
+        {},
+        {
+          "destination": "SENDER",
+          "source": "DEST"
+        },
+        {}
+      ],
+      "name": "batch duplicate after round trip returns funds",
+      "rationale": "Row 3 repeats row 1 exactly (same base source/destination/amount/memo) even though row 2 returned the funds; duplicate-payment policy flags it RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "1.5000000"
+            },
+            {
+              "balance": "50.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "GO"
+      ],
+      "id": "N031",
+      "inputs": [
+        {
+          "amount": "1",
+          "assetCode": "XLM",
+          "assetIssuer": ""
+        },
+        {
+          "destination": "DEST2",
+          "source": "DEST"
+        }
+      ],
+      "name": "batch native credit gives next sender fee room",
+      "rationale": "DEST sits exactly at reserve (1.5 XLM, sub 1) with no fee room; receiving 1 XLM first creates spendable XLM for its asset row's fee."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "1.5000000"
+            },
+            {
+              "balance": "50.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "WILL_FAIL",
+        "GO"
+      ],
+      "id": "N032",
+      "inputs": [
+        {
+          "destination": "DEST2",
+          "source": "DEST"
+        },
+        {
+          "amount": "1",
+          "assetCode": "XLM",
+          "assetIssuer": ""
+        }
+      ],
+      "name": "batch asset row before native fee credit lands",
+      "rationale": "Same accounts reversed: DEST at reserve cannot pay the asset row's fee before the native credit arrives; the later native row itself succeeds."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "DEST2": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "GO",
+        "GO"
+      ],
+      "id": "N033",
+      "inputs": [
+        {
+          "source": "ISS"
+        },
+        {
+          "destination": "DEST2",
+          "source": "DEST"
+        },
+        {
+          "destination": "ISS",
+          "source": "DEST2"
+        }
+      ],
+      "name": "batch mint forward then burn chain closes",
+      "rationale": "Issuer mints 10 to empty DEST, DEST forwards the credited 10 to empty DEST2, DEST2 burns the credited 10 back to the issuer."
+    },
+    {
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "RISKY"
+      ],
+      "id": "N034",
+      "inputs": [
+        {
+          "source": "MUX:SENDER:1"
+        },
+        {
+          "source": "MUX:SENDER:2"
+        }
+      ],
+      "name": "batch same payment muxed source ids one and two",
+      "rationale": "Muxed source ids 1 and 2 share one base payer; the second identical payment is a duplicate of the first despite the different muxed id."
+    },
+    {
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "GO"
+      ],
+      "id": "N035",
+      "inputs": [
+        {},
+        {
+          "destination": "MUX:DEST:9"
+        }
+      ],
+      "name": "batch plain destination then muxed destination repeat",
+      "rationale": "Declared duplicate identity: a muxed destination id routes to a distinct sub-account, so plain-then-muxed repeats of one amount are not duplicates."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "RISKY",
+        "GO"
+      ],
+      "id": "N036",
+      "inputs": [
+        {},
+        {
+          "destination": "DEST2",
+          "source": "DEST"
+        }
+      ],
+      "name": "batch clawback receipt then forward onwards",
+      "rationale": "Receiving into a clawback-enabled trustline is RISKY; forwarding the credited funds onwards from that account is an ordinary clean payment."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "1"
+          },
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "WILL_FAIL",
+        "GO"
+      ],
+      "id": "N037",
+      "inputs": [
+        {},
+        {
+          "amount": "5",
+          "destination": "DEST2",
+          "source": "DEST"
+        }
+      ],
+      "name": "batch memo required middle row memo missing",
+      "rationale": "Row 1 to a memo-required DEST without memo fails and credits nothing; row 2 spends DEST's pre-existing 12.25 balance and succeeds."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "250.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "WILL_FAIL"
+      ],
+      "id": "N038",
+      "inputs": [
+        {
+          "destination": "DEST",
+          "source": "DEST"
+        },
+        {}
+      ],
+      "name": "batch self row does not free full trustline",
+      "rationale": "A self-payment on a full trustline nets to zero and succeeds, but frees no capacity; the following incoming 10 still fails line-full."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-chain-state-5",
+      "expected": [
+        "GO",
+        "WILL_FAIL"
+      ],
+      "id": "N039",
+      "inputs": [
+        {
+          "amount": "7.5"
+        },
+        {
+          "amount": "7.5000001",
+          "destination": "DEST2",
+          "source": "DEST"
+        }
+      ],
+      "name": "batch chain forwards one stroop over credit",
+      "rationale": "DEST starts empty and is credited exactly 7.5; forwarding 7.5000001 exceeds the credited balance by one stroop."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": true
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N040",
+      "inputs": [
+        {}
+      ],
+      "name": "destination trustline limit reported as boolean",
+      "rationale": "A boolean trustline limit is not a canonical decimal string; destination capacity is unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": null
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N041",
+      "inputs": [
+        {}
+      ],
+      "name": "destination trustline limit reported as null",
+      "rationale": "A null trustline limit makes destination capacity unreadable; fail-closed RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": [
+                "12.2500000"
+              ],
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N042",
+      "inputs": [
+        {}
+      ],
+      "name": "destination trustline balance reported as list",
+      "rationale": "A list-valued balance is not a decimal string; the destination record is unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": {
+                "value": "180.0000000"
+              },
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N043",
+      "inputs": [
+        {}
+      ],
+      "name": "sender trustline balance reported as object",
+      "rationale": "An object-valued sender balance cannot be read as an amount; sender funds are unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12,2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N044",
+      "inputs": [
+        {}
+      ],
+      "name": "destination balance comma decimal separator",
+      "rationale": "\"12,2500000\" is not a canonical Horizon decimal (dot separator, seven places); unreadable provider format."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N045",
+      "inputs": [
+        {}
+      ],
+      "name": "destination balance empty string value",
+      "rationale": "An empty balance string carries no amount; capacity arithmetic is unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": ".2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N046",
+      "inputs": [
+        {}
+      ],
+      "name": "destination balance leading dot decimal",
+      "rationale": "\".2500000\" lacks the integer part of a canonical seven-decimal string; non-canonical provider format."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N047",
+      "inputs": [
+        {}
+      ],
+      "name": "destination balance trailing dot no decimals",
+      "rationale": "\"12.\" is not a canonical seven-decimal string; unreadable provider format."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "012.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N048",
+      "inputs": [
+        {}
+      ],
+      "name": "destination balance leading zero padded integer",
+      "rationale": "Declared canonical form has no leading zeros; \"012.2500000\" is non-canonical provider data."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "4.1e1"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N049",
+      "inputs": [
+        {}
+      ],
+      "name": "sender native balance exponent notation string",
+      "rationale": "\"4.1e1\" is not a canonical decimal string; sender native funds and fee room are unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000",
+              "sell": "1e1"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N050",
+      "inputs": [
+        {}
+      ],
+      "name": "sender selling liabilities exponent notation",
+      "rationale": "Exponent-notation selling liabilities cannot be read canonically; sender spendable asset is unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": 0,
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N051",
+      "inputs": [
+        {}
+      ],
+      "name": "destination authorization flag reported as zero",
+      "rationale": "is_authorized 0 is not a boolean; whether the destination may receive is unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": 0,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N052",
+      "inputs": [
+        {}
+      ],
+      "name": "destination clawback flag reported as zero",
+      "rationale": "is_clawback_enabled 0 is not a boolean; clawback exposure is unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000",
+              "maintainLiabilities": 1
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N053",
+      "inputs": [
+        {}
+      ],
+      "name": "destination maintain liabilities flag reported as one",
+      "rationale": "is_authorized_to_maintain_liabilities 1 is not a boolean; authorization state is unreadable."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "flags": {
+            "auth_revocable": "true"
+          },
+          "sub": 0
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N054",
+      "inputs": [
+        {}
+      ],
+      "name": "issuer revocable flag reported as text true",
+      "rationale": "auth_revocable \"true\" is not a boolean issuer flag; issuer authorization policy is unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": "1"
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N055",
+      "inputs": [
+        {}
+      ],
+      "name": "sender subentry count reported as text one",
+      "rationale": "A text subentry_count makes the sender reserve unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sponsoring": 0.5,
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N056",
+      "inputs": [
+        {}
+      ],
+      "name": "sender sponsoring count reported fractional",
+      "rationale": "num_sponsoring 0.5 is not a count; the sender reserve is unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sponsored": "0",
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N057",
+      "inputs": [
+        {}
+      ],
+      "name": "sender sponsored count reported as text zero",
+      "rationale": "num_sponsored \"0\" is not a numeric count; the sender reserve is unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N058",
+      "inputs": [
+        {}
+      ],
+      "name": "destination trustline issuer empty string record",
+      "rationale": "A trustline record with an empty issuer is impossible provider data; whether DEST trusts the paid asset is unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N059",
+      "inputs": [
+        {}
+      ],
+      "name": "sender trustline balance field missing entirely",
+      "rationale": "The sender trustline omits its balance field; sender funds are unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "v"
+          },
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N060",
+      "inputs": [
+        {}
+      ],
+      "name": "destination data entry key sixty five bytes",
+      "rationale": "Data entry names are at most 64 bytes on-ledger; a 65-byte key is an impossible provider record for the destination."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "usdc",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N061",
+      "inputs": [
+        {}
+      ],
+      "name": "destination trusts lowercase code paying uppercase",
+      "rationale": "Asset codes are case-sensitive: a \"usdc\" trustline is a different asset, so DEST has no USDC trustline and the payment fails op_no_trust."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": true,
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 2
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N062",
+      "inputs": [
+        {}
+      ],
+      "name": "sender duplicate trustlines conflicting authorization",
+      "rationale": "Two USDC trustline entries for one account, one authorized and one not, are an impossible conflicting record; sender authorization is unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            },
+            {
+              "balance": 3,
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 2
+        }
+      },
+      "category": "provider-format-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N063",
+      "inputs": [
+        {}
+      ],
+      "name": "destination malformed unrelated eurc entry paying usdc",
+      "rationale": "Declared relevance policy: a malformed EURC entry (numeric balance) does not bind a USDC payment whose own trustlines are clean and readable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "22.2500000",
+              "sell": "20.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N064",
+      "inputs": [
+        {}
+      ],
+      "name": "destination exact capacity but selling over balance",
+      "rationale": "Capacity fits exactly (limit 22.25, balance 12.25, amount 10) but selling liabilities 20 exceed the 12.25 balance, an impossible state; RISKY unreadable."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000",
+              "sell": "180.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N065",
+      "inputs": [
+        {}
+      ],
+      "name": "sender selling liabilities equal entire balance",
+      "rationale": "Selling liabilities equal the full 180 balance, leaving zero spendable; a 10 payment certainly fails underfunded (a possible state, not malformed)."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "buy": "60000.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000",
+              "sell": "200.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N066",
+      "inputs": [
+        {}
+      ],
+      "name": "sender buying over capacity and selling over balance",
+      "rationale": "Both liability invariants are violated at once (buying 60000 over limit-minus-balance, selling 200 over balance 180); impossible record."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sponsored": 4,
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N067",
+      "inputs": [
+        {}
+      ],
+      "name": "destination sponsored count exceeds subentries plus two",
+      "rationale": "Sponsored entries cannot exceed subentry_count+2 (4 > 1+2); the destination record is impossible."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "sponsored": 3,
+          "sub": 0
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N068",
+      "inputs": [
+        {}
+      ],
+      "name": "issuer sponsored count impossible holder payment",
+      "rationale": "Declared policy: an impossible record on any account read for the verdict (issuer sponsored 3 > subentries 0+2) is fail-closed RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "note": "x"
+          },
+          "sub": 2
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N069",
+      "inputs": [
+        {}
+      ],
+      "name": "destination two trustlines one data two subentries",
+      "rationale": "Two trustlines plus one data entry need at least 3 subentries; subentry_count 2 is impossible."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST3",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 1
+          }
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N070",
+      "inputs": [
+        {}
+      ],
+      "name": "sender trustline two extra signers two subentries",
+      "rationale": "One trustline plus two non-master signers need at least 3 subentries; subentry_count 2 is impossible."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000",
+              "sell": "-1.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N071",
+      "inputs": [
+        {}
+      ],
+      "name": "destination native selling liabilities negative",
+      "rationale": "Negative native selling liabilities are impossible; the destination record is unreadable."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "buy": "-1.0000000",
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N072",
+      "inputs": [
+        {}
+      ],
+      "name": "destination native buying liabilities negative",
+      "rationale": "Negative native buying liabilities are impossible; the destination record is unreadable."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "5.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N073",
+      "inputs": [
+        {
+          "destination": "ISS"
+        }
+      ],
+      "name": "issuer destination holds own asset trustline record",
+      "rationale": "An issuer needs and can hold no trustline for its own asset; ISS showing a USDC trustline from itself is an impossible record, so the burn is RISKY not clean GO."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "5.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N074",
+      "inputs": [
+        {
+          "source": "ISS"
+        }
+      ],
+      "name": "issuer source holds own asset trustline record",
+      "rationale": "Same impossible own-asset trustline on the minting issuer; fail-closed RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "note": "x"
+          },
+          "sub": 2
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N075",
+      "inputs": [
+        {}
+      ],
+      "name": "destination subentries exactly visible entries count",
+      "rationale": "One trustline plus one data entry equals subentry_count 2 exactly; a consistent record and clean payment."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 5
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N076",
+      "inputs": [
+        {}
+      ],
+      "name": "destination subentries above visible entries offers",
+      "rationale": "Subentries above the visible trustline/data/signer count are possible (offers, claimable balances); destination reserve does not bind receiving."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sponsoring": 5,
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N077",
+      "inputs": [
+        {}
+      ],
+      "name": "sender sponsoring five with one subentry covered",
+      "rationale": "Sponsoring other accounts is not bounded by own subentries; reserve (2+1+5)*0.5=4 XLM is covered by 41 XLM."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N078",
+      "inputs": [
+        {}
+      ],
+      "name": "destination deauthorized clawback trustline receives",
+      "rationale": "A deauthorized trustline cannot receive even though clawback is enabled; authorization failure is certain."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "data": {
+            "a": "1",
+            "b": "2",
+            "c": "3"
+          },
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N079",
+      "inputs": [
+        {}
+      ],
+      "name": "sender three data entries one subentry reported",
+      "rationale": "One trustline plus three data entries need at least 4 subentries; subentry_count 1 is impossible."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "DEST",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST3",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 1
+          }
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N080",
+      "inputs": [
+        {}
+      ],
+      "name": "destination two extra signers one subentry reported",
+      "rationale": "One trustline plus two non-master signers need at least 3 subentries; subentry_count 1 is impossible."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "0.1000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 5
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N081",
+      "inputs": [
+        {}
+      ],
+      "name": "destination native below reserve many subentries asset",
+      "rationale": "An existing destination below its reserve (0.1 XLM, sub 5) can still receive an asset payment; reserve binds the sender's fee, not receipt."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N082",
+      "inputs": [
+        {}
+      ],
+      "name": "sender native below reserve asset payment fee",
+      "rationale": "Sender native 1 XLM is below its 1.5 XLM reserve (sub 1), leaving no spendable XLM for the fee; certain failure."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "buy": "250.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N083",
+      "inputs": [
+        {}
+      ],
+      "name": "destination buying liabilities equal full limit",
+      "rationale": "Buying liabilities equal the whole 250 limit while balance is 12.25, exceeding limit-minus-balance; impossible state."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000",
+              "sell": "20.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N084",
+      "inputs": [
+        {}
+      ],
+      "name": "destination selling over balance clawback trustline",
+      "rationale": "Selling liabilities 20 exceed balance 12.25 on a clawback trustline; impossible record (RISKY) rather than a clean clawback warning."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "flags": {
+            "auth_clawback_enabled": true,
+            "auth_required": true,
+            "auth_revocable": true
+          },
+          "sub": 0
+        }
+      },
+      "category": "impossible-state-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N085",
+      "inputs": [
+        {}
+      ],
+      "name": "issuer clawback and auth required plain authorized",
+      "rationale": "Issuer clawback+auth-required flags with an authorized non-clawback destination trustline: no clawback exposure on this trustline, clean GO."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N086",
+      "inputs": [
+        {
+          "amount": {
+            "value": "10"
+          }
+        }
+      ],
+      "name": "amount supplied as json object value",
+      "rationale": "Declared string input contract: an object amount is local validation failure, never coerced."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N087",
+      "inputs": [
+        {
+          "amount": [
+            "10",
+            "20"
+          ]
+        }
+      ],
+      "name": "amount supplied as two element list",
+      "rationale": "A list amount violates the string input contract; WILL_FAIL local validation."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N088",
+      "inputs": [
+        {
+          "amount": 1e-07
+        }
+      ],
+      "name": "amount supplied as number one stroop",
+      "rationale": "A numeric amount (even a valid stroop value) violates the string contract; floats cannot represent stroops exactly in general."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N089",
+      "inputs": [
+        {
+          "memo": {
+            "text": "hi"
+          }
+        }
+      ],
+      "name": "memo supplied as json object value",
+      "rationale": "An object memo violates the string memo contract; local validation failure."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N090",
+      "inputs": [
+        {
+          "memo": [
+            "hi"
+          ]
+        }
+      ],
+      "name": "memo supplied as single element list",
+      "rationale": "A list memo violates the string memo contract; local validation failure."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N091",
+      "inputs": [
+        {
+          "memo": 0
+        }
+      ],
+      "name": "memo supplied as number zero value",
+      "rationale": "Numeric memo 0 is not the string \"0\"; non-string memo (other than null=absent) is WILL_FAIL."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N092",
+      "inputs": [
+        {
+          "memo": true
+        }
+      ],
+      "name": "memo supplied as boolean true value",
+      "rationale": "Boolean memo true violates the string memo contract; local validation failure."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N093",
+      "inputs": [
+        {
+          "assetCode": true
+        }
+      ],
+      "name": "asset code supplied as boolean value",
+      "rationale": "A boolean assetCode violates the string contract; local validation failure."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N094",
+      "inputs": [
+        {
+          "assetCode": [
+            "USDC"
+          ]
+        }
+      ],
+      "name": "asset code supplied as single element list",
+      "rationale": "A list assetCode violates the string contract; local validation failure."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N095",
+      "inputs": [
+        {
+          "amount": "1\n0"
+        }
+      ],
+      "name": "amount containing internal newline character",
+      "rationale": "\"1\\n0\" is not a decimal amount; internal whitespace is never trimmed away."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N096",
+      "inputs": [
+        {
+          "amount": "10\u00a0"
+        }
+      ],
+      "name": "amount trailing non breaking space character",
+      "rationale": "Declared policy: only ASCII space padding is tolerated in amount text; a trailing U+00A0 makes it unparseable."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N097",
+      "inputs": [
+        {
+          "amount": "\u221210"
+        }
+      ],
+      "name": "amount unicode minus sign prefix value",
+      "rationale": "U+2212 is not an ASCII hyphen-minus; the amount text is unparseable (and negative amounts fail anyway)."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N098",
+      "inputs": [
+        {
+          "amount": "1,000"
+        }
+      ],
+      "name": "amount comma thousands separator text",
+      "rationale": "\"1,000\" is not a plain decimal amount; grouping separators are not accepted."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N099",
+      "inputs": [
+        {
+          "amount": "0x10"
+        }
+      ],
+      "name": "amount hexadecimal notation text value",
+      "rationale": "\"0x10\" is not a decimal amount; hex notation is not accepted."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N100",
+      "inputs": [
+        {
+          "amount": "5..0"
+        }
+      ],
+      "name": "amount double dot decimal text value",
+      "rationale": "\"5..0\" is not a decimal amount; local validation failure."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "1234",
+              "issuer": "UISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "1234",
+              "issuer": "UISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "input-type-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N101",
+      "inputs": [
+        {
+          "assetCode": "1234",
+          "assetIssuer": "UISS"
+        }
+      ],
+      "name": "digit only asset code unknown issuer trusted",
+      "rationale": "\"1234\" is a valid alphanumeric asset code; with matching trustlines on both sides and no registry claim, the payment is clean."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "native",
+              "issuer": "UISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "native",
+              "issuer": "UISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "input-type-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N102",
+      "inputs": [
+        {
+          "assetCode": "native",
+          "assetIssuer": "UISS"
+        }
+      ],
+      "name": "credit asset literally named native with issuer",
+      "rationale": "\"native\" with an issuer is an ordinary six-character credit asset code, not XLM; matching trustlines make it a clean payment."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N103",
+      "inputs": [
+        {
+          "destination": ""
+        }
+      ],
+      "name": "destination supplied as empty string value",
+      "rationale": "An empty destination is not an account; local validation failure (unlike empty source, the recipient-only sentinel)."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N104",
+      "inputs": [
+        {
+          "memo": "\udc00"
+        }
+      ],
+      "name": "memo containing lone low surrogate code unit",
+      "rationale": "A lone low surrogate cannot encode as UTF-8 memo text; local validation failure."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "1"
+          },
+          "sub": 1
+        }
+      },
+      "category": "input-type-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N105",
+      "inputs": [
+        {
+          "memo": "\u007f"
+        }
+      ],
+      "name": "memo required destination memo delete control char",
+      "rationale": "A one-byte DEL control character is still memo text within 28 bytes and satisfies SEP-29."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N106",
+      "inputs": [
+        {
+          "amount": "10.0000000"
+        }
+      ],
+      "name": "amount seven decimal places trailing zeros",
+      "rationale": "\"10.0000000\" is an exact stroop amount within balance and capacity; clean GO."
+    },
+    {
+      "category": "input-type-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N107",
+      "inputs": [
+        {
+          "assetCode": "USDC\n"
+        }
+      ],
+      "name": "asset code trailing newline character value",
+      "rationale": "\"USDC\\n\" is not a valid asset code (alphanumeric only); local validation failure."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000100"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N108",
+      "inputs": [
+        {}
+      ],
+      "name": "fee estimate 100 spendable exactly 100 stroops",
+      "rationale": "Sender native 1.50001 = reserve 1.5 + exactly the 100-stroop fee; asset payment succeeds."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000500"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "RISKY"
+      ],
+      "feeStroops": 1000,
+      "id": "N109",
+      "inputs": [
+        {}
+      ],
+      "name": "fee estimate 1000 spendable 500 stroops only",
+      "rationale": "Declared policy: the 100-stroop minimum fee is affordable (500 spendable) but the 1000-stroop estimate is not; fee outcome is uncertain, RISKY."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000099"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "feeStroops": 1000,
+      "id": "N110",
+      "inputs": [
+        {}
+      ],
+      "name": "fee estimate 1000 spendable 99 stroops only",
+      "rationale": "Spendable 99 stroops is below the 100-stroop protocol minimum fee; certain failure whatever the estimate."
+    },
+    {
+      "category": "fee-reserve-5",
+      "expected": [
+        "RISKY"
+      ],
+      "feeStroops": 0,
+      "id": "N111",
+      "inputs": [
+        {}
+      ],
+      "name": "zero fee estimate sender ample native balance",
+      "rationale": "A zero fee estimate is impossible fee data (minimum fee is 100 stroops); fail-closed RISKY rather than GO on unreadable fee data."
+    },
+    {
+      "category": "fee-reserve-5",
+      "expected": [
+        "RISKY"
+      ],
+      "feeStroops": true,
+      "id": "N112",
+      "inputs": [
+        {}
+      ],
+      "name": "fee estimate reported as boolean value",
+      "rationale": "A boolean fee estimate is unreadable fee data; RISKY."
+    },
+    {
+      "category": "fee-reserve-5",
+      "expected": [
+        "RISKY"
+      ],
+      "feeStroops": [
+        100
+      ],
+      "id": "N113",
+      "inputs": [
+        {}
+      ],
+      "name": "fee estimate reported as list value",
+      "rationale": "A list fee estimate is unreadable fee data; RISKY."
+    },
+    {
+      "baseReserveXlm": true,
+      "category": "fee-reserve-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N114",
+      "inputs": [
+        {}
+      ],
+      "name": "base reserve reported as boolean value",
+      "rationale": "A boolean base reserve makes every reserve computation unreadable; RISKY."
+    },
+    {
+      "baseReserveXlm": [
+        0.5
+      ],
+      "category": "fee-reserve-5",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N115",
+      "inputs": [
+        {}
+      ],
+      "name": "base reserve reported as list value",
+      "rationale": "A list base reserve is unreadable reserve data; RISKY."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "0.3000100"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "baseReserveXlm": 0.1,
+      "category": "fee-reserve-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N116",
+      "inputs": [
+        {}
+      ],
+      "name": "tenth xlm base reserve sender reserve plus fee",
+      "rationale": "Base reserve 0.1, sub 1: reserve 0.3 XLM; native 0.30001 covers reserve plus the 100-stroop fee exactly."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "0.3000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "baseReserveXlm": 0.1,
+      "category": "fee-reserve-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N117",
+      "inputs": [
+        {}
+      ],
+      "name": "tenth xlm base reserve sender exactly reserve",
+      "rationale": "Native 0.3 equals the reserve at base reserve 0.1 (sub 1), leaving nothing for the fee; certain failure."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "7.5000100"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "baseReserveXlm": 2.5,
+      "category": "fee-reserve-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N118",
+      "inputs": [
+        {}
+      ],
+      "name": "two point five xlm base reserve exact fee room",
+      "rationale": "Base reserve 2.5, sub 1: reserve 7.5 XLM; native 7.50001 covers reserve plus fee exactly."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000100"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "data": {
+            "a": "1",
+            "b": "2"
+          },
+          "sponsored": 4,
+          "sponsoring": 2,
+          "sub": 3
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N119",
+      "inputs": [
+        {}
+      ],
+      "name": "sponsoring sponsored offsets reserve exact fee",
+      "rationale": "Reserve units 2+3 subentries+2 sponsoring-4 sponsored=3, i.e. 1.5 XLM; native 1.50001 covers reserve plus fee exactly."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "data": {
+            "a": "1",
+            "b": "2"
+          },
+          "sponsored": 4,
+          "sponsoring": 2,
+          "sub": 3
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N120",
+      "inputs": [
+        {}
+      ],
+      "name": "sponsoring sponsored offsets reserve no fee room",
+      "rationale": "Same reserve arithmetic (1.5 XLM) with native exactly 1.5: no fee room, certain failure."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000100",
+              "sell": "0.0000001"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N121",
+      "inputs": [
+        {}
+      ],
+      "name": "sender reserve plus fee native selling one stroop",
+      "rationale": "Native 1.50001 with one stroop of native selling liabilities leaves 99 spendable stroops, below the minimum fee."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "buy": "10.0000000",
+              "native": "1.5000100"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N122",
+      "inputs": [
+        {}
+      ],
+      "name": "sender reserve plus fee native buying liabilities",
+      "rationale": "Native buying liabilities do not lock XLM; spendable is exactly the fee and the asset payment succeeds."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "1.0000100"
+            }
+          ],
+          "sub": 0
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N123",
+      "inputs": [
+        {
+          "source": "ISS"
+        }
+      ],
+      "name": "issuer mint native exactly reserve plus fee",
+      "rationale": "Issuer sub 0 reserve is 1 XLM; native 1.00001 covers reserve plus mint fee exactly."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "1.0000000"
+            }
+          ],
+          "sub": 0
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N124",
+      "inputs": [
+        {
+          "source": "ISS"
+        }
+      ],
+      "name": "issuer mint native exactly reserve no fee",
+      "rationale": "Issuer native equals its 1 XLM reserve; minting cannot pay the fee."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N125",
+      "inputs": [
+        {
+          "destination": "ISS"
+        }
+      ],
+      "name": "burn sender native exactly reserve no fee room",
+      "rationale": "Burning still costs the sender a fee; native at reserve (1.5, sub 1) leaves none."
+    },
+    {
+      "category": "fee-reserve-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N126",
+      "inputs": [
+        {
+          "amount": "39.4999900",
+          "assetCode": "XLM",
+          "assetIssuer": ""
+        }
+      ],
+      "name": "native amount leaves exactly reserve after fee",
+      "rationale": "41 - 39.49999 amount - 0.00001 fee = 1.5 reserve exactly; native payment succeeds."
+    },
+    {
+      "category": "fee-reserve-5",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N127",
+      "inputs": [
+        {
+          "amount": "39.4999901",
+          "assetCode": "XLM",
+          "assetIssuer": ""
+        }
+      ],
+      "name": "native amount one stroop past reserve boundary",
+      "rationale": "One stroop more leaves 1.4999999 after fee, below the 1.5 reserve; certain failure."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5040000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "fee-reserve-5",
+      "expected": [
+        "RISKY"
+      ],
+      "feeStroops": 50000,
+      "id": "N128",
+      "inputs": [
+        {}
+      ],
+      "name": "fee estimate 50000 spendable 40000 stroops",
+      "rationale": "Minimum fee is affordable but the 50000-stroop estimate exceeds 40000 spendable; uncertain fee outcome, RISKY."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "0.0000103"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "baseReserveXlm": 1e-07,
+      "category": "fee-reserve-5",
+      "expected": [
+        "GO"
+      ],
+      "id": "N129",
+      "inputs": [
+        {}
+      ],
+      "name": "one stroop base reserve sender fee exact native",
+      "rationale": "Base reserve of one stroop, sub 1: reserve 3 stroops; native 103 stroops covers reserve plus the 100-stroop fee exactly."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "1"
+          },
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "GO"
+      ],
+      "id": "N130",
+      "inputs": [
+        {
+          "memo": "inv-9",
+          "source": "MUX:SENDER:3"
+        }
+      ],
+      "name": "muxed source threshold met memo required supplied",
+      "rationale": "Muxed source base meets med_threshold via co-signer (1+1=2) and the memo-required destination receives a memo; clean GO."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "1"
+          },
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N131",
+      "inputs": [
+        {
+          "memo": "inv-9",
+          "source": "MUX:SENDER:3"
+        }
+      ],
+      "name": "muxed source below threshold memo supplied anyway",
+      "rationale": "Memo is satisfied but the muxed source base weight 1 < med_threshold 2; authorization certainly fails."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N132",
+      "inputs": [
+        {
+          "destination": "MUX:DEST:4"
+        }
+      ],
+      "name": "muxed destination source below medium threshold",
+      "rationale": "Muxed destination routing is fine, but source weight 1 < med_threshold 2 cannot authorize the payment."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "yes"
+          },
+          "sub": 1
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N133",
+      "inputs": [
+        {
+          "destination": "MUX:DEST:4"
+        }
+      ],
+      "name": "muxed destination sep29 garbage value no memo",
+      "rationale": "SEP-29 value \"yes\" is neither '1' nor '0'; even with muxed routing the memo requirement is unreadable, RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N134",
+      "inputs": [
+        {
+          "destination": "MUX:DEST:4"
+        }
+      ],
+      "name": "muxed destination clawback trustline base account",
+      "rationale": "The muxed destination's base trustline is clawback-enabled; received funds remain clawback-exposed, RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "FAKE",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "FAKE",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N135",
+      "inputs": [
+        {
+          "assetIssuer": "FAKE",
+          "source": "MUX:SENDER:3"
+        }
+      ],
+      "name": "muxed source look alike issuer asset payment",
+      "rationale": "Muxed source pays USDC from a non-registry issuer both sides trust; look-alike identity risk is RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N136",
+      "inputs": [
+        {
+          "destination": "MUX:DEST:4"
+        }
+      ],
+      "name": "muxed destination deauthorized trustline base",
+      "rationale": "The base account's trustline is deauthorized; muxed routing cannot cure op_not_authorized."
+    },
+    {
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "GO"
+      ],
+      "id": "N137",
+      "inputs": [
+        {
+          "destination": "MUX:SENDER:2",
+          "source": "MUX:SENDER:1"
+        }
+      ],
+      "name": "muxed source and destination same base self payment",
+      "rationale": "Muxed ids 1 (source) and 2 (destination) share one base account; the self-payment nets to zero apart from the fee."
+    },
+    {
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N138",
+      "inputs": [
+        {
+          "amount": "200",
+          "destination": "MUX:SENDER:2",
+          "source": "MUX:SENDER:1"
+        }
+      ],
+      "name": "muxed ids same base amount above balance",
+      "rationale": "Self-payment netting does not create funds: 200 exceeds the 180 asset balance even between muxed ids of one base."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "1"
+          },
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "GO"
+      ],
+      "id": "N139",
+      "inputs": [
+        {
+          "destination": "MUX:DEST:4"
+        }
+      ],
+      "name": "memo required muxed destination signer threshold met",
+      "rationale": "Muxed destination satisfies SEP-29 routing and source weights 1+1 meet med_threshold 2; clean GO without memo."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "1"
+          },
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N140",
+      "inputs": [
+        {
+          "destination": "MUX:DEST:4"
+        }
+      ],
+      "name": "memo required muxed destination signer below threshold",
+      "rationale": "Muxed routing satisfies SEP-29 but source weight 1 < med_threshold 2; authorization certainly fails."
+    },
+    {
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N141",
+      "inputs": [
+        {
+          "assetIssuer": "MUX:ISS:1"
+        }
+      ],
+      "name": "asset issuer supplied as muxed address value",
+      "rationale": "An asset issuer must be a plain G account; a muxed issuer address is invalid input for a credit asset."
+    },
+    {
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "GO",
+        "RISKY"
+      ],
+      "id": "N142",
+      "inputs": [
+        {
+          "destination": "MUX:DEST:8",
+          "memo": "rent"
+        },
+        {
+          "destination": "MUX:DEST:8",
+          "memo": "rent"
+        }
+      ],
+      "name": "batch duplicate muxed destination same id same memo",
+      "rationale": "Identical muxed destination id, amount and memo repeated in one batch is a duplicate payment; second row RISKY."
+    },
+    {
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "GO",
+        "GO"
+      ],
+      "id": "N143",
+      "inputs": [
+        {
+          "destination": "MUX:DEST:8",
+          "memo": "rent-a"
+        },
+        {
+          "destination": "MUX:DEST:8",
+          "memo": "rent-b"
+        }
+      ],
+      "name": "batch muxed destination same id different memo",
+      "rationale": "Same muxed id but different memos are distinct payments under duplicate identity; both succeed."
+    },
+    {
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N144",
+      "inputs": [
+        {
+          "amount": "300",
+          "destination": "MUX:DEST:4"
+        }
+      ],
+      "name": "muxed destination trustline capacity exceeded amount",
+      "rationale": "Muxed routing does not expand trustline capacity: 300 exceeds the 237.75 remaining capacity."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N145",
+      "inputs": [
+        {
+          "assetCode": "EURC",
+          "assetIssuer": "EISS",
+          "destination": "MUX:DEST:4"
+        }
+      ],
+      "name": "muxed eurc destination clawback trustline base",
+      "rationale": "EURC muxed destination whose base EURC trustline is clawback-enabled; RISKY clawback exposure."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "1"
+          },
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            },
+            {
+              "key": "DEST2",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 2,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N146",
+      "inputs": [
+        {
+          "memo": "inv-9"
+        }
+      ],
+      "name": "signer threshold met clawback memo required supplied",
+      "rationale": "Authorization and memo are satisfied, but the destination trustline is clawback-enabled; RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "signers": [
+            {
+              "key": "SENDER",
+              "type": "ed25519_public_key",
+              "weight": 1
+            }
+          ],
+          "sub": 1,
+          "thresholds": {
+            "high_threshold": 0,
+            "low_threshold": 0,
+            "med_threshold": 2
+          }
+        }
+      },
+      "category": "combo-muxed-memo-signer",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N147",
+      "inputs": [
+        {}
+      ],
+      "name": "signer below threshold clawback destination payment",
+      "rationale": "Certain authorization failure (weight 1 < threshold 2) dominates the clawback risk; WILL_FAIL."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "0.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sponsored": 3,
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N148",
+      "inputs": [
+        {}
+      ],
+      "name": "sponsored clawback destination zero native balance",
+      "rationale": "A sponsored clawback trustline with zero native can receive, but funds stay clawback-exposed; RISKY."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "6.5000100"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sponsoring": 10,
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "GO"
+      ],
+      "id": "N149",
+      "inputs": [
+        {}
+      ],
+      "name": "sender sponsoring ten reserve exactly plus fee",
+      "rationale": "Reserve (2+1+10)*0.5=6.5 XLM; native 6.50001 covers reserve plus fee exactly."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "6.5000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sponsoring": 10,
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N150",
+      "inputs": [
+        {}
+      ],
+      "name": "sender sponsoring ten native exactly at reserve",
+      "rationale": "Native equals the 6.5 XLM sponsoring-inflated reserve; no fee room."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000",
+              "maintainLiabilities": true
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N151",
+      "inputs": [
+        {
+          "destination": "ISS"
+        }
+      ],
+      "name": "burn from maintain liabilities only sender trustline",
+      "rationale": "A maintain-liabilities-only (deauthorized) trustline cannot send, even burning back to the issuer."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000",
+              "maintainLiabilities": true
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N152",
+      "inputs": [
+        {
+          "source": "ISS"
+        }
+      ],
+      "name": "mint to maintain liabilities only destination",
+      "rationale": "Minting into a maintain-liabilities-only trustline fails authorization; the issuer cannot force receipt."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000",
+              "maintainLiabilities": true
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N153",
+      "inputs": [
+        {
+          "destination": "SENDER"
+        }
+      ],
+      "name": "self payment maintain liabilities only trustline",
+      "rationale": "A payment operation on a deauthorized trustline fails even when source and destination are the same account."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000",
+              "maintainLiabilities": true
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "GO"
+      ],
+      "id": "N154",
+      "inputs": [
+        {}
+      ],
+      "name": "sender clawback maintain authorized destination plain",
+      "rationale": "Sender-side clawback+maintain flags with is_authorized true do not expose the plain destination trustline; clean GO."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "flags": {
+            "auth_required": true,
+            "auth_revocable": true
+          },
+          "sub": 0
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000",
+              "maintainLiabilities": true
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N155",
+      "inputs": [
+        {}
+      ],
+      "name": "auth required issuer sender maintain only dest authorized",
+      "rationale": "Destination is authorized but the sender trustline is maintain-liabilities-only; sending fails authorization."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "flags": {
+            "auth_clawback_enabled": true,
+            "auth_immutable": true,
+            "auth_required": true,
+            "auth_revocable": true
+          },
+          "sub": 0
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "GO"
+      ],
+      "id": "N156",
+      "inputs": [
+        {}
+      ],
+      "name": "all issuer flags sender clawback destination plain",
+      "rationale": "Every issuer flag set, sender trustline clawback-enabled, destination authorized and plain: no destination clawback exposure, clean GO."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000",
+              "maintainLiabilities": true
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N157",
+      "inputs": [
+        {}
+      ],
+      "name": "destination authorized maintain clawback trustline",
+      "rationale": "is_authorized true permits receipt, but clawback is enabled on the destination trustline; RISKY."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "0.0000100"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "data": {
+            "a": "1"
+          },
+          "sponsored": 4,
+          "sub": 2
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "GO"
+      ],
+      "id": "N158",
+      "inputs": [
+        {}
+      ],
+      "name": "sponsored sender zero reserve native exactly fee",
+      "rationale": "Reserve units 2+2-4=0 with full sponsorship; native exactly one fee (0.00001) suffices for the asset payment."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "0.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "data": {
+            "config.memo_required": "1"
+          },
+          "sponsored": 3,
+          "sub": 1
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N159",
+      "inputs": [
+        {}
+      ],
+      "name": "sponsored destination memo required without memo",
+      "rationale": "Sponsorship covers reserve, not SEP-29: memo-required destination without memo or muxed routing fails."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "2.0000000"
+            }
+          ],
+          "sponsoring": 4,
+          "sub": 0
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N160",
+      "inputs": [
+        {
+          "source": "ISS"
+        }
+      ],
+      "name": "issuer sponsoring four mint reserve short native",
+      "rationale": "Issuer reserve (2+0+4)*0.5=3 XLM exceeds its 2 XLM native; minting cannot pay the fee."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "0.0000100"
+            }
+          ],
+          "sponsored": 2,
+          "sub": 0
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "GO"
+      ],
+      "id": "N161",
+      "inputs": [
+        {
+          "source": "ISS"
+        }
+      ],
+      "name": "issuer fully sponsored mint native exactly fee",
+      "rationale": "Fully sponsored issuer reserve is zero; native exactly one fee suffices to mint."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "claw": true,
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "flags": {
+            "auth_clawback_enabled": true,
+            "auth_required": true,
+            "auth_revocable": true
+          },
+          "sub": 0
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "RISKY"
+      ],
+      "id": "N162",
+      "inputs": [
+        {}
+      ],
+      "name": "auth required revocable issuer clawback destination",
+      "rationale": "Authorized destination under auth-required+revocable issuer, but its trustline is clawback-enabled; RISKY."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "flags": {
+            "auth_immutable": true
+          },
+          "sub": 0
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N163",
+      "inputs": [
+        {}
+      ],
+      "name": "immutable issuer destination deauthorized trustline",
+      "rationale": "Destination trustline is deauthorized and the immutable issuer can never reauthorize it; receipt certainly fails."
+    },
+    {
+      "accounts": {
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "flags": {
+            "auth_revocable": true
+          },
+          "sub": 0
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "GO"
+      ],
+      "id": "N164",
+      "inputs": [
+        {}
+      ],
+      "name": "revocable issuer authorized plain destination payment",
+      "rationale": "Revocable-only issuer with currently authorized plain trustlines on both sides; clean GO."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "auth": false,
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000",
+              "maintainLiabilities": true
+            }
+          ],
+          "sub": 1
+        },
+        "ISS": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            }
+          ],
+          "flags": {
+            "auth_clawback_enabled": true,
+            "auth_revocable": true
+          },
+          "sub": 0
+        }
+      },
+      "category": "sponsoring-trustline-flags",
+      "expected": [
+        "WILL_FAIL"
+      ],
+      "id": "N165",
+      "inputs": [
+        {}
+      ],
+      "name": "clawback issuer flag destination maintain only",
+      "rationale": "Maintain-liabilities-only destination cannot receive regardless of the issuer clawback flag; certain authorization failure."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "1.5000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-mixed-native-asset",
+      "expected": [
+        "GO",
+        "WILL_FAIL"
+      ],
+      "id": "N166",
+      "inputs": [
+        {},
+        {
+          "amount": "0.5",
+          "assetCode": "XLM",
+          "assetIssuer": "",
+          "destination": "DEST2",
+          "source": "DEST"
+        }
+      ],
+      "name": "batch asset credit does not fund native fee",
+      "rationale": "DEST at reserve receives 10 USDC, but asset credit creates no XLM; its following native payment has zero spendable XLM."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-mixed-native-asset",
+      "expected": [
+        "GO",
+        "WILL_FAIL"
+      ],
+      "id": "N167",
+      "inputs": [
+        {
+          "amount": "5",
+          "assetCode": "XLM",
+          "assetIssuer": ""
+        },
+        {
+          "destination": "DEST2",
+          "source": "DEST"
+        }
+      ],
+      "name": "batch native credit does not fund asset balance",
+      "rationale": "DEST receives 5 XLM but holds 0 USDC; native credit does not create asset balance for its following USDC row."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 2
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "2.0000200"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 2
+        }
+      },
+      "category": "batch-mixed-native-asset",
+      "expected": [
+        "GO",
+        "GO"
+      ],
+      "id": "N168",
+      "inputs": [
+        {},
+        {
+          "assetCode": "EURC",
+          "assetIssuer": "EISS"
+        }
+      ],
+      "name": "batch usdc eurc rows fee pool exactly two fees",
+      "rationale": "One sender pays USDC then EURC; native reserve+exactly two fees covers both rows' fees."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "2.5000200"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-mixed-native-asset",
+      "expected": [
+        "GO",
+        "GO",
+        "WILL_FAIL"
+      ],
+      "id": "N169",
+      "inputs": [
+        {},
+        {
+          "amount": "1",
+          "assetCode": "XLM",
+          "assetIssuer": "",
+          "destination": "DEST2"
+        },
+        {
+          "destination": "DEST3"
+        }
+      ],
+      "name": "batch asset native asset rows fee pool two fees",
+      "rationale": "Native 2.50002 (sub 1, reserve 1.5): asset row fee, then 1 XLM native row plus fee, leaves exactly reserve; the third asset row has no fee room."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000100"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-mixed-native-asset",
+      "expected": [
+        "GO",
+        "WILL_FAIL"
+      ],
+      "id": "N170",
+      "inputs": [
+        {
+          "destination": "ISS"
+        },
+        {
+          "destination": "DEST"
+        }
+      ],
+      "name": "batch burn consumes fee next asset row short",
+      "rationale": "Sender native is reserve+one fee; the burn row consumes that fee, leaving none for the following asset row."
+    },
+    {
+      "accounts": {
+        "SENDER": {
+          "balances": [
+            {
+              "native": "1.5000200"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 1
+        }
+      },
+      "category": "batch-mixed-native-asset",
+      "expected": [
+        "GO",
+        "GO"
+      ],
+      "id": "N171",
+      "inputs": [
+        {
+          "amount": "1",
+          "assetCode": "XLM",
+          "assetIssuer": "",
+          "destination": "SENDER"
+        },
+        {}
+      ],
+      "name": "batch native self row fee only then asset row",
+      "rationale": "Native self-payment of 1 XLM nets to its fee only; reserve+two fees covers it and the following asset row exactly."
+    },
+    {
+      "accounts": {
+        "DEST": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "12.2500000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "250.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 2
+        },
+        "DEST2": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "0.0000000",
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "250.0000000"
+            }
+          ],
+          "sub": 1
+        },
+        "SENDER": {
+          "balances": [
+            {
+              "native": "41.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "USDC",
+              "issuer": "ISS",
+              "limit": "50000.0000000"
+            },
+            {
+              "balance": "180.0000000",
+              "code": "EURC",
+              "issuer": "EISS",
+              "limit": "50000.0000000"
+            }
+          ],
+          "sub": 2
+        }
+      },
+      "category": "batch-mixed-native-asset",
+      "expected": [
+        "GO",
+        "GO",
+        "GO"
+      ],
+      "id": "N172",
+      "inputs": [
+        {
+          "assetCode": "EURC",
+          "assetIssuer": "EISS"
+        },
+        {
+          "assetCode": "EURC",
+          "assetIssuer": "EISS",
+          "destination": "DEST2",
+          "source": "DEST"
+        },
+        {}
+      ],
+      "name": "batch eurc chain credit usdc row independent",
+      "rationale": "EURC chain: empty DEST receives 10 EURC and forwards the credit to DEST2; an independent USDC row to DEST also succeeds."
+    }
+  ],
+  "schema": "stellar-gatecheck/heldout5-scenarios@1",
+  "separationNote": "Scenario names checked against data/benchmark.json, data/heldout-scenarios.json, data/heldout2-scenarios.json, data/heldout3-scenarios.json and data/heldout4-scenarios.json: zero name overlap (enforced by the runner). Held-out means: not in those suites and never used to tune verdict rules."
+}
