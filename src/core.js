@@ -8,7 +8,8 @@ import { HorizonProvider, asProvider, assessFreshness, UNCERTAINTY, NETWORKS,
   parseLedgerSequence, parseStroopsInt, parseClosedAt } from "./provider.js";
 export { NETWORKS, UNCERTAINTY, assessFreshness, parseLedgerSequence };
 export { HorizonProvider, RpcProvider, createProvider, asProvider, ProviderError,
-  PROVIDER_CAPABILITIES, resolveNetworkPassphrase, RPC_NETWORKS, NETWORK_PASSPHRASES } from "./provider.js";
+  PROVIDER_CAPABILITIES, resolveNetworkPassphrase, RPC_NETWORKS, NETWORK_PASSPHRASES,
+  parseRetryAfterMs, computeRetryDelayMs, createCircuitBreaker } from "./provider.js";
 // Back-compat alias: pre-P0 name for the Horizon provider.
 export const HorizonClient = HorizonProvider;
 
@@ -45,10 +46,27 @@ export function lookupKnownIssuer(registry, code) {
 
 // --- StrKey validation (base32 + CRC16-XModem), no SDK needed ---
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const B32_VALUE = new Int8Array(128).fill(-1);
+for (let i = 0; i < B32.length; i++) B32_VALUE[B32.charCodeAt(i)] = i;
+// Bounded memo for pure functions called per row (address validation,
+// decimal parsing): same input -> same output, capped so a hostile
+// batch cannot grow it without bound.
+function boundedMemo(maxEntries, fn) {
+  const cache = new Map();
+  return (key) => {
+    if (cache.has(key)) { const v = cache.get(key);
+      cache.delete(key); cache.set(key, v); return v; }
+    const v = fn(key);
+    cache.set(key, v);
+    if (cache.size > maxEntries) cache.delete(cache.keys().next().value);
+    return v;
+  };
+}
 function base32Decode(s) {
   let bits = 0, value = 0; const out = [];
   for (const ch of s) {
-    const idx = B32.indexOf(ch);
+    const code = ch.charCodeAt(0);
+    const idx = code < 128 ? B32_VALUE[code] : -1;
     if (idx < 0) return null;
     value = (value << 5) | idx; bits += 5;
     if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
@@ -63,9 +81,7 @@ function crc16(bytes) {
   }
   return crc;
 }
-export function validateAddress(addr) {
-  if (typeof addr !== "string") return { ok: false, kind: null };
-  const a = addr.trim();
+const validateAddressMemo = boundedMemo(4096, (a) => {
   if (!/^[GM][A-Z2-7]+$/.test(a)) return { ok: false, kind: null };
   const raw = base32Decode(a);
   if (!raw || raw.length < 3) return { ok: false, kind: null };
@@ -75,6 +91,11 @@ export function validateAddress(addr) {
   if (a[0] === "G" && a.length === 56 && payload.length === 33 && payload[0] === 0x30) return { ok: true, kind: "account" };
   if (a[0] === "M" && a.length === 69 && payload.length === 41 && payload[0] === 0x60) return { ok: true, kind: "muxed" };
   return { ok: false, kind: null };
+});
+export function validateAddress(addr) {
+  if (typeof addr !== "string") return { ok: false, kind: null };
+  // Frozen shared result: callers must not mutate a memoized verdict.
+  return Object.freeze(validateAddressMemo(addr.trim()));
 }
 // Muxed address -> base G address (re-encode first 33 payload bytes).
 export function muxedBaseAccount(addr) {
@@ -125,13 +146,16 @@ const num = (x) => { const n = Number(x); return Number.isFinite(n) ? n : NaN; }
 // Exact decimal -> stroops (1e7) as BigInt. Float math once judged
 // amount 0.2 against remaining 0.3-0.1 as op_line_full (0.19999...).
 // Returns null for anything not a plain decimal with <=7 fraction digits.
-export function toStroops(x) {
-  const s = String(x ?? "").trim();
+const toStroopsMemo = boundedMemo(4096, (s) => {
   const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(s) || /^\.(\d{1,7})$/.exec(s);
   if (!m) return null;
   const whole = m[2] !== undefined || s.includes(".") ? (m[1] && !s.startsWith(".") ? m[1] : "0") : m[1];
   const frac = (s.startsWith(".") ? m[1] : m[2] || "").padEnd(7, "0");
   return BigInt(whole) * 10000000n + BigInt(frac || "0");
+});
+export function toStroops(x) {
+  const s = String(x ?? "").trim();
+  return s.length <= 40 ? toStroopsMemo(s) : null;
 }
 const MAX_STROOPS = 9223372036854775807n; // int64
 export const fmtStroops = (v) => {
@@ -917,10 +941,59 @@ function applyChunkSnapshot(rows, windowBefore, windowAfter, opts) {
   }
 }
 
+// Per-chunk lookup dedupe: rows in one snapshot chunk share account /
+// fee / reserve reads for identical keys, whatever provider is
+// injected (a custom provider without its own cache previously paid
+// one upstream read per row for the shared source/issuer/fee). The
+// memo lives only for the chunk, so no state crosses a snapshot
+// window; failed lookups are evicted so a later row can retry.
+function dedupeProviderForChunk(provider) {
+  const memo = new Map();
+  const once = (key, fn) => {
+    if (!memo.has(key)) {
+      const p = Promise.resolve().then(fn);
+      memo.set(key, p);
+      p.catch(() => { if (memo.get(key) === p) memo.delete(key); });
+    }
+    return memo.get(key);
+  };
+  return { kind: provider.kind, network: provider.network, base: provider.base,
+    capabilities: provider.capabilities,
+    getAccount: (id, o = {}) => once(
+      `acct:${id}:${o.asset ? `${o.asset.code}:${o.asset.issuer}` : ""}:${o.ledgerSequence ?? ""}:${o.maxCacheLedgerLag ?? ""}:${o.fresh ? 1 : 0}`,
+      () => provider.getAccount(id, o)),
+    getLatestLedger: (o) => provider.getLatestLedger(o),
+    getBaseReserveStroops: () => once("reserve", () => provider.getBaseReserveStroops()),
+    getFeeEstimate: (o = {}) => once(`fee:${o.fresh ? 1 : 0}`,
+      () => provider.getFeeEstimate(o)) };
+}
+
 export async function preflightBatch(inputs, client, opts = {}) {
   const provider = asProvider(client);
-  const concurrency = opts.concurrency || 8;
+  // Concurrency is clamped, never trusted raw: 0/NaN previously
+  // spawned zero workers (holes in results) and a huge value would
+  // burst unbounded upstream requests. Default 16 (measured: ~1.4x
+  // the old 8 on the deterministic mock, same upstream count thanks
+  // to dedupe; see docs/master-upgrade-audit.md).
+  const concurrency = Number.isFinite(opts.concurrency)
+    ? Math.min(32, Math.max(1, Math.floor(opts.concurrency))) : 16;
   const rows = Array.isArray(inputs) ? inputs : [];
+  // Cooperative cancellation: opts.signal (AbortSignal) stops new
+  // rows from starting; in-flight rows finish, unstarted rows get an
+  // explicit ERROR/cancelled verdict (partial results, never holes,
+  // never a silent GO). No network read is made for cancelled rows.
+  const signal = opts.signal || null;
+  const aborted = () => Boolean(signal && signal.aborted);
+  const cancelledRow = (input) => {
+    const checkedAt = new Date().toISOString();
+    return { status: "ERROR", input: sanitizeVerdictInput(input), checkedAt,
+      provenance: buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
+        provider: provider.kind, source: "cancelled by caller before this row was checked (no ledger read)",
+        freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: "cancelled" } }),
+      findings: [{ severity: "fail", code: "cancelled", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE,
+        message: "Batch was cancelled before this row was checked; no verdict was reached.",
+        fix: "Re-run the batch (or this row) to obtain a verdict.", source: "caller cancellation", checkedAt }] };
+  };
   // Per-chunk snapshot windows (default 100 rows): a large batch is
   // judged chunk by chunk, each with its own opening/closing ledger
   // and provenance, so a total span >2 ledgers across the whole batch
@@ -931,15 +1004,26 @@ export async function preflightBatch(inputs, client, opts = {}) {
   const chunkSize = Number.isSafeInteger(rawChunk) && rawChunk > 0 ? rawChunk : 100;
   const results = new Array(rows.length);
   let done = 0;
+  const progress = () => { done++; if (opts.onProgress) opts.onProgress(done, rows.length); };
   for (let start = 0, chunkIndex = 0; start < rows.length; start += chunkSize, chunkIndex++) {
     const chunk = rows.slice(start, start + chunkSize);
+    if (aborted()) {
+      for (let i = start; i < rows.length; i++) {
+        results[i] = cancelledRow(rows[i]);
+        results[i].receipt = await verdictReceipt(results[i], provider.network);
+        progress();
+      }
+      break;
+    }
     let windowBefore = null;
     try { windowBefore = await provider.getLatestLedger({ fresh: true }); } catch { windowBefore = null; }
+    const chunkProvider = dedupeProviderForChunk(provider);
     let next = 0;
     async function worker() {
       while (next < chunk.length) {
+        if (aborted()) return;
         const i = next++;
-        try { results[start + i] = await preflightOne(chunk[i], provider, { ...opts, includeContext: true,
+        try { results[start + i] = await preflightOne(chunk[i], chunkProvider, { ...opts, includeContext: true,
           _snapshotWindow: { before: windowBefore, after: undefined } }); }
         catch (e) {
           const checkedAt = new Date().toISOString();
@@ -951,14 +1035,23 @@ export async function preflightBatch(inputs, client, opts = {}) {
               freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: scrubSecrets(e.message || e, secrets) } }),
             findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE, message: scrubSecrets(e.message || e, secrets), fix: "Retry; the ledger provider may be rate-limiting.", source: "ledger provider", checkedAt }] };
         }
-        done++; if (opts.onProgress) opts.onProgress(done, rows.length);
+        progress();
       }
     }
     await Promise.all(Array.from({ length: Math.min(concurrency, chunk.length || 1) }, worker));
-    let windowAfter = null;
-    try { windowAfter = await provider.getLatestLedger({ fresh: true }); } catch { windowAfter = null; }
-    applyChunkSnapshot(results.slice(start, start + chunk.length), windowBefore, windowAfter,
-      { ...opts, _chunkIndex: chunkIndex, _chunkSize: chunk.length });
+    const started = [];
+    for (let i = 0; i < chunk.length; i++) {
+      if (results[start + i]) started.push(results[start + i]);
+      else { results[start + i] = cancelledRow(chunk[i]);
+        results[start + i].receipt = await verdictReceipt(results[start + i], provider.network);
+        progress(); }
+    }
+    if (started.length) {
+      let windowAfter = null;
+      try { windowAfter = await provider.getLatestLedger({ fresh: true }); } catch { windowAfter = null; }
+      applyChunkSnapshot(started, windowBefore, windowAfter,
+        { ...opts, _chunkIndex: chunkIndex, _chunkSize: chunk.length });
+    }
   }
   aggregateBatchCapacity(results);
   flagDuplicatePayments(results);

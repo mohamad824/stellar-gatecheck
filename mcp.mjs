@@ -17,6 +17,7 @@ import { optimizeBatch } from "./src/batch-optimizer.js";
 import { simulateRepair, explainPlan } from "./src/repair-simulation.js";
 import { readFileSync } from "node:fs";
 import { VERSION } from "./src/version.js";
+import { createTaskQueue, createMutex } from "./src/concurrency.js";
 
 const HANDOFF_SEEN = new Set(); // anti-replay within this MCP process
 const TOOLS = [
@@ -85,6 +86,19 @@ const TOOLS = [
     inputSchema: { type: "object", required: ["destination", "amount"], properties: { destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string", default: "XLM" }, assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
 ];
 const rateLimiter = createRateLimiter();
+// Tool calls run concurrently (bounded) instead of head-of-line
+// blocking behind one slow batch; JSON-RPC ids correlate replies,
+// which may therefore arrive out of order. Signing handoff stays
+// serialized: its anti-replay set must not interleave. Clients are
+// shared per network so provider cache/breaker persist across calls.
+const toolQueue = createTaskQueue({
+  maxConcurrent: Number(process.env.PREFLIGHT_MCP_CONCURRENCY) || 4 });
+const handoffMutex = createMutex();
+const clients = new Map();
+const clientFor = (network) => {
+  if (!clients.has(network)) clients.set(network, new HorizonClient(network));
+  return clients.get(network);
+};
 
 async function callTool(name, a) {
   const auth = authorizeTool(name, { humanApproval: a.approval });
@@ -97,7 +111,7 @@ async function callTool(name, a) {
   for (const k of ["memo", "assetCode"]) if (a[k] && looksLikeInjection(a[k]))
     a[k] = sanitizeUntrusted(a[k]).value;
   if (name === "preflight_batch" && !Array.isArray(a.payments)) throw new Error("payments must be an array");
-  const client = new HorizonClient(a.network || "mainnet");
+  const client = clientFor(a.network || "mainnet");
   if (name === "preflight_check") return preflightOne(a, client);
   if (name === "preflight_repair") {
     const initial = await preflightOne(a, client, { includeContext: true });
@@ -200,18 +214,30 @@ async function callTool(name, a) {
 }
 
 const rl = createInterface({ input: process.stdin });
+const inFlight = new Set();
 for await (const line of rl) {
   if (!line.trim()) continue;
   let msg; try { msg = JSON.parse(line); } catch { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }) + "\n"); continue; }
   const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n");
+  const replyError = (e) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: String(e.message || e) } }) + "\n");
   try {
     if (msg.method === "initialize") reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "stellar-preflight", version: VERSION } });
     else if (msg.method === "tools/list") reply({ tools: TOOLS });
     else if (msg.method === "tools/call") {
-      const out = await callTool(msg.params.name, msg.params.arguments || {});
-      reply({ content: [{ type: "text", text: JSON.stringify(out, null, 2) }] });
+      // Not awaited here: the read loop keeps accepting calls while
+      // this one runs in the bounded queue (handoff serialized).
+      const name = msg.params.name, callArgs = msg.params.arguments || {};
+      const job = toolQueue.run(() => name === "preflight_signing_handoff"
+        ? handoffMutex.run(() => callTool(name, callArgs))
+        : callTool(name, callArgs));
+      const tracked = job.then(
+        (out) => reply({ content: [{ type: "text", text: JSON.stringify(out, null, 2) }] }),
+        replyError);
+      inFlight.add(tracked);
+      tracked.then(() => inFlight.delete(tracked));
     } else if (msg.id !== undefined) process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "method not found" } }) + "\n");
-  } catch (e) {
-    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: String(e.message || e) } }) + "\n");
-  }
+  } catch (e) { replyError(e); }
 }
+// stdin closed: drain queued/in-flight calls before exiting so no
+// reply is lost.
+await Promise.allSettled([...inFlight]);

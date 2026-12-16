@@ -23,7 +23,8 @@
     "rest": "node src/rest.js",
     "metrics": "node scripts/metrics.mjs",
     "benchmark:v2": "node scripts/benchmark-v2.mjs",
-    "sdp-demo": "node examples/sdp-workflow-demo.mjs"
+    "sdp-demo": "node examples/sdp-workflow-demo.mjs",
+    "perf:batch": "node --expose-gc scripts/perf-batch.mjs"
   },
   "keywords": [
     "stellar",
@@ -77,7 +78,10 @@
     "./metrics": "./src/metrics.js",
     "./csv": "./src/csv.js",
     "./benchmark-v2": "./src/benchmark-v2.js",
-    "./version": "./src/version.js"
+    "./version": "./src/version.js",
+    "./concurrency": {
+      "default": "./src/concurrency.js"
+    }
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -115,7 +119,8 @@
     "src/csv.js",
     "src/version.js",
     "src/benchmark-v2.js",
-    "data/benchmark-v2.json"
+    "data/benchmark-v2.json",
+    "src/concurrency.js"
   ],
   "engines": {
     "node": ">=20"

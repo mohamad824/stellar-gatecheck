@@ -192,7 +192,11 @@ if (cmd === "check") {
 } else if (cmd === "rest") {
   const { createRestServer } = await import("./src/rest.js");
   const port = Number(args[1] || 8787);
-  createRestServer().listen(port, () => console.log(`stellar-preflight REST on :${port} (POST /v1/check|repair|batch|asset|failure-classify|validate-xdr|verify-receipt)`));
+  const host = process.env.HOST || "127.0.0.1";
+  try {
+    createRestServer({ host, authToken: process.env.PREFLIGHT_AUTH_TOKEN || null })
+      .listen(port, host, () => console.log(`stellar-preflight REST on ${host}:${port} (POST /v1/check|repair|batch|asset|failure-classify|validate-xdr|verify-receipt)`));
+  } catch (e) { console.error(String(e.message || e)); process.exitCode = 1; }
 } else {
   console.log(`Stellar Pre-Flight — check a payment before you send it.
 

@@ -58,6 +58,72 @@ export class ProviderError extends Error {
   }
 }
 
+// --- Resilience helpers (retry / circuit breaker / bounded cache) ---
+// Retry-After: delta-seconds or HTTP-date; anything else is ignored
+// (null), never guessed. Result is milliseconds >= 0.
+export function parseRetryAfterMs(value, nowMs = Date.now()) {
+  if (value == null) return null;
+  const s = String(value).trim();
+  if (/^\d+$/.test(s)) return Number(s) * 1000;
+  const t = Date.parse(s);
+  return Number.isFinite(t) ? Math.max(0, t - nowMs) : null;
+}
+// Exponential backoff with full jitter: delay in [0, min(cap,
+// base * 2^attempt)], raised to at least the server's Retry-After
+// (itself capped by maxDelayMs so a hostile/buggy upstream cannot
+// park a batch forever; the cap is documented, default 30s).
+export function computeRetryDelayMs(attempt, { baseMs = 300, maxDelayMs = 30000,
+  retryAfterMs = null, randomFn = Math.random } = {}) {
+  const ceiling = Math.min(maxDelayMs, baseMs * 2 ** attempt);
+  const jittered = Math.floor(randomFn() * ceiling);
+  return retryAfterMs == null ? jittered
+    : Math.max(jittered, Math.min(retryAfterMs, maxDelayMs));
+}
+// Simple circuit breaker: after `threshold` consecutive final
+// failures it opens for `resetMs`; then one half-open probe is let
+// through (concurrent callers still fail fast) and its outcome
+// closes or re-opens the breaker. Success resets the count.
+// threshold <= 0 / breaker === false disables it.
+export function createCircuitBreaker(opts = {}) {
+  const threshold = opts === false ? 0 : (opts.threshold ?? 5);
+  const resetMs = opts === false ? 0 : (opts.resetMs ?? 30000);
+  const nowFn = (opts && opts.nowFn) || (() => Date.now());
+  let failures = 0, openedAt = null, probeInFlight = false;
+  return {
+    get enabled() { return threshold > 0; },
+    get state() { if (openedAt === null) return "closed";
+      return nowFn() - openedAt >= resetMs ? "half-open" : "open"; },
+    // Returns true when the caller may proceed. A half-open caller
+    // claims the single probe slot until it reports success/failure.
+    tryAcquire() {
+      if (threshold <= 0 || openedAt === null) return true;
+      if (nowFn() - openedAt < resetMs || probeInFlight) return false;
+      probeInFlight = true; return true;
+    },
+    onSuccess() { failures = 0; openedAt = null; probeInFlight = false; },
+    onFailure() { probeInFlight = false; failures++;
+      if (threshold > 0 && failures >= threshold) openedAt = nowFn(); },
+    snapshot() { return { state: this.state, consecutiveFailures: failures,
+      threshold, resetMs }; },
+  };
+}
+const clampInt = (v, dflt, lo, hi) => Number.isFinite(v)
+  ? Math.min(hi, Math.max(lo, Math.floor(v))) : dflt;
+// Bounded LRU insert: Map iteration order is insertion order; a hit
+// re-inserts (see providers), so evicting from the front evicts the
+// least-recently-used entries. Keeps a long-lived process (REST/MCP)
+// from growing the account cache without bound.
+function cacheSetBounded(cache, key, entry, maxEntries) {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, entry);
+  while (cache.size > maxEntries) cache.delete(cache.keys().next().value);
+}
+function cacheTouch(cache, key) {
+  const entry = cache.get(key);
+  if (entry !== undefined) { cache.delete(key); cache.set(key, entry); }
+  return entry;
+}
+
 // Capability equivalence, honestly stated. `true` = implemented and
 // tested; string = implemented with the stated limitation; false =
 // throws CAPABILITY_UNAVAILABLE.
@@ -197,13 +263,30 @@ export class HorizonProvider {
     this.lastKnownLedgerSequence = null;
     this.lastKnownLedgerClosedAt = null;
     this.capabilities = PROVIDER_CAPABILITIES.horizon;
+    // Resilience opts: bounded LRU cache (default 2048 entries),
+    // retries with exponential backoff + full jitter + Retry-After
+    // (maxRetries default 2, i.e. 3 attempts as before), and a
+    // circuit breaker (5 consecutive final failures -> 30s open;
+    // opts.circuitBreaker === false disables). sleepFn/randomFn are
+    // injectable for deterministic tests.
+    this.maxCacheEntries = clampInt(opts.maxCacheEntries, 2048, 1, 100000);
+    this.maxRetries = clampInt(opts.maxRetries, 2, 0, 5);
+    this.retryBaseMs = clampInt(opts.retryBaseMs, 300, 0, 60000);
+    this.maxRetryDelayMs = clampInt(opts.maxRetryDelayMs, 30000, 0, 300000);
+    this.sleepFn = opts.sleepFn || ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.randomFn = opts.randomFn || Math.random;
+    this.breaker = createCircuitBreaker(opts.circuitBreaker === false ? false
+      : { ...(opts.circuitBreaker || {}), nowFn: this.nowFn });
     // P3 metrics: real request counts (network fetches, cache hits,
     // retries, errors) for benchmark throughput/request reporting.
-    this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0 };
+    this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0,
+      circuitOpenRejections: 0, dedupedInFlight: 0 };
   }
   clearCache() { this.cache.clear(); }
-  statsSnapshot() { return { ...this.stats }; }
-  resetStats() { this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0 }; }
+  statsSnapshot() { return { ...this.stats, cacheEntries: this.cache.size,
+    circuitBreaker: this.breaker.snapshot() }; }
+  resetStats() { this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0,
+    circuitOpenRejections: 0, dedupedInFlight: 0 }; }
   async get(path, opts = {}) {
     const now = this.nowFn();
     const requestedLedger = parseLedgerSequence(opts.ledgerSequence);
@@ -217,10 +300,25 @@ export class HorizonProvider {
     // effective ledger is stale regardless of TTL.
     const ledgerStale = hit && effectiveLedger !== null &&
       (hit.cachedAtLedger === null || Math.abs(effectiveLedger - hit.cachedAtLedger) > maxLag);
-    if (!opts.fresh && hit && hit.expiresAt > now && !ledgerStale) { this.stats.cacheHits++; return hit.promise; }
+    if (!opts.fresh && hit && hit.expiresAt > now && !ledgerStale) {
+      this.stats.cacheHits++; cacheTouch(this.cache, path); return hit.promise; }
+    // In-flight dedupe: an identical read already on the wire returns
+    // data fetched now, so even a fresh caller joins it instead of
+    // amplifying upstream load. Its ledger tag stays the older one,
+    // so the freshness gate can still downgrade — never upgrade.
+    if (hit && hit.pending) { this.stats.dedupedInFlight++;
+      cacheTouch(this.cache, path); return hit.promise; }
+    if (!this.breaker.tryAcquire()) { this.stats.circuitOpenRejections++;
+      throw new ProviderError("PROVIDER_UNAVAILABLE",
+        `Horizon circuit breaker open for ${path}: failing fast after repeated upstream failures; retry later`); }
+    const entry = { promise: null, pending: true, expiresAt: now + this.cacheTtlMs,
+      cachedAtLedger: effectiveLedger,
+      cachedAtLedgerClosedAt: effectiveLedger !== null && effectiveLedger === this.lastKnownLedgerSequence
+        ? this.lastKnownLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) };
     const p = (async () => {
       let lastErr;
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+        let retryAfterMs = null;
         try {
           const ctrl = new AbortController();
           const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
@@ -228,24 +326,39 @@ export class HorizonProvider {
           this.stats.requests++; if (attempt > 0) this.stats.retries++;
           try { res = await this.fetchFn(this.base + path, { signal: ctrl.signal }); }
           finally { clearTimeout(timer); }
-          if (res.status === 404) return null;
-          if (res.status === 429 || res.status >= 500) lastErr = new Error(`Horizon ${res.status} for ${path}`);
-          else if (!res.ok) throw new Error(`Horizon ${res.status} for ${path}`);
-          else return await res.json();
+          if (res.status === 404) { this.breaker.onSuccess(); return null; }
+          if (res.status === 429 || res.status >= 500) {
+            lastErr = new Error(`Horizon ${res.status} for ${path}`);
+            retryAfterMs = parseRetryAfterMs(
+              res.headers && typeof res.headers.get === "function"
+                ? res.headers.get("retry-after") : null, this.nowFn());
+          } else if (!res.ok) throw new Error(`Horizon ${res.status} for ${path}`);
+          else { const data = await res.json(); this.breaker.onSuccess(); return data; }
         } catch (e) {
-          if (/^Horizon 4/.test(e.message)) throw e;
+          // A 4xx proves the upstream is alive: it must release a
+          // half-open probe slot, not wedge the breaker half-open.
+          if (/^Horizon 4/.test(e.message)) { this.breaker.onSuccess(); throw e; }
           lastErr = e.name === "AbortError" ? new Error(`Horizon timeout after ${this.timeoutMs}ms for ${path}`) : e;
         }
-        if (attempt < 2) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        if (attempt < this.maxRetries)
+          await this.sleepFn(computeRetryDelayMs(attempt,
+            { baseMs: this.retryBaseMs, maxDelayMs: this.maxRetryDelayMs,
+              retryAfterMs, randomFn: this.randomFn }));
       }
-      this.stats.errors++;
+      this.stats.errors++; this.breaker.onFailure();
       throw new ProviderError("PROVIDER_UNAVAILABLE",
         (lastErr && lastErr.message) || `Horizon unavailable for ${path} after retries`, lastErr);
     })();
-    const entry = { promise: p, expiresAt: now + this.cacheTtlMs, cachedAtLedger: effectiveLedger,
-      cachedAtLedgerClosedAt: effectiveLedger !== null && effectiveLedger === this.lastKnownLedgerSequence
-        ? this.lastKnownLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) };
-    if (this.cacheTtlMs > 0) this.cache.set(path, entry);
+    entry.promise = p;
+    p.then(() => { entry.pending = false; }, () => { entry.pending = false; });
+    if (this.cacheTtlMs > 0) cacheSetBounded(this.cache, path, entry, this.maxCacheEntries);
+    else { // TTL disabled: still register in-flight for dedupe, drop on settle
+      cacheSetBounded(this.cache, path, entry, this.maxCacheEntries);
+      p.then(() => { const cur = this.cache.get(path);
+        if (cur === entry) this.cache.delete(path); },
+        () => { const cur = this.cache.get(path);
+          if (cur === entry) this.cache.delete(path); });
+    }
     // A ledger read teaches the provider the current sequence: record
     // it so later account reads can judge their cache tag against it,
     // and tag the ledger entry itself with the sequence it proved.
@@ -395,11 +508,21 @@ export class RpcProvider {
     this.cache = new Map(); // key -> { promise, expiresAt, cachedAtLedger }
     this.lastKnownLedgerSequence = null;
     this.lastKnownLedgerClosedAt = null;
-    this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0 };
+    this.maxCacheEntries = clampInt(opts.maxCacheEntries, 2048, 1, 100000);
+    // Breaker only (no retry): SDK error shapes vary by call, so
+    // transient-vs-final cannot be classified as safely as HTTP
+    // status codes; failing fast after repeated failures still
+    // bounds upstream load. opts.circuitBreaker === false disables.
+    this.breaker = createCircuitBreaker(opts.circuitBreaker === false ? false
+      : { ...(opts.circuitBreaker || {}), nowFn: this.nowFn });
+    this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0,
+      circuitOpenRejections: 0, dedupedInFlight: 0 };
   }
   clearCache() { this.cache.clear(); }
-  statsSnapshot() { return { ...this.stats }; }
-  resetStats() { this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0 }; }
+  statsSnapshot() { return { ...this.stats, cacheEntries: this.cache.size,
+    circuitBreaker: this.breaker.snapshot() }; }
+  resetStats() { this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0,
+    circuitOpenRejections: 0, dedupedInFlight: 0 }; }
   requireServer(capability) {
     if (!this.server) throw new ProviderError("CAPABILITY_UNAVAILABLE",
       `RPC ${capability} requires an injected @stellar/stellar-sdk (opts.sdk) or rpc.Server (opts.rpcServer); this module stays dependency-free`);
@@ -414,13 +537,27 @@ export class RpcProvider {
     const hit = this.cache.get(key);
     const ledgerStale = hit && effectiveLedger !== null &&
       (hit.cachedAtLedger === null || Math.abs(effectiveLedger - hit.cachedAtLedger) > maxLag);
-    if (!opts.fresh && hit && hit.expiresAt > now && !ledgerStale) { this.stats.cacheHits++; return hit.promise; }
+    if (!opts.fresh && hit && hit.expiresAt > now && !ledgerStale) {
+      this.stats.cacheHits++; cacheTouch(this.cache, key); return hit.promise; }
+    if (hit && hit.pending) { this.stats.dedupedInFlight++;
+      cacheTouch(this.cache, key); return hit.promise; }
+    if (!this.breaker.tryAcquire()) { this.stats.circuitOpenRejections++;
+      throw new ProviderError("PROVIDER_UNAVAILABLE",
+        `Stellar RPC circuit breaker open for ${key}: failing fast after repeated upstream failures; retry later`); }
     this.stats.requests++;
-    const p = (async () => fn())();
-    const entry = { promise: p, expiresAt: now + this.cacheTtlMs, cachedAtLedger: effectiveLedger,
+    const entry = { promise: null, pending: true, expiresAt: now + this.cacheTtlMs,
+      cachedAtLedger: effectiveLedger,
       cachedAtLedgerClosedAt: effectiveLedger !== null && effectiveLedger === this.lastKnownLedgerSequence
         ? this.lastKnownLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) };
-    if (this.cacheTtlMs > 0) this.cache.set(key, entry);
+    const p = (async () => fn())();
+    entry.promise = p;
+    p.then(() => { entry.pending = false; this.breaker.onSuccess(); },
+      () => { entry.pending = false; this.breaker.onFailure(); });
+    cacheSetBounded(this.cache, key, entry, this.maxCacheEntries);
+    if (this.cacheTtlMs <= 0) p.then(() => { const cur = this.cache.get(key);
+        if (cur === entry) this.cache.delete(key); },
+      () => { const cur = this.cache.get(key);
+        if (cur === entry) this.cache.delete(key); });
     if (key === "latestLedger") p.then((l) => {
       const seq = l ? parseLedgerSequence(l.sequence) : null;
       if (seq !== null) { this.lastKnownLedgerSequence = seq; entry.cachedAtLedger = seq; }

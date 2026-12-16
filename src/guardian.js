@@ -233,15 +233,29 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
   return { valid: problems.length === 0, problems };
 }
 // Simple fixed-window rate limiter (per MCP process / REST server).
+// check(key, cost): cost lets a caller charge a batch request by its
+// upstream amplification (rows) instead of as one cheap request, so
+// one 500-row batch cannot cost the same budget as one check. A
+// single cost above the limit is refused outright (never partially
+// charged). Buckets for idle keys are pruned on access; the map is
+// additionally capped by dropping the oldest key.
 export function createRateLimiter({ maxPerMinute = RESOURCE_LIMITS.maxCallsPerMinute, now = () => Date.now() } = {}) {
-  const buckets = new Map();
-  return { check(key = "default") {
+  const buckets = new Map(); // key -> [{t, cost}]
+  return { check(key = "default", cost = 1) {
+    const c = Number.isFinite(cost) && cost > 0 ? Math.ceil(cost) : 1;
     const t = now(), windowStart = t - 60000;
-    const hits = (buckets.get(key) || []).filter((x) => x > windowStart);
-    if (hits.length >= maxPerMinute) { buckets.set(key, hits);
-      return { allowed: false, retryAfterMs: hits[0] + 60000 - t, limit: maxPerMinute }; }
-    hits.push(t); buckets.set(key, hits);
-    return { allowed: true, remaining: maxPerMinute - hits.length, limit: maxPerMinute };
+    const hits = (buckets.get(key) || []).filter((x) => x.t > windowStart);
+    const used = hits.reduce((sum, x) => sum + x.cost, 0);
+    if (used + c > maxPerMinute) {
+      if (hits.length) buckets.set(key, hits); else buckets.delete(key);
+      return { allowed: false,
+        retryAfterMs: hits.length ? hits[0].t + 60000 - t : 60000,
+        limit: maxPerMinute, cost: c, used };
+    }
+    hits.push({ t, cost: c }); buckets.set(key, hits);
+    if (buckets.size > 10000) buckets.delete(buckets.keys().next().value);
+    return { allowed: true, remaining: maxPerMinute - used - c,
+      limit: maxPerMinute, cost: c };
   } };
 }
 // Diagnosis workflow example (read-only): verdict + plan + simulation

@@ -36,6 +36,7 @@
 //   the operator explicitly opts into another host.
 // - Default version is src/version.js VERSION (opts.version overrides).
 import { createServer } from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./core.js";
 import { RpcProvider, PROVIDER_CAPABILITIES, ProviderError } from "./provider.js";
 import { buildRepairPlan, buildBatchRepairPlan } from "./repair.js";
@@ -48,6 +49,20 @@ import { validateUnsignedXdr, verifyReceipt, validateToolArguments,
   createRateLimiter } from "./guardian.js";
 
 export const REST_SCHEMA = "stellar-preflight/rest@1";
+// Loopback hosts need no auth token; anything else is fail-closed
+// (see createRestServer): a non-loopback bind without opts.authToken
+// throws unless the operator explicitly passes
+// allowUnauthenticatedNonLoopback: true.
+export function isLoopbackHost(host) {
+  const h = String(host || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return h === "localhost" || h === "::1" || h.startsWith("127.");
+}
+function tokenMatches(header, token) {
+  const m = /^Bearer\s+(.+)$/i.exec(String(header || ""));
+  if (!m) return false;
+  const a = Buffer.from(m[1]), b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 export const REST_DEFAULT_HOST = "127.0.0.1";
 export const REST_DEFAULT_VERSION = VERSION;
 export const REST_PROVIDER_KINDS = ["horizon", "rpc"];
@@ -115,8 +130,24 @@ function missingCapabilities(provider, route, body) {
 export function createRestServer(opts = {}) {
   const limiter = opts.rateLimiter || createRateLimiter(
     { maxPerMinute: opts.maxPerMinute ?? 120 });
+  // Upstream-amplification budget: batch routes are charged per row
+  // (each row is at least one upstream account read), single checks
+  // per request, non-ledger routes not at all. Separate from the
+  // per-request limiter so a 500-row batch is allowed but bounded:
+  // default 2000 charged rows/min/IP (opts.maxUpstreamPerMinute).
+  const upstreamLimiter = opts.upstreamRateLimiter || createRateLimiter(
+    { maxPerMinute: opts.maxUpstreamPerMinute ?? 2000 });
   const maxBody = opts.maxBodyBytes ?? 1e6;
   const host = opts.host || REST_DEFAULT_HOST;
+  const authToken = typeof opts.authToken === "string" && opts.authToken
+    ? opts.authToken : null;
+  if (!isLoopbackHost(host) && !authToken && !opts.allowUnauthenticatedNonLoopback)
+    throw new Error(`refusing non-loopback bind "${host}" without an auth token: pass opts.authToken (or PREFLIGHT_AUTH_TOKEN) or explicitly allowUnauthenticatedNonLoopback: true`);
+  // Providers constructed by this server are shared across requests
+  // (per kind+network) so their TTL/ledger-tagged cache and circuit
+  // breaker actually persist; previously every request built a cold
+  // provider. Injected providers/factories are untouched.
+  const sharedProviders = new Map();
   const version = opts.version || REST_DEFAULT_VERSION;
   const defaultKind = REST_PROVIDER_KINDS.includes(opts.defaultProvider)
     ? opts.defaultProvider
@@ -137,7 +168,10 @@ export function createRestServer(opts = {}) {
     } else if (injected) provider = injected;
     else {
       const kind = requested || defaultKind;
-      if (kind === "rpc") {
+      if (opts.sharedProviders !== false
+        && sharedProviders.has(`${kind}:${network}`))
+        provider = sharedProviders.get(`${kind}:${network}`);
+      else if (kind === "rpc") {
         const sdk = opts.sdk || await import("@stellar/stellar-sdk").catch((e) => {
           throw capabilityUnavailable("rpc", route, ROUTE_CAPABILITIES[route] || [],
             `Stellar RPC provider requires @stellar/stellar-sdk, which could not be loaded: ${e.message || e}`);
@@ -145,6 +179,8 @@ export function createRestServer(opts = {}) {
         provider = new RpcProvider(network, { sdk, rpcServer: opts.rpcServer,
           url: opts.rpcUrl, ...(opts.providerOpts || {}) });
       } else provider = new HorizonClient(network, opts.fetchFn, opts.providerOpts || {});
+      if (opts.sharedProviders !== false)
+        sharedProviders.set(`${kind}:${network}`, provider);
     }
     const kind = providerKindOf(provider,
       injected && provider === injected && !opts.providerFactory ? "horizon" : null);
@@ -178,6 +214,11 @@ export function createRestServer(opts = {}) {
       send(code, { error: message, code: errorCode, schema: REST_SCHEMA, ...extra });
     try {
       const url = new URL(req.url, "http://localhost");
+      if (authToken && !(req.method === "GET" && url.pathname === "/health")
+        && !tokenMatches(req.headers.authorization, authToken))
+        return send(401, { error: "missing or invalid bearer token",
+          code: "unauthorized", schema: REST_SCHEMA },
+          { "www-authenticate": "Bearer" });
       if (req.method === "GET" && url.pathname === "/health")
         return send(200, { ok: true, service: "stellar-preflight",
           version, schema: REST_SCHEMA, host,
@@ -186,7 +227,12 @@ export function createRestServer(opts = {}) {
       if (req.method === "GET" && url.pathname === "/v1/schema")
         return send(200, { schema: REST_SCHEMA, version, routes: REST_ROUTES,
           limits: { maxPaymentsPerBatch: 500, maxBodyBytes: maxBody,
-            rateLimitPerMinutePerIp: opts.maxPerMinute ?? 120 },
+            rateLimitPerMinutePerIp: opts.maxPerMinute ?? 120,
+            upstreamBudgetPerMinutePerIp: opts.maxUpstreamPerMinute ?? 2000,
+            upstreamBudgetNote: "batch routes charged per payment row, single ledger checks per request; bounds upstream amplification per IP" },
+          auth: { required: Boolean(authToken),
+            scheme: authToken ? "Authorization: Bearer <token> (all routes except GET /health)" : null,
+            nonLoopback: "bind refused without a token unless allowUnauthenticatedNonLoopback is set explicitly" },
           bind: { host, defaultHost: REST_DEFAULT_HOST,
             note: "Loopback by default; opts.host explicitly overrides." },
           providers: { supported: REST_PROVIDER_KINDS, default: defaultKind,
@@ -232,6 +278,21 @@ export function createRestServer(opts = {}) {
         return fail(400, "missing_fields", "payments array required");
       if (url.pathname === "/v1/asset" && !a.assetCode)
         return fail(400, "missing_fields", "assetCode required");
+      // Charge upstream amplification before touching a provider.
+      const upstreamCost = (url.pathname === "/v1/batch"
+          || url.pathname === "/v1/batch-optimize")
+        ? a.payments.length
+        : url.pathname in ROUTE_CAPABILITIES ? 1 : 0;
+      if (upstreamCost > 0) {
+        const budget = upstreamLimiter.check(
+          req.socket?.remoteAddress || "unknown", upstreamCost);
+        if (!budget.allowed) return send(429,
+          { error: "upstream budget exceeded for this minute; split the batch or retry later",
+            code: "upstream_budget_exceeded", schema: REST_SCHEMA,
+            retryAfterMs: budget.retryAfterMs, cost: upstreamCost,
+            limit: budget.limit },
+          { "retry-after": String(Math.ceil(budget.retryAfterMs / 1000)) });
+      }
       // Non-ledger routes never resolve (or fail on) a provider.
       const needsProvider = url.pathname in ROUTE_CAPABILITIES;
       const client = needsProvider ? await resolveProvider(a, url.pathname) : null;
@@ -284,6 +345,11 @@ export function createRestServer(opts = {}) {
   // Default loopback bind even for server.listen(port, cb) callers.
   const originalListen = server.listen.bind(server);
   server.listen = (...args) => {
+    const explicitHost = typeof args[1] === "string" ? args[1]
+      : (args[0] && typeof args[0] === "object" ? args[0].host : null);
+    if (explicitHost && !isLoopbackHost(explicitHost) && !authToken
+      && !opts.allowUnauthenticatedNonLoopback)
+      throw new Error(`refusing non-loopback bind "${explicitHost}" without an auth token: pass opts.authToken or explicitly allowUnauthenticatedNonLoopback: true`);
     if (typeof args[0] === "number") {
       if (typeof args[1] === "function" || args[1] === undefined)
         return originalListen(args[0], host, args[1]);
@@ -300,6 +366,9 @@ export function createRestServer(opts = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.argv[2] || 8787);
   const host = process.env.HOST || REST_DEFAULT_HOST;
-  createRestServer({ host }).listen(port, host,
-    () => console.log(`stellar-preflight REST on ${host}:${port}`));
+  try {
+    createRestServer({ host, authToken: process.env.PREFLIGHT_AUTH_TOKEN || null })
+      .listen(port, host,
+        () => console.log(`stellar-preflight REST on ${host}:${port}`));
+  } catch (e) { console.error(String(e.message || e)); process.exit(1); }
 }
