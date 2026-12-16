@@ -24,7 +24,7 @@ on a fresh hash-locked held-out set authored before the fixes.
   2026-12-16, maintainer mzul7734). **v2.1.1 is not published to
   npm yet** — publish waits for explicit maintainer go-ahead;
   install v2.1.1 from source.
-- 499/499 unit tests (479 at the v2.0.1 tag, 494 at v2.0.2, 495 at
+- 501/501 unit tests (479 at the v2.0.1 tag, 494 at v2.0.2, 495 at
   v2.0.3/v2.1.0, +4 accuracy regressions in
   `test/accuracy-fixes-v211.test.mjs`), benchmark verification
   87/87 (incl. held-out #3), CI green.
