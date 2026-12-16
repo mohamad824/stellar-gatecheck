@@ -22,7 +22,9 @@ export function latencyMetrics(valuesMs) {
     minMs: null, maxMs: null, throughputRowsPerSecSerial: null };
   const sum = v.reduce((s, x) => s + x, 0);
   const pct = (q) => v[Math.min(v.length - 1, Math.floor(q * v.length))];
-  return { n: v.length, medianMs: +pct(0.5).toFixed(3),
+  const mid = Math.floor(v.length / 2);
+  const median = v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+  return { n: v.length, medianMs: +median.toFixed(3),
     p95Ms: +pct(0.95).toFixed(3), meanMs: +(sum / v.length).toFixed(3),
     minMs: v[0], maxMs: v[v.length - 1],
     // Serial-equivalent: rows divided by summed per-row latency. Batch

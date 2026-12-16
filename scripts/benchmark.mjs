@@ -515,7 +515,9 @@ export function latencyStats(values) {
   const v = [...values].sort((a, b) => a - b);
   if (!v.length) return null;
   const q = (p) => v[Math.min(v.length - 1, Math.floor(p * v.length))];
-  return { n: v.length, medianMs: round3(q(0.5)), p95Ms: round3(q(0.95)),
+  const mid = Math.floor(v.length / 2);
+  const median = v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+  return { n: v.length, medianMs: round3(median), p95Ms: round3(q(0.95)),
     meanMs: round3(v.reduce((a, b) => a + b, 0) / v.length),
     minMs: round3(v[0]), maxMs: round3(v[v.length - 1]) };
 }

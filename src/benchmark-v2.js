@@ -22,7 +22,9 @@ export function latencyStats(values) {
   const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
   if (!v.length) return { n: 0, medianMs: null, p95Ms: null };
   const at = (q) => +v[Math.min(v.length - 1, Math.floor(q * v.length))].toFixed(3);
-  return { n: v.length, medianMs: at(0.5), p95Ms: at(0.95),
+  const mid = Math.floor(v.length / 2);
+  const median = v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+  return { n: v.length, medianMs: +median.toFixed(3), p95Ms: at(0.95),
     minMs: +v[0].toFixed(3), maxMs: +v[v.length - 1].toFixed(3) };
 }
 // benchmark: parsed data/benchmark.json; failures: parsed
@@ -63,12 +65,18 @@ export function buildBenchmarkV2({ benchmark, failures, sdk, sdkVersion, generat
       runAt: benchmark.testnetRunAt || null, preserved: !!benchmark.testnetPreserved,
       ...section("testnet"),
       sdkMemoGuardBaseline: (() => { const rs = rows.filter((r) => r.evidence === "testnet" && r.sdkMemoGuardDetected !== null && r.sdkMemoGuardDetected !== undefined);
-        return { ...confusion(rs, (r) => !!r.sdkMemoGuardDetected),
+        return { ...confusion(rs, (r) => !!r.sdkBuildDetected || r.sdkMemoGuardDetected === true),
           note: "sdkBuild + Horizon checkMemoRequired; testnet rows only" }; })() },
     mainnetObservational: { provenance: "observed mainnet failures classified after the fact; NOT a detection benchmark, no counterfactual",
       sampleSize: failures?.analysis?.sampleSize ?? null,
+      scannedTransactions: failures?.analysis?.provenance?.transactionsScanned ?? null,
+      failedTransactions: failures?.analysis?.provenance?.failedTransactions ?? null,
+      ledgerRange: failures?.analysis?.provenance?.ledgerRange ?? null,
+      collectedAt: failures?.analysis?.provenance?.collectedAt ?? null,
+      provenanceNote: failures?.analysis?.provenance?.method ?? null,
       byCode: failures?.analysis?.byCode ?? [],
-      preflightDetectableSharePct: failures?.analysis?.preflightDetectableSharePct ?? null },
+      preflightDetectableSharePct: failures?.analysis?.preflightDetectable?.sharePct
+        ?? failures?.analysis?.preflightDetectableSharePct ?? null },
     rpcPreflightBaseline: rpcPreflightAvailable
       ? { available: true, note: "rpc.preflightPayment exported by installed SDK; run scripts/benchmark.mjs to measure it" }
       : { available: false,

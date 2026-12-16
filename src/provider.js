@@ -438,7 +438,7 @@ export class HorizonProvider {
   }
   feeEstimate(opts) { return this.getFeeEstimate(opts); }
   async getTransaction(hash) {
-    const tx = await this.get(`/transactions/${String(hash).toLowerCase()}`);
+    const tx = await this.get(`/transactions/${encodeURIComponent(String(hash).toLowerCase())}`);
     if (!tx) return null;
     return { hash: tx.hash || String(hash).toLowerCase(), successful: tx.successful,
       ledger: tx.ledger ?? null, createdAt: tx.created_at ?? null,
@@ -446,7 +446,7 @@ export class HorizonProvider {
       operationCount: tx.operation_count ?? null, raw: tx };
   }
   async getTransactionOperations(hash) {
-    const d = await this.get(`/transactions/${String(hash).toLowerCase()}/operations?limit=100`);
+    const d = await this.get(`/transactions/${encodeURIComponent(String(hash).toLowerCase())}/operations?limit=100`);
     const recs = d && d._embedded && d._embedded.records;
     if (!Array.isArray(recs)) return null;
     return recs.map((op) => ({ type: op.type, sourceAccount: op.source_account || null,
@@ -457,7 +457,8 @@ export class HorizonProvider {
   }
   async listClaimableBalances({ sponsor = "", claimant = "", limit = 200 } = {}) {
     const records = [];
-    let path = `/claimable_balances?limit=200&order=asc${sponsor ? `&sponsor=${sponsor}` : ""}${claimant ? `&claimant=${claimant}` : ""}`;
+    limit = Math.min(1000, Math.max(1, Math.floor(Number(limit)) || 200));
+    let path = `/claimable_balances?limit=200&order=asc${sponsor ? `&sponsor=${encodeURIComponent(sponsor)}` : ""}${claimant ? `&claimant=${encodeURIComponent(claimant)}` : ""}`;
     while (path && records.length <= limit) {
       const page = await this.get(path);
       const recs = (page && page._embedded && page._embedded.records) || [];
@@ -875,7 +876,7 @@ export function asProvider(client) {
     getTransaction: async (hash) => {
       if (legacy.getTransaction) return legacy.getTransaction(hash);
       if (!legacy.get) throw new ProviderError("CAPABILITY_UNAVAILABLE", "legacy client cannot read transactions");
-      const tx = await legacy.get(`/transactions/${String(hash).toLowerCase()}`);
+      const tx = await legacy.get(`/transactions/${encodeURIComponent(String(hash).toLowerCase())}`);
       if (!tx) return null;
       return { hash: tx.hash || String(hash).toLowerCase(), successful: tx.successful,
         ledger: tx.ledger ?? null, createdAt: tx.created_at ?? null,
@@ -885,7 +886,7 @@ export function asProvider(client) {
     getTransactionOperations: async (hash) => {
       if (legacy.getTransactionOperations) return legacy.getTransactionOperations(hash);
       if (!legacy.get) return null;
-      const d = await legacy.get(`/transactions/${String(hash).toLowerCase()}/operations?limit=100`);
+      const d = await legacy.get(`/transactions/${encodeURIComponent(String(hash).toLowerCase())}/operations?limit=100`);
       const recs = d && d._embedded && d._embedded.records;
       if (!Array.isArray(recs)) return null;
       return recs.filter((op) => op && typeof op === "object").map((op) => ({ type: op.type, sourceAccount: op.source_account || null,

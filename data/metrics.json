@@ -1,6 +1,6 @@
 {
   "schema": "stellar-preflight/metrics@1",
-  "generatedAt": "2026-12-16T00:17:08.133Z",
+  "generatedAt": "2026-12-16T00:32:40.011Z",
   "source": {
     "benchmarkGeneratedAt": "2026-12-16T00:17:07.013Z",
     "mockRunAt": "2026-12-16T00:17:07.013Z",
@@ -76,7 +76,7 @@
       },
       "latency": {
         "n": 26,
-        "medianMs": 1023.949,
+        "medianMs": 664.684,
         "p95Ms": 2784.72,
         "meanMs": 1070.575,
         "minMs": 0.184,

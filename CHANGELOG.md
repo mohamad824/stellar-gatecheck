@@ -2,8 +2,20 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.9.0 currently). Metrics below are
+`package.json` (0.9.1 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 0.9.1 — Security Hardening (2026-12-16)
+
+Independent Phase 0–10 audit of v0.9.0 (preserved as tag `v0.9.0`);
+report in `docs/security-v091.md`. Fixes: trustedVerifier fail-open on
+undefined return (approval), true-median latency stats, memo-guard
+baseline definition aligned across benchmark files, mainnet
+observational provenance + detectable share restored in benchmark v2,
+provider query parameters URL-encoded with claimable limit clamped,
+engines raised to >=22.12.0 (SDK requirement), per-tier benchmark
+headline (combined 154-row figure demoted), .gitignore hardened.
+No verdict/proposal/REST/MCP schema changes.
 
 ## 0.9.0 — Master Upgrade (2026-12-16)
 

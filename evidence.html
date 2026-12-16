@@ -34,7 +34,7 @@
 
   <section id="benchmark"><h2>Benchmark</h2><p class="sub" id="benchmarkBody">Checking for published benchmark data…</p>
   <p class="sub">Benchmark v2 (<code>npm run benchmark:v2</code> → <a href="data/benchmark-v2.json">data/benchmark-v2.json</a>,
-  schema <code>stellar-preflight/benchmark@2</code>, package 0.9.0): sections keep their original run
+  schema <code>stellar-preflight/benchmark@2</code>, package 0.9.1): sections keep their original run
   dates and are not combined across dates — 128 designed mock rows (run 2026-12-15) accuracy 93.8%,
   recall 98.5%; 26 testnet ground-truth rows (run 2026-12-15, preserved) accuracy 96.2%, recall 94.4%.
   Misses are published in the JSON, not hidden.</p></section>
@@ -63,7 +63,7 @@
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
   degraded). Not published to npm yet: the unscoped npm name <code>stellar-preflight</code> is a
-  different project — clone the repo. Package version 0.9.0 (pre-1.0; pin a commit).</p></section>
+  different project — clone the repo. Package version 0.9.1 (pre-1.0; pin a commit).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -176,7 +176,9 @@ fetch("data/benchmark.json").then(async (r) => {
   const el = document.getElementById("benchmarkBody");
   if (!r.ok) { el.textContent = "No benchmark published yet (data/benchmark.json not present). This slot will render measured batch timings only when a reproducible benchmark file is committed — no figures are estimated here. Current measured timing on record: the mainnet stress batch above (data/stress.json)."; return; }
   const b = await r.json();
-  const s=b.summary||{}, pf=s.preflight||{}, sdk=s.sdkBuild||{}; el.textContent = `Benchmark: ${s.rows||154} rows (128 mock + 26 testnet ground truth), accuracy ${((pf.accuracy||0)*100).toFixed(1)}%, recall ${((pf.detectionRateRecall||0)*100).toFixed(1)}%, false-positive rate ${((pf.falsePositiveRate||0)*100).toFixed(1)}%, false-negative rate ${((pf.falseNegativeRate||0)*100).toFixed(1)}% vs SDK build-only baseline ${((sdk.accuracy||0)*100).toFixed(1)}%. Misses are published in docs/benchmark.md.`;
+  const s=b.summary||{}, be=s.byEvidence||{}, m=(be.mock||{}).preflight||{}, tn=(be.testnet||{}).preflight||{};
+  const pc=(x)=>((x||0)*100).toFixed(1)+"%";
+  el.textContent = `Benchmark per tier (never combined across provenance/dates): mock 128 rows accuracy ${pc(m.accuracy)}, recall ${pc(m.detectionRateRecall)}, FPR ${pc(m.falsePositiveRate)}; testnet ground truth 26 rows accuracy ${pc(tn.accuracy)}, recall ${pc(tn.detectionRateRecall)}, FPR ${pc(tn.falsePositiveRate)} (small n). Misses are published in docs/benchmark.md.`;
 }).catch(() => { document.getElementById("benchmarkBody").textContent = "Benchmark data unavailable."; });
 </script>
 </body>

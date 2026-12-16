@@ -1,6 +1,6 @@
 # Stellar Pre-Flight — publication metrics
 
-Recomputed 2026-12-16T00:17:08.133Z by `node scripts/metrics.mjs` from recorded
+Recomputed 2026-12-16T00:32:40.011Z by `node scripts/metrics.mjs` from recorded
 data only (`data/benchmark.json`, `data/repair-validation.json`,
 `data/claimable-validation.json`); raw output in `data/metrics.json`.
 Mock run 2026-12-16T00:17:07.013Z; testnet rows preserved from
@@ -19,7 +19,7 @@ Mock run 2026-12-16T00:17:07.013Z; testnet rows preserved from
 |---|---:|---:|---:|---:|---:|---:|---:|
 | overall | 154 | 94.16% | 10.29% | 2.33% | 0.35 | 2016.065 | 5.52 |
 | mock | 128 | 93.75% | 11.67% | 1.47% | 0.335 | 0.743 | 2574.47 |
-| testnet | 26 | 96.15% | 0.00% | 5.56% | 1023.949 | 2784.72 | 0.93 |
+| testnet | 26 | 96.15% | 0.00% | 5.56% | 664.684 | 2784.72 | 0.93 |
 
 Overall confusion: TP 84, FP 7, TN 61, FN 2;
 precision 92.31%, recall 97.67%,

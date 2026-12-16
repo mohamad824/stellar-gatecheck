@@ -324,9 +324,10 @@ Verdict computed before each attempt; hashes are the actual payment transactions
   preserved verbatim from 2026-12-15T21:58:54.866Z, ground truth confirmed
   26/26 by real attempts in that run; combined totals mix the two dates)
   vs the native SDK baseline (build-only, plus SEP-29 memo guard on
-  testnet rows). Combined: Pre-Flight accuracy 94.2%, detection 97.7%,
-  FPR 10.3%, FNR 2.3%; mock-only accuracy 93.8%, detection 98.5%; SDK
-  build-only detection 18.6%. Exact duplicates, lowercase look-alike codes
+  testnet rows). Per tier (never combined across provenance/dates):
+  mock accuracy 93.8%, detection 98.5%, FPR 11.7%; testnet accuracy
+  96.2%, detection 94.4%, FPR 0/8 (small n, wide CI); SDK build-only
+  detection 19.1% mock / 16.7% testnet. Exact duplicates, lowercase look-alike codes
   and issued-`XLM` look-alikes are flagged RISKY; remaining misses are
   published in the report, not hidden. Raw rows: `data/benchmark.json`;
   reproduce with `npm run benchmark`.
@@ -402,6 +403,14 @@ roadmap (in `docs/`).
   verdict layout.
 - Docs: `docs/architecture.md`, `docs/provider-matrix.md`,
   `docs/api.md`, `docs/mcp.md`, `docs/metrics.md`.
+
+## v0.9.1 Security Hardening (16 Dec 2026)
+
+Independent audit of v0.9.0 (tag `v0.9.0` preserved): fail-closed
+approval verifier, true-median latency, memo-guard baseline definition
+aligned, mainnet benchmark provenance restored, provider query encoding,
+engines aligned with the SDK, per-tier benchmark headline. Report:
+`docs/security-v091.md`. No schema changes.
 
 ## v0.9.0 Master Upgrade (16 Dec 2026)
 

@@ -1,3 +1,7 @@
 node_modules/
 .env
+.env.*
 *.log
+*.pem
+*.key
+nonce-store*.jsonl

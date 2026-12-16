@@ -148,9 +148,9 @@ test("v09 web UX: freshness pill goes stale after 60s, render is capped", () => 
   assert.match(css, /@media \(max-width:640px\)\{\s*\n\s*\.hero\{padding:26px 0 14px\}/);
 });
 
-test("v09 version consistency: all surfaces at 0.9.0, framing + adoption docs", async () => {
+test("v09 version consistency: all surfaces at current version, framing + adoption docs", async () => {
   const { VERSION } = await import("../src/version.js");
-  assert.equal(VERSION, "0.9.0");
+  assert.equal(VERSION, "0.9.1");
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   assert.equal(JSON.parse(read("package.json")).version, VERSION);
   const lock = JSON.parse(read("package-lock.json"));
@@ -161,7 +161,7 @@ test("v09 version consistency: all surfaces at 0.9.0, framing + adoption docs", 
   assert.match(read("README.md"), /## v0\.9\.0 /);
   assert.match(read("README.md"),
     /Security Infrastructure for AI-Powered Stellar Payments/);
-  assert.match(read("evidence.html"), /Package version 0\.9\.0/);
+  assert.match(read("evidence.html"), /Package version 0\.9\.1/);
   for (const doc of ["docs/error-codes.md", "docs/version-compatibility.md",
       "docs/migration-guide.md", "docs/npm-publishing.md",
       "docs/security-audit.md"])

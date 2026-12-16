@@ -22,5 +22,5 @@ test("confusion + latency math", () => {
   const rows = [{ expected: "GO" }, { expected: "WILL_FAIL" }, { expected: "RISKY" }, { expected: "GO" }];
   const c = confusion(rows, (r) => r.expected !== "GO");
   assert.deepEqual([c.tp, c.fp, c.tn, c.fn], [2, 0, 2, 0]);
-  assert.equal(latencyStats([1, 2, 3, 100]).medianMs, 3);
+  assert.equal(latencyStats([1, 2, 3, 100]).medianMs, 2.5); // true median (v0.9.1 fix)
 });

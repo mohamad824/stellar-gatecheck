@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -125,7 +125,7 @@
     "src/nonce-store.js"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12.0"
   },
   "homepage": "https://mohamad824.github.io/stellar-preflight/",
   "repository": {

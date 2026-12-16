@@ -1,8 +1,8 @@
 {
   "schema": "stellar-preflight/benchmark@2",
-  "generatedAt": "2026-12-16T00:17:07.833Z",
+  "generatedAt": "2026-12-16T00:32:39.702Z",
   "reproducibility": {
-    "packageVersion": "0.9.0",
+    "packageVersion": "0.9.1",
     "nodeVersion": "v24.22.1",
     "command": "npm run benchmark:v2",
     "sdkVersion": "17.5.0",
@@ -118,7 +118,7 @@
       "falseNegativeRate": 0.0556,
       "latency": {
         "n": 26,
-        "medianMs": 1023.949,
+        "medianMs": 664.684,
         "p95Ms": 2784.72,
         "minMs": 0.184,
         "maxMs": 3055.457
@@ -139,7 +139,7 @@
       "falseNegativeRate": 0.8333,
       "latency": {
         "n": 26,
-        "medianMs": 0.56,
+        "medianMs": 0.556,
         "p95Ms": 2.242,
         "minMs": 0.137,
         "maxMs": 21.543
@@ -147,21 +147,29 @@
     },
     "sdkMemoGuardBaseline": {
       "n": 26,
-      "tp": 1,
+      "tp": 4,
       "fp": 0,
       "tn": 8,
-      "fn": 17,
-      "accuracy": 0.3462,
+      "fn": 14,
+      "accuracy": 0.4615,
       "precision": 1,
-      "recall": 0.0556,
+      "recall": 0.2222,
       "falsePositiveRate": 0,
-      "falseNegativeRate": 0.9444,
+      "falseNegativeRate": 0.7778,
       "note": "sdkBuild + Horizon checkMemoRequired; testnet rows only"
     }
   },
   "mainnetObservational": {
     "provenance": "observed mainnet failures classified after the fact; NOT a detection benchmark, no counterfactual",
     "sampleSize": 1292,
+    "scannedTransactions": 3000,
+    "failedTransactions": 702,
+    "ledgerRange": [
+      66016295,
+      66016307
+    ],
+    "collectedAt": "2026-12-15T22:14:09.336Z",
+    "provenanceNote": "Most recent transactions at collection time; operation result codes of failed txs. Bot/DEX-heavy mainnet mix; client-side prevented failures invisible.",
     "byCode": [
       {
         "code": "op_under_destmin",
@@ -264,7 +272,7 @@
         "sharePct": 0.1
       }
     ],
-    "preflightDetectableSharePct": null
+    "preflightDetectableSharePct": 39.6
   },
   "rpcPreflightBaseline": {
     "available": false,

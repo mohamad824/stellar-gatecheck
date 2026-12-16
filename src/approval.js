@@ -282,7 +282,9 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
         try { verdict = await opts.trustedVerifier(proposal, approval); }
         catch (e) { errors.push(`trustedVerifier threw: ${e.message}`); }
         const ok = verdict === true || (verdict && typeof verdict === "object" && verdict.ok === true);
-        if (verdict !== undefined && !ok)
+        // Fail-closed (v0.9.1): undefined/null/any non-affirmative verifier
+        // result rejects. A verifier that forgets to return must never pass.
+        if (!ok)
           errors.push("trustedVerifier rejected this approval" +
             (verdict && verdict.reason ? `: ${verdict.reason}` : ""));
       }

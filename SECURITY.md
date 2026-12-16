@@ -83,3 +83,11 @@ host-provided `{has, consume}` store with atomic consume) to
 `signingHandoff`, or set `PREFLIGHT_NONCE_STORE_PATH` for the MCP
 server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
+
+
+## v0.9.1 independent hardening audit
+
+Phase 0–10 audit of v0.9.0 with confirmed findings, fixes, regression
+tests, remaining risks and a production-readiness checklist:
+`docs/security-v091.md`. Self-audit by the project agent, not an
+external audit; no absolute-security or production-ready claim.
