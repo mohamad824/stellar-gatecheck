@@ -1,6 +1,6 @@
 # Gerbang Kualitas — Stellar Pre-Flight
 
-> Penilaian berbasis bukti repo pada versi **1.0.0-rc.5** (audit dokumentasi
+> Penilaian berbasis bukti repo pada versi **1.0.0-rc.6** (audit dokumentasi
 > V4, disegarkan untuk rc.3). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
 > gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
 > ada celah yang diketahui), **not ready** (celah menghalangi klaim
@@ -11,7 +11,7 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 371 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier (run ulang mock rc.3 tak berubah), registry 19 kode, tetapi RPC parsial, SAC/SEP-41 belum terverifikasi on-chain, dan miss benchmark diterbitkan. |
+| A. Functionality | **conditional** | 405 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier (run ulang mock rc.3 tak berubah), registry 19 kode, tetapi RPC parsial, SAC/SEP-41 belum terverifikasi on-chain, dan miss benchmark diterbitkan. |
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track (push workflow ditolak tanpa scope `workflow`), dan batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock dan latensi per-tier tercatat; benchmark mock di-run ulang pada kode rc.3 dengan hasil per-tier tak berubah, tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted. |
@@ -31,7 +31,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 371 tes lulus (`npm test` pada rc.5), mencakup verdict, repair,
+- 405 tes lulus (`npm test` pada rc.5), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
   dan provider/registry rc.3.
@@ -43,7 +43,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
   pada kode rc.3 (16 Des 2026, `--mock-only --preserve-testnet`): hasil
   per-tier tak berubah dan nol beda verdict/finding per baris, jadi data
   tercatat dipertahankan; baris testnet tidak di-run ulang.
-- Permukaan: web, CLI 11 perintah, MCP 16 tool (policy gate server-side
+- Permukaan: web, CLI 11 perintah, MCP 18 tool (policy gate server-side
   opt-in), REST 10 route `rest@1`, SDK root + 27 subpath ekspor
   (termasuk `./webhooks`, `./anomaly`, `./fee-advice`,
   `./signer-readiness`), contoh integrasi.
@@ -179,8 +179,9 @@ provider yang diklaim, dengan batas yang dinyatakan ke pengguna.
 - Benchmark testnet: median 664,684 ms, p95 2.784,72 ms per baris
   termasuk pembacaan Horizon (run 15 Des 2026).
 - Perf batch mock deterministik (`data/perf-batch.json`): 500 baris unik
-  196,6 ms/513 upstream request; 1.000 baris 548,1 ms/1.023 request;
-  500 duplikat atas 50 tujuan 187,6 ms/63 request. Jumlah request
+  145,6 ms/513 upstream request (rc.5 199,1 ms, 1,37x); 1.000 baris
+  287,1 ms/1.023 request (rc.5 385,1 ms, 1,34x); 500 duplikat atas
+  50 tujuan 101,1 ms/63 request (rc.5 193,9 ms, 1,92x). Jumlah request
   deterministik; waktu absolut bervariasi antar-sesi.
 - Render web dibatasi 100 kartu; pill freshness basi >60 dtk.
 
@@ -209,7 +210,7 @@ selaras versi.
 **Bukti:**
 
 - Permukaan lengkap untuk evaluasi: web statis, CLI dengan exit code,
-  MCP 16 tool, REST `rest@1` dengan skema mesin, SDK subpath, contoh
+  MCP 18 tool, REST `rest@1` dengan skema mesin, SDK subpath, contoh
   gateway/wallet/SDP/CI-CD/MCP/TypeScript, onboarding dan panduan
   integrasi (`docs/developer-onboarding.md`, `docs/integration-guide.md`).
 - Kode error stabil dan terdokumentasi (`docs/error-codes.md`);
@@ -283,7 +284,7 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 ## Cara membaca gerbang ini
 
-Status gerbang adalah penilaian pada 1.0.0-rc.5, bukan janji roadmap.
+Status gerbang adalah penilaian pada 1.0.0-rc.6, bukan janji roadmap.
 Adoption (gerbang F) tetap **not ready**: pilot nol, npm belum
 diterbitkan, CI belum ter-track — rc.3 tidak mengubah bukti adopsi. Menaikkan
 status memerlukan bukti baru di repo (tes, data bertanggal, dokumen

@@ -82,8 +82,11 @@ test("batch cancellation: pre-aborted and mid-flight, explicit ERROR rows, progr
   const ctrl2 = new AbortController();
   const slow = countingProvider({ async getAccount(id) {
     await new Promise((r) => setTimeout(r, 20)); return acct(id); } });
+  // snapshotChunkSize 1: per-chunk dedupe resets each row, so every
+  // row pays the 20 ms read again (identical rows in one chunk now
+  // finish from the dedupe memo before the abort lands).
   const pending = preflightBatch(Array.from({ length: 10 }, () => row()), slow,
-    { signal: ctrl2.signal, concurrency: 1 });
+    { signal: ctrl2.signal, concurrency: 1, snapshotChunkSize: 1 });
   setTimeout(() => ctrl2.abort(), 30);
   const partial = await pending;
   assert.equal(partial.length, 10);

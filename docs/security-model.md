@@ -2,7 +2,7 @@
 
 > Pasangan `docs/threat-model.md` (ancaman) — dokumen ini menyatakan
 > prinsip, invarian, dan kontrol yang diimplementasikan repo pada versi
-> **1.0.0-rc.5**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
+> **1.0.0-rc.6**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
 > `SECURITY.md`; laporan audit self-audit ada di `docs/security-v091.md`
 > dan `docs/security-audit.md`. Tidak ada klaim audit eksternal atau
 > siap produksi hosted.
@@ -59,7 +59,7 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
 - **CLI**: exit code membedakan hasil (`WILL_FAIL`/`ERROR` → 1; kesalahan
   penggunaan → 2); pesan error menyatakan jangan mengirim berdasarkan
   hasil yang tidak mencapai verdict.
-- **MCP**: 16 tool dengan kebijakan `TOOL_POLICY` — 14 `read_only`, 1
+- **MCP**: 18 tool dengan kebijakan `TOOL_POLICY` — 16 `read_only`, 1
   membuat proposal, 1 mensyaratkan record persetujuan manusia. Antrean
   tool terbatas (default 4, `PREFLIGHT_MCP_CONCURRENCY`), handoff
   diserialkan mutex, budget upstream per-baris (default 2.000
@@ -169,7 +169,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (1.0.0-rc.5), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (1.0.0-rc.6), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios

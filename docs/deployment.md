@@ -1,6 +1,6 @@
 # Deployment — Stellar Pre-Flight
 
-> Keadaan repo pada versi **1.0.0-rc.5**. Dokumen ini menjelaskan mode jalan
+> Keadaan repo pada versi **1.0.0-rc.6**. Dokumen ini menjelaskan mode jalan
 > yang benar-benar ada di repo dan batasnya. **Tidak ada layanan hosted
 > yang disediakan proyek, tidak ada paket npm yang diterbitkan, tidak ada
 > Dockerfile/compose/manifest platform, dan CI belum ter-track di repo (push workflow ditolak tanpa scope `workflow`).**
@@ -36,7 +36,7 @@ git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
 npm test                 # 317 tes
-node cli.mjs --version   # 1.0.0-rc.5
+node cli.mjs --version   # 1.0.0-rc.6
 ```
 
 ## 3. Konfigurasi (variabel lingkungan yang benar-benar dibaca kode)
@@ -170,13 +170,13 @@ persetujuan v1 dinyatakan kompatibel lintas 0.8.1→0.9.0 di
 
 ## 8. Verifikasi pasca-deploy (smoke check operator)
 
-1. `node cli.mjs --version` mencetak versi yang dipin (1.0.0-rc.5 untuk repo
+1. `node cli.mjs --version` mencetak versi yang dipin (1.0.0-rc.6 untuk repo
    ini).
 2. `npm test` lulus 317/317 pada pin tersebut.
 3. REST: `GET /health` mengembalikan versi; `GET /v1/schema` (dengan
    token bila diatur) mencantumkan route `rest@1`; request tanpa token ke
    route terlindungi mengembalikan 401.
-4. MCP: `tools/list` mencantumkan 16 tool; panggilan read-only
+4. MCP: `tools/list` mencantumkan 18 tool; panggilan read-only
    `preflight_check` terhadap tujuan testnet mengembalikan verdict
    ber-provenance.
 5. Satu pemeriksaan batch kecil yang diketahui hasilnya (mis. baris

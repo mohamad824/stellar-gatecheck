@@ -4,8 +4,8 @@
 // Horizon path or RPC call. Works in Node 20+ and the browser.
 // No keys, no signing, no custody.
 import { parseCsvRows } from "./csv.js";
-import { isSecretFieldName, redactSecretString, secretSubstrings,
-  isMnemonicPhrase } from "./redact.js";
+import { isSecretFieldName, redactSecretString, secretSubstrings }
+  from "./redact.js";
 import { HorizonProvider, asProvider, assessFreshness, UNCERTAINTY, NETWORKS,
   parseLedgerSequence, parseStroopsInt, parseClosedAt,
   isContractAddress, parseFederationAddress } from "./provider.js";
@@ -85,8 +85,9 @@ for (let i = 0; i < B32.length; i++) B32_VALUE[B32.charCodeAt(i)] = i;
 function boundedMemo(maxEntries, fn) {
   const cache = new Map();
   return (key) => {
-    if (cache.has(key)) { const v = cache.get(key);
-      cache.delete(key); cache.set(key, v); return v; }
+    // No LRU refresh on hit: eviction order is not observable for a
+    // pure function, and delete+set per hit was measurable churn.
+    if (cache.has(key)) return cache.get(key);
     const v = fn(key);
     cache.set(key, v);
     if (cache.size > maxEntries) cache.delete(cache.keys().next().value);
@@ -126,7 +127,8 @@ const validateAddressMemo = boundedMemo(4096, (a) => {
 export function validateAddress(addr) {
   if (typeof addr !== "string") return { ok: false, kind: null };
   // Frozen shared result: callers must not mutate a memoized verdict.
-  return Object.freeze(validateAddressMemo(addr.trim()));
+  const result = validateAddressMemo(addr.trim());
+  return Object.isFrozen(result) ? result : Object.freeze(result);
 }
 // Muxed address -> base G address (re-encode first 33 payload bytes).
 export function muxedBaseAccount(addr) {
@@ -270,16 +272,29 @@ function collectSecretValues(value, out, seen = new WeakSet(),
   } finally { seen.delete(value); }
 }
 export function scrubSecrets(text, secretValues = new Set()) {
+  // redactSecretString already returns "[REDACTED]" for a mnemonic
+  // phrase, and any replacement it makes inserts "[REDACTED]" (never
+  // a lowercase word), so its output cannot become a mnemonic phrase
+  // that the input was not — no second mnemonic check is needed.
   let out = redactSecretString(String(text ?? ""));
-  if (isMnemonicPhrase(out)) return "[REDACTED]";
+  if (!secretValues || secretValues.size === 0) return out;
   // Longest first so a short secret cannot partially mask a longer one.
-  for (const secret of [...secretValues].sort((a, b) => b.length - a.length))
+  const ordered = secretValues.size === 1 ? secretValues
+    : [...secretValues].sort((a, b) => b.length - a.length);
+  for (const secret of ordered)
     if (secret && out.includes(secret)) out = out.split(secret).join("[REDACTED]");
   return out;
 }
 export function sanitizeVerdictInput(input) {
   const secrets = new Set();
   collectSecretValues(input, secrets);
+  return sanitizeWithCollectedSecrets(input, secrets);
+}
+// Internal fast path (not exported, so no caller can skip the
+// collect walk): verdict()/error paths already collected this exact
+// input's secret values; reusing them avoids a second full walk per
+// batch row. Result is identical to sanitizeVerdictInput(input).
+function sanitizeWithCollectedSecrets(input, secrets) {
   // Path-based cycle detection + a total node budget: shared
   // references (DAG) clone faithfully at each use instead of being
   // mislabelled "[Circular]", while a doubling DAG cannot expand
@@ -479,8 +494,9 @@ export function evaluatePayment(input, ctx = {}) {
   if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${strField(input.amount)}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent or thousands separators (a leading + and a trailing decimal point are accepted and canonicalized).", "local validation");
   if (!native && !/^[A-Za-z0-9]{1,12}$/.test(code)) add("fail", "invalid_asset_code", `Asset code "${code}" is not 1-12 alphanumeric characters.`, "Use the exact asset code as issued; codes are case-sensitive.", "local validation");
   if (!native && validateAddress(issuer).kind !== "account") add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
-  if (strField(input.source).trim() && validateAddress(strField(input.source).trim()).kind !== "account") add("fail", "invalid_source", `Source "${strField(input.source)}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
-  if (memo && new TextEncoder().encode(memo).length > 28) add("fail", "invalid_memo", "Text memo exceeds 28 bytes; the transaction cannot be built with it.", "Shorten the memo to 28 bytes or use a muxed destination / memo id agreed with the receiver.", "local validation (MEMO_TEXT limit)");
+  const sourceField = strField(input.source).trim();
+  if (sourceField && validateAddress(sourceField).kind !== "account") add("fail", "invalid_source", `Source "${strField(input.source)}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
+  if (memo && textEncoder.encode(memo).length > 28) add("fail", "invalid_memo", "Text memo exceeds 28 bytes; the transaction cannot be built with it.", "Shorten the memo to 28 bytes or use a muxed destination / memo id agreed with the receiver.", "local validation (MEMO_TEXT limit)");
   if (v.kind === "muxed") {
     add("info", "muxed_destination", "Muxed (M) destination: the embedded id identifies the recipient at a pooled account.", "Do not also add a memo unless the receiver asks for one.", "local StrKey decode");
     if (memo) add("risk", "muxed_plus_memo", "Both a muxed id and a memo are set; some receivers ignore one of them.", "Confirm with the receiver which identifier they reconcile on.", "SEP-29 / muxed account semantics");
@@ -811,7 +827,7 @@ function verdict(findings, input, checkedAt) {
   const status = findings.some((f) => f.severity === "fail") ? "WILL_FAIL"
     : findings.some((f) => f.severity === "risk") ? "RISKY" : "GO";
   const untrustedFields = untrustedInputFields(input);
-  return { status, input: sanitizeVerdictInput(input), findings, checkedAt,
+  return { status, input: sanitizeWithCollectedSecrets(input, secrets), findings, checkedAt,
     ...(untrustedFields.length ? { untrustedFields } : {}) };
 }
 
@@ -928,13 +944,16 @@ export async function preflightOne(input, client, opts = {}) {
     local.provenance = buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
       provider: provider.kind, source: "local validation (no network read)",
       freshness: { state: UNCERTAINTY.INSUFFICIENT_DATA, ageSeconds: null, maxAgeSeconds: 60, reason: "local validation only; no ledger read" } });
-    local.receipt = await verdictReceipt(local, provider.network);
+    local.receipt = await receiptForSanitizedInput(local, provider.network, local.input);
     return local;
   }
-  const v = validateAddress(strField(input.destination).trim());
-  const baseId = v.kind === "muxed" ? muxedBaseAccount(strField(input.destination).trim()) : strField(input.destination).trim();
-  const issuerId = strField(input.assetIssuer).trim() && validateAddress(strField(input.assetIssuer).trim()).kind === "account" ? strField(input.assetIssuer).trim() : null;
-  const sourceId = strField(input.source).trim() && validateAddress(strField(input.source).trim()).kind === "account" ? strField(input.source).trim() : null;
+  const destField = strField(input.destination).trim();
+  const issuerField = strField(input.assetIssuer).trim();
+  const sourceField = strField(input.source).trim();
+  const v = validateAddress(destField);
+  const baseId = v.kind === "muxed" ? muxedBaseAccount(destField) : destField;
+  const issuerId = issuerField && validateAddress(issuerField).kind === "account" ? issuerField : null;
+  const sourceId = sourceField && validateAddress(sourceField).kind === "account" ? sourceField : null;
   const assetHint = issuerId ? { code: strField(input.assetCode).trim(), issuer: issuerId } : undefined;
   // Snapshot window: read the latest ledger before and after the account
   // reads (fresh, bypassing cache) so a verdict never silently mixes
@@ -966,50 +985,41 @@ export async function preflightOne(input, client, opts = {}) {
   // Account reads go through getAccountLookup when the provider
   // offers it, so a not-found answer carries its cache provenance
   // (fresh vs cached 404, age, negative TTL) into the verdict.
-  const notFoundReads = [];
+  // Per-role slots, assembled in destination/issuer/source order
+  // after the parallel reads below, so provenance order does not
+  // depend on which read happened to finish first.
+  const notFoundByRole = { destination: null, issuer: null, source: null };
   const readAccount = async (role, id) => {
     if (typeof provider.getAccountLookup === "function") {
       const look = await provider.getAccountLookup(id, accountOpts);
-      if (look && look.notFound) notFoundReads.push({ role, accountId: id,
+      if (look && look.notFound) notFoundByRole[role] = { role, accountId: id,
         cached: look.cached ?? null, cacheAgeMs: look.cacheAgeMs ?? null,
         ttlMs: look.ttlMs ?? null,
         negativeCacheTtlMs: look.negativeCacheTtlMs ?? null,
         fetchedAt: look.fetchedAt ?? null,
-        cachedAtLedger: look.cachedAtLedger ?? null, source: look.source ?? null });
+        cachedAtLedger: look.cachedAtLedger ?? null, source: look.source ?? null };
       return look ? look.account : null;
     }
     const acct = await provider.getAccount(id, accountOpts);
-    if (acct == null) notFoundReads.push({ role, accountId: id, cached: null,
+    if (acct == null) notFoundByRole[role] = { role, accountId: id, cached: null,
       cacheAgeMs: null, ttlMs: null, negativeCacheTtlMs: null, fetchedAt: null,
       cachedAtLedger: null,
-      source: "provider does not expose cache provenance" });
+      source: "provider does not expose cache provenance" };
     return acct;
   };
-  let account;
-  try { account = await readAccount("destination", baseId); }
-  catch (e) {
-    // Persistent 429/5xx/timeout/network failure is an explicit ERROR
-    // verdict, never a crash and never a silent GO.
-    const secrets = new Set();
-    collectSecretValues(input, secrets);
-    const untrustedFields = untrustedInputFields(input);
-    const err = { status: "ERROR", input: sanitizeVerdictInput(input), checkedAt,
-      ...(untrustedFields.length ? { untrustedFields } : {}),
-      provenance: buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
-        provider: provider.kind, failover: failoverProvenance(provider, failoverBefore),
-        source: provider.isFailover
-          ? `${provider.describeSource()} (read failed; no ledger state obtained)`
-          : `${providerLabel} provider (read failed; no ledger state obtained)`,
-        freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: scrubSecrets(e.message || e, secrets) } }),
-      findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE,
-        message: scrubSecrets(e.message || e, secrets), fix: "Retry; the ledger provider may be rate-limiting or unreachable. No verdict was reached.",
-        source: `${providerLabel} provider`, checkedAt }] };
-    err.receipt = await verdictReceipt(err, provider.network);
-    return err;
-  }
   const providerDataMalformed = [...ledgerMalformedFields(ledgerBefore)];
   let issuerFlagsUnavailable = false, sourceUnavailable = false;
-  const [issuerAccount, baseReserveStroops, sourceAccount, rawFee] = await Promise.all([
+  // All independent reads start together (destination, issuer,
+  // reserve, source, fee) instead of destination first and the rest
+  // after it lands: same reads, same snapshot window, one latency
+  // round instead of two. Initiation order is unchanged. If the
+  // destination read fails the verdict is ERROR as before; the
+  // sibling reads carry their own catch handlers (flags/null), so
+  // none can surface as an unhandled rejection, but they may still
+  // complete upstream — the price of the overlap, bounded by the
+  // per-chunk dedupe in batches.
+  const destinationRead = readAccount("destination", baseId);
+  const siblingReads = Promise.all([
     issuerId ? readAccount("issuer", issuerId).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
     // Base reserve: from the snapshot ledger when present and valid,
     // else a dedicated read. Failure/malformed -> null + flag, NEVER
@@ -1028,6 +1038,32 @@ export async function preflightOne(input, client, opts = {}) {
     sourceId ? readAccount("source", sourceId).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
     provider.getFeeEstimate().catch(() => null),
   ]);
+  let account;
+  try { account = await destinationRead; }
+  catch (e) {
+    // Persistent 429/5xx/timeout/network failure is an explicit ERROR
+    // verdict, never a crash and never a silent GO.
+    const secrets = new Set();
+    collectSecretValues(input, secrets);
+    const untrustedFields = untrustedInputFields(input);
+    const err = { status: "ERROR", input: sanitizeWithCollectedSecrets(input, secrets), checkedAt,
+      ...(untrustedFields.length ? { untrustedFields } : {}),
+      provenance: buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
+        provider: provider.kind, failover: failoverProvenance(provider, failoverBefore),
+        source: provider.isFailover
+          ? `${provider.describeSource()} (read failed; no ledger state obtained)`
+          : `${providerLabel} provider (read failed; no ledger state obtained)`,
+        freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: scrubSecrets(e.message || e, secrets) } }),
+      findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE,
+        message: scrubSecrets(e.message || e, secrets), fix: "Retry; the ledger provider may be rate-limiting or unreachable. No verdict was reached.",
+        source: `${providerLabel} provider`, checkedAt }] };
+    err.receipt = await receiptForSanitizedInput(err, provider.network, err.input);
+    return err;
+  }
+  const [issuerAccount, baseReserveStroops, sourceAccount, rawFee] =
+    await siblingReads;
+  const notFoundReads = [notFoundByRole.destination,
+    notFoundByRole.issuer, notFoundByRole.source].filter(Boolean);
   let ledgerAfter = sharedWindow ? sharedWindow.after : undefined;
   let closingError = null;
   if (!sharedWindow) {
@@ -1127,7 +1163,7 @@ export async function preflightOne(input, client, opts = {}) {
         : " (404; cache provenance unknown)";
     }
   }
-  result.receipt = await verdictReceipt(result, provider.network);
+  result.receipt = await receiptForSanitizedInput(result, provider.network, result.input);
   return result;
 }
 
@@ -1285,7 +1321,7 @@ export async function preflightBatch(inputs, client, opts = {}) {
     if (aborted()) {
       for (let i = start; i < rows.length; i++) {
         results[i] = cancelledRow(rows[i]);
-        results[i].receipt = await verdictReceipt(results[i], provider.network);
+        results[i].receipt = await receiptForSanitizedInput(results[i], provider.network, results[i].input);
         progress();
       }
       break;
@@ -1304,7 +1340,7 @@ export async function preflightBatch(inputs, client, opts = {}) {
           const checkedAt = new Date().toISOString();
           const secrets = new Set();
           collectSecretValues(chunk[i], secrets);
-          results[start + i] = { status: "ERROR", input: sanitizeVerdictInput(chunk[i]), checkedAt,
+          results[start + i] = { status: "ERROR", input: sanitizeWithCollectedSecrets(chunk[i], secrets), checkedAt,
             provenance: buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
               provider: provider.kind, source: "ledger provider (read failed; no ledger state obtained)",
               freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: scrubSecrets(e.message || e, secrets) } }),
@@ -1318,7 +1354,7 @@ export async function preflightBatch(inputs, client, opts = {}) {
     for (let i = 0; i < chunk.length; i++) {
       if (results[start + i]) started.push(results[start + i]);
       else { results[start + i] = cancelledRow(chunk[i]);
-        results[start + i].receipt = await verdictReceipt(results[start + i], provider.network);
+        results[start + i].receipt = await receiptForSanitizedInput(results[start + i], provider.network, results[start + i].input);
         progress(); }
     }
     if (started.length) {
@@ -1328,10 +1364,19 @@ export async function preflightBatch(inputs, client, opts = {}) {
         { ...opts, _chunkIndex: chunkIndex, _chunkSize: chunk.length });
     }
   }
-  aggregateBatchCapacity(results);
-  flagDuplicatePayments(results);
+  // Cross-row aggregation is the default batch semantics. Callers
+  // checking INDEPENDENT payments that merely share snapshot
+  // windows/concurrency (e.g. the wild-account measurement, whose
+  // sampled payments were never one batch) pass
+  // opts.aggregateCapacity === false to skip both the sequential
+  // capacity pools and duplicate flagging; per-row verdicts,
+  // snapshot windows and dedupe are unchanged.
+  if (opts.aggregateCapacity !== false) {
+    aggregateBatchCapacity(results);
+    flagDuplicatePayments(results);
+  }
   if (!opts.includeContext) for (const r of results) if (r) delete r.context;
-  for (const r of results) if (r && (r._aggregateChanged || r._batchChanged)) { delete r._aggregateChanged; delete r._batchChanged; r.receipt = await verdictReceipt(r, provider.network); }
+  for (const r of results) if (r && (r._aggregateChanged || r._batchChanged)) { delete r._aggregateChanged; delete r._batchChanged; r.receipt = await receiptForSanitizedInput(r, provider.network, r.input); }
   return results;
 }
 
@@ -1351,6 +1396,20 @@ export async function preflightBatch(inputs, client, opts = {}) {
 export function aggregateBatchCapacity(results) {
   const destGroups = new Map(), srcGroups = new Map();
   const key = (a, i) => `${a}|${i.assetCode || "XLM"}|${i.assetIssuer || ""}`;
+  // Per-call parse caches keyed by account-object identity: a shared
+  // sender/destination account object (the normal deduped batch
+  // shape) is balance-scanned and decimal-parsed once per asset, not
+  // once per row. Scoped to this call, so a mutated account between
+  // calls is always re-read; within a call aggregation never mutates
+  // context accounts. Group capacity still comes from the first row
+  // that creates the group, exactly as before.
+  const destCapacityCache = new Map(), srcSpendableCache = new Map();
+  const cachedParse = (cache, obj, k, compute) => {
+    let byAsset = cache.get(obj);
+    if (!byAsset) { byAsset = new Map(); cache.set(obj, byAsset); }
+    if (!byAsset.has(k)) byAsset.set(k, compute());
+    return byAsset.get(k);
+  };
   for (const r of Array.isArray(results) ? results : []) {
     if (!r || !isRecord(r.context) || r.status === "ERROR" ||
         r.status === "WILL_FAIL" || !isRecord(r.input) ||
@@ -1362,41 +1421,60 @@ export function aggregateBatchCapacity(results) {
     // row that fails either pool consumes from neither.
     let destCharge = null, srcCharge = null;
     if (!native && isRecord(r.context.account) && Array.isArray(r.context.account.balances)) {
-      const matches = r.context.account.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
-      const tl = matches.length === 1 ? matches[0] : null;
-      const limit = tl ? parseDecimalField(tl.limit) : null;
-      const balance = tl ? parseDecimalField(tl.balance) : null;
-      const buying = tl ? parseLiabilityField(tl.buying_liabilities) : null;
-      if (tl && limit.stroops !== null && balance.stroops !== null && buying.stroops !== null) {
-        const k = key(muxedBaseAccount(i.destination) ?? i.destination, i);
-        if (!destGroups.has(k)) destGroups.set(k, { capacity: limit.stroops - balance.stroops - buying.stroops, used: 0n });
+      const capacity = cachedParse(destCapacityCache, r.context.account,
+        `${i.assetCode}|${i.assetIssuer || ""}`, () => {
+          const matches = r.context.account.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
+          const tl = matches.length === 1 ? matches[0] : null;
+          const limit = tl ? parseDecimalField(tl.limit) : null;
+          const balance = tl ? parseDecimalField(tl.balance) : null;
+          const buying = tl ? parseLiabilityField(tl.buying_liabilities) : null;
+          return tl && limit.stroops !== null && balance.stroops !== null
+            && buying.stroops !== null
+            ? limit.stroops - balance.stroops - buying.stroops : null;
+        });
+      if (capacity !== null) {
+        // Only a muxed (M...) destination needs base-account
+        // decoding; muxedBaseAccount is the identity on a plain G
+        // address, so grouping keys are unchanged.
+        const destBase = typeof i.destination === "string"
+            && i.destination.startsWith("M")
+          ? muxedBaseAccount(i.destination) ?? i.destination
+          : i.destination;
+        const k = key(destBase, i);
+        if (!destGroups.has(k)) destGroups.set(k, { capacity, used: 0n });
         destCharge = { group: destGroups.get(k), charge: amt };
       }
     }
     if (i.source && isRecord(r.context.sourceAccount) && Array.isArray(r.context.sourceAccount.balances)) {
       const src = r.context.sourceAccount;
-      let spendable = null;
-      if (native) {
-        const natives = src.balances.filter((b) => isRecord(b) && b.asset_type === "native");
-        const bal = natives.length === 1 ? natives[0] : null;
-        const balParsed = bal ? parseDecimalField(bal.balance) : null;
-        const selling = bal ? parseLiabilityField(bal.selling_liabilities) : null;
-        const reserveN = parseStroopsInt(r.context.baseReserveStroops, { positive: true });
-        const units = reserveUnits(src, new Set(), "source");
-        // Reserve unknown/malformed -> spendable unknown; row already
-        // RISKY, do not fabricate capacity from an assumed reserve.
-        // units === 0 (fully sponsored) is a real zero reserve.
-        if (bal && balParsed.stroops !== null && selling.stroops !== null &&
-            reserveN !== null && units !== null)
-          spendable = balParsed.stroops - BigInt(units) * BigInt(reserveN) - selling.stroops;
-      } else {
-        const matches = src.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
-        const tl = matches.length === 1 ? matches[0] : null;
-        const balance = tl ? parseDecimalField(tl.balance) : null;
-        const selling = tl ? parseLiabilityField(tl.selling_liabilities) : null;
-        if (tl && balance.stroops !== null && selling.stroops !== null)
-          spendable = balance.stroops - selling.stroops;
-      }
+      const spendable = cachedParse(srcSpendableCache, src,
+        native ? `native|${r.context.baseReserveStroops}`
+          : `${i.assetCode}|${i.assetIssuer || ""}`, () => {
+          if (native) {
+            const natives = src.balances.filter((b) => isRecord(b) && b.asset_type === "native");
+            const bal = natives.length === 1 ? natives[0] : null;
+            const balParsed = bal ? parseDecimalField(bal.balance) : null;
+            const selling = bal ? parseLiabilityField(bal.selling_liabilities) : null;
+            const reserveN = parseStroopsInt(r.context.baseReserveStroops, { positive: true });
+            const units = reserveUnits(src, new Set(), "source");
+            // Reserve unknown/malformed -> spendable unknown; row
+            // already RISKY, do not fabricate capacity from an
+            // assumed reserve. units === 0 (fully sponsored) is a
+            // real zero reserve.
+            return bal && balParsed.stroops !== null
+                && selling.stroops !== null && reserveN !== null
+                && units !== null
+              ? balParsed.stroops - BigInt(units) * BigInt(reserveN)
+                - selling.stroops
+              : null;
+          }
+          const matches = src.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
+          const tl = matches.length === 1 ? matches[0] : null;
+          const balance = tl ? parseDecimalField(tl.balance) : null;
+          const selling = tl ? parseLiabilityField(tl.selling_liabilities) : null;
+          return tl && balance.stroops !== null && selling.stroops !== null
+            ? balance.stroops - selling.stroops : null;
+        });
       if (spendable !== null) {
         const k = key(i.source, i);
         if (!srcGroups.has(k)) srcGroups.set(k, { capacity: spendable, used: 0n });
@@ -1491,15 +1569,42 @@ export function sep7PayLink(input) {
 // It is evidence of the check, not a signature and not a payment guarantee.
 export function canonicalJson(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
-  return "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonicalJson(value[k])).join(",") + "}";
+  if (Array.isArray(value)) {
+    let out = "[";
+    for (let i = 0; i < value.length; i++) {
+      const part = canonicalJson(value[i]);
+      // Array join semantics: undefined parts render empty.
+      out += (i ? "," : "") + (part === undefined ? "" : part);
+    }
+    return out + "]";
+  }
+  let out = "{";
+  const keys = Object.keys(value).sort();
+  for (let i = 0; i < keys.length; i++)
+    out += (i ? "," : "") + JSON.stringify(keys[i]) + ":"
+      + canonicalJson(value[keys[i]]);
+  return out + "}";
 }
+const textEncoder = new TextEncoder();
+const HEX_BYTE = Array.from({ length: 256 },
+  (_, b) => b.toString(16).padStart(2, "0"));
 export async function sha256Hex(text) {
-  const buf = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const buf = await globalThis.crypto.subtle.digest("SHA-256",
+    textEncoder.encode(text));
+  let hex = "";
+  for (const b of new Uint8Array(buf)) hex += HEX_BYTE[b];
+  return hex;
 }
 export async function verdictReceipt(result, network) {
-  const i = sanitizeVerdictInput(result && result.input);
+  return receiptForSanitizedInput(result, network,
+    sanitizeVerdictInput(result && result.input));
+}
+// Internal fast path (not exported): every verdict this module
+// builds already carries a sanitized input, and sanitizing is
+// idempotent, so internal receipt calls skip the redundant
+// collect+clone+scrub walk per batch row. The exported
+// verdictReceipt above always sanitizes first.
+async function receiptForSanitizedInput(result, network, i) {
   const body = {
     v: 1, network, checkedAt: result.checkedAt, status: result.status,
     payment: { destination: strField(i.destination), amount: String(i.amount ?? ""), assetCode: strField(i.assetCode) || "XLM", assetIssuer: strField(i.assetIssuer), memo: strField(i.memo), source: strField(i.source) },

@@ -22,7 +22,7 @@ is weak differentiation and easily absorbed by SDP/wallets/payout platforms.
 | Batch aggregation | No native cross-row trustline-capacity + sender-balance assessment | Aggregate capacity/balance, duplicates, signer grouping, dependencies, ordering | Genuine innovation |
 | Claimable stranded | Horizon exposes entries; no provably-dead classification | Exact predicate evaluation over time/anchors, conservative labels, reclaim XDR; mainnet scan 2,780/5,000 oldest dead, 1,889.5 XLM locked | Genuine innovation #2; market size unproven |
 | Evidence/audit | Tx hash/result after submit; SDP status after execution | Provenance (ledger seq/time/source/60s validity), SHA-256 receipts, 154-row benchmark, 54/54 ground truth | Process innovation; receipt is not a signature/guarantee |
-| Agent | Wallet signing; no agent approval flow in SDK/Lab | MCP 16 tools (incl. `batch_optimize`, `diagnose_payment`), propose→human approval (digest-bound)→handoff→confirm, tool policy, injection defenses | Surface innovation; moat only with real agent adoption |
+| Agent | Wallet signing; no agent approval flow in SDK/Lab | MCP 18 tools (incl. `batch_optimize`, `diagnose_payment`), propose→human approval (digest-bound)→handoff→confirm, tool policy, injection defenses | Surface innovation; moat only with real agent adoption |
 
 ## Weak differentiation — not headlines
 Name/category (namesake Instawards project covers SAC/SEP-41/federation/

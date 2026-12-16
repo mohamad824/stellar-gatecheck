@@ -95,7 +95,8 @@ Tools: `preflight_check`, `preflight_batch`, `preflight_repair`,
 `preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`,
 `claimable_audit`, `asset_verify`, `failure_risk`,
 `batch_intelligence`, `validate_xdr`, `verify_receipt`,
-`batch_optimize`, `diagnose_payment` (16 tools). Client config and the safe agent loop (propose →
+`batch_optimize`, `diagnose_payment`, `policy_status`,
+`policy_reserve_preview` (18 tools). Client config and the safe agent loop (propose →
 **human** approval → handoff → confirm; the host must gate approval to a
 human — the digest binds approval to the exact proposal, it does not
 prove who approved) are in `examples/mcp-agent/`.

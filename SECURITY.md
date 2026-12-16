@@ -130,6 +130,18 @@ sticky per cooldown so one verdict never mixes two providers'
 snapshots. Still not production-ready as a hosted service; see
 `docs/quality-gates.md`.
 
+## v1.0.0-rc.6
+
+Dynamic issuer verification fetches issuer-controlled
+`stellar.toml` only through the anti-SSRF guard (bare DNS
+home_domain, https public host, redirects refused, 100 KiB cap,
+strict parser); every failure is UNKNOWN fail-closed and
+`safetyLabel` stays null — identity verified is not "safe".
+Cross-call spending reservations bind MCP policy daily limits
+across separate propose calls (atomic store, fail-closed on
+corrupt/unreadable store); no MCP tool can loosen limits or
+release/commit reservations.
+
 ## v1.0.0-rc.5
 
 MCP signing-handoff argument validation no longer refuses the

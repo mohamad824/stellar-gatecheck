@@ -133,11 +133,12 @@ Stable vocabulary (`POLICY_REASON_CODES`): `policy_invalid`,
   evaluated, policy cannot detect that — bind the evaluated intent
   to the signing handoff (the approval digest flow in
   `src/approval.js` exists for exactly this).
-- Daily-limit correctness depends entirely on host state quality:
-  wrong timezone/reset, lost updates, or two concurrent evaluations
-  reading the same `spentToday` can each pass while together
-  exceeding the limit. Serialize evaluations per agent/asset or
-  reserve spend atomically in host storage.
+- Daily-limit correctness depends on host state quality: wrong
+  timezone/reset or a wrong `spentToday` base figure still misstates
+  headroom. Cross-call splitting/concurrency is closed when the
+  host wires a spending reservation store (below); without one,
+  two evaluations reading the same `spentToday` can each pass
+  while together exceeding the limit.
 - Limits are denominated in asset units, not fiat value. A volatile
   asset's real-world exposure can move without any limit changing;
   hosts that need value caps must convert with a price source they
@@ -160,3 +161,54 @@ against the daily limit, and a missing/broken spending state or
 policy file fails closed. Policy knobs in tool arguments are
 refused as host-only parameters, so the model cannot loosen its
 own limits. Full details: [mcp.md](mcp.md).
+
+## Spending reservations (cross-call anti-splitting)
+
+`src/spending-reservations.js` (export `./spending-reservations`)
+is the host-side reservation store; `createMcpPolicyGate` accepts
+it as `reservationStore` (the MCP server wires it automatically
+when a policy is configured — persistent file via
+`PREFLIGHT_SPENDING_RESERVATION_PATH`, else in-memory):
+
+```js
+import { createFileSpendingReservationStore }
+  from "../src/spending-reservations.js";
+const gate = createMcpPolicyGate({ policy, spendingState,
+  reservationStore: createFileSpendingReservationStore(
+    "/host/private/reservations.json"),
+  reservationTtlSeconds: 900 }); // default; 60..3600
+```
+
+- `preflight_propose` **reserves** atomically: the store's
+  `tryReserve` checks `baseSpent + reserved + committed + amount
+  ≤ daily` and inserts in one synchronous operation, so concurrent
+  or sequential split calls cannot both take the same headroom.
+  The host binds the reservation to the proposal digest
+  (`gate.bindReservation`, automatic in MCP) and releases it if
+  proposal creation fails.
+- `preflight_signing_handoff` **commits** the bound reservation
+  before signing material is produced; missing, expired, released,
+  mismatched (amount/asset/destination/network/policy/window) or
+  already-committed reservations deny fail-closed. The bound
+  amount is excluded from the handoff evaluation (counted once).
+  Direct `preflight_repair` XDR reserves+commits identically.
+- **Expiry releases** a still-reserved record (lazy sweep);
+  committed spend counts for the rest of the window even if the
+  human never submits — commit means "handed off", not "confirmed
+  on-ledger". Rollback (`gate.rollbackReservation`, host-only) is
+  only for proven no-material outcomes; MCP does it automatically
+  when handoff/repair returns without signing material.
+- Every gated evaluation counts `spentToday` **plus** active
+  reservations. Hosts must not add committed reservations into
+  `spendingState` (double-count); `spentToday` is spend outside
+  this system. Supply `spendingState.window` matching the daily
+  reset (UTC-date fallback bucketing otherwise).
+- The file store is atomic (temp + rename + fsync, mode 0600),
+  fails closed on corruption, and is single-writer; multi-process
+  hosts pass a DB-backed store with the same interface
+  (`tryReserve/bind/get/getByBinding/commit/release/totals`, may
+  be async, must throw on backend failure — the gate denies).
+- Model-facing surface is read-only: MCP `policy_status`
+  (per-asset aggregates, no lists/destinations/ids) and
+  `policy_reserve_preview` (dry-run, holds nothing). No tool can
+  create/release/commit a reservation or loosen a limit.

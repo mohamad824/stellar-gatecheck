@@ -85,7 +85,7 @@ test("audit8-2: REST validate-xdr refuses caller now/skew/allowedOpSources (v0.9
   } finally { srv.close(); }
 });
 
-test("audit8-2/7: MCP validate_xdr whitelist + tools/list is 16", () => {
+test("audit8-2/7: MCP validate_xdr whitelist + tools/list is 18", () => {
   const { xdr, source, maxTime } = expiredXdr(3600);
   const input = [
     JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
@@ -97,7 +97,7 @@ test("audit8-2/7: MCP validate_xdr whitelist + tools/list is 16", () => {
   const out = execFileSync("node", ["mcp.mjs"],
     { cwd: new URL("..", import.meta.url), input, encoding: "utf8", timeout: 30000 });
   const [list, call] = out.trim().split("\n").map((l) => JSON.parse(l));
-  assert.equal(list.result.tools.length, 16);
+  assert.equal(list.result.tools.length, 18);
   // v0.9: reserved params refused at the guardian, not just ignored.
   assert.match(call.error.message, /host-only parameter/);
 });
@@ -267,7 +267,7 @@ test("audit8-6: approval age >5m at handoff refused; attestation mismatch/signat
   assert.match(withSig.warnings.join(" "), /not verified here/);
 });
 
-test("audit8-6/7: docs claims aligned (self-approval, 16 tools, demo exit, evidence)", () => {
+test("audit8-6/7: docs claims aligned (self-approval, 18 tools, demo exit, evidence)", () => {
   for (const f of ["docs/agent-payment-guardian.md", "docs/mcp.md",
     "docs/security-reliability.md", "src/guardian.js"])
     assert.doesNotMatch(read(f), /agents cannot self-approve/, f);
@@ -279,7 +279,7 @@ test("audit8-6/7: docs claims aligned (self-approval, 16 tools, demo exit, evide
   }
   assert.match(read("README.md"), /exits 1 by design/);
   const ev = read("evidence.html");
-  for (const needle of ["benchmark-v2", "RpcProvider", "/provider", "16 tools",
+  for (const needle of ["benchmark-v2", "RpcProvider", "/provider", "18 tools",
     "different project"])
     assert.ok(ev.includes(needle), needle);
 });

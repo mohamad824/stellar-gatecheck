@@ -2,8 +2,65 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (1.0.0-rc.5 currently). Metrics below are
+`package.json` (1.0.0-rc.6 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 1.0.0-rc.6 — throughput, dynamic issuer, spending reservations, wild 500 (2026-12-16)
+
+Separate release candidate on top of rc.5; tag `v1.0.0-rc.5` preserved.
+Not published to npm (scoped packaging prepared, publish not
+authorized); pilot: none; CI workflow still untracked. 405 tests.
+
+- Batch throughput (mock Horizon 2 ms/req, interleaved vs rc.5,
+  median of 21 repeats, `data/perf-batch.json`): unique 500
+  199.1→145.6 ms (1.37x), unique 1000 385.1→287.1 ms (1.34x),
+  duplicate 500/50 193.9→101.1 ms (1.92x); verdicts and upstream
+  request counts identical. Mock figures, not live Horizon.
+- Wild mainnet sample enlarged 50→500 rows (124 pages, 24,800
+  records): GO 295 / RISKY 37 / WILL_FAIL 168 / ERROR 0,
+  sender-drift dominated, explicitly not an accuracy claim
+  (`docs/wild-accounts.md`).
+- Release packaging: version synced all surfaces, clean tarball
+  verified, release notes `docs/release-notes-1.0.0-rc.6.md`,
+  GitHub prerelease, npm scoped path prepared not published.
+
+- SEP-1 dynamic issuer verification (`src/issuer-verification.js`):
+  issuer account `home_domain` → `https://<domain>/.well-known/
+  stellar.toml` `[[CURRENCIES]]` exact code+issuer match.
+  `IDENTITY_VERIFIED | IDENTITY_MISMATCH | UNKNOWN`, fail-closed on
+  every failure (no home_domain, SSRF-refused domain, HTTP/redirect/
+  oversize/malformed toml, timeout, wrong-network toml), provenance
+  + confidence + timestamp on every result, `safetyLabel: null`
+  always (identity verified ≠ safe; registry classification
+  unchanged). Anti-SSRF via `src/ssrf.js` before any fetch, redirects
+  refused, 100 KiB streaming cap, strict-subset TOML parser
+  (malformed = UNKNOWN, never mismatch), per-domain cache
+  (300 s TTL, 404 ≤60 s, failures uncached).
+- Surfaces: library opt-in (`dynamicIssuerVerification` / injected
+  `fetchFn`; bare calls fetch nothing and report UNKNOWN
+  `not_requested`), CLI `asset` and MCP `asset_verify` default-on
+  (`--no-verify-issuer` / `verifyIssuer:false`), REST `/v1/asset`
+  explicit `verifyIssuer:true` only. Package subpath
+  `./issuer-verification` added.
+- Tests: `test/issuer-verification.test.mjs` (mock fetch only:
+  match, mismatch, malformed toml, SSRF refused with zero fetches,
+  missing home_domain, cache TTL, asset.js integration).
+- Cross-call spending reservations (`src/spending-reservations.js`,
+  subpath `./spending-reservations`): host-side atomic reservation
+  store (file temp+rename+fsync 0600 / in-memory / host DB
+  interface) wired into the MCP policy gate — propose reserves
+  against the daily limit, handoff requires+commits the bound
+  reservation, expiry releases, direct repair XDR
+  reserves+commits, store/audit failure fails closed. Splitting a
+  payment across separate calls can no longer bypass the daily
+  limit. Persistent via `PREFLIGHT_SPENDING_RESERVATION_PATH`
+  (in-memory otherwise). New read-only MCP tools `policy_status`
+  + `policy_reserve_preview` (18 tools total); no tool can loosen
+  limits or release/commit reservations.
+- Tests: `test/spending-reservations.test.mjs` (splitting two
+  propose calls over the daily limit denied, concurrent proposes,
+  commit/release/expire, mismatch/replay fail-closed, corrupt
+  store, policy tools cannot loosen, MCP subprocess wiring).
 
 ## 1.0.0-rc.5 — MCP handoff provenance fix (2026-12-16)
 

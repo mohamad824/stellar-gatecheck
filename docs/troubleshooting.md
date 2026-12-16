@@ -1,6 +1,6 @@
 # Pemecahan Masalah — Stellar Pre-Flight
 
-> Berlaku untuk repo versi **1.0.0-rc.5**. Aturan pertama: verdict `ERROR`
+> Berlaku untuk repo versi **1.0.0-rc.6**. Aturan pertama: verdict `ERROR`
 > berarti pemeriksaan tidak selesai — **jangan mengirim pembayaran
 > berdasarkan hasil itu**. `RISKY` berarti berhenti dan tinjau, bukan
 > lanjut diam-diam. Kode finding dan kode error dirinci di
@@ -69,7 +69,7 @@
 | REST 501 `capability_unavailable` | Provider terpilih (biasanya RPC) tidak mendukung route itu, mis. statistik aset. Gunakan `provider: "horizon"` untuk route tersebut. Tidak ada data parsial yang dikembalikan. |
 | REST 400 `provider_network_mismatch` | Provider yang diinjeksikan terikat network lain dari yang diminta body. Samakan network; server menolak menjawab untuk network yang salah. |
 | REST 400 `invalid_arguments` dengan `problems[]` | Validasi Guardian menolak argumen (termasuk parameter reserved host-only dan argumen berbentuk secret). Perbaiki argumen sesuai `problems[]`; jangan kirim secret key ke tool mana pun. |
-| MCP: tool tidak dikenal / error JSON-RPC `-32601`, `-32700`, `-32000` | Periksa nama tool (16 tool, `docs/mcp.md`), JSON per baris di stdio, dan pesan error tool. Handoff yang diblokir adalah hasil tool normal `ok: false`, bukan error transport. |
+| MCP: tool tidak dikenal / error JSON-RPC `-32601`, `-32700`, `-32000` | Periksa nama tool (18 tool, `docs/mcp.md`), JSON per baris di stdio, dan pesan error tool. Handoff yang diblokir adalah hasil tool normal `ok: false`, bukan error transport. |
 | MCP lambat saat batch besar | Antrean tool terbatas (default 4) dan budget upstream per-baris berlaku; handoff diserialkan. Naikkan `PREFLIGHT_MCP_CONCURRENCY` hanya bila upstream sanggup. |
 | RPC verdict tidak pernah `GO` untuk aset non-native (versi lama) | Bug liabilities RPC diperbaiki di v0.9.2 (`ext.v1`). Perbarui ke 0.9.3 dan jalankan `npm test`. |
 

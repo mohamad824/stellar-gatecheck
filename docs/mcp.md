@@ -1,6 +1,6 @@
 # MCP Guardian
 
-Server: `npm run mcp` (stdio JSON-RPC 2.0). 16 tools, read-only by
+Server: `npm run mcp` (stdio JSON-RPC 2.0). 18 tools, read-only by
 default. No tool signs, submits, or holds keys; secret-looking
 arguments are rejected before any ledger read.
 
@@ -10,6 +10,7 @@ arguments are rejected before any ledger read.
 | batch_intelligence, batch_optimize, diagnose_payment | read_only |
 | asset_verify, failure_risk, claimable_audit, savings_simulation | read_only |
 | validate_xdr, verify_receipt, preflight_confirm | read_only |
+| policy_status, policy_reserve_preview | read_only (host policy aggregates / dry-run; cannot loosen limits or create/release reservations) |
 | preflight_propose | creates proposal; requires human approval next |
 | preflight_signing_handoff | requires human approval record; host must gate approval to an authenticated human (default stdio alone does not prevent agent self-approval) |
 
@@ -83,6 +84,32 @@ the audit alone stays ungated) is evaluated against the policy
   material and must go through propose → human approval → handoff.
 - Batch rows accumulate intra-batch spend, so splitting one payment
   into many rows cannot slip under the daily limit.
+- **Cross-call spending reservations** close the same bypass across
+  separate calls: `preflight_propose` atomically reserves the amount
+  against the daily limit (when one applies), the reservation is
+  bound to the proposal digest, `preflight_signing_handoff` requires
+  and commits it (missing/expired/released/mismatched/replayed
+  reservations deny fail-closed), expiry releases it, and direct
+  `preflight_repair` XDR reserves+commits the same way. Every gated
+  evaluation counts host `spentToday` **plus** active
+  reserved+committed reservations — do not also add committed
+  reservations into `spendingState` (double-count). Supply
+  `spendingState.window` matching your daily reset (UTC date is the
+  fallback bucket). Reservations persist across restarts when
+  `PREFLIGHT_SPENDING_RESERVATION_PATH` points at a host file
+  (atomic temp+rename+fsync, mode 0600, single-writer; a corrupt
+  file fails gated tools closed); without it they are in-memory for
+  the process, so a handoff bound to a pre-restart proposal must be
+  re-proposed. A handoff/repair that proves no signing material was
+  released rolls its commit back; a committed handoff counts for
+  the window even if the human never submits (conservative).
+- `policy_status` (aggregates only: limits, window,
+  reserved/committed/remaining per asset — no lists, destinations
+  or reservation ids) and `policy_reserve_preview` (dry-run, holds
+  no budget) are the read-only policy tools. There is no tool to
+  set policy, release/commit a reservation, or loosen a limit;
+  reservation/policy knobs in arguments are refused as host-only.
+  Without `PREFLIGHT_POLICY_PATH` both report `configured: false`.
 - Decisions are logged to stderr as masked `policyDecision` audit
   events (no full addresses, memos, or secrets).
 

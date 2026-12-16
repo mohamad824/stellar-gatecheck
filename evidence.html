@@ -66,7 +66,7 @@
   <p class="sub">Recipient + sender readiness verdicts (GO / RISKY / WILL FAIL / ERROR) with provenance and
   receipt digests; Repair Plan Engine (8 repair kinds, unsigned XDR per signer, batch dedupe/manifest,
   execution tracking); claimable-balance stranded audit with reclaim XDR; honest cost-saving simulation;
-  agent approval flow over MCP (16 tools, optional server-side policy gate via
+  agent approval flow over MCP (18 tools, optional server-side policy gate via
   <code>PREFLIGHT_POLICY_PATH</code>); SDP gate adapter example; opt-in host-only signed webhooks
   (anti-SSRF, no MCP/REST trigger); anomaly heuristic scan (labelled assumptions, no calibrated
   probability); fee advisory (wallet owns the final fee); signer/multisig readiness (fail-closed,
@@ -98,7 +98,7 @@
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
   degraded). Not published to npm yet: the unscoped npm name <code>stellar-preflight</code> is a
-  different project — clone the repo. Package version 1.0.0-rc.5 (release candidate; pin a commit or tag).</p></section>
+  different project — clone the repo. Package version 1.0.0-rc.6 (release candidate; pin a commit or tag).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -106,7 +106,7 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (371 unit tests, offline, all passing) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (405 unit tests, offline, all passing) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·

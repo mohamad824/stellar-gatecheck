@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "1.0.0-rc.5",
+  "version": "1.0.0-rc.6",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -72,6 +72,7 @@
     },
     "./intelligence": "./src/intelligence.js",
     "./asset": "./src/asset.js",
+    "./issuer-verification": "./src/issuer-verification.js",
     "./failure-intelligence": "./src/failure-intelligence.js",
     "./guardian": "./src/guardian.js",
     "./repair-simulation": "./src/repair-simulation.js",
@@ -86,6 +87,7 @@
     },
     "./nonce-store": "./src/nonce-store.js",
     "./policy": "./src/policy.js",
+    "./spending-reservations": "./src/spending-reservations.js",
     "./observability": "./src/observability.js",
     "./webhooks": "./src/webhooks.js",
     "./anomaly": "./src/anomaly.js",
@@ -114,6 +116,7 @@
     "examples",
     "src/intelligence.js",
     "src/asset.js",
+    "src/issuer-verification.js",
     "src/failure-intelligence.js",
     "src/guardian.js",
     "src/repair-simulation.js",
@@ -134,13 +137,15 @@
     "src/concurrency.js",
     "src/nonce-store.js",
     "src/policy.js",
+    "src/spending-reservations.js",
     "src/observability.js",
     "src/webhooks.js",
     "src/anomaly.js",
     "src/fee-advice.js",
     "src/signer-readiness.js",
     "src/ssrf.js",
-    "src/redact.js"
+    "src/redact.js",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=22.12.0"

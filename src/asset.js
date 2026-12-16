@@ -1,9 +1,16 @@
 // Asset Intelligence: issuer identity verification kept SEPARATE from risk
-// signals. Identity = registry match + on-chain facts. Risk = explainable
-// signals with timestamps. Never merges the two into one opaque score.
+// signals. Identity = registry match + on-chain facts + (opt-in)
+// dynamic SEP-1 stellar.toml binding. Risk = explainable signals
+// with timestamps. Never merges the two into one opaque score, and
+// no identity status is ever a "safe" label.
 import { KNOWN_ISSUERS, lookupKnownIssuer, validateAddress } from "./core.js";
 import { asProvider, isContractAddress, deriveSacContractId,
   resolveNetworkPassphrase } from "./provider.js";
+import { verifyIssuerIdentity, unverifiedIssuerIdentity }
+  from "./issuer-verification.js";
+export { verifyIssuerIdentity, unverifiedIssuerIdentity,
+  parseStellarTomlCurrencies, clearIssuerVerificationCache,
+  ISSUER_VERIFICATION_STATUSES } from "./issuer-verification.js";
 
 export async function assetIntelligence(client, assetCode, assetIssuer, opts = {}) {
   const provider = asProvider(client);
@@ -35,6 +42,41 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
     } else identity.sac = { contractId: null, verified: false,
       reason: "no SDK injected (opts.sdk); SAC contract id not derived and SEP-41 behaviour unverified" };
   }
+  // Dynamic issuer verification (SEP-1 stellar.toml binding, see
+  // src/issuer-verification.js). Fetching a URL derived from the
+  // issuer's own home_domain is an outbound request to an
+  // attacker-influenced host, so the library does it only when the
+  // host opts in: opts.dynamicIssuerVerification = true | {fetchFn,
+  // cache, ttlMs, timeoutMs, now}, or by injecting opts.fetchFn.
+  // CLI/MCP asset_verify opt in by default; REST only on explicit
+  // verifyIssuer:true. Not requested is reported as UNKNOWN
+  // (fail-closed), never silently omitted or upgraded. The result
+  // lives beside — never inside — the registry classification: a
+  // toml match does not turn OBSERVED into registry VERIFIED.
+  const dynRaw = opts.dynamicIssuerVerification;
+  const dynEnabled = dynRaw === true ||
+    (dynRaw !== null && typeof dynRaw === "object") ||
+    typeof opts.fetchFn === "function";
+  const dynOpts = { ...(dynRaw && typeof dynRaw === "object" ? dynRaw : {}),
+    ...(typeof opts.fetchFn === "function" ? { fetchFn: opts.fetchFn } : {}),
+    homeDomainSource: "issuer account home_domain (on-chain)" };
+  const dynUnknown = (reason, explanation, homeDomain = null) =>
+    unverifiedIssuerIdentity({ assetCode: code, assetIssuer: issuer,
+      homeDomain, reason, explanation, checkedAt,
+      homeDomainSource: dynOpts.homeDomainSource });
+  identity.dynamicVerification = native
+    ? dynUnknown("native_asset",
+        "Native XLM has no issuer or home_domain; dynamic issuer verification does not apply.")
+    : isContractAddress(issuer)
+    ? dynUnknown("contract_issuer",
+        "Issuer is a Soroban contract (C...) address with no classic home_domain; dynamic issuer verification does not apply.")
+    : validateAddress(issuer).kind !== "account"
+    ? dynUnknown("invalid_issuer",
+        "Issuer is not a classic G... account address; dynamic issuer verification does not apply.")
+    : !dynEnabled
+    ? dynUnknown("not_requested",
+        "Dynamic SEP-1 issuer verification was not requested (opts.dynamicIssuerVerification); identity rests on the registry and on-chain facts only.")
+    : null; // classic issuer + enabled: filled after the account read
   const signals = [];
   if (isContractAddress(issuer)) signals.push({ code: "contract_issuer_not_classic_asset",
     severity: "high",
@@ -78,6 +120,37 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
       checkedAt });
     identity.issuersUsingCodeSampled = recs.length;
     identity.issuersUsingCodeTruncated = issuersTruncated;
+    if (dynEnabled) {
+      if (issuerAccount === null)
+        identity.dynamicVerification = dynUnknown("issuer_not_found",
+          "Issuer account does not exist on this network, so it has no home_domain to verify against.");
+      else if (!issuerAccount)
+        identity.dynamicVerification = dynUnknown(
+          "issuer_account_unreadable",
+          "Issuer account could not be read, so its home_domain is unknown; dynamic verification is UNKNOWN, not assumed.");
+      else {
+        let expectedNetworkPassphrase = null;
+        try { expectedNetworkPassphrase =
+          resolveNetworkPassphrase(provider.network, opts); }
+        catch { /* custom network: no passphrase expectation */ }
+        identity.dynamicVerification = await verifyIssuerIdentity(
+          { assetCode: code, assetIssuer: issuer,
+            homeDomain: issuerAccount.home_domain || null },
+          { ...dynOpts, expectedNetworkPassphrase });
+      }
+      const dyn = identity.dynamicVerification;
+      if (dyn.status === "IDENTITY_MISMATCH")
+        signals.push({ code: "dynamic_issuer_mismatch", severity: "high",
+          explanation: dyn.explanation, checkedAt });
+      else if (dyn.status === "UNKNOWN" && dyn.reason !== "no_home_domain")
+        // no_home_domain already has its own signal above.
+        signals.push({ code: "dynamic_issuer_verification_unknown",
+          severity: "low",
+          explanation: `Dynamic SEP-1 issuer verification is UNKNOWN (${dyn.reason}): ${dyn.explanation} Unknown is not proof of fraud.`,
+          checkedAt });
+      // IDENTITY_VERIFIED adds no risk signal: identity and risk
+      // stay separate, and verified is not "safe".
+    }
   }
   if (known && known.issuer !== issuer) signals.push({ code: "lookalike_issuer", severity: "high",
     explanation: `Known ${known.name} issuer is ${known.issuer}; this issuer differs.`, checkedAt });
@@ -97,7 +170,8 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
       source: `${provider.kind === "rpc" ? "Stellar RPC" : "Horizon"} ${provider.network} account + asset stats` },
     limitations: [`Registry covers ${Object.keys(registry).length} verified issuers; UNREGISTERED is not proof of fraud.`,
       "Issuer activity/history beyond current account state needs an indexer; not claimed here.",
-      "Risk signals are explainable facts, not a safety score or investment advice."] };
+      "Risk signals are explainable facts, not a safety score or investment advice.",
+      "Dynamic SEP-1 verification (identity.dynamicVerification) binds home_domain to the domain's stellar.toml listing only; IDENTITY_VERIFIED is not a safety/legitimacy label and does not change the registry classification."] };
 }
 
 // --- P1: registry classification with provenance per claim ---

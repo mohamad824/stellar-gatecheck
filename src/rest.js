@@ -467,7 +467,12 @@ export function createRestServer(opts = {}) {
           intelligence: analyzeBatch(results, batch.plans) });
       }
       if (url.pathname === "/v1/asset") {
-        return send(200, await assetIntelligence(client, a.assetCode, a.assetIssuer));
+        // Dynamic SEP-1 verification is explicit opt-in on REST:
+        // it fetches a URL derived from the issuer's home_domain,
+        // an extra upstream a network-facing caller must ask for.
+        // (CLI/MCP asset_verify default it on; see asset.js.)
+        return send(200, await assetIntelligence(client, a.assetCode,
+          a.assetIssuer, { dynamicIssuerVerification: a.verifyIssuer === true }));
       }
       if (url.pathname === "/v1/failure-classify") {
         if (a.extras || a.result_codes) return send(200, { classifications: parseResultCodes(a) });

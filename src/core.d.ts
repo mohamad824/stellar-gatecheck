@@ -130,7 +130,13 @@ export function fmtStroops(v: bigint): string;
 export function evaluatePayment(input: PaymentInput, ctx: EvaluateContext): Verdict;
 export function preflightOne(input: PaymentInput, client: LedgerProvider | Record<string, unknown>, opts?: PreflightOpts): Promise<Verdict>;
 export function preflightBatch(inputs: PaymentInput[], client: LedgerProvider | Record<string, unknown>,
-  opts?: PreflightOpts & { concurrency?: number; onProgress?: (done: number, total: number) => void }): Promise<Verdict[]>;
+  opts?: PreflightOpts & { concurrency?: number;
+    onProgress?: (done: number, total: number) => void;
+    signal?: AbortSignal; snapshotChunkSize?: number; chunkSize?: number;
+    /** Default true. False judges rows independently (no sequential
+     * capacity pools / duplicate flagging across rows) while keeping
+     * snapshot windows and dedupe — for payments that are not one batch. */
+    aggregateCapacity?: boolean }): Promise<Verdict[]>;
 export function summarize(results: Verdict[]): Record<string, number>;
 export function sep7PayLink(input: PaymentInput): string;
 export function canonicalJson(value: unknown): string;

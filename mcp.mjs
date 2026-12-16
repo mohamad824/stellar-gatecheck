@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 process.stdout.on("error", () => process.exit(0));
 // MCP server (stdio, JSON-RPC 2.0) so agents can call pre-flight before paying.
-// 16 tools (check/batch/repair/claimable/guardian/approval/intelligence). No keys, no signing.
+// 18 tools (check/batch/repair/claimable/guardian/approval/intelligence/policy). No keys, no signing.
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
@@ -17,6 +17,7 @@ import { simulateRepair, explainPlan } from "./src/repair-simulation.js";
 import { readFileSync } from "node:fs";
 import { VERSION } from "./src/version.js";
 import { createTaskQueue, createMutex } from "./src/concurrency.js";
+import { createFileSpendingReservationStore, createMemorySpendingReservationStore } from "./src/spending-reservations.js";
 
 const HANDOFF_SEEN = new Set(); // anti-replay within this MCP process
 // Persistent anti-replay across restarts (optional): set
@@ -55,6 +56,10 @@ if (process.env.PREFLIGHT_NONCE_STORE_PATH) {
 // refused, non-payment tools keep working. Without the env var no
 // policy is enforced and behaviour is unchanged.
 const POLICY_PATH = process.env.PREFLIGHT_POLICY_PATH || null;
+const RESERVATION_PATH =
+  process.env.PREFLIGHT_SPENDING_RESERVATION_PATH || null;
+if (RESERVATION_PATH && !POLICY_PATH)
+  console.error("PREFLIGHT_SPENDING_RESERVATION_PATH set without PREFLIGHT_POLICY_PATH: reservations need a host policy, ignoring");
 let POLICY_GATE = null;
 if (POLICY_PATH) {
   const readPolicySnapshot = () => {
@@ -64,10 +69,31 @@ if (POLICY_PATH) {
       ? parsed.policy : parsed;
     return { policy, spendingState: parsed?.spendingState };
   };
-  POLICY_GATE = createMcpPolicyGate({ policyProvider: readPolicySnapshot });
+  // Cross-call spending reservations: propose reserves against the
+  // daily limit, handoff commits, expiry releases — splitting a
+  // payment across calls cannot bypass the limit. Persistent when
+  // PREFLIGHT_SPENDING_RESERVATION_PATH points at a host file
+  // (survives restarts; single-writer), otherwise in-memory for
+  // this process (a handoff bound to a pre-restart proposal then
+  // fails closed and must be re-proposed). A configured-but-corrupt
+  // store fails closed on gated tools, never resets spend state.
+  let reservationStore;
+  if (RESERVATION_PATH) {
+    try {
+      reservationStore = createFileSpendingReservationStore(RESERVATION_PATH);
+    } catch (e) {
+      console.error(`spending reservation store unavailable (gated tools fail-closed): ${e.message}`);
+      const broken = () => { throw e; };
+      reservationStore = { kind: "file-unavailable", tryReserve: broken,
+        bind: broken, get: broken, getByBinding: broken, commit: broken,
+        release: broken, totals: broken };
+    }
+  } else reservationStore = createMemorySpendingReservationStore();
+  POLICY_GATE = createMcpPolicyGate({ policyProvider: readPolicySnapshot,
+    reservationStore });
   try {
     readPolicySnapshot();
-    console.error(`agent risk policy enforced (re-read per gated call) for: ${Object.keys(POLICY_GATED_TOOLS).join(", ")}`);
+    console.error(`agent risk policy enforced (re-read per gated call) for: ${Object.keys(POLICY_GATED_TOOLS).join(", ")}; spending reservations ${RESERVATION_PATH ? "persistent (host file)" : "in-memory (set PREFLIGHT_SPENDING_RESERVATION_PATH to persist across restarts)"}`);
   } catch (e) {
     console.error(`agent risk policy unavailable at startup (gated tools fail-closed until the file is fixed): ${e.message}`);
   }
@@ -122,8 +148,8 @@ const TOOLS = [
       address: { type: "string" }, role: { type: "string", enum: ["sponsor", "claimant"], default: "sponsor" },
       limit: { type: "number", default: 200 }, includeXdr: { type: "boolean", default: false },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
-  { name: "asset_verify", description: "Asset/issuer intelligence: identity verdict (VERIFIED_KNOWN_ISSUER / LOOKALIKE_OR_CASE_VARIANT / UNREGISTERED_ISSUER / NATIVE_XLM) kept separate from explainable risk signals, holder stats, code-collision surface, provenance.",
-    inputSchema: { type: "object", required: ["assetCode"], properties: { assetCode: { type: "string" }, assetIssuer: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "asset_verify", description: "Asset/issuer intelligence: identity verdict (VERIFIED_KNOWN_ISSUER / LOOKALIKE_OR_CASE_VARIANT / UNREGISTERED_ISSUER / NATIVE_XLM) kept separate from explainable risk signals, holder stats, code-collision surface, provenance. Dynamic SEP-1 issuer verification (issuer home_domain stellar.toml CURRENCIES match: IDENTITY_VERIFIED / IDENTITY_MISMATCH / UNKNOWN, never a safety label) runs by default; verifyIssuer:false skips the stellar.toml fetch.",
+    inputSchema: { type: "object", required: ["assetCode"], properties: { assetCode: { type: "string" }, assetIssuer: { type: "string", default: "" }, verifyIssuer: { type: "boolean", default: true }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "failure_risk", description: "Classify a Stellar failure code (root cause, responsible party, repairability, preflight-detectable) and, with a payment, attach historical frequency context from the collected mainnet sample. Descriptive, not predictive.",
     inputSchema: { type: "object", properties: { code: { type: "string" }, destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string" }, assetIssuer: { type: "string" }, source: { type: "string" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "batch_intelligence", description: "Batch-wide payment intelligence: dependencies (shared capacity/balance, duplicates, repair-unblocks-siblings), ordering recommendation, explainable triage risk, repairability per row, value at risk.",
@@ -136,6 +162,13 @@ const TOOLS = [
     inputSchema: { type: "object", required: ["payments"], properties: { payments: { type: "array", items: { type: "object", required: ["destination", "amount"], properties: { destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string" }, assetIssuer: { type: "string" }, memo: { type: "string" }, source: { type: "string" } } } }, sponsor: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "diagnose_payment", description: "Read-only diagnosis workflow: verdict + repair plan + local repair simulation + guardian summary. Produces no signing material and cannot move funds; human review is the next step.",
     inputSchema: { type: "object", required: ["destination", "amount"], properties: { destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string", default: "XLM" }, assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "policy_status", description: "Read-only host agent-risk-policy status: policy id, network, spending window, per-asset per-transaction/daily limits, approval threshold, base spent today, reserved + committed spending reservations and remaining headroom. Aggregates only (no allow/block lists, destinations or reservation ids). The model cannot change policy, limits or reservations through any tool; reservations are created by preflight_propose and committed at preflight_signing_handoff. Reports configured:false when the host set no policy.",
+    inputSchema: { type: "object", properties: {} } },
+  { name: "policy_reserve_preview", description: "Read-only dry-run: would this payment fit the host policy and active spending reservations right now, and what headroom would remain? Creates NO reservation and holds no budget; preflight_propose is what atomically reserves spend against the daily limit. Policy/limit/state arguments are refused as host-only.",
+    inputSchema: { type: "object", required: ["destination", "amount"], properties: {
+      destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string", default: "XLM" },
+      assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" },
+      network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
 ];
 const rateLimiter = createRateLimiter();
 const upstreamLimiter = createRateLimiter({
@@ -177,6 +210,14 @@ async function dispatchTool(name, a) {
   for (const k of ["memo", "assetCode"]) if (a[k] && looksLikeInjection(a[k]))
     a[k] = sanitizeUntrusted(a[k]).value;
   if (name === "preflight_batch" && !Array.isArray(a.payments)) throw new Error("payments must be an array");
+  if (name === "policy_status")
+    return POLICY_GATE ? POLICY_GATE.policyStatus()
+      : { configured: false, available: false,
+          note: "no host agent risk policy configured (PREFLIGHT_POLICY_PATH unset); no policy limits or spending reservations are enforced" };
+  if (name === "policy_reserve_preview")
+    return POLICY_GATE ? POLICY_GATE.policyReservePreview(a)
+      : { configured: false, reservationCreated: false, wouldReserve: false,
+          note: "no host agent risk policy configured (PREFLIGHT_POLICY_PATH unset); nothing to preview or reserve" };
   const client = clientFor(a.network || "mainnet");
   if (name === "preflight_check") return preflightOne(a, client);
   if (name === "preflight_repair") {
@@ -249,7 +290,8 @@ async function dispatchTool(name, a) {
     }
     return { audit, reclaimPlan: plan, reclaimXdr };
   }
-  if (name === "asset_verify") return assetIntelligence(client, a.assetCode, a.assetIssuer || "");
+  if (name === "asset_verify") return assetIntelligence(client, a.assetCode, a.assetIssuer || "",
+    { dynamicIssuerVerification: a.verifyIssuer !== false });
   if (name === "failure_risk") {
     let analysis = null;
     try { analysis = JSON.parse(readFileSync(new URL("./data/failure-intelligence.json", import.meta.url), "utf8")).analysis; } catch {}
@@ -302,18 +344,70 @@ async function callTool(name, a) {
         if (d.auditEvent)
           console.error(JSON.stringify({ policyDecision: d.auditEvent }));
       if (!gate.allowed) throw new Error(gate.message);
-      const out = await dispatchTool(name, a);
+      let out;
+      try {
+        out = await dispatchTool(name, a);
+      } catch (e) {
+        // Dispatch failed before any proposal/signing material was
+        // returned: release/roll back the reservation so a failed
+        // call does not burn the daily budget.
+        if (gate.reservation)
+          await POLICY_GATE.rollbackReservation(gate.reservation.id,
+            "dispatch_failed_no_material").catch(() => {});
+        throw e;
+      }
+      // Reservation lifecycle after dispatch:
+      // - propose: bind the reservation to the proposal digest
+      //   (expiry aligned); a bind failure withholds the proposal
+      //   fail-closed rather than handing out an unreserved one.
+      // - handoff: commit already happened in the gate; roll back
+      //   only when the result proves no signing material was
+      //   released (ok !== true), so a refused approval does not
+      //   burn budget and a corrected retry must re-propose.
+      // - repair includeXdr: same, rolled back when no step
+      //   actually produced unsigned XDR.
+      let reservation = gate.reservation;
+      if (reservation && name === "preflight_propose") {
+        const proposal = out?.proposal;
+        const bound = proposal?.proposalDigest
+          ? await POLICY_GATE.bindReservation(reservation.id,
+              proposal.proposalDigest, proposal.expiresAt)
+              .catch((e) => ({ ok: false, reason: e.message }))
+          : { ok: false, reason: "proposal_missing_digest" };
+        if (!bound?.ok) {
+          await POLICY_GATE.rollbackReservation(reservation.id,
+            "bind_failed").catch(() => {});
+          throw new Error(`policy gate refused ${name} (fail-closed): spending reservation could not be bound to the proposal (${bound?.reason || "unknown"}); proposal withheld, re-propose`);
+        }
+        reservation = { ...reservation, bound: true,
+          expiresAt: bound.reservation.expiresAt };
+      } else if (reservation && name === "preflight_signing_handoff" &&
+          out?.ok !== true) {
+        await POLICY_GATE.rollbackReservation(reservation.id,
+          "handoff_no_material").catch(() => {});
+        reservation = { ...reservation, state: "released",
+          action: "rolled_back_no_material" };
+      } else if (reservation && name === "preflight_repair" &&
+          a.includeXdr === true &&
+          !(out?.plan?.steps ?? []).some((st) => st.unsignedXdr)) {
+        await POLICY_GATE.rollbackReservation(reservation.id,
+          "repair_no_xdr").catch(() => {});
+        reservation = { ...reservation, state: "released",
+          action: "rolled_back_no_material" };
+      }
       if (out && typeof out === "object" && !Array.isArray(out)) {
         try {
           if (gate.decision) out.policyDecision = gate.decision;
           else out.policyDecisions = gate.decisions;
           if (gate.requiresApproval) out.policyRequiresApproval = true;
+          if (reservation) out.policyReservation = reservation;
           return out;
         } catch { /* frozen result: wrap instead of mutating */ }
       }
       return { result: out, policyDecision: gate.decision,
         policyDecisions: gate.decisions,
-        ...(gate.requiresApproval ? { policyRequiresApproval: true } : {}) };
+        ...(gate.requiresApproval ? { policyRequiresApproval: true } : {}),
+        ...(reservation ? { policyReservation: reservation } : {}) };
     }
   }
   return dispatchTool(name, a);

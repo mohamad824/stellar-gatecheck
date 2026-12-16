@@ -676,10 +676,19 @@ export function parseStroopsInt(v, { positive = false } = {}) {
   if (n === null) return null;
   return positive ? (n > 0 ? n : null) : (n >= 0 ? n : null);
 }
+// Bounded memo: the same ledger close-time string is re-parsed for
+// every row of a batch (provenance, freshness, receipt). Pure
+// function of the string, so caching cannot change a verdict.
+const closedAtMemo = new Map();
 export function parseClosedAt(v) {
   if (v instanceof Date) return Number.isFinite(v.getTime()) ? v.toISOString() : null;
   if (typeof v !== "string" || !v.trim()) return null;
-  return Number.isFinite(Date.parse(v)) ? v : null;
+  if (closedAtMemo.has(v)) return closedAtMemo.get(v);
+  const parsed = Number.isFinite(Date.parse(v)) ? v : null;
+  closedAtMemo.set(v, parsed);
+  if (closedAtMemo.size > 512)
+    closedAtMemo.delete(closedAtMemo.keys().next().value);
+  return parsed;
 }
 // Fee estimate validation shared by Horizon/RPC: present-but-invalid
 // (negative, fractional, garbage, p90 < mode) is MALFORMED, distinct

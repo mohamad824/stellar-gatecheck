@@ -18,8 +18,8 @@ import { optimizeBatch, batchOptimizerCsv, batchManifest }
 import { classifyFailure, parseResultCodes, failurePatterns,
   repairOutcomeStats, sanitizeFailureRecord }
   from "../src/failure-intelligence.js";
-import { assetIntelligence, classifyAssetRegistry, lookAlikeSimilarity }
-  from "../src/asset.js";
+import { assetIntelligence, classifyAssetRegistry, lookAlikeSimilarity,
+  verifyIssuerIdentity } from "../src/asset.js";
 import { validateToolArguments, createRateLimiter, guardianDiagnosis }
   from "../src/guardian.js";
 ```
@@ -31,6 +31,11 @@ Verdicts: `GO | RISKY | WILL_FAIL | ERROR`, each with findings
 (ledgerSequence/ledgerClosedAt/checkedAt/source/freshness/uncertainty/
 validity), fee estimate when read, and a SHA-256 receipt. GO is not a
 guarantee; re-check immediately before signing.
+
+`preflightBatch(payments, { aggregateCapacity })`: default `true`
+(shared sender/recipient capacity aggregation across rows); pass
+`false` only when rows are independent payments, not one batch
+(e.g. wild-account sampling).
 
 Batch optimizer report schema: `stellar-preflight/batch-optimizer@1`
 (duplicates, aggregates vs capacity with nulls for unread capacity,
@@ -46,7 +51,15 @@ addresses, emails and secret material are dropped by
 
 Asset registry status is `VERIFIED | OBSERVED | UNKNOWN` with
 source/timestamp/method/confidence/evidence per claim. It is never a
-"safety" label.
+"safety" label. Dynamic SEP-1 issuer verification
+(`identity.dynamicVerification`: `IDENTITY_VERIFIED |
+IDENTITY_MISMATCH | UNKNOWN`, home_domain stellar.toml CURRENCIES
+match, anti-SSRF, cached, provenance+confidence+timestamp,
+`safetyLabel: null`) is opt-in in the library
+(`dynamicIssuerVerification` / injected `fetchFn`), default-on in
+CLI `asset` and MCP `asset_verify` (`verifyIssuer:false` skips),
+and explicit `verifyIssuer:true` on REST `/v1/asset`. Details:
+`docs/asset-intelligence.md`.
 
 ## REST (canonical command: `node cli.mjs rest [port]`, default 8787)
 
@@ -83,4 +96,4 @@ to start; with a token, all routes except `GET /health` require
 `Authorization: Bearer <token>` (401 `unauthorized`).
 
 
-All package subpath exports (1.0.0-rc.5): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`; webhooks (host-only, no REST trigger): `docs/webhooks.md`.
+All package subpath exports (1.0.0-rc.6): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./issuer-verification`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./spending-reservations`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`, `./ssrf`, `./redact`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`; webhooks (host-only, no REST trigger): `docs/webhooks.md`.

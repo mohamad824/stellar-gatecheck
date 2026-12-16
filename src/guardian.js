@@ -193,6 +193,11 @@ export const TOOL_POLICY = {
   batch_optimize: "read_only", diagnose_payment: "read_only",
   preflight_propose: "creates_proposal_requires_human_approval",
   preflight_signing_handoff: "requires_human_approval_record",
+  // Read-only policy surface: status aggregates + reserve preview.
+  // Neither can create/release a reservation or loosen a limit;
+  // reservations are created only by preflight_propose (and direct
+  // repair XDR) inside the gate, committed at handoff.
+  policy_status: "read_only", policy_reserve_preview: "read_only",
 };
 export function authorizeTool(name, context = {}) {
   const policy = TOOL_POLICY[name];
@@ -244,10 +249,12 @@ const TOOL_ARG_KEYS = {
     "preventionRate", "retryMinutesPerFailure",
     "operatorCostPerHourUsd", "xlmPriceUsd"],
   claimable_audit: ["address", "role", "limit", "includeXdr", "network"],
-  asset_verify: ["assetCode", "assetIssuer", "network"],
+  asset_verify: ["assetCode", "assetIssuer", "verifyIssuer", "network"],
   failure_risk: ["code", ...PAYMENT_FIELDS, "extras", "result_codes"],
   validate_xdr: ["xdr", "expectedSource", "network"],
   verify_receipt: ["receipt"],
+  policy_status: [],
+  policy_reserve_preview: PAYMENT_FIELDS,
 };
 const PAYMENT_ROW_KEYS = new Set(["destination", "amount", "assetCode",
   "assetIssuer", "memo", "source"]);
@@ -268,7 +275,7 @@ const ATTESTATION_KEYS = new Set(["method", "attestedBy", "attestedAt",
 const STRING_FIELDS = ["destination", "amount", "assetCode", "assetIssuer", "memo",
   "source", "sponsor", "correctedMemo", "muxedDestination", "address", "code",
   "txHash", "expectedSource", "preset"];
-const BOOLEAN_FIELDS = ["includeXdr", "preferClaimable"];
+const BOOLEAN_FIELDS = ["includeXdr", "preferClaimable", "verifyIssuer"];
 // Host-only knobs an untrusted caller must never inject through tool
 // arguments: each would weaken a check (timebounds, op sources,
 // freshness, replay, approval verification) if a surface ever passed
@@ -286,6 +293,8 @@ const RESERVED_PARAMS = new Set(["now", "clockSkewSeconds", "allowedOpSources",
   "allowedAssets", "blockedAssets", "spendingLimit", "spendingLimits",
   "approvalThreshold", "approvalThresholds", "observability",
   "policyGate", "policyPath", "spendingStateProvider",
+  "reservationStore", "reservationId", "reservation",
+  "spendingReservations", "reservationPath",
   "approved", "bypass", "override", "ignorePolicy", "force",
   // Webhook delivery is host-configured opt-in (src/webhooks.js);
   // a tool caller must never inject a callback target or secret.
@@ -552,20 +561,67 @@ function policyIntentFrom(payment, network) {
 const assetKeyOf = (intent) => intent.assetIssuer
   ? `${intent.assetCode}:${intent.assetIssuer}` : intent.assetCode;
 const GATE_KEYS = new Set(["policy", "policyProvider", "spendingState",
-  "spendingStateProvider", "auditLog", "now"]);
+  "spendingStateProvider", "auditLog", "now", "reservationStore",
+  "reservationTtlSeconds"]);
+const RESERVATION_STORE_METHODS = ["tryReserve", "bind", "get",
+  "getByBinding", "commit", "release", "totals"];
 /**
  * Build the host-side policy gate. Throws on invalid host config
  * (including an invalid policy) so misconfiguration fails at
  * startup, not silently at payment time.
  *   createMcpPolicyGate({ policy, spendingState? |
  *     spendingStateProvider?: () => state | Promise<state>,
- *     auditLog?: createPolicyAuditLog(), now? })
+ *     auditLog?: createPolicyAuditLog(), now?,
+ *     reservationStore?: spending reservation store
+ *       (src/spending-reservations.js; host DB stores with the same
+ *       interface are accepted, methods may be async),
+ *     reservationTtlSeconds?: 60..3600 (default 900) })
  *   or createMcpPolicyGate({ policyProvider:
  *     () => ({ policy, spendingState }) | Promise<...>, ... })
  *   policyProvider is re-read on every gated call (fail-closed).
+ *
+ * Cross-call spending reservations (when reservationStore is set):
+ * policy evaluation alone cannot stop splitting — two propose
+ * calls that each fit under the daily limit could together exceed
+ * it against a static spentToday. With a store:
+ * - Every gated evaluation counts base spentToday PLUS active
+ *   (reserved + committed) reservations for the policy+window+asset,
+ *   so later calls see earlier calls' intended spend. Hosts must
+ *   NOT also add committed reservations into spendingState (that
+ *   would double-count); spentToday is spend outside this system.
+ * - preflight_propose atomically reserves the amount (store
+ *   tryReserve re-checks the cap in the same operation, closing
+ *   the evaluate/reserve race) when a daily limit applies. The
+ *   host binds the reservation to the created proposal digest via
+ *   gate.bindReservation (mcp.mjs does this automatically) and
+ *   releases it if proposal creation fails.
+ * - preflight_signing_handoff requires the bound reservation
+ *   (missing/expired/released/mismatched/already-committed all
+ *   deny fail-closed — a proposal that bypassed propose, or whose
+ *   reservation lapsed, must be re-proposed) and commits it before
+ *   signing material is produced. The reservation's own amount is
+ *   excluded from the handoff evaluation so it is not counted
+ *   twice. If the handoff then proves no material was released,
+ *   the host rolls back via gate.rollbackReservation (mcp.mjs does
+ *   this automatically); otherwise the commit stands for the
+ *   window even if the human never submits (conservative).
+ * - preflight_repair with includeXdr produces signing material
+ *   directly, so under a store it reserves+commits the same way
+ *   (REQUIRE_APPROVAL still refuses it outright, before reserving).
+ * - Read-only tools never reserve; batch rows accumulate on top of
+ *   active reservations. Expired reservations release lazily in
+ *   the store. Any store error denies gated calls fail-closed.
+ * - The reservation window is spendingState.window when the host
+ *   supplies one (it should, matching its daily reset), else the
+ *   UTC date — bucketing for reservations only; host base spend is
+ *   never invented.
+ *
  * gate.enforce(toolName, args) -> Promise<{
  *   gated, allowed, requiresApproval, policyId, decisions,
- *   decision (single/handoff), reasonCodes, message? }>
+ *   decision (single/handoff), reasonCodes, reservation, message? }>
+ * gate.policyStatus() / gate.policyReservePreview(args) are the
+ * read-only model-facing views (aggregates + dry-run; neither can
+ * create/release a reservation or loosen a limit).
  */
 export function createMcpPolicyGate(config = {}) {
   if (!config || typeof config !== "object" || Array.isArray(config))
@@ -586,6 +642,17 @@ export function createMcpPolicyGate(config = {}) {
       (config.policy !== undefined || config.spendingState !== undefined ||
        config.spendingStateProvider !== undefined))
     throw new TypeError("supply policyProvider alone, or policy + spending state, not both");
+  const reservationStore = config.reservationStore ?? null;
+  if (reservationStore !== null &&
+      (typeof reservationStore !== "object" ||
+       RESERVATION_STORE_METHODS.some(
+         (m) => typeof reservationStore[m] !== "function")))
+    throw new TypeError(`reservationStore must provide ${RESERVATION_STORE_METHODS.join("/")} (see src/spending-reservations.js)`);
+  const reservationTtlSeconds = config.reservationTtlSeconds === undefined
+    ? 900 : config.reservationTtlSeconds;
+  if (!Number.isInteger(reservationTtlSeconds) ||
+      reservationTtlSeconds < 60 || reservationTtlSeconds > 3600)
+    throw new TypeError("reservationTtlSeconds must be an integer in 60..3600");
   // Initial load validates host config at startup; with
   // policyProvider every gated call re-loads (see loadSnapshot).
   let policy = null;
@@ -594,8 +661,12 @@ export function createMcpPolicyGate(config = {}) {
   const auditLog = config.auditLog ?? null;
   if (auditLog !== null && typeof auditLog.record !== "function")
     throw new TypeError("auditLog must provide record(decision) (see createPolicyAuditLog)");
-  const nowOpt = () => config.now === undefined ? {}
-    : { now: typeof config.now === "function" ? config.now() : config.now };
+  const nowMs = () => {
+    const v = typeof config.now === "function" ? config.now() : config.now;
+    if (v instanceof Date) return v.getTime();
+    return Number.isFinite(v) ? v : Date.now();
+  };
+  const nowOpt = () => config.now === undefined ? {} : { now: nowMs() };
 
   async function hostState() {
     try {
@@ -622,29 +693,51 @@ export function createMcpPolicyGate(config = {}) {
       state: state && typeof state === "object" && !Array.isArray(state)
         ? state : null };
   }
-  // Per-row state with intra-batch accumulation. When the host base
-  // figure for an asset is absent/unparseable the original state is
-  // passed through untouched so policy evaluation reports the exact
-  // missing/invalid reason instead of an invented zero.
-  function rowState(base, intent, addedByAsset) {
+  const windowOf = (state) =>
+    typeof state?.window === "string" && state.window &&
+      state.window.length <= 64
+      ? state.window
+      : new Date(nowMs()).toISOString().slice(0, 10); // UTC date
+  const baseRawOf = (state, assetKey) => {
+    if (!state) return undefined;
+    const byAsset = state.spentTodayByAsset;
+    return byAsset && typeof byAsset === "object" && !Array.isArray(byAsset)
+      ? byAsset[assetKey] : state.spentToday;
+  };
+  // Effective per-row state: host base + active reservations +
+  // intra-batch accumulation (- own reservation at handoff). When
+  // the host base figure is absent/unparseable the original state
+  // is passed through untouched so policy evaluation reports the
+  // exact missing/invalid reason instead of an invented zero.
+  function rowState(base, intent, addedByAsset, activeTotals,
+      excludeStroops = 0n) {
     if (!base) return null;
     const key = assetKeyOf(intent);
-    const byAsset = base.spentTodayByAsset;
-    const baseRaw = byAsset && typeof byAsset === "object" &&
-        !Array.isArray(byAsset) ? byAsset[key] : base.spentToday;
-    const baseStroops = typeof baseRaw === "string" ? parseInputAmountStroops(baseRaw) : null;
+    const baseRaw = baseRawOf(base, key);
+    const baseStroops = typeof baseRaw === "string"
+      ? parseInputAmountStroops(baseRaw) : null;
     if (baseStroops === null) return base;
-    return { spentToday: fmtStroops(baseStroops + (addedByAsset.get(key) ?? 0n)),
+    const activeRaw = activeTotals?.[key]?.total;
+    const active = typeof activeRaw === "string"
+      ? parseInputAmountStroops(activeRaw) : 0n;
+    if (active === null) return base; // malformed totals: caller denies
+    const effective = baseStroops + active +
+      (addedByAsset.get(key) ?? 0n) - excludeStroops;
+    return { spentToday: fmtStroops(effective < 0n ? 0n : effective),
       ...(base.window !== undefined ? { window: base.window } : {}),
       ...(base.asOf !== undefined ? { asOf: base.asOf } : {}) };
   }
+  const reservationSummary = (r, action) => r ? Object.freeze({
+    id: r.id, state: r.state, action, assetKey: r.assetKey,
+    amount: r.amount, window: r.window, expiresAt: r.expiresAt,
+  }) : null;
 
   async function enforce(toolName, args = {}) {
     const kind = POLICY_GATED_TOOLS[toolName];
     const a = args && typeof args === "object" && !Array.isArray(args) ? args : {};
     const ungated = { gated: false, allowed: true, requiresApproval: false,
       policyId: policy?.id ?? null, decisions: [], decision: null,
-      reasonCodes: [] };
+      reasonCodes: [], reservation: null };
     if (!isPolicyGatedCall(toolName, a)) return ungated;
 
     // Re-read the whole policy snapshot for THIS call. A policy
@@ -666,7 +759,7 @@ export function createMcpPolicyGate(config = {}) {
           decision: "DENY", reasonCodes: ["policy_unavailable"] }) });
       return { gated: true, allowed: false, requiresApproval: false,
         policyId: policy?.id ?? null, decisions: [decision], decision,
-        reasonCodes: ["policy_unavailable"],
+        reasonCodes: ["policy_unavailable"], reservation: null,
         message: `policy gate refused ${toolName} (fail-closed): host policy unavailable on re-read: ${e.message || e}` };
     }
     const decisions = [];
@@ -677,6 +770,50 @@ export function createMcpPolicyGate(config = {}) {
         { code, severity: "deny", message })]),
       auditEvent: Object.freeze({ policyId: activePolicy.id,
         decision: "DENY", reasonCodes: [code] }) });
+    const window = windowOf(state);
+
+    // Active reservation totals for this policy+window. A store
+    // failure (or malformed totals from a host store) denies every
+    // gated call: without them the daily limit cannot be verified.
+    let activeTotals = {};
+    if (reservationStore) {
+      try {
+        activeTotals = await reservationStore.totals(
+          { policyId: activePolicy.id, window });
+        if (!activeTotals || typeof activeTotals !== "object" ||
+            Array.isArray(activeTotals) ||
+            Object.values(activeTotals).some((t) =>
+              !t || typeof t.total !== "string" ||
+              parseInputAmountStroops(t.total) === null))
+          throw new Error("reservation store returned malformed totals");
+      } catch (e) {
+        decisions.push(syntheticDeny("reservation_store_unavailable",
+          `spending reservation store unavailable (${e.message || e}); refusing fail-closed`));
+        return finishGate(toolName, a, activePolicy, decisions, null, null);
+      }
+    }
+
+    // Handoff: resolve the bound reservation before evaluation so
+    // its own amount can be excluded (counted once, at propose).
+    let handoffReservation = null, handoffIntent = null;
+    if (kind === "handoff") {
+      const proposal = a.proposal && typeof a.proposal === "object" &&
+        !Array.isArray(a.proposal) ? a.proposal : {};
+      handoffIntent = policyIntentFrom(proposal.payment,
+        proposal.network || a.network);
+      if (reservationStore &&
+          typeof proposal.proposalDigest === "string" &&
+          proposal.proposalDigest) {
+        try {
+          handoffReservation = await reservationStore.getByBinding(
+            proposal.proposalDigest);
+        } catch (e) {
+          decisions.push(syntheticDeny("reservation_store_unavailable",
+            `spending reservation store unavailable (${e.message || e}); refusing fail-closed`));
+          return finishGate(toolName, a, activePolicy, decisions, null, null);
+        }
+      }
+    }
 
     if (kind === "claimable") {
       decisions.push(syntheticDeny("claimable_xdr_requires_approval",
@@ -687,7 +824,7 @@ export function createMcpPolicyGate(config = {}) {
       for (const row of rows) {
         const intent = policyIntentFrom(row, a.network);
         decisions.push(evaluateAgentPolicy(activePolicy, intent,
-          rowState(state, intent, addedByAsset), nowOpt()));
+          rowState(state, intent, addedByAsset, activeTotals), nowOpt()));
         const stroops = typeof intent.amount === "string"
           ? parseInputAmountStroops(intent.amount) : null;
         if (stroops !== null && stroops > 0n) {
@@ -704,21 +841,150 @@ export function createMcpPolicyGate(config = {}) {
       if (a.network && proposal.network && a.network !== proposal.network)
         decisions.push(syntheticDeny("network_mismatch",
           `tool network ${a.network} differs from proposal network ${proposal.network}; refusing handoff under ambiguous network`));
-      decisions.push(evaluateAgentPolicy(activePolicy,
-        policyIntentFrom(proposal.payment, proposal.network || a.network),
-        state, nowOpt()));
+      const ownStroops = handoffReservation &&
+          (handoffReservation.state === "reserved" ||
+           handoffReservation.state === "committed") &&
+          handoffReservation.window === window
+        ? (parseInputAmountStroops(handoffReservation.amount) ?? 0n) : 0n;
+      decisions.push(evaluateAgentPolicy(activePolicy, handoffIntent,
+        rowState(state, handoffIntent, new Map(), activeTotals, ownStroops),
+        nowOpt()));
     } else {
-      decisions.push(evaluateAgentPolicy(activePolicy,
-        policyIntentFrom(a, a.network), state, nowOpt()));
+      const intent = policyIntentFrom(a, a.network);
+      decisions.push(evaluateAgentPolicy(activePolicy, intent,
+        rowState(state, intent, new Map(), activeTotals), nowOpt()));
     }
 
+    // Reservation action, only when policy itself did not deny and
+    // the call is not the REQUIRE_APPROVAL direct-XDR refusal.
+    let reservation = null, rollback = null;
+    const policyDenied = decisions.some((d) => d.decision === "DENY");
+    const requiresApproval = decisions.some(
+      (d) => d.decision === "REQUIRE_APPROVAL");
+    const directXdrRefused = requiresApproval &&
+      toolName === "preflight_repair" && a.includeXdr === true;
+    if (reservationStore && !policyDenied && !directXdrRefused &&
+        kind !== "batch" && kind !== "claimable") {
+      const intent = kind === "handoff" ? handoffIntent
+        : policyIntentFrom(a, a.network);
+      const decision = decisions[decisions.length - 1];
+      const dailyLimit = decision?.limits?.daily ?? null;
+      const assetKey = assetKeyOf(intent);
+      try {
+        if (toolName === "preflight_propose" && dailyLimit !== null) {
+          const baseRaw = baseRawOf(state, assetKey);
+          const res = await reservationStore.tryReserve({
+            policyId: activePolicy.id, window, assetKey,
+            amount: intent.amount, dailyLimit,
+            baseSpent: typeof baseRaw === "string" ? baseRaw : "0",
+            destination: intent.destination, network: intent.network,
+            expiresAt: new Date(nowMs() +
+              reservationTtlSeconds * 1000).toISOString(),
+          });
+          if (!res?.ok) {
+            decisions.push(syntheticDeny(
+              res?.reason === "daily_limit_exceeded"
+                ? "daily_limit_exceeded" : "reservation_unavailable",
+              res?.reason === "daily_limit_exceeded"
+                ? `active reservations + committed spend leave no headroom: projected ${res.projectedTotal} exceeds daily limit ${res.dailyLimit} ${intent.assetCode} (splitting across calls does not bypass the daily limit)`
+                : `spending reservation refused (${res?.reason || "unknown"}); refusing fail-closed`));
+          } else {
+            reservation = reservationSummary(res.reservation, "reserved");
+            rollback = async () => reservationStore.release(
+              res.reservation.id, { reason: "gate_rollback" });
+          }
+        } else if (toolName === "preflight_repair" &&
+            a.includeXdr === true && dailyLimit !== null) {
+          const baseRaw = baseRawOf(state, assetKey);
+          const res = await reservationStore.tryReserve({
+            policyId: activePolicy.id, window, assetKey,
+            amount: intent.amount, dailyLimit,
+            baseSpent: typeof baseRaw === "string" ? baseRaw : "0",
+            destination: intent.destination, network: intent.network,
+            expiresAt: new Date(nowMs() +
+              reservationTtlSeconds * 1000).toISOString(),
+          });
+          if (!res?.ok) {
+            decisions.push(syntheticDeny(
+              res?.reason === "daily_limit_exceeded"
+                ? "daily_limit_exceeded" : "reservation_unavailable",
+              "direct repair XDR would exceed the daily limit including active reservations; refusing fail-closed"));
+          } else {
+            const committed = await reservationStore.commit(res.reservation.id);
+            if (!committed?.ok) {
+              await reservationStore.release(res.reservation.id,
+                { reason: "commit_failed" }).catch(() => {});
+              decisions.push(syntheticDeny("reservation_unavailable",
+                "spending reservation could not be committed for direct repair XDR; refusing fail-closed"));
+            } else {
+              reservation = reservationSummary(committed.reservation,
+                "committed");
+              rollback = async () => reservationStore.release(
+                res.reservation.id,
+                { reason: "gate_rollback", allowCommitted: true });
+            }
+          }
+        } else if (kind === "handoff") {
+          const r = handoffReservation;
+          const amountStroops = parseInputAmountStroops(intent.amount ?? "");
+          const mismatch = r && (
+            r.policyId !== activePolicy.id || r.window !== window ||
+            r.assetKey !== assetKey ||
+            parseInputAmountStroops(r.amount ?? "") !== amountStroops ||
+            (r.destination ?? null) !== (intent.destination ?? null) ||
+            (r.network ?? null) !== (intent.network ?? null));
+          if (!r && dailyLimit !== null)
+            decisions.push(syntheticDeny("reservation_missing",
+              "no spending reservation is bound to this proposal; propose through preflight_propose under the current policy/window first (reservations expire with the proposal)"));
+          else if (mismatch)
+            decisions.push(syntheticDeny("reservation_mismatch",
+              "bound spending reservation does not match this proposal payment/policy/window; re-propose"));
+          else if (r && r.state === "expired")
+            decisions.push(syntheticDeny("reservation_expired",
+              "spending reservation expired before handoff; re-propose"));
+          else if (r && r.state === "released")
+            decisions.push(syntheticDeny("reservation_released",
+              "spending reservation was released before handoff; re-propose"));
+          else if (r && r.state === "committed")
+            decisions.push(syntheticDeny("reservation_already_committed",
+              "spending reservation already committed (handoff replay); re-propose for a new payment"));
+          else if (r && r.state === "reserved") {
+            const committed = await reservationStore.commit(r.id);
+            if (!committed?.ok)
+              decisions.push(syntheticDeny("reservation_unavailable",
+                `spending reservation could not be committed (${committed?.reason || "unknown"}); refusing fail-closed`));
+            else {
+              reservation = reservationSummary(committed.reservation,
+                "committed");
+              rollback = async () => reservationStore.release(r.id,
+                { reason: "gate_rollback", allowCommitted: true });
+            }
+          }
+        }
+      } catch (e) {
+        if (rollback) await rollback().catch(() => {});
+        reservation = null;
+        decisions.push(syntheticDeny("reservation_store_unavailable",
+          `spending reservation store unavailable (${e.message || e}); refusing fail-closed`));
+      }
+    }
+    return finishGate(toolName, a, activePolicy, decisions, reservation,
+      rollback);
+  }
+
+  // Audit + final verdict. An audit failure rolls back any
+  // reservation action taken above and denies: never decide (or
+  // reserve) unaudited.
+  async function finishGate(toolName, a, activePolicy, decisions,
+      reservation, rollback) {
     if (auditLog) {
       try { for (const d of decisions) if (d.auditEvent) auditLog.record(d); }
       catch {
+        if (rollback) await rollback().catch(() => {});
         return { gated: true, allowed: false, requiresApproval: false,
           policyId: activePolicy.id, decisions,
           decision: decisions.length === 1 ? decisions[0] : null,
-          reasonCodes: ["policy_audit_unavailable"],
+          reasonCodes: ["policy_audit_unavailable"], reservation: null,
           message: `policy gate refused ${toolName}: audit log unavailable (fail-closed, decision not recorded)` };
       }
     }
@@ -728,11 +994,11 @@ export function createMcpPolicyGate(config = {}) {
     const reasonCodes = [...new Set(decisions.flatMap((d) => d.reasonCodes))];
     const base = { gated: true, requiresApproval, policyId: activePolicy.id,
       decisions, decision: decisions.length === 1 ? decisions[0] : null,
-      reasonCodes };
+      reasonCodes, reservation };
     if (denied.length) {
       const detail = denied.flatMap((d) => d.reasons.map((r) => r.message))
         .slice(0, 5).join("; ");
-      return { ...base, allowed: false,
+      return { ...base, allowed: false, reservation: null,
         message: `policy DENY (${activePolicy.id}) for ${toolName}: ` +
           `${[...new Set(denied.flatMap((d) => d.reasonCodes))].join(", ")}` +
           (detail ? ` — ${detail}` : "") };
@@ -746,8 +1012,138 @@ export function createMcpPolicyGate(config = {}) {
           "approval, then preflight_signing_handoff" };
     return { ...base, allowed: true };
   }
+
+  const requireStore = (op) => {
+    if (!reservationStore)
+      throw new TypeError(`${op} requires a reservationStore in the policy gate config`);
+    return reservationStore;
+  };
+
+  /** Read-only aggregates for the model/host: policy id, network,
+   *  window, per-asset limits and reserved/committed/remaining.
+   *  Never exposes allow/block lists, destinations, reservation
+   *  ids or the policy file. A broken policy/store reports
+   *  available:false instead of throwing or inventing figures. */
+  async function policyStatus() {
+    let activePolicy, state;
+    try { ({ policy: activePolicy, state } = await loadSnapshot()); }
+    catch {
+      return Object.freeze({ configured: true, available: false,
+        reason: "policy_unavailable", policyId: policy?.id ?? null,
+        note: "host policy could not be re-read/validated; gated tools fail closed until the host fixes it" });
+    }
+    const window = windowOf(state);
+    let activeTotals = {};
+    if (reservationStore) {
+      try {
+        activeTotals = await reservationStore.totals(
+          { policyId: activePolicy.id, window });
+      } catch {
+        return Object.freeze({ configured: true, available: false,
+          reason: "reservation_store_unavailable",
+          policyId: activePolicy.id, window,
+          note: "spending reservation store unavailable; gated tools fail closed" });
+      }
+    }
+    const thresholdFor = (assetKey) =>
+      activePolicy.approvalThresholds?.find((t) =>
+        (t.asset.issuer ? `${t.asset.code}:${t.asset.issuer}`
+          : t.asset.code) === assetKey)?.amount ??
+      activePolicy.approvalThreshold ?? null;
+    const assetStatus = (assetKey, limit) => {
+      const baseRaw = assetKey ? baseRawOf(state, assetKey) : undefined;
+      const base = typeof baseRaw === "string"
+        ? parseInputAmountStroops(baseRaw) : null;
+      const active = assetKey ? activeTotals[assetKey] : undefined;
+      const activeStroops = active
+        ? parseInputAmountStroops(active.total) : 0n;
+      const daily = limit?.daily
+        ? parseInputAmountStroops(limit.daily) : null;
+      const remaining = daily !== null && base !== null &&
+          activeStroops !== null
+        ? daily - base - activeStroops : null;
+      return Object.freeze({
+        asset: assetKey,
+        perTransactionLimit: limit?.perTransaction ?? null,
+        dailyLimit: limit?.daily ?? null,
+        approvalThreshold: assetKey ? thresholdFor(assetKey)
+          : activePolicy.approvalThreshold ?? null,
+        baseSpentToday: base !== null ? fmtStroops(base) : null,
+        reserved: active?.reserved ?? "0.0000000",
+        committed: active?.committed ?? "0.0000000",
+        activeReservations: active?.activeCount ?? 0,
+        remainingToday: remaining !== null
+          ? fmtStroops(remaining < 0n ? 0n : remaining) : null,
+        ...(remaining !== null && remaining < 0n
+          ? { overDailyLimit: true } : {}),
+        ...(daily !== null && base === null
+          ? { spendingState: "missing_or_invalid" } : {}),
+      });
+    };
+    const assets = (activePolicy.spendingLimits ?? []).map((l) =>
+      assetStatus(l.asset.issuer ? `${l.asset.code}:${l.asset.issuer}`
+        : l.asset.code, l));
+    return Object.freeze({
+      configured: true, available: true,
+      policyId: activePolicy.id, network: activePolicy.network,
+      window,
+      reservations: reservationStore
+        ? { enabled: true, store: reservationStore.kind ?? "host",
+            ttlSeconds: reservationTtlSeconds }
+        : { enabled: false,
+            note: "no reservation store configured by the host; daily limit relies on host spendingState only" },
+      assets: Object.freeze(assets),
+      ...(activePolicy.spendingLimit
+        ? { fallbackLimit: assetStatus(null, activePolicy.spendingLimit) }
+        : {}),
+      note: "Read-only host policy status. Limits, lists and reservations are host-controlled; tool arguments cannot loosen them. Reservations are created by preflight_propose and committed at signing handoff.",
+    });
+  }
+
+  /** Dry-run: would this payment fit policy + active reservations
+   *  right now? Creates NO reservation and holds no budget; the
+   *  answer can change before propose. Same information surface as
+   *  a gated preflight_check. */
+  async function policyReservePreview(args = {}) {
+    const a = args && typeof args === "object" && !Array.isArray(args)
+      ? args : {};
+    const gate = await enforce("preflight_check", a);
+    const decision = gate.decision;
+    const daily = decision?.limits?.daily
+      ? parseInputAmountStroops(decision.limits.daily) : null;
+    const projected = decision?.limits?.projectedToday
+      ? parseInputAmountStroops(decision.limits.projectedToday) : null;
+    return Object.freeze({
+      configured: true,
+      reservationCreated: false,
+      wouldReserve: Boolean(reservationStore) && gate.allowed &&
+        daily !== null,
+      requiresApproval: gate.requiresApproval,
+      policyId: gate.policyId,
+      decision,
+      reasonCodes: gate.reasonCodes,
+      remainingAfterToday: daily !== null && projected !== null
+        ? fmtStroops(daily - projected < 0n ? 0n : daily - projected)
+        : null,
+      note: reservationStore
+        ? "Preview only: no budget is held. preflight_propose creates the reservation atomically; a later call may take the headroom first."
+        : "Preview only: no reservation store is configured by the host, so propose holds no cross-call budget.",
+    });
+  }
+
   return Object.freeze({
     get policyId() { return policy?.id ?? null; },
     get policy() { return policy; },
-    enforce });
+    get reservationStore() { return reservationStore; },
+    enforce, policyStatus, policyReservePreview,
+    // Host-only reservation lifecycle (never model-facing tools):
+    bindReservation: (id, binding, expiresAt) =>
+      requireStore("bindReservation").bind(id, binding, expiresAt),
+    commitReservation: (id) => requireStore("commitReservation").commit(id),
+    releaseReservation: (id, reason = "released") =>
+      requireStore("releaseReservation").release(id, { reason }),
+    rollbackReservation: (id, reason = "handoff_no_material") =>
+      requireStore("rollbackReservation").release(id,
+        { reason, allowCommitted: true }),
+  });
 }

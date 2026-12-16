@@ -1,6 +1,6 @@
 # Ringkasan Produk — Stellar Pre-Flight
 
-> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.5**
+> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.6**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
 > dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight adalah
 > proyek **pra-1.0**: belum diterbitkan ke npm, belum mempunyai pilot yang
@@ -72,7 +72,7 @@ ke arah mana pun); tanpa `source`, pengirim tidak diperiksa.
 | Web statis | `index.html`, `app.js`, `styles.css`, modul `src/` | Browser memanggil Horizon langsung (keyless, CORS). XDR dibangun dengan SDK yang dimuat dari CDN jsDelivr versi 17.5.0 di `app.js`; tidak ada proxy/API key. Repo menyatakan demo di GitHub Pages; audit ini tidak memverifikasi ketersediaan live-nya. |
 | CLI | `cli.mjs` | Perintah: `check`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, plus `--version`/`--help`. Exit code 1 bila ada `WILL_FAIL`/`ERROR` pada batch; `demo` keluar 1 secara desain. |
 | SDK/library | `package.json` `exports` (root + 27 subpath) | Diimpor dari clone repo. **Belum diterbitkan ke npm**; nama tak ber-scope `stellar-preflight` di npm milik proyek lain — jangan diinstal mengharapkan proyek ini (lihat `docs/npm-publishing.md`). |
-| MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 16 tool; policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`); read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
+| MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 18 tool; policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`); read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
 | REST | `src/rest.js`, skema `stellar-preflight/rest@1` | 10 route (`GET /health`, `GET /v1/schema`, 8 route `POST /v1/...`). Bind default loopback; bind non-loopback tanpa token ditolak. Ini server yang dijalankan operator sendiri, bukan layanan hosted yang disediakan proyek. |
 | Contoh integrasi | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Contoh SDP **bukan plugin resmi SDF** dan tidak mempunyai akses ke instans SDP produksi. |
 
@@ -115,7 +115,7 @@ lintas provenance/tanggal.
 | Baseline SDK | `sdkBuild` (konstruksi lokal saja) detection 19,12% mock / 16,67% testnet; `sdkMemoGuard` 22,22% pada baris testnet saja. `rpc.preflightPayment` terdokumentasi di SDK resmi tetapi tidak diekspor SDK 17.5.0, jadi belum menjadi baseline. |
 | Scan claimable mainnet | 5.000 entri tertua: 2.780 (55,6%) `PROVABLY_DEAD`, mengunci 1.889,5 XLM reserve sponsor; didominasi token airdrop lama bernilai kecil. 1.000 entri terbaru: 837 claimable now, 96 recoverable by sponsor, 0 provably dead (`data/claimable-scan.json`). |
 | Sampel kegagalan mainnet | 1.292 kegagalan operasi terklasifikasi dari 3.000 transaksi terpindai (702 gagal); 39,6% berkode yang dapat dideteksi pre-flight menurut klasifikasi repo. Observasional sesudah kejadian, bukan benchmark deteksi dan bukan bukti pencegahan. |
-| Perf batch (mock) | Provider mock deterministik: 500 baris unik 196,6 ms / 513 upstream request; 1.000 baris 548,1 ms / 1.023 request; 500 baris duplikat atas 50 tujuan 187,6 ms / 63 request (`data/perf-batch.json`). Waktu absolut bervariasi antar-sesi; bukan jaminan latensi. |
+| Perf batch (mock) | Provider mock deterministik: 500 baris unik 145,6 ms / 513 upstream request (rc.5: 199,1 ms); 1.000 baris 287,1 ms / 1.023 request (rc.5: 385,1 ms); 500 baris duplikat atas 50 tujuan 101,1 ms / 63 request (rc.5: 193,9 ms) (`data/perf-batch.json`). Waktu absolut bervariasi antar-sesi; bukan jaminan latensi. |
 
 Miss benchmark diterbitkan, bukan disembunyikan: lihat
 `docs/benchmark.md` dan `data/benchmark.json`.
@@ -152,7 +152,7 @@ git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
 npm test
-node cli.mjs --version   # 1.0.0-rc.5
+node cli.mjs --version   # 1.0.0-rc.6
 npm run demo             # read-only mainnet; keluar 1 secara desain
 ```
 

@@ -170,8 +170,12 @@ if (cmd === "check") {
 } else if (cmd === "asset") {
   const { assetIntelligence } = await import("./src/asset.js");
   const [code, issuer] = (args[1] || "").split(":");
-  if (!code) { console.error("usage: node cli.mjs asset CODE:ISSUER [--testnet]"); process.exit(2); }
-  console.log(JSON.stringify(await assetIntelligence(client, code, issuer || ""), null, 2));
+  if (!code) { console.error("usage: node cli.mjs asset CODE:ISSUER [--testnet] [--no-verify-issuer]"); process.exit(2); }
+  // Dynamic SEP-1 issuer verification on by default here (local
+  // operator surface); --no-verify-issuer skips the stellar.toml
+  // fetch to the issuer's home_domain.
+  console.log(JSON.stringify(await assetIntelligence(client, code, issuer || "",
+    { dynamicIssuerVerification: !args.includes("--no-verify-issuer") }), null, 2));
 } else if (cmd === "intelligence") {
   const { analyzeBatch } = await import("./src/intelligence.js");
   if (!args[1]) { console.error("usage: node cli.mjs intelligence payments.csv [--testnet]"); process.exit(2); }
@@ -214,7 +218,7 @@ if (cmd === "check") {
   node cli.mjs demo
   node cli.mjs simulate-savings [--preset measured_sample_floor|sdp_operator_illustrative|new_recipient_batch_illustrative] [--failure-rate 0.05]
   node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv]
-  node cli.mjs asset CODE:ISSUER | intelligence payments.csv | optimize payments.csv [--export-json f] [--export-csv f] [--manifest f] | failures | rest [port]
+  node cli.mjs asset CODE:ISSUER [--no-verify-issuer] | intelligence payments.csv | optimize payments.csv [--export-json f] [--export-csv f] [--manifest f] | failures | rest [port]
 
 CSV columns: destination,asset_code,asset_issuer,amount,memo,source (source optional)
 No keys, no signing, no custody. Ledger reads are keyless (Horizon provider; Stellar RPC via SDK).`);
