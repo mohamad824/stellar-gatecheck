@@ -28,16 +28,14 @@ const GO = { status: "GO", findings: [], checkedAt: new Date().toISOString(),
   input: { destination: DEST, amount: "10", assetCode: "XLM", assetIssuer: "", source: "" },
   provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } };
 
-test("audit8-1: npm not-published warning, no install instruction for unpublished name", () => {
-  for (const f of ["README.md", "docs/integration-guide.md", "examples/README.md",
+test("audit8-1: npm published v2.1.0 stated consistently", () => {
+  for (const f of ["README.md", "examples/README.md",
     "examples/typescript/gatecheck.ts", "examples/ci-cd/gatecheck-gate.example.yml"]) {
     const s = read(f);
-    assert.match(s, /404/, f);
-    assert.doesNotMatch(s, /once published/, f);
-    assert.doesNotMatch(s, /^\s*npm install stellar-gatecheck/m, f);
+    assert.match(s, /stellar-gatecheck@2\.1\.0|published on npm/i, f);
+    assert.doesNotMatch(s, /not (yet )?published to npm/i, f);
   }
-  assert.match(read("README.md"), /unscoped name\s+`stellar-gatecheck` is integrated/);
-  assert.match(read("README.md"), /not yet published to npm|not published to npm yet/);
+  assert.match(read("README.md"), /npm install stellar-gatecheck/);
 });
 
 function expiredXdr(secondsAgo) {

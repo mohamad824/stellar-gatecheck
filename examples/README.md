@@ -1,6 +1,6 @@
 # Integration examples
 
-Install from source: This project is not published to npm yet (`stellar-gatecheck` returns 404 on the registry, checked 2026-12-16; unscoped name integrated in package.json, publish pending maintainer login + final go-ahead) — install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone.
+Install from npm: `npm install stellar-gatecheck` (`stellar-gatecheck@2.1.0` published on npm 2026-12-16, maintainer mzul7734, registry-verified). Or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone.
 
 ```bash
 git clone https://github.com/mohamad824/stellar-gatecheck

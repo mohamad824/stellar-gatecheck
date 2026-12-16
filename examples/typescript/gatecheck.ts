@@ -2,11 +2,9 @@
 // subpaths, package "exports" types conditions; dynamic APIs are
 // permissive any-typed by design). npm run typecheck verifies the
 // consumer project importing every subpath.
-//   Not published to npm yet (stellar-gatecheck returns 404 (checked 2026-12-16); unscoped name integrated, publish pending
-//   return 404 on the registry, checked 2026-12-16; publish pending):
-//   git clone this repo + npm install; imports below are relative
-//   clone paths (no bare "stellar-gatecheck" specifier until the unscoped package is published
-//   package is published).
+//   Published on npm as stellar-gatecheck@2.1.0 (2026-12-16);
+//   imports below are relative clone paths so the example runs
+//   inside the repo without installing.
 //   npm run typecheck   (pinned typescript 5.9.3; checks all 35 exports)
 import { HorizonProvider, gatecheckOne, gatecheckBatch, summarize } from "../../src/core.js";
 import type { PaymentInput, Verdict } from "../../src/core.js";

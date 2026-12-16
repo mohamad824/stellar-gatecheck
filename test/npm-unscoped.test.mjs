@@ -19,9 +19,9 @@ test("npm unscoped: name, publishConfig, bin, lock in sync", () => {
   assert.ok(!pkg.files.some((f) => f.startsWith("test") || f.startsWith(".github")), "no tests/CI in tarball");
 });
 
-test("npm unscoped: docs say prepared, not published", () => {
+test("npm unscoped: docs say published v2.1.0", () => {
   const doc = read("docs/npm-publishing.md");
-  assert.match(doc, /NOT published/);
+  assert.match(doc, /Published v2\.1\.0.*2026-12-16/s);
   assert.match(doc, /npm publish --access public/);
   assert.match(doc, /npm whoami/);
   assert.doesNotMatch(read("README.md"), /publish name is undecided/);

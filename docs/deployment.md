@@ -28,14 +28,13 @@
   `https://soroban-testnet.stellar.org`) dengan SDK yang diinjeksikan
   pemanggil. Pembacaan ledger keyless; tidak ada API key produk.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0` (override axios
-  1.22.0). `npm install` dari clone; jangan `npm install
-  stellar-gatecheck` (proyek lain).
+  1.22.0). `npm install stellar-gatecheck` (v2.1.0 terbit 16 Des 2026) atau `npm install` dari clone.
 
 ```bash
 git clone https://github.com/mohamad824/stellar-gatecheck
 cd stellar-gatecheck
 npm install
-npm test                 # 495 tes (master satu commit pasca-tag v2.1.0 (nama package npm unscoped disiapkan, tanpa ubah kode produk))
+npm test                 # 495 tes
 node cli.mjs --version   # 2.1.0
 ```
 
@@ -91,8 +90,8 @@ npm run demo                                  # exit 1 secara desain
 Contoh workflow GitHub Actions untuk gate batch ada di
 `examples/ci-cd/` — itu contoh untuk disalin ke repo pengguna, bukan CI
 aktif proyek ini. Workflow CI proyek sendiri (`.github/workflows/ci.yml`,
-`npm ci` + `npm test` + `npm run verify:benchmarks` di Node 22) ada di working tree tetapi **belum
-ter-track**, sehingga tidak berjalan dari repo hari ini.
+`npm ci` + `npm test` + `npm run verify:benchmarks` di Node 22) ter-track
+dan berjalan hijau di GitHub Actions.
 
 ### MCP
 
