@@ -2,6 +2,7 @@ name: OpenSSF Scorecard
 on:
   push:
     branches: [master]
+  workflow_dispatch:
   schedule:
     - cron: "31 5 * * 2"
 permissions: read-all
