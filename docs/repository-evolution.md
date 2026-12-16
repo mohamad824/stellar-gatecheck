@@ -2,7 +2,7 @@
 
 > Dinilai terhadap v1.0.0-rc.1, dikerjakan sebagian di v1.0.0-rc.2;
 > item yang ditunda di rc.2 (webhooks, anomaly, fee guidance, signer
-> readiness) dikerjakan di v1.0.0-rc.3 dalam bentuk opt-in/advisory
+> readiness) dikerjakan di v1.0.0-rc.4 dalam bentuk opt-in/advisory
 > berlabel jujur di bawah.
 > Prinsip: hanya celah berdampak tinggi yang aman yang diimplementasikan
 > di RC; sisanya roadmap dengan alasan, bukan janji. Produk ini adalah

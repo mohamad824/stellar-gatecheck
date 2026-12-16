@@ -2,8 +2,37 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (1.0.0-rc.3 currently). Metrics below are
+`package.json` (1.0.0-rc.4 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 1.0.0-rc.4 — 8-direction simulation fixes + README focus (2026-12-16)
+
+Separate release candidate on top of rc.3; tag `v1.0.0-rc.3` preserved.
+Not published to npm; pilot: none; CI workflow still untracked.
+
+- Core/provider/SDP: fully-sponsored accounts (reserve units 0) no longer
+  malformed; sequential batch aggregation (failed rows consume nothing);
+  amount input canonicalisation (`5.`/`+5`, exponent still refused);
+  fee severity split (protocol minimum vs p90 headroom RISKY); SDP
+  ERROR/unknown gates hard-block, exact hold-share, duplicate
+  wallet+amount detection, strict booleans; fee-envelope malformed =
+  RISKY; pagination anti-traversal; structured HTTP status; honest
+  failover provenance.
+- Security: federation SEP-2 anti-SSRF (shared `src/ssrf.js`), webhook
+  no-hang + total deadline + finite tolerance, XDR summary dangerous
+  fields + fee-bump feeSource, unified redaction (`src/redact.js`),
+  signer/fee/anomaly hardening, MCP line/unknown/reserved caps,
+  claimable XDR gated, policy re-read fail-closed per call.
+- UX/load/docs: optimizer de-quadratised, web batch cap 500/1 MB,
+  badge ageing to STALE, REST health outside concurrency cap + byte
+  body cap + deadline/abort; README trimmed 587 → ~164 lines (history
+  stays here), PLAN.md removed from public repo, docs drift swept.
+- Evidence: mock benchmark re-run — accuracy 93.8% → 96.1%, FPR
+  11.7% → 6.7%, recall unchanged 98.5% (remaining FP are documented
+  detection price: duplicate tranches, exponent refusal, fee-below-p90
+  RISKY); testnet tier preserved. Wild-account mainnet measurement
+  added separately (`npm run wild-accounts`, not ground truth).
+  Tests 317 → 368.
 
 ## 1.0.0-rc.3 — webhooks + policy gate, anomaly/fee/signer, provider/registry (2026-12-16)
 

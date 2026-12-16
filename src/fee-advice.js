@@ -17,6 +17,13 @@ import { validateFeeEstimate, parseStroopsInt } from "./provider.js";
 
 export const PROTOCOL_MIN_FEE_STROOPS = 100; // per operation
 export const MAX_OPERATIONS_PER_TX = 100;
+// Sanity ceiling: 1 XLM per operation is already orders of magnitude
+// above any observed inclusion fee. A cap or fee_stats percentile
+// above this is a fat-finger / hostile-data signal, not a bid: the
+// operator cap is refused, fee data above it recommends nothing.
+// (Assumption ceiling for advice only; the wallet may still choose
+// any fee outside this module.)
+export const MAX_SANE_FEE_PER_OP_STROOPS = 10_000_000;
 
 // Surge cut-offs are ASSUMPTIONS for labelling, stated in every result.
 export const SURGE_ASSUMPTIONS = Object.freeze({
@@ -37,9 +44,12 @@ function parseCapacityUsage(raw) {
 
 function parseOptionalPercentile(raw, floorStroops) {
   const v = parseStroopsInt(raw);
-  // A percentile below p90 contradicts the distribution; treat it as
-  // malformed optional data and ignore it rather than pricing off it.
-  if (v === null || v < floorStroops) return null;
+  // A percentile below p90 contradicts the distribution, and one
+  // above the sanity ceiling is hostile/fat-fingered data; treat
+  // both as malformed optional data and ignore rather than pricing
+  // off them.
+  if (v === null || v < floorStroops || v > MAX_SANE_FEE_PER_OP_STROOPS)
+    return null;
   return v;
 }
 
@@ -56,8 +66,9 @@ export function feeAdvice(feeStats, opts = {}) {
   if (!["economy", "standard", "priority"].includes(urgency))
     throw new RangeError(`urgency must be economy|standard|priority, got ${JSON.stringify(opts.urgency)}`);
   const cap = opts.maxFeePerOpStroops ?? null;
-  if (cap !== null && (!Number.isSafeInteger(cap) || cap < PROTOCOL_MIN_FEE_STROOPS))
-    throw new RangeError(`maxFeePerOpStroops must be an integer >= ${PROTOCOL_MIN_FEE_STROOPS} (protocol minimum per operation), got ${JSON.stringify(opts.maxFeePerOpStroops)}`);
+  if (cap !== null && (!Number.isSafeInteger(cap) ||
+      cap < PROTOCOL_MIN_FEE_STROOPS || cap > MAX_SANE_FEE_PER_OP_STROOPS))
+    throw new RangeError(`maxFeePerOpStroops must be an integer ${PROTOCOL_MIN_FEE_STROOPS}..${MAX_SANE_FEE_PER_OP_STROOPS} stroops/op (protocol minimum .. sanity ceiling of 1 XLM/op), got ${JSON.stringify(opts.maxFeePerOpStroops)}`);
 
   const base = {
     kind: "fee_advice",
@@ -96,6 +107,8 @@ export function feeAdvice(feeStats, opts = {}) {
     return unavailable("input is neither Horizon fee_stats JSON nor a provider fee estimate; no fee is recommended");
   }
 
+  if (mode > MAX_SANE_FEE_PER_OP_STROOPS || p90 > MAX_SANE_FEE_PER_OP_STROOPS)
+    return unavailable(`fee data mode/p90 (${mode}/${p90} stroops/op) exceeds the sanity ceiling of ${MAX_SANE_FEE_PER_OP_STROOPS} stroops/op (1 XLM/op); refusing to recommend a fee from implausible data`);
   const ratio = p90 / mode;
   const capUsage = capacity.value;
   const surgeLevel =

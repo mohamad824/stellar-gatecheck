@@ -1,4 +1,4 @@
-# Error code reference (through 1.0.0-rc.3)
+# Error code reference (through 1.0.0-rc.4)
 
 Stable machine-readable codes across web, CLI, SDK, MCP, and REST.
 Finding `code` values and verdict statuses are additive within a
@@ -65,10 +65,12 @@ are stable within `rest@1`; additive fields may appear.
 | 400 | `invalid_arguments` | Guardian validation failed; `problems[]` lists each. Includes reserved host-only parameters and secret-shaped arguments. |
 | 400 | `missing_fields` | Route-required fields absent. |
 | 400 | `provider_network_mismatch` | Injected provider bound to another network; refused rather than answered wrong. |
-| 400 | `request_failed` | Other request error; `error` carries the message. |
+| 400 | `request_failed` | Unexpected request error. `error` is generic by design (upstream messages / credentialed provider URLs are never echoed); `correlationId` joins to server logs. Branch on `code`, not message text. |
 | 401 | `unauthorized` | Missing/invalid bearer token (all routes except `GET /health` when a token is configured). |
 | 404 | `not_found` | Unknown route; `routes[]` lists valid paths. |
-| 413 | `body_too_large` | Body exceeds the configured cap (default 1 MB). |
+| 413 | `body_too_large` | Body exceeds the configured cap (default 1 MB), counted in bytes, not characters. |
+| 503 | `too_many_concurrent_requests` | Concurrency cap (default 32 work requests) saturated; retry later. `GET /health` is outside the cap. |
+| 504 | `deadline_exceeded` | Per-request deadline (default 30 s, `opts.deadlineMs`) fired; cooperative batch work was aborted. `correlationId` included. |
 | 429 | `rate_limited` | Per-IP request limit; `retryAfterMs` + `Retry-After` header. |
 | 429 | `upstream_budget_exceeded` | Per-row upstream budget (batch amplification); `cost`/`limit` included. |
 | 501 | `capability_unavailable` | Selected provider cannot serve this route; `provider`, `route`, `capabilities[]` included. No partial data. |
@@ -114,7 +116,7 @@ refusals that throw before verification); parse errors `-32700`,
 unknown methods `-32601`. A blocked handoff is a normal tool result
 with `ok: false`, not a transport error.
 
-## Agent policy reason codes (MCP server-side enforcement added in 1.0.0-rc.3; policy module in rc.1/rc.2, reference introduced in 0.9.0)
+## Agent policy reason codes (MCP server-side enforcement added in 1.0.0-rc.4; policy module in rc.1/rc.2, reference introduced in 0.9.0)
 
 `evaluateAgentPolicy` (`src/policy.js`) returns `ALLOW`,
 `REQUIRE_APPROVAL`, or `DENY` with stable reason codes from

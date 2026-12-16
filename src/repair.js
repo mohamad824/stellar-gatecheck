@@ -2,7 +2,7 @@
 // signer-labelled repair plan. No keys, no signing, no execution — every
 // step is an unsigned-XDR specification (built in src/xdr.js) or an
 // explicit instruction when no transaction can fix it.
-import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex, preflightOne } from "./core.js";
+import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, parseInputAmountStroops, canonicalInputAmount, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex, preflightOne } from "./core.js";
 import { csvEscape } from "./csv.js";
 
 const MAX_LIMIT = "922337203685.4775807";
@@ -33,7 +33,10 @@ export function buildRepairPlan(result, opts = {}) {
   const code = (input.assetCode || "XLM").trim() || "XLM";
   const issuer = (input.assetIssuer || "").trim();
   const native = code === "XLM" && !issuer;
-  const amount = toStroops(input.amount) ?? 0n;
+  const amount = parseInputAmountStroops(input.amount) ?? 0n;
+  // Canonical spelling for every step param / idempotency key: a
+  // verdict built elsewhere may still carry "5."/"+5" verbatim.
+  const amountStr = canonicalInputAmount(input.amount) ?? String(input.amount ?? "");
   const codes = new Set(result.findings.map((f) => f.code));
   const steps = [];
   const blockers = [];
@@ -88,8 +91,8 @@ export function buildRepairPlan(result, opts = {}) {
         { params: { destination: destBase, startingBalance: fmtStroops(start) }, idempotencyKey: idem(["create", destBase]) }));
       if (amount < 10000000n) steps.push(paymentStep(source, input, fmtStroops(amount), "Pay after account creation"));
     } else if (opts.preferClaimable) {
-      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, false, opts.claimableWindowSeconds));
-      steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims", baseReserve));
+      steps.push(claimableStep(source, destBase, code, issuer, amountStr, windowDays, baseReserve, false, opts.claimableWindowSeconds));
+      steps.push(changeTrustStep(destBase, code, issuer, amountStr, "Recipient opens trustline, then claims", baseReserve));
       steps.push(claimStep(destBase));
     } else {
       steps.push(step("sponsored_create_trustline", "sponsor+recipient", sponsor, "Sponsored create account + trustline (co-sign)",
@@ -97,20 +100,20 @@ export function buildRepairPlan(result, opts = {}) {
         { reserveLockedXlm: baseReserve == null ? null : (3 * baseReserve).toFixed(7), params: { destination: destBase, assetCode: code, assetIssuer: issuer, limit: opts.trustlineLimit || MAX_LIMIT },
           warning: "Sponsor reserve is locked until sponsorship is revoked; revoking while the account holds 0 XLM fails op_low_reserve.",
           idempotencyKey: idem(["sponsored-create", destBase, code, issuer]) }));
-      steps.push(paymentStep(source, input, input.amount, "Pay after sponsored setup confirms"));
+      steps.push(paymentStep(source, input, amountStr, "Pay after sponsored setup confirms"));
     }
   }
 
   // --- No trustline ---
   if (codes.has("op_no_trust")) {
     if (opts.preferClaimable || !destBase) {
-      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, false, opts.claimableWindowSeconds));
-      steps.push(changeTrustStep(destBase, code, issuer, input.amount, "Recipient opens trustline, then claims", baseReserve));
+      steps.push(claimableStep(source, destBase, code, issuer, amountStr, windowDays, baseReserve, false, opts.claimableWindowSeconds));
+      steps.push(changeTrustStep(destBase, code, issuer, amountStr, "Recipient opens trustline, then claims", baseReserve));
       steps.push(claimStep(destBase));
     } else {
-      steps.push(changeTrustStep(destBase, code, issuer, opts.trustlineLimit || input.amount, "Recipient opens trustline", baseReserve));
-      steps.push(paymentStep(source, input, input.amount, "Pay after trustline confirms"));
-      steps.push(claimableStep(source, destBase, code, issuer, input.amount, windowDays, baseReserve, true, opts.claimableWindowSeconds));
+      steps.push(changeTrustStep(destBase, code, issuer, opts.trustlineLimit ? (canonicalInputAmount(opts.trustlineLimit) ?? String(opts.trustlineLimit)) : amountStr, "Recipient opens trustline", baseReserve));
+      steps.push(paymentStep(source, input, amountStr, "Pay after trustline confirms"));
+      steps.push(claimableStep(source, destBase, code, issuer, amountStr, windowDays, baseReserve, true, opts.claimableWindowSeconds));
     }
   }
 
@@ -133,9 +136,9 @@ export function buildRepairPlan(result, opts = {}) {
         `Split into ${tranches.length} tranches of at most ${fmtStroops(remaining)} ${code} (current remaining capacity). Splitting does not create capacity: each later tranche only succeeds after the recipient's balance drops (spend/forward) or the limit is raised.`,
         { params: { tranches, assetCode: code, assetIssuer: issuer, destination: dest, memo: input.memo || "" },
           warning: "Tranches after the first are conditional on recipient balance reduction between tranches.",
-          idempotencyKey: idem(["split", dest, code, issuer, String(input.amount)]) }));
+          idempotencyKey: idem(["split", dest, code, issuer, amountStr]) }));
     }
-    steps.push(paymentStep(source, input, input.amount, "Pay after limit raise confirms"));
+    steps.push(paymentStep(source, input, amountStr, "Pay after limit raise confirms"));
   }
 
   // --- Unauthorized trustline: issuer must authorize ---
@@ -146,7 +149,7 @@ export function buildRepairPlan(result, opts = {}) {
       { params: { trustor, assetCode: code, assetIssuer: issuer },
         warning: "Blocked on issuer: no sender/recipient action can substitute.",
         idempotencyKey: idem(["authorize", trustor, code, issuer]) }));
-    steps.push(paymentStep(source, input, input.amount, "Pay after authorization confirms"));
+    steps.push(paymentStep(source, input, amountStr, "Pay after authorization confirms"));
   }
 
   // --- Memo required missing: corrected payment from user-supplied data ---
@@ -154,8 +157,8 @@ export function buildRepairPlan(result, opts = {}) {
     if (opts.correctedMemo || opts.muxedDestination) {
       steps.push(step("memo_correction", "sender", source, "Corrected payment with memo/muxed id",
         opts.muxedDestination ? `Pay to muxed destination ${opts.muxedDestination} (embedded id replaces memo).` : `Pay with memo "${opts.correctedMemo}" exactly as issued by the receiver.`,
-        { params: { destination: opts.muxedDestination || dest, memo: opts.correctedMemo || "", amount: String(input.amount), assetCode: code, assetIssuer: issuer },
-          idempotencyKey: idem(["memo-fix", dest, opts.correctedMemo || opts.muxedDestination, String(input.amount)]) }));
+        { params: { destination: opts.muxedDestination || dest, memo: opts.correctedMemo || "", amount: amountStr, assetCode: code, assetIssuer: issuer },
+          idempotencyKey: idem(["memo-fix", dest, opts.correctedMemo || opts.muxedDestination, amountStr]) }));
     } else {
       blockers.push("Destination requires a memo (SEP-29) but no corrected memo/muxed address was supplied. The engine cannot invent the receiver's memo; supply correctedMemo or muxedDestination.");
     }
@@ -170,9 +173,9 @@ export function buildRepairPlan(result, opts = {}) {
     else {
     steps.push(step("replace_issuer", "sender", source, `Replace look-alike with known ${known.name} issuer`,
       `Before: ${code}:${issuer} (not ${known.name}). After: ${known.code}:${known.issuer}. Requires sender to hold the known asset and recipient to trust it; re-pre-flight the corrected payment before signing.`,
-      { params: { destination: dest, amount: String(input.amount), assetCode: known.code, assetIssuer: known.issuer, beforeIssuer: issuer, afterIssuer: known.issuer, memo: input.memo || "" },
+      { params: { destination: dest, amount: amountStr, assetCode: known.code, assetIssuer: known.issuer, beforeIssuer: issuer, afterIssuer: known.issuer, memo: input.memo || "" },
         warning: "If the look-alike was intentional, confirm the issuer out-of-band instead of replacing it.",
-        idempotencyKey: idem(["replace-issuer", dest, known.code, known.issuer, String(input.amount)]) }));
+        idempotencyKey: idem(["replace-issuer", dest, known.code, known.issuer, amountStr]) }));
     }
   }
 
@@ -180,9 +183,9 @@ export function buildRepairPlan(result, opts = {}) {
   if (codes.has("lookalike_native")) {
     steps.push(step("replace_issuer", "sender", source, "Replace issued XLM look-alike with native XLM",
       `Before: ${code}:${issuer} (an issued asset, not native XLM). After: native XLM (no issuer, no trustline needed). Requires sender to hold native XLM above its reserve; re-pre-flight the corrected payment before signing.`,
-      { params: { destination: dest, amount: String(input.amount), assetCode: "XLM", assetIssuer: "", beforeIssuer: issuer, afterIssuer: "", memo: input.memo || "" },
+      { params: { destination: dest, amount: amountStr, assetCode: "XLM", assetIssuer: "", beforeIssuer: issuer, afterIssuer: "", memo: input.memo || "" },
         warning: "If the issued asset was intentional, confirm it with the receiver out-of-band instead of replacing it.",
-        idempotencyKey: idem(["replace-lookalike-native", dest, String(input.amount)]) }));
+        idempotencyKey: idem(["replace-lookalike-native", dest, amountStr]) }));
   }
 
   // --- Exact duplicate row in batch: no transaction fixes a double pay ---
@@ -194,8 +197,8 @@ export function buildRepairPlan(result, opts = {}) {
   if (codes.has("sender_fee_underfunded") && !codes.has("op_underfunded")) {
     steps.push(step("fee_bump", "sponsor", sponsor, "Fee-bump sponsored by third party",
       `Sponsor ${sponsor || "(set sponsor)"} pays the network fee via fee-bump; sender balance/reserve untouched. Order matters: sender signs the inner payment XDR first, then sponsor wraps the signed inner transaction (wrapFeeBump) and signs the wrapper.`,
-      { params: { innerDestination: dest, amount: String(input.amount), assetCode: code, assetIssuer: issuer, memo: input.memo || "" },
-        idempotencyKey: idem(["fee-bump", source, dest, String(input.amount)]) }));
+      { params: { innerDestination: dest, amount: amountStr, assetCode: code, assetIssuer: issuer, memo: input.memo || "" },
+        idempotencyKey: idem(["fee-bump", source, dest, amountStr]) }));
   }
   if (codes.has("op_underfunded") || codes.has("op_src_no_trust") || codes.has("source_not_found")) {
     blockers.push("Sender cannot fund this payment (balance/trustline). The engine cannot create funds: top up the sender with the exact asset (and XLM for fee/reserve), then re-pre-flight.");

@@ -79,15 +79,15 @@ test("v091 provider: claimable/tx query parameters are URL-encoded, limit clampe
 });
 
 test("v091 version consistency: all surfaces at 0.9.1, engines match SDK", () => {
-  assert.equal(VERSION, "1.0.0-rc.3");
+  assert.equal(VERSION, "1.0.0-rc.4");
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "1.0.0-rc.3");
-  assert.equal(lock.version, "1.0.0-rc.3");
-  assert.equal(lock.packages[""].version, "1.0.0-rc.3");
+  assert.equal(pkg.version, "1.0.0-rc.4");
+  assert.equal(lock.version, "1.0.0-rc.4");
+  assert.equal(lock.packages[""].version, "1.0.0-rc.4");
   assert.equal(pkg.engines.node, ">=22.12.0");
   for (const f of ["README.md", "CHANGELOG.md", "evidence.html", "SECURITY.md"]) {
     const text = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-    assert.ok(text.includes("1.0.0-rc.3"), `${f} must mention 1.0.0-rc.3`);
+    assert.ok(text.includes("1.0.0-rc.4"), `${f} must mention 1.0.0-rc.4`);
   }
 });

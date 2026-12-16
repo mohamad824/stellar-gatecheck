@@ -3,17 +3,47 @@
 // ordering/dependencies and simulateRepair; adds duplicate groups,
 // aggregate sender/destination totals vs capacity, fee + reserve totals,
 // signer grouping, per-party actions, and JSON/CSV/manifest export.
-import { toStroops, fmtStroops, summarize } from "./core.js";
+import { toStroops, parseInputAmountStroops, fmtStroops, summarize } from "./core.js";
 import { analyzeBatch, responsibleParty, repairability } from "./intelligence.js";
 import { simulateRepair } from "./repair-simulation.js";
 import { csvEscape } from "./csv.js";
 
 const assetKey = (i) => `${i.assetCode || "XLM"}|${i.assetIssuer || ""}`;
+// Reserve units, same rule as core reserveUnits: 2 + subentries +
+// sponsoring - sponsored; ZERO is a fully sponsored account (no own
+// reserve, whole balance spendable), negative or malformed counts are
+// unknown (null) — never a negative reserve inflating spendable, and
+// never string-count arithmetic ("1" once concatenated into 210).
+function reserveUnitsOf(acct) {
+  if (!acct || typeof acct !== "object") return null;
+  let units = 2;
+  for (const [field, sign] of [["subentry_count", 1],
+      ["num_sponsoring", 1], ["num_sponsored", -1]]) {
+    const v = acct[field];
+    if (v === undefined) continue; // legacy/mock shape: absent = 0
+    if (!Number.isSafeInteger(v) || v < 0) return null;
+    units += sign * v;
+  }
+  return units < 0 ? null : units;
+}
+// Native spendable from a snapshot, or null when any input to the
+// formula is unreadable/malformed (unknown, never coerced to 0).
+function nativeSpendableOf(acct, balanceEntry, baseReserveStroops) {
+  const units = reserveUnitsOf(acct);
+  const balance = balanceEntry ? toStroops(balanceEntry.balance) : null;
+  const selling = balanceEntry
+    ? toStroops(balanceEntry.selling_liabilities || "0") : null;
+  if (units === null || balance === null || selling === null ||
+      baseReserveStroops == null ||
+      !Number.isSafeInteger(Number(baseReserveStroops)) ||
+      Number(baseReserveStroops) <= 0) return null;
+  return balance - BigInt(units) * BigInt(baseReserveStroops) - selling;
+}
 
 export function duplicateGroups(results) {
   const seen = new Map();
   results.forEach((r, idx) => {
-    const i = r.input || {}, amt = toStroops(i.amount);
+    const i = r.input || {}, amt = parseInputAmountStroops(i.amount);
     if (amt === null) return;
     const k = [(i.source || "").trim(), (i.destination || "").trim(), String(amt),
       assetKey(i), (i.memo || "").trim()].join("|");
@@ -36,7 +66,7 @@ export function aggregateTotals(results) {
     if (!map.has(k)) map.set(k, { account, assetCode: i.assetCode || "XLM",
       assetIssuer: i.assetIssuer || "", rows: [], totalStroops: 0n, capacityStroops: capacity });
     const g = map.get(k);
-    g.rows.push(row); g.totalStroops += toStroops(i.amount) ?? 0n;
+    g.rows.push(row); g.totalStroops += parseInputAmountStroops(i.amount) ?? 0n;
     if (g.capacityStroops === null && capacity !== null) g.capacityStroops = capacity;
   };
   results.forEach((r, idx) => {
@@ -47,11 +77,7 @@ export function aggregateTotals(results) {
       const b = native ? ctx.sourceAccount.balances.find((x) => x.asset_type === "native")
         : ctx.sourceAccount.balances.find((x) => x.asset_code === i.assetCode && x.asset_issuer === i.assetIssuer);
       if (b) senderCap = native
-        ? (ctx.baseReserveStroops != null
-          ? (toStroops(b.balance) ?? 0n) - BigInt(2 + (ctx.sourceAccount.subentry_count || 0)
-              + (ctx.sourceAccount.num_sponsoring || 0) - (ctx.sourceAccount.num_sponsored || 0))
-              * BigInt(ctx.baseReserveStroops) - (toStroops(b.selling_liabilities || "0") ?? 0n)
-          : null)
+        ? nativeSpendableOf(ctx.sourceAccount, b, ctx.baseReserveStroops)
         : (toStroops(b.balance) ?? 0n) - (toStroops(b.selling_liabilities || "0") ?? 0n);
     }
     if (!native && ctx.account) {
@@ -127,7 +153,7 @@ function feeForRow(r, opts) {
   const pick = (mode, p90, source) => {
     const m = mode == null ? null : BigInt(Math.round(Number(mode)));
     const p = p90 == null ? m : BigInt(Math.round(Number(p90)));
-    if (m === null || m < 0n || p === null || p < m) return null;
+    if (m === null || m < 100n || p === null || p < m) return null; // protocol min fee 100 stroops/op
     return { modeStroops: m, p90Stroops: p, source };
   };
   if (opts.feeStroopsPerRow != null)
@@ -218,14 +244,12 @@ export function simulateBatch(results, plans = [], opts = {}) {
     if (native) {
       const b = acct.balances.find((x) => x.asset_type === "native");
       if (!b) return;
-      if (ctx.baseReserveStroops == null) {
+      const spendable = nativeSpendableOf(acct, b, ctx.baseReserveStroops);
+      if (spendable === null) {
         pool.reserveUnknown = true;
-        observe(pool, "spendable", null, row, "native spendable (base reserve unreadable)");
-      } else observe(pool, "spendable",
-        (toStroops(b.balance) ?? 0n)
-        - BigInt(2 + (acct.subentry_count || 0) + (acct.num_sponsoring || 0)
-            - (acct.num_sponsored || 0)) * BigInt(ctx.baseReserveStroops)
-        - (toStroops(b.selling_liabilities || "0") ?? 0n), row, "native spendable");
+        observe(pool, "spendable", null, row,
+          "native spendable (base reserve or subentry counts unreadable)");
+      } else observe(pool, "spendable", spendable, row, "native spendable");
       observe(pool, "headroom", "unbounded", row, "native headroom");
       return;
     }
@@ -317,7 +341,7 @@ export function simulateBatch(results, plans = [], opts = {}) {
   for (const rowNo of order) {
     const r = rowsIn[rowNo - 1] || {}, i = r.input || {};
     const source = (i.source || "").trim(), dest = (i.destination || "").trim();
-    const native = isNativeInput(i), amount = toStroops(i.amount);
+    const native = isNativeInput(i), amount = parseInputAmountStroops(i.amount);
     const fee = feeForRow(r, opts);
     if (fee) { feeKnownTotal += fee.modeStroops; feeSources.add(fee.source); }
     else feeUnknownRows.push(rowNo);

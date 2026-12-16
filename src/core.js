@@ -4,6 +4,8 @@
 // Horizon path or RPC call. Works in Node 20+ and the browser.
 // No keys, no signing, no custody.
 import { parseCsvRows } from "./csv.js";
+import { isSecretFieldName, redactSecretString, secretSubstrings,
+  isMnemonicPhrase } from "./redact.js";
 import { HorizonProvider, asProvider, assessFreshness, UNCERTAINTY, NETWORKS,
   parseLedgerSequence, parseStroopsInt, parseClosedAt,
   isContractAddress, parseFederationAddress } from "./provider.js";
@@ -12,7 +14,7 @@ export { HorizonProvider, RpcProvider, FailoverProvider, createProvider, asProvi
   PROVIDER_CAPABILITIES, PROVIDER_ERROR_CODES, normalizeProviderError,
   resolveNetworkPassphrase, RPC_NETWORKS, NETWORK_PASSPHRASES,
   parseRetryAfterMs, computeRetryDelayMs, createCircuitBreaker,
-  isContractAddress, isAccountAddress, deriveSacContractId,
+  isContractAddress, isAccountAddress, isMuxedAddress, deriveSacContractId,
   parseFederationAddress, resolveFederationAddress } from "./provider.js";
 // Back-compat alias: pre-P0 name for the Horizon provider.
 export const HorizonClient = HorizonProvider;
@@ -191,6 +193,33 @@ export const fmtStroops = (v) => {
   const neg = v < 0n; const a = neg ? -v : v;
   return `${neg ? "-" : ""}${a / 10000000n}.${String(a % 10000000n).padStart(7, "0")}`;
 };
+// USER-INPUT amount parser, deliberately separate from toStroops:
+// toStroops is the PROVIDER-data parser (balances/limits/liabilities
+// from Horizon/RPC) and stays strict — a provider balance of "5." or
+// "+5" is malformed data, never canonicalized into trust. Operator
+// input (CLI/CSV/API/SDP amounts) additionally accepts the two
+// harmless spellings spreadsheets and humans produce — a leading
+// "+" and a trailing decimal point ("5.", "+5", "+5.", "+.5") — and
+// canonicalizes them to the plain decimal every consumer then sees.
+// Exponent notation ("1e3"), signs other than leading +, thousands
+// separators and >7 fraction digits stay rejected in both parsers.
+export function parseInputAmountStroops(x) {
+  if (typeof x !== "string" && typeof x !== "number" && typeof x !== "bigint")
+    return null;
+  let s = String(x).trim();
+  if (s.startsWith("+")) s = s.slice(1);
+  if (/^\d+\.$/.test(s)) s = s.slice(0, -1);
+  return toStroops(s);
+}
+// Canonical plain-decimal spelling of an input amount ("5." -> "5",
+// "+5.50" -> "5.5", ".5" -> "0.5"), or null when unparseable. This is
+// the spelling verdict.input / receipts / repair params / SEP-7 carry,
+// so downstream consumers never re-interpret a non-canonical amount.
+export function canonicalInputAmount(x) {
+  const stroops = parseInputAmountStroops(x);
+  if (stroops === null) return null;
+  return fmtStroops(stroops).replace(/\.?0+$/, "");
+}
 
 
 // --- Secret redaction (P0): verdict.input is logged/attached to
@@ -201,55 +230,103 @@ export const fmtStroops = (v) => {
 // messages are scrubbed of the secret values seen in the input.
 // Normalized (lowercase, separators stripped) so apiKey / api_key /
 // API-KEY / accessToken / Authorization all match one vocabulary.
-const SENSITIVE_KEY = /(secret|password|passwd|privatekey|seed|mnemonic|passphrase|apikey|accesstoken|refreshtoken|authtoken|authorization|bearer|credential|token)/;
-const isSensitiveKey = (k) => SENSITIVE_KEY.test(String(k).toLowerCase().replace(/[^a-z0-9]/g, ""));
-const BEARER_VALUE = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi;
-const isMnemonicPhrase = (v) => {
-  const words = String(v).trim().split(/\s+/);
-  return [12, 15, 18, 21, 24].includes(words.length) &&
-    words.every((w) => /^[a-z]{3,8}$/.test(w));
-};
-const STELLAR_SECRET = /\bS[A-Z2-7]{55}\b/g;
+const isSensitiveKey = isSecretFieldName;
 const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-function collectSecretValues(value, out, seen = new WeakSet(), sensitive = false) {
+// Collect secret VALUES so finding messages quoting the input can be
+// scrubbed of them. Path-based cycle detection (seen entries are
+// removed on the way out): a shared sub-object (DAG, not a cycle)
+// reached again under a sensitive key must still be scanned there —
+// a global visited set silently skipped that second path.
+function collectSecretValues(value, out, seen = new WeakSet(),
+    sensitive = false, depth = 0, budget = { nodes: 10000 }) {
+  if (depth > 20 || --budget.nodes < 0) return;
   if (typeof value === "string") {
-    if (sensitive && value.length >= 4) out.add(value);
-    if (isMnemonicPhrase(value)) out.add(value.trim());
-    for (const m of value.match(STELLAR_SECRET) || []) out.add(m);
-    for (const m of value.match(BEARER_VALUE) || []) out.add(m);
+    if (sensitive && value.length >= 4) {
+      out.add(value);
+      // A sensitive phrase's long tokens are secret too: a sibling
+      // field echoing just the token must scrub as well.
+      for (const token of value.split(/\s+/))
+        if (token.length >= 8) out.add(token);
+    }
+    for (const m of secretSubstrings(value)) out.add(m);
     return;
   }
+  if (sensitive && (typeof value === "number" || typeof value === "bigint") &&
+      String(value).length >= 4) { out.add(String(value)); return; }
   if (!value || typeof value !== "object" || seen.has(value)) return;
+  if (value instanceof Uint8Array) return; // bytes never echo as text
   seen.add(value);
-  for (const [k, v] of Object.entries(value))
-    collectSecretValues(v, out, seen, sensitive || isSensitiveKey(k));
+  try {
+    const entries = value instanceof Map ? [...value.entries()]
+      : value instanceof Set ? [...value.values()].map((v) => ["", v])
+      : Object.entries(value);
+    for (const [k, v] of entries) {
+      if (typeof k === "string")
+        for (const m of secretSubstrings(k)) out.add(m);
+      collectSecretValues(v, out, seen,
+        sensitive || (typeof k === "string" && isSensitiveKey(k)),
+        depth + 1, budget);
+    }
+  } finally { seen.delete(value); }
 }
 export function scrubSecrets(text, secretValues = new Set()) {
-  let out = String(text ?? "").replace(STELLAR_SECRET, "[REDACTED]")
-    .replace(BEARER_VALUE, "Bearer [REDACTED]");
+  let out = redactSecretString(String(text ?? ""));
   if (isMnemonicPhrase(out)) return "[REDACTED]";
-  for (const secret of secretValues)
+  // Longest first so a short secret cannot partially mask a longer one.
+  for (const secret of [...secretValues].sort((a, b) => b.length - a.length))
     if (secret && out.includes(secret)) out = out.split(secret).join("[REDACTED]");
   return out;
 }
 export function sanitizeVerdictInput(input) {
   const secrets = new Set();
   collectSecretValues(input, secrets);
-  const clone = (value, seen) => {
+  // Path-based cycle detection + a total node budget: shared
+  // references (DAG) clone faithfully at each use instead of being
+  // mislabelled "[Circular]", while a doubling DAG cannot expand
+  // exponentially past the budget.
+  const budget = { nodes: 10000 };
+  const clone = (value, seen, depth = 0) => {
     if (typeof value === "string") return scrubSecrets(value, secrets);
     if (!value || typeof value !== "object") return value;
+    if (value instanceof Date)
+      return Number.isNaN(value.getTime()) ? null : value.toISOString();
+    if (value instanceof Uint8Array) return "[REDACTED]";
+    if (depth > 20) return "[TRUNCATED:depth]";
+    if (--budget.nodes < 0) return "[TRUNCATED:budget]";
     if (seen.has(value)) return "[Circular]";
     seen.add(value);
-    if (Array.isArray(value)) return value.map((v) => clone(v, seen));
-    const out = {};
-    for (const [k, v] of Object.entries(value)) {
-      if (isSensitiveKey(k)) continue;
-      out[k] = clone(v, seen);
-    }
-    return out;
+    try {
+      if (Array.isArray(value))
+        return value.slice(0, 1000).map((v) => clone(v, seen, depth + 1));
+      if (value instanceof Map) {
+        const out = {};
+        for (const [k, v] of value) {
+          const key = scrubSecrets(String(k), secrets);
+          if (!isSensitiveKey(key)) out[key] = clone(v, seen, depth + 1);
+        }
+        return out;
+      }
+      if (value instanceof Set)
+        return [...value].slice(0, 1000).map((v) => clone(v, seen, depth + 1));
+      const out = {};
+      for (const [k, v] of Object.entries(value)) {
+        if (isSensitiveKey(k)) continue;
+        out[scrubSecrets(k, secrets)] = clone(v, seen, depth + 1);
+      }
+      return out;
+    } finally { seen.delete(value); }
   };
   const cleaned = clone(input, new WeakSet());
-  return isRecord(cleaned) ? cleaned : {};
+  if (!isRecord(cleaned)) return {};
+  // Canonicalize a parseable input amount ("5."/"+5" -> "5") so every
+  // consumer of verdict.input (receipt, repair, SEP-7, batch
+  // aggregation, duplicate detection) sees one spelling. Unparseable
+  // amounts stay verbatim for the invalid_amount finding to quote.
+  if ("amount" in cleaned) {
+    const canonical = canonicalInputAmount(cleaned.amount);
+    if (canonical !== null) cleaned.amount = canonical;
+  }
+  return cleaned;
 }
 const strField = (v) => typeof v === "string" ? v
   : (typeof v === "number" || typeof v === "bigint" || typeof v === "boolean") ? String(v) : "";
@@ -304,9 +381,12 @@ function parseFeeCtx(ctx) {
   return n === null || n < 100 ? { stroops: null, malformed: true }
     : { stroops: BigInt(n), malformed: false };
 }
-// Reserve units for an account, or null when the counts are malformed
-// (a sponsored count that would drive units <= 0 would inflate
-// spendable balance exactly like a negative reserve).
+// Reserve units for an account, or null when the counts are malformed.
+// Units = 2 + subentries + sponsoring - sponsored. ZERO is legitimate:
+// a fully sponsored account (base + every subentry sponsored by
+// another account) owes no reserve of its own, so its whole balance
+// is spendable. NEGATIVE units are impossible on-chain and would
+// inflate spendable exactly like a negative reserve: malformed.
 function reserveUnits(acct, malformed, role) {
   const sub = parseCountField(acct.subentry_count);
   const sponsoring = parseCountField(acct.num_sponsoring);
@@ -317,7 +397,7 @@ function reserveUnits(acct, malformed, role) {
   if (sponsored.malformed) { malformed.add(`${role}.num_sponsored`); bad = true; }
   if (bad) return null;
   const units = 2 + sub.value + sponsoring.value - sponsored.value;
-  if (units <= 0) { malformed.add(`${role}.reserve_units`); return null; }
+  if (units < 0) { malformed.add(`${role}.reserve_units`); return null; }
   return units;
 }
 // Validate the account envelope the verdict reads. Returns the
@@ -381,7 +461,7 @@ export function evaluatePayment(input, ctx = {}) {
   const issuer = strField(input.assetIssuer).trim();
   // Empty code + issuer is ambiguous (not native XLM); empty code alone is XLM.
   const code = input.assetCode == null || (strField(input.assetCode).trim() === "" && !issuer) ? "XLM" : strField(input.assetCode).trim();
-  const amountStroops = toStroops(input.amount);
+  const amountStroops = parseInputAmountStroops(input.amount);
   const amount = amountStroops === null ? NaN : Number(amountStroops) / 1e7;
   const memo = strField(input.memo).trim();
   const native = code === "XLM" && !issuer;
@@ -396,7 +476,7 @@ export function evaluatePayment(input, ctx = {}) {
     "Resolve it first (resolveFederationAddress), then preflight the resolved account with the federation memo if one is returned.",
     "local SEP-2 address parse (no network read)");
   else if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
-  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${strField(input.amount)}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent, sign, or thousands separators.", "local validation");
+  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${strField(input.amount)}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent or thousands separators (a leading + and a trailing decimal point are accepted and canonicalized).", "local validation");
   if (!native && !/^[A-Za-z0-9]{1,12}$/.test(code)) add("fail", "invalid_asset_code", `Asset code "${code}" is not 1-12 alphanumeric characters.`, "Use the exact asset code as issued; codes are case-sensitive.", "local validation");
   if (!native && validateAddress(issuer).kind !== "account") add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
   if (strField(input.source).trim() && validateAddress(strField(input.source).trim()).kind !== "account") add("fail", "invalid_source", `Source "${strField(input.source)}" is not a valid G address.`, "Provide the sender account G address, or omit source for recipient-only checks.", "local StrKey validation");
@@ -658,9 +738,19 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
     : BigInt(units) * baseReserveStroops;
   const spendableNative = reserveStroops === null || nativeStroops === null || selling.stroops === null
     ? null : nativeStroops - reserveStroops - selling.stroops;
+  // Fee severity: the p90 estimate is a market observation, not the
+  // protocol floor. Spendable below the 100-stroop minimum fee fails
+  // for certain; spendable that covers the minimum but not the p90
+  // estimate may still land at a lower fee bid, so it is RISKY
+  // (fee_headroom_below_p90), never a certain WILL_FAIL.
+  const MIN_FEE_STROOPS = 100n;
   if (native) {
-    if (spendableNative !== null && feeStroops !== null && amountStroops !== null && amountStroops + feeStroops > spendableNative) {
-      add("fail", "op_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} (balance ${fmtStroops(nativeStroops)} - reserve ${fmtStroops(reserveStroops)} - selling liabilities) does not cover amount + fee ${fmtStroops(amountStroops + feeStroops)}; the payment fails with op_underfunded.`, "Top up the sender, reduce the amount, or free subentries/reserve.", `${providerLabel} ${ctx.network} source balances/subentries + fee estimate`);
+    if (spendableNative !== null && amountStroops !== null &&
+        amountStroops + MIN_FEE_STROOPS > spendableNative) {
+      add("fail", "op_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} (balance ${fmtStroops(nativeStroops)} - reserve ${fmtStroops(reserveStroops)} - selling liabilities) does not cover amount + minimum fee ${fmtStroops(amountStroops + MIN_FEE_STROOPS)} (100 stroops); the payment fails with op_underfunded at any fee bid.`, "Top up the sender, reduce the amount, or free subentries/reserve.", `${providerLabel} ${ctx.network} source balances/subentries + protocol minimum fee`);
+    } else if (spendableNative !== null && feeStroops !== null && amountStroops !== null &&
+        amountStroops + feeStroops > spendableNative) {
+      add("risk", "fee_headroom_below_p90", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + the 100-stroop minimum fee but not amount + the p90 fee estimate ${fmtStroops(amountStroops + feeStroops)}; the payment can only land if the charged fee stays below the p90 estimate.`, "Top up the sender so amount + p90 fee fits above reserve, or bid a low fee and accept possible delay/rejection under surge.", `${providerLabel} ${ctx.network} source balances/subentries + fee estimate`);
     } else if (spendableNative !== null && feeStroops !== null) {
       add("info", "sender_funded", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + estimated fee ${fmtStroops(feeStroops)} XLM.`, "None.", `${providerLabel} ${ctx.network} source balances + fee estimate`);
     } else if (amountStroops !== null && nativeStroops !== null && selling.stroops !== null && amountStroops > nativeStroops - selling.stroops) {
@@ -695,8 +785,10 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
       }
     }
   }
-  if (spendableNative !== null && feeStroops !== null && spendableNative < feeStroops) {
-    add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} does not cover the estimated network fee ${fmtStroops(feeStroops)} XLM above its minimum reserve.`, "Top up sender XLM for fees/reserve.", `${providerLabel} ${ctx.network} source native balance/reserve + fee estimate`);
+  if (spendableNative !== null && spendableNative < MIN_FEE_STROOPS) {
+    add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} is below the 100-stroop protocol minimum fee above its minimum reserve; no fee bid can land this payment.`, "Top up sender XLM for fees/reserve.", `${providerLabel} ${ctx.network} source native balance/reserve + protocol minimum fee`);
+  } else if (spendableNative !== null && feeStroops !== null && spendableNative < feeStroops) {
+    add("risk", "fee_headroom_below_p90", `Sender spendable XLM ${fmtStroops(spendableNative)} covers the 100-stroop minimum fee but not the p90 fee estimate ${fmtStroops(feeStroops)} XLM above its minimum reserve; the payment can only land if the charged fee stays below the p90 estimate.`, "Top up sender XLM so the p90 fee fits above reserve, or bid a low fee and accept possible delay/rejection under surge.", `${providerLabel} ${ctx.network} source native balance/reserve + fee estimate`);
   }
 }
 
@@ -732,7 +824,7 @@ const LOCAL_FAIL = new Set(["invalid_destination", "contract_destination_not_cla
 // GO is a statement about ledger state at check time, never a guarantee:
 // balances, trustlines, limits and flags can change before submission.
 export const GO_NOT_A_GUARANTEE = "GO is not a guarantee of success: it describes ledger state at the checked ledger sequence. Balances, trustlines, limits, authorization and fees can change before the transaction is submitted; re-run pre-flight immediately before signing/sending.";
-export function buildProvenance({ network, horizonBase, ledger, checkedAt, source, provider, freshness, snapshot, uncertainty }) {
+export function buildProvenance({ network, horizonBase, ledger, checkedAt, source, provider, freshness, snapshot, uncertainty, failover }) {
   const fresh = freshness || assessFreshness(ledger, checkedAt);
   // Provenance never claims a ledger that was not validly read:
   // garbage sequence/close time normalize to null, not echoed raw.
@@ -748,6 +840,11 @@ export function buildProvenance({ network, horizonBase, ledger, checkedAt, sourc
     // when a fresh ledger was actually read.
     freshness: fresh,
     snapshot: snapshot || null,
+    // Failover honesty: when reads may have been served by more than
+    // one provider, provenance names the chain and which member last
+    // served (plus per-verdict served-call deltas) instead of
+    // claiming the primary's kind/base for data it never read.
+    ...(failover ? { failover } : {}),
     uncertainty: uncertainty || (fresh.state === UNCERTAINTY.FRESH ? [] : [fresh.state]),
     validity: {
       basis: sequence !== null ? `ledger ${sequence} closed ${closedAt}` : "local validation only; no ledger read",
@@ -784,15 +881,44 @@ function validateFeeObject(fee) {
   const p90 = fee.p90Stroops ?? fee.p90;
   const modeN = mode == null ? null : parseStroopsInt(mode);
   const p90N = p90 == null ? null : parseStroopsInt(p90);
-  if ((mode != null && modeN === null) || p90N === null ||
-      (modeN !== null && p90N < modeN))
+  // Same envelope rules as provider validateFeeEstimate: mode/p90
+  // below the 100-stroop protocol minimum is a broken envelope
+  // (malformed -> RISKY), whoever supplied the fee object.
+  if ((mode != null && modeN === null) || p90N === null || p90N < 100 ||
+      (modeN !== null && (modeN < 100 || p90N < modeN)))
     return { fee: null, feeStroops: null, malformed: true };
   return { fee, feeStroops: p90N, malformed: false };
 }
 
+// Failover provenance for one verdict: snapshot the provider's
+// served-call counters before/after the reads and report the delta.
+// Concurrent verdicts share one provider, so the delta is an upper
+// bound on this verdict's reads, never per-read attribution — stated
+// in the note rather than dressed up as exact.
+function failoverSnapshotOf(provider) {
+  return provider && provider.isFailover &&
+    typeof provider.failoverSnapshot === "function"
+    ? provider.failoverSnapshot() : null;
+}
+function failoverProvenance(provider, before) {
+  const after = failoverSnapshotOf(provider);
+  if (!after) return null;
+  const servedDuringVerdict = after.providers.map((p, idx) => ({
+    index: p.index, kind: p.kind, source: p.source,
+    calls: p.servedCalls - ((before && before.providers[idx] &&
+      before.providers[idx].servedCalls) || 0),
+  })).filter((p) => p.calls > 0);
+  return { ...after, servedDuringVerdict,
+    note: "Reads for this verdict were served through a failover chain; lastServed names the member that served the most recent successful read. servedDuringVerdict counts are provider-wide deltas over this verdict's window (concurrent verdicts share the provider), so they bound rather than exactly attribute this verdict's reads." };
+}
+
 export async function preflightOne(input, client, opts = {}) {
   const provider = asProvider(client);
-  const providerLabel = provider.kind === "rpc" ? "Stellar RPC" : "Horizon";
+  // A failover chain must not label findings with the primary's kind:
+  // after a failover the data came from another member.
+  const providerLabel = provider.isFailover ? "failover provider"
+    : provider.kind === "rpc" ? "Stellar RPC" : "Horizon";
+  const failoverBefore = failoverSnapshotOf(provider);
   const checkedAt = new Date().toISOString();
   if (!isRecord(input)) input = {};
   // Locally invalid input is WILL_FAIL without touching the network, so an
@@ -870,7 +996,10 @@ export async function preflightOne(input, client, opts = {}) {
     const err = { status: "ERROR", input: sanitizeVerdictInput(input), checkedAt,
       ...(untrustedFields.length ? { untrustedFields } : {}),
       provenance: buildProvenance({ network: provider.network, horizonBase: provider.base, ledger: null, checkedAt,
-        provider: provider.kind, source: `${providerLabel} provider (read failed; no ledger state obtained)`,
+        provider: provider.kind, failover: failoverProvenance(provider, failoverBefore),
+        source: provider.isFailover
+          ? `${provider.describeSource()} (read failed; no ledger state obtained)`
+          : `${providerLabel} provider (read failed; no ledger state obtained)`,
         freshness: { state: UNCERTAINTY.PROVIDER_UNAVAILABLE, ageSeconds: null, maxAgeSeconds: 60, reason: scrubSecrets(e.message || e, secrets) } }),
       findings: [{ severity: "fail", code: "horizon_error", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE,
         message: scrubSecrets(e.message || e, secrets), fix: "Retry; the ledger provider may be rate-limiting or unreachable. No verdict was reached.",
@@ -978,7 +1107,11 @@ export async function preflightOne(input, client, opts = {}) {
   result.provenance = buildProvenance({ network: provider.network, horizonBase: provider.base,
     ledger: accountLedgerSeq !== null
       ? { sequence: accountLedgerSeq, closedAt: accountLedgerClosedAt } : null, checkedAt,
-    provider: provider.kind, freshness, snapshot, uncertainty });
+    provider: provider.kind, freshness, snapshot, uncertainty,
+    failover: failoverProvenance(provider, failoverBefore),
+    // Failover source names the whole chain + last server, never the
+    // primary alone for reads another member may have served.
+    ...(provider.isFailover ? { source: provider.describeSource() } : {}) });
   if (notFoundReads.length) {
     result.provenance.notFoundReads = notFoundReads;
     // Finding sources state the 404 provenance too: a cached 404 is
@@ -1079,8 +1212,17 @@ function dedupeProviderForChunk(provider) {
     }
     return memo.get(key);
   };
-  return { kind: provider.kind, network: provider.network, base: provider.base,
+  return { // kind/base are live getters: a failover chain's identity is
+    // whoever last served, which can change inside one chunk.
+    get kind() { return provider.kind; },
+    network: provider.network,
+    get base() { return provider.base; },
     capabilities: provider.capabilities,
+    isFailover: Boolean(provider.isFailover),
+    describeSource: () => provider.describeSource
+      ? provider.describeSource() : `${provider.kind} ${provider.network}`,
+    failoverSnapshot: () => typeof provider.failoverSnapshot === "function"
+      ? provider.failoverSnapshot() : null,
     getAccount: (id, o = {}) => once(
       `acct:${id}:${o.asset ? `${o.asset.code}:${o.asset.issuer}` : ""}:${o.ledgerSequence ?? ""}:${o.maxCacheLedgerLag ?? ""}:${o.fresh ? 1 : 0}`,
       () => provider.getAccount(id, o)),
@@ -1194,20 +1336,31 @@ export async function preflightBatch(inputs, client, opts = {}) {
 }
 
 
-// Batch capacity aggregation: rows to the same destination+asset share one
-// trustline capacity, and rows from the same sender+asset share one spendable
-// balance. Individually-GO rows can jointly fail (4+4 into remaining 5).
-// Rows are charged in order; rows that push the cumulative total over
-// capacity get an aggregate finding and WILL_FAIL.
+// Batch capacity aggregation, SEQUENTIAL in input order (aligned with
+// simulateBatch in src/batch-optimizer.js): rows to the same
+// destination+asset share one trustline capacity, and rows from the
+// same sender+asset share one spendable balance. Individually-GO rows
+// can jointly fail (4+4 into remaining 5).
+// Consumption rule: a row that WILL_FAIL — whether it already failed
+// pre-flight or fails this aggregation — is assumed NOT submitted and
+// consumes ZERO from both pools, so a later smaller row can still
+// fit. (Charging failed rows once turned one bad row into a cascade
+// of false aggregate failures for every later row.) GO/RISKY rows
+// that fit are charged in order; native sender rows also consume the
+// per-transaction p90 fee from the same spendable pool.
 export function aggregateBatchCapacity(results) {
   const destGroups = new Map(), srcGroups = new Map();
   const key = (a, i) => `${a}|${i.assetCode || "XLM"}|${i.assetIssuer || ""}`;
   for (const r of Array.isArray(results) ? results : []) {
-    if (!r || !isRecord(r.context) || r.status === "ERROR" || !isRecord(r.input) ||
+    if (!r || !isRecord(r.context) || r.status === "ERROR" ||
+        r.status === "WILL_FAIL" || !isRecord(r.input) ||
         !Array.isArray(r.findings)) continue;
-    const i = r.input, amt = toStroops(i.amount);
+    const i = r.input, amt = parseInputAmountStroops(i.amount);
     if (amt === null) continue;
     const native = (i.assetCode || "XLM") === "XLM" && !i.assetIssuer;
+    // Phase 1: resolve both pools and charges WITHOUT mutating, so a
+    // row that fails either pool consumes from neither.
+    let destCharge = null, srcCharge = null;
     if (!native && isRecord(r.context.account) && Array.isArray(r.context.account.balances)) {
       const matches = r.context.account.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
       const tl = matches.length === 1 ? matches[0] : null;
@@ -1217,14 +1370,7 @@ export function aggregateBatchCapacity(results) {
       if (tl && limit.stroops !== null && balance.stroops !== null && buying.stroops !== null) {
         const k = key(muxedBaseAccount(i.destination) ?? i.destination, i);
         if (!destGroups.has(k)) destGroups.set(k, { capacity: limit.stroops - balance.stroops - buying.stroops, used: 0n });
-        const g = destGroups.get(k); g.used += amt;
-        if (g.used > g.capacity && !r.findings.some((f) => f.code === "op_line_full")) {
-          r.findings.push({ severity: "fail", code: "aggregate_op_line_full",
-            message: `Batch rows to this destination total ${fmtStroops(g.used)} ${i.assetCode} so far, exceeding remaining trustline capacity ${fmtStroops(g.capacity)}; this row fails with op_line_full when the batch runs in order.`,
-            fix: "Raise the trustline limit for the batch total, split across time, or reduce rows.",
-            source: "batch capacity aggregation (shared trustline)", checkedAt: r.checkedAt });
-          r.status = "WILL_FAIL"; r._aggregateChanged = true;
-        }
+        destCharge = { group: destGroups.get(k), charge: amt };
       }
     }
     if (i.source && isRecord(r.context.sourceAccount) && Array.isArray(r.context.sourceAccount.balances)) {
@@ -1239,6 +1385,7 @@ export function aggregateBatchCapacity(results) {
         const units = reserveUnits(src, new Set(), "source");
         // Reserve unknown/malformed -> spendable unknown; row already
         // RISKY, do not fabricate capacity from an assumed reserve.
+        // units === 0 (fully sponsored) is a real zero reserve.
         if (bal && balParsed.stroops !== null && selling.stroops !== null &&
             reserveN !== null && units !== null)
           spendable = balParsed.stroops - BigInt(units) * BigInt(reserveN) - selling.stroops;
@@ -1253,21 +1400,36 @@ export function aggregateBatchCapacity(results) {
       if (spendable !== null) {
         const k = key(i.source, i);
         if (!srcGroups.has(k)) srcGroups.set(k, { capacity: spendable, used: 0n });
-        const g = srcGroups.get(k);
-        // Native rows also consume the per-transaction fee from the same
-        // spendable pool; ignoring cumulative fees lets jointly-failing
-        // batches read GO,GO.
+        // Native rows also consume the per-transaction fee from the
+        // same spendable pool; ignoring cumulative fees lets
+        // jointly-failing batches read GO,GO.
         const feeCharge = native ? (parseStroopsInt(r.context.feeStroops) ?? 0) : 0;
-        g.used += amt + BigInt(feeCharge);
-        if (g.used > g.capacity && !r.findings.some((f) => f.code === "op_underfunded")) {
-          r.findings.push({ severity: "fail", code: "aggregate_op_underfunded",
-            message: `Batch rows from this sender total ${fmtStroops(g.used)} ${i.assetCode || "XLM"} so far, exceeding sender spendable ${fmtStroops(g.capacity)}; this row fails with op_underfunded when the batch runs in order.`,
-            fix: "Top up the sender for the batch total or reduce rows.",
-            source: "batch capacity aggregation (shared sender balance)", checkedAt: r.checkedAt });
-          r.status = "WILL_FAIL"; r._aggregateChanged = true;
-        }
+        srcCharge = { group: srcGroups.get(k), charge: amt + BigInt(feeCharge) };
       }
     }
+    // Phase 2: judge, then charge only a row that fits both pools.
+    const destFails = destCharge &&
+      destCharge.group.used + destCharge.charge > destCharge.group.capacity;
+    const srcFails = srcCharge &&
+      srcCharge.group.used + srcCharge.charge > srcCharge.group.capacity;
+    if (destFails && !r.findings.some((f) => f.code === "op_line_full")) {
+      r.findings.push({ severity: "fail", code: "aggregate_op_line_full",
+        message: `Batch rows to this destination would total ${fmtStroops(destCharge.group.used + destCharge.charge)} ${i.assetCode} in sequence, exceeding remaining trustline capacity ${fmtStroops(destCharge.group.capacity)}; this row fails with op_line_full when the batch runs in order (earlier WILL_FAIL rows consume no capacity).`,
+        fix: "Raise the trustline limit for the batch total, split across time, or reduce rows.",
+        source: "batch capacity aggregation (shared trustline, sequential)", checkedAt: r.checkedAt });
+    }
+    if (srcFails && !r.findings.some((f) => f.code === "op_underfunded")) {
+      r.findings.push({ severity: "fail", code: "aggregate_op_underfunded",
+        message: `Batch rows from this sender would total ${fmtStroops(srcCharge.group.used + srcCharge.charge)} ${i.assetCode || "XLM"} in sequence, exceeding sender spendable ${fmtStroops(srcCharge.group.capacity)}; this row fails with op_underfunded when the batch runs in order (earlier WILL_FAIL rows consume no balance).`,
+        fix: "Top up the sender for the batch total or reduce rows.",
+        source: "batch capacity aggregation (shared sender balance, sequential)", checkedAt: r.checkedAt });
+    }
+    if (destFails || srcFails) {
+      r.status = "WILL_FAIL"; r._aggregateChanged = true;
+      continue; // failed row consumes zero from both pools
+    }
+    if (destCharge) destCharge.group.used += destCharge.charge;
+    if (srcCharge) srcCharge.group.used += srcCharge.charge;
   }
   return results;
 }
@@ -1286,7 +1448,7 @@ export function flagDuplicatePayments(results) {
   (Array.isArray(results) ? results : []).forEach((r, idx) => {
     if (!r || r.status === "ERROR" || !isRecord(r.input) || !Array.isArray(r.findings)) return;
     const i = r.input;
-    const amt = toStroops(i.amount);
+    const amt = parseInputAmountStroops(i.amount);
     if (amt === null || amt <= 0n) return;
     const issuer = strField(i.assetIssuer).trim();
     const rawCode = i.assetCode == null ? "" : strField(i.assetCode).trim();

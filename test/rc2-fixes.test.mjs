@@ -174,7 +174,13 @@ test("rc2-6: REST caps concurrency, rate-limits GET, sets timeouts", async () =>
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ destination: DEST, amount: "5" }) });
     await new Promise((r) => setTimeout(r, 100));
-    const second = await fetch(`http://127.0.0.1:${port}/health`);
+    // /health is outside the concurrency cap (liveness under load);
+    // a second work request still gets 503. See ux-rest-wild.test.mjs.
+    const health = await fetch(`http://127.0.0.1:${port}/health`);
+    assert.equal(health.status, 200);
+    const second = await fetch(`http://127.0.0.1:${port}/v1/check`, { method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ destination: DEST, amount: "5" }) });
     assert.equal(second.status, 503);
     assert.equal((await second.json()).code, "too_many_concurrent_requests");
     release();

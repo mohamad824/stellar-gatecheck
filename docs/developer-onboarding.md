@@ -26,7 +26,7 @@ node cli.mjs batch payments.csv --json   # exit 1 if any row WILL FAIL
 
 | You are building… | Use | Start at |
 |---|---|---|
-| A JS/TS app or service | SDK (`stellar-preflight` + subpaths) | [integration-guide.md](integration-guide.md#javascript--typescript-sdk) |
+| A JS/TS app or service | SDK (clone paths / package subpaths; not on npm yet — bare `stellar-preflight` is a different project) | [integration-guide.md](integration-guide.md#javascript--typescript-sdk) |
 | A payment gateway / payout backend | Gateway gate example | `examples/payment-gateway.mjs` |
 | A wallet | SEP-7 link + unsigned-XDR handoff | `examples/wallet-handoff.mjs` |
 | An SDP disbursement flow | SDP gate adapter example | `examples/sdp-gate.mjs` |
@@ -70,8 +70,9 @@ node cli.mjs batch payments.csv --json   # exit 1 if any row WILL FAIL
 
 ## Where things live
 
-- `src/core.js` — verdict engine + Horizon client (dependency-free,
-  Node + browser). Types in `src/core.d.ts`.
+- `src/core.js` — verdict engine (dependency-free, Node + browser;
+  types in `src/core.d.ts`). `src/provider.js` — the only module that
+  talks to Horizon/RPC (`HorizonProvider` / `RpcProvider`).
 - `src/repair.js`, `src/xdr.js`, `src/tracking.js` — Repair Plan Engine.
 - `src/claimable.js` — claimable-balance stranded audit.
 - `src/savings.js` — cost-saving simulation (assumptions, not proof).

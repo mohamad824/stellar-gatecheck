@@ -1,0 +1,738 @@
+{
+  "schema": "stellar-preflight/wild-accounts@1",
+  "generatedAt": "2026-12-16T02:07:28.120Z",
+  "network": "mainnet",
+  "kind": "wild_account_measurement_not_ground_truth",
+  "methodology": {
+    "samplingFrame": "Most recent successful classic payment operations from public Horizon GET /payments (order=desc), paged until the unique-row cap or page cap; at most 3 rows per source account so one dust bot cannot dominate.",
+    "recheck": "Each sampled source/destination/asset/amount is re-checked with preflightBatch (chunks of 10, each chunk one snapshot window) against current mainnet state, memo-less (memo not exposed by the payments endpoint).",
+    "measures": "Verdict mix, finding mix, unique accounts/assets, and wall-clock/provider load on real accounts.",
+    "doesNotMeasure": "Accuracy, failure prediction, or the correctness of the original payments."
+  },
+  "limitations": [
+    "Not ground truth and not an accuracy measurement: no payment is attempted and no outcome is observed.",
+    "Survivorship bias: the sampling frame is successful public payment operations; failed payments never appear.",
+    "State drift: verdicts describe ledger state at re-check time, not at the original payment's ledger.",
+    "Memo unknown: the Horizon payments endpoint does not carry the transaction memo, so rows are re-checked without one; memo-required findings reflect missing input.",
+    "Bot/exchange dominated: recent mainnet payments over-represent automated and pooled accounts versus disbursement recipients.",
+    "Small, time-boxed sample from one Horizon instance; rates carry wide uncertainty and are reported as counts."
+  ],
+  "sampling": {
+    "endpoint": "GET https://horizon.stellar.org/payments?order=desc&limit=200",
+    "pagesFetched": 4,
+    "recordsScanned": 800,
+    "paymentOpsExtracted": 719,
+    "uniqueRowsRechecked": 50,
+    "cap": 50,
+    "sampledAtRange": {
+      "newest": "2026-12-16T02:07:16Z",
+      "oldest": "2026-12-16T02:07:06Z"
+    }
+  },
+  "measured": {
+    "rows": 50,
+    "uniqueDestinations": 40,
+    "uniqueSources": 29,
+    "assets": {
+      "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN": 18,
+      "Silver:GAZ6IVVIOGWEVGLMK2EYGVBAYQKSDFSKOUMSKW5JUJSNOBCPGXCTC5ZL": 3,
+      "XLM": 18,
+      "XLM:GAJPZV2YI2LBJUCI3A4CEYXTXUKGURA7OUEMPJ5AXEEAS73LGDZR2O4D": 1,
+      "LFI:GDX4QYQYGNMZXFTYLFZWUJSP32ASCBVQVOIRV55IVMDZKTRSYGZ3TWNJ": 3,
+      "AXRP:GC4HRJG67CA63MMUQHNGZRXINKLB2UX66SKUCXDD6KX6XXUNZQRVX2Q4": 1,
+      "AUSDT:GC4HRJG67CA63MMUQHNGZRXINKLB2UX66SKUCXDD6KX6XXUNZQRVX2Q4": 1,
+      "ATRX:GC4HRJG67CA63MMUQHNGZRXINKLB2UX66SKUCXDD6KX6XXUNZQRVX2Q4": 1,
+      "RIGEL:GDOAQNRINPJOMJZRIOAOK64KWT5SFYPDINOIX654R4PYWOORPMIB2RUO": 1,
+      "APSUSDM:GB7OUO5NY5WQKXJJ7PFFZEJOKN4BA7IOEN3Z6SWAY26LGTREJJYZH2ZT": 2,
+      "APSBPIUSD:GBN32NH6TMWE4ZD4G245CF3UVOQRXD4FK3FDCLZ4DE5642HWFKSLLRMB": 1
+    },
+    "verdicts": {
+      "total": 50,
+      "GO": 39,
+      "RISKY": 2,
+      "WILL_FAIL": 9,
+      "ERROR": 0
+    },
+    "findingsByCode": {
+      "fee_headroom_below_p90": 1,
+      "op_underfunded": 6,
+      "sender_fee_underfunded": 5,
+      "lookalike_native": 1,
+      "source_not_found": 3
+    },
+    "elapsedMs": 7257
+  },
+  "rows": [
+    {
+      "source": "GA3KL44RH34GJG5GMVJFDII57NVT52BFO5WHZHRE5KKF3SEGBSLL5JHZ",
+      "destination": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+      "amount": "4.3100000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "24c6b856c76d6e1fb13b4b174993426c4744324bdb2b871dbd4429ebb4dffbf9",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "RISKY",
+      "findingCodes": [
+        "fee_headroom_below_p90"
+      ],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAZ6IVVIOGWEVGLMK2EYGVBAYQKSDFSKOUMSKW5JUJSNOBCPGXCTC5ZL",
+      "destination": "GDNYLNGKBRGB326YVEENK7RZ6VQB2ZDPPKTZDHSSWPHP7GHZQ47B2PYU",
+      "amount": "345758.0000000",
+      "assetCode": "Silver",
+      "assetIssuer": "GAZ6IVVIOGWEVGLMK2EYGVBAYQKSDFSKOUMSKW5JUJSNOBCPGXCTC5ZL",
+      "sampledTxHash": "563a4066317e8522bf51ee4e011828d605b2bfe65b58f2caf6724b8ec22e169a",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAZ6IVVIOGWEVGLMK2EYGVBAYQKSDFSKOUMSKW5JUJSNOBCPGXCTC5ZL",
+      "destination": "GDNRMSICGH7RSFLBIRSJMDJ4Z2C4HEDOXR2TZWWZADBQWPWBOTP3PXNR",
+      "amount": "345758.0000000",
+      "assetCode": "Silver",
+      "assetIssuer": "GAZ6IVVIOGWEVGLMK2EYGVBAYQKSDFSKOUMSKW5JUJSNOBCPGXCTC5ZL",
+      "sampledTxHash": "563a4066317e8522bf51ee4e011828d605b2bfe65b58f2caf6724b8ec22e169a",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAZ6IVVIOGWEVGLMK2EYGVBAYQKSDFSKOUMSKW5JUJSNOBCPGXCTC5ZL",
+      "destination": "GDNMRZQXWMNFZ3VSIMF3XZM6VXSPMSRZFTFTCEESOHBSK2P47TR24AUW",
+      "amount": "345758.0000000",
+      "assetCode": "Silver",
+      "assetIssuer": "GAZ6IVVIOGWEVGLMK2EYGVBAYQKSDFSKOUMSKW5JUJSNOBCPGXCTC5ZL",
+      "sampledTxHash": "563a4066317e8522bf51ee4e011828d605b2bfe65b58f2caf6724b8ec22e169a",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+      "destination": "GATIFHBYEAMKODG7PKE3WTBIFNZODY25RVD33THDM4H5YVHSV6K4APV3",
+      "amount": "0.0200000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "85e6006984de5845ea523e3ef6fa7c9e1739b93a6adde3d2ed23585543c456f4",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAKOJFNFMVII6FWQWG7HMUEBP2CYLNHFHID6IOYIRVM6FSS67GAANRXL",
+      "destination": "GCBB7O7ZJLKASWVCLLCGVZZBQGEMYYB3JJLJB67MOCUZ62MZQOOVYJAB",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "24eb1d27b8347961606becbf84a8d81ca9fe891fdf2c7b46c6505836f5b8ef76",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAKOJFNFMVII6FWQWG7HMUEBP2CYLNHFHID6IOYIRVM6FSS67GAANRXL",
+      "destination": "GBJGUA25EPMISQQZTBAPMMKUOD7ZVIKY7G6LTFOIPNMCLK2SNKPJZADC",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "24eb1d27b8347961606becbf84a8d81ca9fe891fdf2c7b46c6505836f5b8ef76",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAKOJFNFMVII6FWQWG7HMUEBP2CYLNHFHID6IOYIRVM6FSS67GAANRXL",
+      "destination": "GB3KN5HG7IMXNA64MB3JNUPR2KFJQUAZRWXAXP34FL5GI4EBWSHQ3KSF",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "24eb1d27b8347961606becbf84a8d81ca9fe891fdf2c7b46c6505836f5b8ef76",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+      "destination": "GDOZK6B7T5LBEKPVNZEH5QGP2CMGI26HB2KSJDSHHDG635WHAMRZ3VM4",
+      "amount": "1.0000000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "23bfd40e703b3ca05462c7075ee2a1e9718d2dbfd70003437ba28eebab6b20b0",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+      "destination": "GCAQSQVXUJZPDND4EUWQYRCJ64IGQ3REQK2CVSXHUQQ26GCTEMIGJDSC",
+      "amount": "0.3400000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "b19f8f3921816a85340ca3630da5815eb36e0f1b87012871d3c30e051f2b9590",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GBXSDPXIY3XZMTXDIS2XUX7PNDZX47O6DWV5OYXZIYH7ENRFJP5X5TJG",
+      "destination": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+      "amount": "11.8100000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "c709b3b00af1f3bf0ad9d74e32190eb351b8e8f32c9f0cef08e7160aad32818e",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "op_underfunded",
+        "sender_fee_underfunded"
+      ],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAJPZV2YI2LBJUCI3A4CEYXTXUKGURA7OUEMPJ5AXEEAS73LGDZR2O4D",
+      "destination": "GARHQBTZXSHK5EHPFDS5J3INBNKH2GSLXPWOLZ3XEBYK7G5VVSYOHWH6",
+      "amount": "780000.0000000",
+      "assetCode": "XLM",
+      "assetIssuer": "GAJPZV2YI2LBJUCI3A4CEYXTXUKGURA7OUEMPJ5AXEEAS73LGDZR2O4D",
+      "sampledTxHash": "1e008b4af5c80cc69c4e699815320439d941f5f038882fecd48ce95eaff31e61",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "RISKY",
+      "findingCodes": [
+        "lookalike_native"
+      ],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GAXKIZGOZ4QKIHDGCWSJO6FOYIS6U2P4GJNJ6L2MFZ7R7QQJXEONYYVT",
+      "destination": "GBQZIOADTIHYU2YFCPZW576PBWLGF3WYI37TCFA7SJ5XMWAYJ6NFKCVA",
+      "amount": "1.8900000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "3e8d3374ab6d1a11f9fa6d41259f44da9245253cbf5c6d843e54c006c41e7613",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GBGYGTWRC35CX53VXZ3FPAQG3GA7W6RAABBYZJZ6EP6AUWCVCNZUWYJJ",
+      "destination": "GDTKXYZPOV3U7J3C5GD3QOOTQKAUQ3XARSN2IGYJZH2TBCZAZKAC3LFE",
+      "amount": "1.4900000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "caea676aa37d69a5eefbb006d2c529d4368c7bcad548eb4bb40ccaf67335428c",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GDUYNE57NBZIZZ466KKX32J67DIZPMOTBW7EASQU47D34MQXOJBH56JR",
+      "destination": "GDUYNE57NBZIZZ466KKX32J67DIZPMOTBW7EASQU47D34MQXOJBH56JR",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "f741d6e07951a7a96115a53d9c83510ea423a82c6de7ab3eaaf320bc3c9ac40a",
+      "sampledAt": "2026-12-16T02:07:16Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GDEVVAQHJWU2KC7MXY6XRDOLVGCBKA7WT2XTWV7VEQJ2VNRU24NVL5OX",
+      "destination": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+      "amount": "19.0000000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "2c98a7a00657a65432bce7e1819dfb3c913e4f1105f8aeb2a91f41fd61044643",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "op_underfunded",
+        "sender_fee_underfunded"
+      ],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GCGD2XQZZ7Z7X2ESBRAMXAEPEM4EOO6RGVVVIVIQINP762DWU5WLA5TJ",
+      "destination": "GA47A22HGA62BAIGZKXPJ4V4Y5Q5SQEKWUOCJABLTJ5EJTF34KWEMO6H",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "b2c1fbd3abcbd4157ecc456038a390289070c7cd6e0e12dbb3554a0e7c542c24",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GCGD2XQZZ7Z7X2ESBRAMXAEPEM4EOO6RGVVVIVIQINP762DWU5WLA5TJ",
+      "destination": "GA45ZOE5KX4NKVPWUFJZD3IQSAOHFSMAAY3CSIZ4B3FJBXUCH5RDVFNN",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "b2c1fbd3abcbd4157ecc456038a390289070c7cd6e0e12dbb3554a0e7c542c24",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GCGD2XQZZ7Z7X2ESBRAMXAEPEM4EOO6RGVVVIVIQINP762DWU5WLA5TJ",
+      "destination": "GA43WKAH5D2IHAI2KTAZ5RL3R7DYI253GSX7YXEVGLS44WFDSXAB5GGG",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "b2c1fbd3abcbd4157ecc456038a390289070c7cd6e0e12dbb3554a0e7c542c24",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GAXKIZGOZ4QKIHDGCWSJO6FOYIS6U2P4GJNJ6L2MFZ7R7QQJXEONYYVT",
+      "destination": "GBQZIOADTIHYU2YFCPZW576PBWLGF3WYI37TCFA7SJ5XMWAYJ6NFKCVA",
+      "amount": "0.8000000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "7aa2c384284198f92bdcad0a14ba4c6c3a7b47b6111ded84492daa84bade7dc1",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GBN6MQ4G7GZZ7QILACJRHFCZTJF2K2MIOBIIXCXY2ZMSN5SNEY6AJ7XS",
+      "destination": "GDAXQSKAMU3XMWI7SRUDOWZ4K5KYTO5RNZQBTURZWP7LYAQ2NC4Z4UMG",
+      "amount": "0.0010000",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "2b37479d6d7fe5dd07b72dfce282b916b2778a6ff13f05a4dbf857ba1fcfbce5",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "source_not_found"
+      ],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GD3L3XE5B2MEMWUKIZGWEHHOPN4YA5M5I2DR6RPAPBJXXKM3ZJQYQIF6",
+      "destination": "GDFPCR2JQBBVPA3REJMR6TEPDLICUE5JJHLN7M3QDVLUHE7WBY6S54W2",
+      "amount": "0.0010000",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "e71dbcc7f93a1c59cf00f6fe75f1634f32f1af836bae830cbad787b2424db2a9",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "source_not_found"
+      ],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GACLCSG7GIDDF7SPHZ2YGFQNZZAKLU63DAXIBKXHKRYUQXYK4GDD2ZHF",
+      "destination": "GDXJWDA7YU7KEQYSBBDX36FGTWRYEWPDN2EFTHBUC3JSIUDC62FVGIUN",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "e270953e1d9aec785555184657b9e30bf58b39577821a6f1e5bd3ff3a3ba0ede",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GACLCSG7GIDDF7SPHZ2YGFQNZZAKLU63DAXIBKXHKRYUQXYK4GDD2ZHF",
+      "destination": "GCW7B56FZKQTZM4KNLDIYLPHN5C5ACAT4FGEZTYZLF2NBDSZP2RELEHV",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "e270953e1d9aec785555184657b9e30bf58b39577821a6f1e5bd3ff3a3ba0ede",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GACLCSG7GIDDF7SPHZ2YGFQNZZAKLU63DAXIBKXHKRYUQXYK4GDD2ZHF",
+      "destination": "GA46YVHNZBRQJVUK7PAFA5Q55MRSQXEWFENDKOZFNONFF673UQAIIZM4",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "e270953e1d9aec785555184657b9e30bf58b39577821a6f1e5bd3ff3a3ba0ede",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GC5HUFIKZBK5XRNOBPXR4PBR3PWR26GP5UFRKSCOOOIENYVSF3NMA23U",
+      "destination": "GBWNHXLF6H67E3R42POWH2OPZFWV657ENCLRY3DW7QAXGK7744D4HMKM",
+      "amount": "19.0000000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "71e400f8ee47fdd4ca7bda06aef8942287b5ec98761297cad450444649a2b268",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GAXKIZGOZ4QKIHDGCWSJO6FOYIS6U2P4GJNJ6L2MFZ7R7QQJXEONYYVT",
+      "destination": "GBQZIOADTIHYU2YFCPZW576PBWLGF3WYI37TCFA7SJ5XMWAYJ6NFKCVA",
+      "amount": "0.2600000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "69a5eec0fe0ccf2a5c7b040227275d5a85847783e5e60526a0e1ef2f1a9bcc29",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GDZHRRGF5UMXOU4MQNHVSS3ZHYCPIM7XBM5A6N7CSYU3J5SRXOWMJIEW",
+      "destination": "GDZHRRGF5UMXOU4MQNHVSS3ZHYCPIM7XBM5A6N7CSYU3J5SRXOWMJIEW",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "20a46acb30d90b6dfece2f54e1d7d5e60c86cdb1fb93b09765203ac5d740fbac",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GCITFHGECZN6B7SQHKVFN56OT6N6XLUVKLWIQXRS5JTHGNS6UCQA3HTK",
+      "destination": "GAKIEWB5BCKFRVY27HACJJUA4BVHTHRAYLVBKCNTJ5WJEWU52YKON6N6",
+      "amount": "1041.0000000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "c86beb4d14fd358c9acda7b59dd64ee72a3912f995390dc8b48b645e6afd3808",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "op_underfunded"
+      ],
+      "ledgerSequence": 66019106
+    },
+    {
+      "source": "GBSA5EATAXCERGD5VOUJZRWYRSW6OFVTP6EBDJ7DYRDDFPYNTWZTJ7RD",
+      "destination": "GDFPCR2JQBBVPA3REJMR6TEPDLICUE5JJHLN7M3QDVLUHE7WBY6S54W2",
+      "amount": "0.0010000",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "c9f322ed666cae5056b329cdb6c5d3cf81d71a11b3704e3b70ec35e52198ac22",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "source_not_found"
+      ],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GCNNQGJYBBQNFBGECQY4Y6ZPUHCELR4OC3QBK5Z2MY3ASE7SLC7JJ2PQ",
+      "destination": "GBYE7X2QRU4ZGSMUBGJ2I4CRDS3IMJJ4JXK4GTSO4N5ZNJAMGS24TWL3",
+      "amount": "0.0004410",
+      "assetCode": "LFI",
+      "assetIssuer": "GDX4QYQYGNMZXFTYLFZWUJSP32ASCBVQVOIRV55IVMDZKTRSYGZ3TWNJ",
+      "sampledTxHash": "337caaef78fbac7269d8ef7ab006edbf29baa4428dd979f15b68969c0e79b922",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GCNNQGJYBBQNFBGECQY4Y6ZPUHCELR4OC3QBK5Z2MY3ASE7SLC7JJ2PQ",
+      "destination": "GCMFRYWS6WG2KQXBN67J542TUQAL5WVB5UB77PPHAA2MYFNHS7ADIK37",
+      "amount": "0.0026866",
+      "assetCode": "LFI",
+      "assetIssuer": "GDX4QYQYGNMZXFTYLFZWUJSP32ASCBVQVOIRV55IVMDZKTRSYGZ3TWNJ",
+      "sampledTxHash": "337caaef78fbac7269d8ef7ab006edbf29baa4428dd979f15b68969c0e79b922",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GAOSDOYAOP52ZLXYLZEA3MJKUUBWFJ5LKM6EBDDMU42CZXZKYOGMOEQ4",
+      "destination": "GB4Q4DBWAZPT5P4IREU2A4VQ2OZDW3KVD4SPYGSQO4ZRXGGKZEFXOITR",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "3eb27db9a6b65522a346ab03d5f4740544ac13f57b8702f4959ea80a8222be4f",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GAOSDOYAOP52ZLXYLZEA3MJKUUBWFJ5LKM6EBDDMU42CZXZKYOGMOEQ4",
+      "destination": "GC7PTEYA57LGG2CG6YU5LZZ23TSXT2FVHFKQHWCOOOIJIGXY4CD5ZEN7",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "3eb27db9a6b65522a346ab03d5f4740544ac13f57b8702f4959ea80a8222be4f",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GAOSDOYAOP52ZLXYLZEA3MJKUUBWFJ5LKM6EBDDMU42CZXZKYOGMOEQ4",
+      "destination": "GAJ7ACPAS6MS6G3I5WAHRM2L7UFPZLOVENBQKLKBDSYITV4TXPW7B53U",
+      "amount": "0.0000001",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "3eb27db9a6b65522a346ab03d5f4740544ac13f57b8702f4959ea80a8222be4f",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GBWHET25XSYB3RJFIROTIIYE6T4EDRVS35Z6T3EDIOVFWMWGDNI5UAV6",
+      "destination": "GA7CVOIORNTXVIJ4GBKFVHWWK73ZY3DHVFR2FNY45K7UQFB6H5L2OOMH",
+      "amount": "15600.0000000",
+      "assetCode": "AXRP",
+      "assetIssuer": "GC4HRJG67CA63MMUQHNGZRXINKLB2UX66SKUCXDD6KX6XXUNZQRVX2Q4",
+      "sampledTxHash": "e31869119d56c181c51a2fd4d1dee501e697ccb0b7be1e6534e6101446035fd7",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GBWHET25XSYB3RJFIROTIIYE6T4EDRVS35Z6T3EDIOVFWMWGDNI5UAV6",
+      "destination": "GA7CVOIORNTXVIJ4GBKFVHWWK73ZY3DHVFR2FNY45K7UQFB6H5L2OOMH",
+      "amount": "15600.0000000",
+      "assetCode": "AUSDT",
+      "assetIssuer": "GC4HRJG67CA63MMUQHNGZRXINKLB2UX66SKUCXDD6KX6XXUNZQRVX2Q4",
+      "sampledTxHash": "e31869119d56c181c51a2fd4d1dee501e697ccb0b7be1e6534e6101446035fd7",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GBWHET25XSYB3RJFIROTIIYE6T4EDRVS35Z6T3EDIOVFWMWGDNI5UAV6",
+      "destination": "GA7CVOIORNTXVIJ4GBKFVHWWK73ZY3DHVFR2FNY45K7UQFB6H5L2OOMH",
+      "amount": "15600.0000000",
+      "assetCode": "ATRX",
+      "assetIssuer": "GC4HRJG67CA63MMUQHNGZRXINKLB2UX66SKUCXDD6KX6XXUNZQRVX2Q4",
+      "sampledTxHash": "e31869119d56c181c51a2fd4d1dee501e697ccb0b7be1e6534e6101446035fd7",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GBOTDY25MX6X5JYTH5LA5OQEXWXFFO6EKEWMYQROGWQYFWHBBRMDEQNX",
+      "destination": "GDOAQNRINPJOMJZRIOAOK64KWT5SFYPDINOIX654R4PYWOORPMIB2RUO",
+      "amount": "1.0000000",
+      "assetCode": "RIGEL",
+      "assetIssuer": "GDOAQNRINPJOMJZRIOAOK64KWT5SFYPDINOIX654R4PYWOORPMIB2RUO",
+      "sampledTxHash": "d7aa70c7c1fbc7d50a61fbc68626ca4b3e90286895e29e2acbb4387d43ce9e28",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GBN32NH6TMWE4ZD4G245CF3UVOQRXD4FK3FDCLZ4DE5642HWFKSLLRMB",
+      "destination": "GC7CBXCT6DA2PYB57P5DV7WINQIQG2UWOUHCHSFUDAMYN4LURTYSZDW4",
+      "amount": "1.5000000",
+      "assetCode": "APSUSDM",
+      "assetIssuer": "GB7OUO5NY5WQKXJJ7PFFZEJOKN4BA7IOEN3Z6SWAY26LGTREJJYZH2ZT",
+      "sampledTxHash": "87773d9587b5f2aa67977b681a014dadc4acc19c4492a4c95e408a861b6ca482",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GBN32NH6TMWE4ZD4G245CF3UVOQRXD4FK3FDCLZ4DE5642HWFKSLLRMB",
+      "destination": "GCGAIPJVMCLYJSHOOLUV3MNA4HQMAP3W65EYZVVRX5UMQPXTGIYS7NDD",
+      "amount": "148.5000000",
+      "assetCode": "APSUSDM",
+      "assetIssuer": "GB7OUO5NY5WQKXJJ7PFFZEJOKN4BA7IOEN3Z6SWAY26LGTREJJYZH2ZT",
+      "sampledTxHash": "87773d9587b5f2aa67977b681a014dadc4acc19c4492a4c95e408a861b6ca482",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GBN32NH6TMWE4ZD4G245CF3UVOQRXD4FK3FDCLZ4DE5642HWFKSLLRMB",
+      "destination": "GC7CBXCT6DA2PYB57P5DV7WINQIQG2UWOUHCHSFUDAMYN4LURTYSZDW4",
+      "amount": "0.7500000",
+      "assetCode": "APSBPIUSD",
+      "assetIssuer": "GBN32NH6TMWE4ZD4G245CF3UVOQRXD4FK3FDCLZ4DE5642HWFKSLLRMB",
+      "sampledTxHash": "87773d9587b5f2aa67977b681a014dadc4acc19c4492a4c95e408a861b6ca482",
+      "sampledAt": "2026-12-16T02:07:11Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GC2BZ6XPAMTDOPP5EVKVQIZ5Q6U6XQ5RVMLAEDCX3L7ASWGAPAR2WVTZ",
+      "destination": "GCAQSQVXUJZPDND4EUWQYRCJ64IGQ3REQK2CVSXHUQQ26GCTEMIGJDSC",
+      "amount": "0.1600000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "236bc4a346b829185ef5e22def3d1b71ec7881f182ea7a9e26a40bcc742a5090",
+      "sampledAt": "2026-12-16T02:07:06Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "op_underfunded",
+        "sender_fee_underfunded"
+      ],
+      "ledgerSequence": 66019108
+    },
+    {
+      "source": "GC2BZ6XPAMTDOPP5EVKVQIZ5Q6U6XQ5RVMLAEDCX3L7ASWGAPAR2WVTZ",
+      "destination": "GB35FJ6XMNXS65F6MKMAGHZOR4UQWQBLWEW3SCY5B4DRJQNBOMD2OVQT",
+      "amount": "14.8400000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "236bc4a346b829185ef5e22def3d1b71ec7881f182ea7a9e26a40bcc742a5090",
+      "sampledAt": "2026-12-16T02:07:06Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "op_underfunded",
+        "sender_fee_underfunded"
+      ],
+      "ledgerSequence": 66019108
+    },
+    {
+      "source": "GDUST544JNATIO2VI3L7LXHVJFZXNYRWIKNMGRV2RZFZOOBE635SEI4C",
+      "destination": "GABIFPURFC56QJRJCBLXEBF2ZNJ4WELFZDOCXZ7UUOB6HBF4ZR23SUOB",
+      "amount": "1999.0000000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "5c5e5d287a08435e93bf2fcb9dfb6d1b5bebe20d44a1ca63f48cc1661516b415",
+      "sampledAt": "2026-12-16T02:07:06Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019108
+    },
+    {
+      "source": "GBIK4GI3US7RVGP5YCIOGRK4RF3UONEBDTCTBPHOJ7PPWEJ3GNCEM4OU",
+      "destination": "GBZKQTC5TREEDAFGMIUP4MBBE64P4NXEXHEXMWTB3OLEW7ET6Z7KWIY2",
+      "amount": "30.0000000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "d44b8a2ae3b9db6c868b447aa61c0d59a656cbee59da7bcd3318464cc36c4034",
+      "sampledAt": "2026-12-16T02:07:06Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019108
+    },
+    {
+      "source": "GCEWU6QRLYA7BJAHALWZFKPDT5NH5B4CDIT5ZPD76DIGHGNGHKG7CYUC",
+      "destination": "GAFQBCA4JSNKGQU5QL5RPIKHI5LOPKU2QSVR7G4AR3J7B5DV35ZUWOEC",
+      "amount": "6.0000000",
+      "assetCode": "XLM",
+      "assetIssuer": "",
+      "sampledTxHash": "4b90d832752a6616f842d96155776c0cadfa0f787611f5f7f769822aea92be4e",
+      "sampledAt": "2026-12-16T02:07:06Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019108
+    },
+    {
+      "source": "GCNNQGJYBBQNFBGECQY4Y6ZPUHCELR4OC3QBK5Z2MY3ASE7SLC7JJ2PQ",
+      "destination": "GDBXUUFIYNVGL7V7BATR7DLEPSGBT3REUMKWWCD4P3E6SU7HIFJAQ7UD",
+      "amount": "0.0010417",
+      "assetCode": "LFI",
+      "assetIssuer": "GDX4QYQYGNMZXFTYLFZWUJSP32ASCBVQVOIRV55IVMDZKTRSYGZ3TWNJ",
+      "sampledTxHash": "e4967916138c58f0917407cd004c84d531a7718d2831f0fed90ad89e5a70747a",
+      "sampledAt": "2026-12-16T02:07:06Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019107
+    },
+    {
+      "source": "GCA7RYS7BYWYWSEGAJRWYXSSS6MOMOQ5YM3UJE3WTJFRGK6DAER3V2SE",
+      "destination": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+      "amount": "20.0000000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "f08885da210dea7fb2c9741244256e148133d1fc4414bd850debf7aca3b91d26",
+      "sampledAt": "2026-12-16T02:07:06Z",
+      "verdictNow": "WILL_FAIL",
+      "findingCodes": [
+        "op_underfunded",
+        "sender_fee_underfunded"
+      ],
+      "ledgerSequence": 66019108
+    },
+    {
+      "source": "GAORIIUJ7YU6IB4ZKBHWIOKB2GHV3V3PRVGK7JVSJLXIHXDQAZQRSVFX",
+      "destination": "GDL76WXMLG2ACU265QPJ4BSAKISIZB4VAUPCGW4WARGUX3VTBO4RJW5K",
+      "amount": "10.0900000",
+      "assetCode": "USDC",
+      "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "sampledTxHash": "9abe6744124eb782dd0d2a3656c96debec19653c2161fa69538f3ffc7f891608",
+      "sampledAt": "2026-12-16T02:07:06Z",
+      "verdictNow": "GO",
+      "findingCodes": [],
+      "ledgerSequence": 66019108
+    }
+  ],
+  "providerStats": {
+    "requests": 84,
+    "cacheHits": 21,
+    "retries": 0,
+    "errors": 0,
+    "circuitOpenRejections": 0,
+    "dedupedInFlight": 0,
+    "negativeResponses": 3,
+    "negativeCacheHits": 0,
+    "cacheEntries": 72,
+    "circuitBreaker": {
+      "state": "closed",
+      "consecutiveFailures": 0,
+      "threshold": 5,
+      "resetMs": 30000
+    }
+  },
+  "seededGroundTruthSeparate": {
+    "note": "Seeded testnet ground truth (verdict before real attempt), kept separate from the wild measurement above; do not combine.",
+    "recipient": {
+      "correct": 25,
+      "total": 25,
+      "network": "testnet",
+      "generatedAt": "2026-12-15T13:31:27.253Z"
+    },
+    "sender": {
+      "correct": 5,
+      "total": 5,
+      "network": "testnet",
+      "generatedAt": "2026-12-15T19:16:23.247Z"
+    },
+    "repair": {
+      "correct": 12,
+      "total": 12,
+      "network": "testnet",
+      "generatedAt": "2026-12-15T19:57:59.566Z"
+    },
+    "claimable": {
+      "correct": 12,
+      "total": 12,
+      "network": "testnet",
+      "generatedAt": "2026-12-15T21:36:25.120Z"
+    }
+  }
+}

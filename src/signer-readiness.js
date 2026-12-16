@@ -43,6 +43,51 @@ export const OPERATION_THRESHOLDS = Object.freeze({
 
 const CATEGORIES = ["low", "medium", "high"];
 const MAX_SUBSET_SIGNERS = 16; // 2^16 subset enumeration bound
+export const MAX_SIGNERS_PER_ACCOUNT = 20; // protocol signer cap
+
+// StrKey validation per signer type (SEP-23 version bytes). A signer
+// entry whose key is garbage, or whose declared type does not match
+// the key form, must not contribute weight: counting it could report
+// "ready" for an account that can never collect that signature.
+//   ed25519_public_key     G... 56 chars, version 0x30
+//   preauth_tx             T... 56 chars, version 0x98
+//   sha256_hash            X... 56 chars, version 0xb8
+//   ed25519_signed_payload P... variable, version 0x78
+const SIGNER_KEY_FORMS = {
+  ed25519_public_key: { prefix: "G", version: 0x30, length: 56 },
+  preauth_tx: { prefix: "T", version: 0x98, length: 56 },
+  sha256_hash: { prefix: "X", version: 0xb8, length: 56 },
+  ed25519_signed_payload: { prefix: "P", version: 0x78, length: null },
+};
+const B32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function strKeyValid(key, form) {
+  if (typeof key !== "string" || key !== key.trim() ||
+      !key.startsWith(form.prefix)) return false;
+  if (form.length !== null && key.length !== form.length) return false;
+  if (form.length === null && (key.length < 56 || key.length > 200))
+    return false;
+  let bits = 0, value = 0;
+  const out = [];
+  for (const ch of key) {
+    const idx = B32_ALPHABET.indexOf(ch);
+    if (idx < 0) return false;
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  if (out.length < 35 || out[0] !== form.version) return false;
+  let crc = 0;
+  for (const b of out.slice(0, -2)) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++)
+      crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc === (out[out.length - 2] | (out[out.length - 1] << 8));
+}
+function signerKeyType(key) {
+  for (const [type, form] of Object.entries(SIGNER_KEY_FORMS))
+    if (strKeyValid(key, form)) return type;
+  return null;
+}
 
 function parseWeight(raw) {
   const n = typeof raw === "string" && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : raw;
@@ -51,9 +96,16 @@ function parseWeight(raw) {
 
 function parseThresholds(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const low = parseWeight(raw.low_threshold ?? raw.low);
-  const medium = parseWeight(raw.med_threshold ?? raw.medium ?? raw.med);
-  const high = parseWeight(raw.high_threshold ?? raw.high);
+  const pick = (...values) => {
+    const present = values.filter((v) => v !== undefined && v !== null)
+      .map(parseWeight);
+    if (!present.length || present.some((v) => v === null) ||
+        new Set(present).size > 1) return null; // conflicting aliases
+    return present[0];
+  };
+  const low = pick(raw.low_threshold, raw.low);
+  const medium = pick(raw.med_threshold, raw.medium, raw.med);
+  const high = pick(raw.high_threshold, raw.high);
   if (low === null || medium === null || high === null) return null;
   return { low, medium, high };
 }
@@ -96,13 +148,21 @@ export function assessSignerReadiness(account, opts = {}) {
     limitations: LIMITATIONS,
   };
   const unknown = (problems) => ({ ...base, readiness: "unknown",
-    accountId: account?.id || account?.account_id || null,
+    accountId: typeof account?.id === "string" ? account.id
+      : typeof account?.account_id === "string" ? account.account_id : null,
     problems, warnings: [] });
 
   if (!account || typeof account !== "object" || Array.isArray(account))
     return unknown(["account record is missing (not found or unreadable); signer readiness cannot be assessed"]);
-  const accountId = account.id || account.account_id || null;
-  if (!accountId || validateAddress(accountId).kind !== "account")
+  // Both identity fields, when present, must agree exactly: one
+  // matching field must not mask a conflicting other (the signers
+  // might belong to the other account).
+  if (account.id !== undefined && account.account_id !== undefined &&
+      account.id !== account.account_id)
+    return unknown([`account id and account_id disagree (${JSON.stringify(account.id)} vs ${JSON.stringify(account.account_id)}); refusing to guess whose signers these are`]);
+  const accountId = account.id ?? account.account_id ?? null;
+  if (typeof accountId !== "string" || accountId !== accountId.trim() ||
+      validateAddress(accountId).kind !== "account")
     return unknown([`account id ${JSON.stringify(accountId)} is not a valid G address`]);
   if (category === null)
     return unknown([`operation "${operation}" has no mapped threshold category; pass category low|medium|high explicitly instead of guessing its authorization requirement`]);
@@ -112,6 +172,8 @@ export function assessSignerReadiness(account, opts = {}) {
   if (!thresholds) problems.push("account thresholds are missing or malformed (expected low/med/high integers 0..255); refusing to assume single-signer defaults");
   if (!Array.isArray(account.signers) || !account.signers.length)
     problems.push("account signers are missing or empty in the supplied record (the RPC provider does not carry signers/thresholds; use a Horizon-sourced account)");
+  else if (account.signers.length > MAX_SIGNERS_PER_ACCOUNT)
+    problems.push(`account record lists ${account.signers.length} signers, over the protocol cap of ${MAX_SIGNERS_PER_ACCOUNT}; the record is malformed`);
   if (problems.length) return unknown(problems);
 
   const signers = [];
@@ -119,13 +181,21 @@ export function assessSignerReadiness(account, opts = {}) {
   for (const raw of account.signers) {
     const key = raw?.key;
     const weight = parseWeight(raw?.weight);
-    if (typeof key !== "string" || !key || weight === null)
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+        typeof key !== "string" || !key || weight === null)
       return unknown([`signer entry is malformed (key/weight): ${JSON.stringify(raw)?.slice(0, 120)}`]);
+    const keyType = signerKeyType(key);
+    if (!keyType)
+      return unknown([`signer key ${JSON.stringify(key)} is not a valid StrKey for any signer type (G/T/X/P with checksum); its weight cannot be trusted`]);
+    if (raw.type !== undefined && raw.type !== keyType)
+      return unknown([`signer ${key} declares type ${JSON.stringify(raw.type)} but the key form is ${keyType}; refusing to count its weight`]);
     if (seenKeys.has(key)) return unknown([`duplicate signer key ${key} in account record`]);
     seenKeys.add(key);
-    signers.push({ key, weight, type: raw.type || (key === accountId ? "ed25519_public_key" : "unknown"),
-      isMaster: key === accountId });
+    signers.push({ key, weight, type: keyType,
+      isMaster: key === accountId && keyType === "ed25519_public_key" });
   }
+  if (!signers.some((x) => x.isMaster))
+    return unknown(["account record has no master-key signer entry (Horizon always lists it, even at weight 0); the record is incomplete"]);
 
   const threshold = thresholds[category];
   const totalWeight = signers.reduce((s, x) => s + x.weight, 0);
@@ -151,6 +221,11 @@ export function assessSignerReadiness(account, opts = {}) {
 
   // Practical readiness only when the operator names available signers.
   let available = null;
+  if (opts.availableSigners !== undefined &&
+      (!Array.isArray(opts.availableSigners) ||
+       opts.availableSigners.length > MAX_SIGNERS_PER_ACCOUNT ||
+       opts.availableSigners.some((k) => typeof k !== "string")))
+    return unknown([`availableSigners must be an array of at most ${MAX_SIGNERS_PER_ACCOUNT} signer key strings`]);
   if (Array.isArray(opts.availableSigners)) {
     const byKey = new Map(signers.map((s) => [s.key, s]));
     const counted = new Set();

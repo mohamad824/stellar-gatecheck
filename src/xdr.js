@@ -10,6 +10,11 @@
 // without an explicit passphrase throws instead of silently building
 // PUBLIC-network XDR. Split tranches carry the payment memo.
 import { asProvider, resolveNetworkPassphrase } from "./provider.js";
+import { toStroops, parseInputAmountStroops, canonicalInputAmount } from "./core.js";
+// Step params are operator input: canonicalize "5."/"+5" before the
+// SDK sees them (SDK amount parsing is strict). Unparseable values
+// pass through verbatim so the SDK/build error names the real input.
+const canonAmount = (v) => canonicalInputAmount(v) ?? String(v);
 export { NETWORKS } from "./provider.js";
 
 // SDK memo values decode as bytes for MEMO_TEXT in some versions.
@@ -32,6 +37,125 @@ const OP_TYPE_BY_KIND = {
   claim_balance: ["claimClaimableBalance"],
 };
 
+// JSON-safe summary of one decoded operation, including every field
+// that can move funds or change authorization — not just type/source.
+// A summary that hid changeTrust limit, setTrustLineFlags trustor/
+// flags, claimable predicates, path-payment sendMax/destMin or a
+// fee-bump fee payer would let a signer approve blind. Values are
+// strings/numbers/booleans/null only (BigInt -> string, byte values
+// -> length, never raw bytes).
+function assetSummary(asset) {
+  if (!asset) return null;
+  const native = typeof asset.isNative === "function"
+    ? asset.isNative() : asset.code === "XLM" && !asset.issuer;
+  return { code: native ? "XLM"
+      : (typeof asset.getCode === "function" ? asset.getCode() : asset.code || null),
+    issuer: native ? ""
+      : (typeof asset.getIssuer === "function" ? asset.getIssuer() : asset.issuer || "") };
+}
+function jsonSafe(value, depth = 0) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "bigint") return value.toString();
+  if (typeof value === "string" || typeof value === "number" ||
+      typeof value === "boolean") return value;
+  if (value instanceof Uint8Array) return { byteLength: value.byteLength };
+  if (depth > 6) return "[TRUNCATED:depth]";
+  if (Array.isArray(value)) return value.slice(0, 32).map((v) => jsonSafe(v, depth + 1));
+  if (typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value).slice(0, 32))
+      out[k] = jsonSafe(v, depth + 1);
+    return out;
+  }
+  return String(value);
+}
+export function summarizeOperation(op, innerSource = null) {
+  const out = { type: op.type, source: op.source || innerSource,
+    explicitSource: op.source || null };
+  const put = (key, value) => {
+    if (value !== undefined && value !== null) out[key] = jsonSafe(value);
+  };
+  put("destination", op.destination);
+  put("amount", op.amount);
+  put("startingBalance", op.startingBalance);
+  if (op.asset) out.asset = assetSummary(op.asset);
+  if (op.line) { // changeTrust: line is the asset (or pool share)
+    out.asset = op.line.code || op.line.issuer || typeof op.line.getCode === "function"
+      ? assetSummary(op.line) : jsonSafe(op.line);
+  }
+  put("limit", op.limit);
+  put("trustor", op.trustor);
+  if (op.flags) out.flags = jsonSafe(op.flags);
+  put("authorize", op.authorize);
+  put("sponsoredId", op.sponsoredId);
+  put("balanceId", op.balanceId);
+  if (op.sendAsset) out.sendAsset = assetSummary(op.sendAsset);
+  put("sendMax", op.sendMax);
+  put("sendAmount", op.sendAmount);
+  if (op.destAsset) out.destAsset = assetSummary(op.destAsset);
+  put("destAmount", op.destAmount);
+  put("destMin", op.destMin);
+  if (Array.isArray(op.path)) out.path = op.path.map(assetSummary);
+  if (Array.isArray(op.claimants))
+    out.claimants = op.claimants.map((c) => ({
+      destination: c.destination || c._destination || null,
+      predicate: jsonSafe(c.predicate || c._predicate || null),
+    }));
+  // Dangerous non-allowlisted operations still summarize honestly so
+  // a validator rejection shows exactly what was attempted.
+  put("inflationDest", op.inflationDest);
+  put("homeDomain", op.homeDomain);
+  put("masterWeight", op.masterWeight);
+  put("lowThreshold", op.lowThreshold);
+  put("medThreshold", op.medThreshold);
+  put("highThreshold", op.highThreshold);
+  put("setFlags", op.setFlags);
+  put("clearFlags", op.clearFlags);
+  if (op.signer) out.signer = jsonSafe(op.signer);
+  put("bumpTo", op.bumpTo);
+  put("name", op.name); // manageData key; value summarized by length only
+  if (op.value !== undefined && op.value !== null)
+    out.valueByteLength = op.value instanceof Uint8Array
+      ? op.value.byteLength : String(op.value).length;
+  put("liquidityPoolId", op.liquidityPoolId);
+  put("maxAmountA", op.maxAmountA);
+  put("maxAmountB", op.maxAmountB);
+  put("minPrice", op.minPrice);
+  put("maxPrice", op.maxPrice);
+  put("offerId", op.offerId);
+  put("price", op.price);
+  put("buying", op.buying ? assetSummary(op.buying) : undefined);
+  put("selling", op.selling ? assetSummary(op.selling) : undefined);
+  return out;
+}
+export function summarizeTransaction(tx) {
+  const inner = tx.innerTransaction || tx;
+  const feeBump = Boolean(tx.innerTransaction);
+  // SDK fee-bump envelopes expose the fee payer as feeSource;
+  // tx.source is undefined there. Reading tx.source lost the payer.
+  const feeSource = feeBump ? (tx.feeSource || null) : null;
+  return {
+    feeBump,
+    source: feeSource || inner.source,
+    feeSource,
+    innerSource: inner.source,
+    fee: tx.fee != null ? String(tx.fee) : null,
+    innerFee: feeBump && inner.fee != null ? String(inner.fee) : null,
+    sequence: inner.sequence != null ? String(inner.sequence) : null,
+    operations: (inner.operations || []).map(
+      (op) => summarizeOperation(op, inner.source)),
+    memo: memoText(inner.memo),
+    memoType: inner.memo?.type || "none",
+    timeBounds: inner.timeBounds
+      ? { minTime: String(inner.timeBounds.minTime),
+          maxTime: String(inner.timeBounds.maxTime) } : null,
+  };
+}
+function integerToBigInt(value) {
+  const s = String(value ?? "").trim();
+  return /^-?\d+$/.test(s) ? BigInt(s) : null;
+}
+
 // Decode + verify a built transaction against expectations. Throws with
 // the specific mismatch; returns the decoded summary on success.
 export function validateBuiltXdr(xdr, SDK, networkPassphrase, expect = {}) {
@@ -39,9 +163,18 @@ export function validateBuiltXdr(xdr, SDK, networkPassphrase, expect = {}) {
   try { tx = SDK.TransactionBuilder.fromXDR(xdr, networkPassphrase); }
   catch (e) { throw new Error(`built XDR does not decode with the network passphrase: ${e.message}`); }
   const inner = tx.innerTransaction || tx;
+  const summary = summarizeTransaction(tx);
   const problems = [];
   if (expect.source && inner.source !== expect.source)
     problems.push(`source ${inner.source} != expected ${expect.source}`);
+  if (expect.feeSource && summary.feeSource !== expect.feeSource)
+    problems.push(`feeSource ${summary.feeSource} != expected ${expect.feeSource}`);
+  if (expect.fee !== undefined &&
+      integerToBigInt(tx.fee) !== integerToBigInt(expect.fee))
+    problems.push(`fee ${tx.fee} != expected ${expect.fee}`);
+  if (expect.innerFee !== undefined &&
+      integerToBigInt(inner.fee) !== integerToBigInt(expect.innerFee))
+    problems.push(`innerFee ${inner.fee} != expected ${expect.innerFee}`);
   if (expect.operationTypes) {
     const got = inner.operations.map((op) => op.type);
     if (JSON.stringify(got) !== JSON.stringify(expect.operationTypes))
@@ -51,13 +184,16 @@ export function validateBuiltXdr(xdr, SDK, networkPassphrase, expect = {}) {
   if (expect.memo !== undefined && memo !== expect.memo)
     problems.push(`memo "${memo}" != expected "${expect.memo}"`);
   if (expect.payment) {
-    const op = inner.operations.find((o) => o.type === "payment");
+    const payments = inner.operations.filter((o) => o.type === "payment");
+    const op = payments[0];
     if (!op) problems.push("no payment operation found");
+    else if (payments.length > 1)
+      problems.push(`${payments.length} payment operations found; expected exactly one (extra payments must not hide behind the first)`);
     else {
       if (expect.payment.destination && op.destination !== expect.payment.destination)
         problems.push(`payment destination ${op.destination} != expected ${expect.payment.destination}`);
-      if (expect.payment.amount && String(op.amount) !== String(expect.payment.amount) &&
-          Number(op.amount) !== Number(expect.payment.amount))
+      if (expect.payment.amount &&
+          toStroops(op.amount) !== parseInputAmountStroops(expect.payment.amount))
         problems.push(`payment amount ${op.amount} != expected ${expect.payment.amount}`);
       if (expect.payment.assetCode) {
         const code = op.asset && op.asset.isNative && op.asset.isNative() ? "XLM" : op.asset && op.asset.getCode();
@@ -69,8 +205,7 @@ export function validateBuiltXdr(xdr, SDK, networkPassphrase, expect = {}) {
   }
   if (problems.length)
     throw new Error(`built XDR failed round-trip validation: ${problems.join("; ")}; refusing to present it`);
-  return { source: inner.source, fee: tx.fee, memo,
-    operations: inner.operations.map((op) => ({ type: op.type, source: op.source || inner.source })) };
+  return { ...summary, memo };
 }
 
 export async function buildStepXdr(step, input, client, SDK, opts = {}) {
@@ -101,12 +236,12 @@ export async function buildStepXdr(step, input, client, SDK, opts = {}) {
   });
   switch (step.kind) {
     case "create_account":
-      return finish(await build(step.signer, [SDK.Operation.createAccount({ destination: p.destination, startingBalance: p.startingBalance })]),
+      return finish(await build(step.signer, [SDK.Operation.createAccount({ destination: p.destination, startingBalance: canonAmount(p.startingBalance) })]),
         { source: step.signer, operationTypes: OP_TYPE_BY_KIND[step.kind], memo: "" });
     case "payment":
     case "memo_correction":
     case "replace_issuer":
-      return finish(await build(step.signer, [SDK.Operation.payment({ destination: p.destination, asset: asset(p.assetCode, p.assetIssuer), amount: String(p.amount) })], p.memo || ""),
+      return finish(await build(step.signer, [SDK.Operation.payment({ destination: p.destination, asset: asset(p.assetCode, p.assetIssuer), amount: canonAmount(p.amount) })], p.memo || ""),
         payExpect(p.destination, p.amount, p.assetCode, p.assetIssuer, p.memo || ""));
     case "split_payment": {
       // One XDR per tranche; caller builds tranche i. Later tranches are
@@ -116,19 +251,19 @@ export async function buildStepXdr(step, input, client, SDK, opts = {}) {
       const i = opts.trancheIndex || 0;
       if (!p.tranches[i]) throw new Error(`no tranche ${i}`);
       const memo = p.memo ?? input.memo ?? "";
-      return finish(await build(step.signer, [SDK.Operation.payment({ destination: p.destination, asset: asset(p.assetCode, p.assetIssuer), amount: p.tranches[i] })], memo),
+      return finish(await build(step.signer, [SDK.Operation.payment({ destination: p.destination, asset: asset(p.assetCode, p.assetIssuer), amount: canonAmount(p.tranches[i]) })], memo),
         payExpect(p.destination, p.tranches[i], p.assetCode, p.assetIssuer, memo));
     }
     case "change_trust":
     case "raise_limit":
-      return finish(await build(step.signer, [SDK.Operation.changeTrust({ asset: asset(p.assetCode, p.assetIssuer), limit: String(p.limit) })]),
+      return finish(await build(step.signer, [SDK.Operation.changeTrust({ asset: asset(p.assetCode, p.assetIssuer), limit: canonAmount(p.limit) })]),
         { source: step.signer, operationTypes: OP_TYPE_BY_KIND[step.kind], memo: "" });
     case "sponsored_create_trustline":
       // Co-sign: sponsor (tx source) + new account (trustline + end sponsorship).
       return finish(await build(step.signer, [
         SDK.Operation.beginSponsoringFutureReserves({ sponsoredId: p.destination }),
         SDK.Operation.createAccount({ destination: p.destination, startingBalance: "0" }),
-        SDK.Operation.changeTrust({ source: p.destination, asset: asset(p.assetCode, p.assetIssuer), limit: String(p.limit) }),
+        SDK.Operation.changeTrust({ source: p.destination, asset: asset(p.assetCode, p.assetIssuer), limit: canonAmount(p.limit) }),
         SDK.Operation.endSponsoringFutureReserves({ source: p.destination }),
       ]), { source: step.signer, operationTypes: OP_TYPE_BY_KIND[step.kind], memo: "" });
     case "issuer_authorize":
@@ -139,7 +274,7 @@ export async function buildStepXdr(step, input, client, SDK, opts = {}) {
     case "claimable_fallback": {
       const windowSeconds = String(p.windowSeconds || (p.windowDays || 30) * 86400);
       return finish(await build(step.signer, [SDK.Operation.createClaimableBalance({
-        asset: asset(p.assetCode, p.assetIssuer), amount: String(p.amount),
+        asset: asset(p.assetCode, p.assetIssuer), amount: canonAmount(p.amount),
         claimants: [
           new SDK.Claimant(p.destination, SDK.Claimant.predicateBeforeRelativeTime(windowSeconds)),
           new SDK.Claimant(step.signer, SDK.Claimant.predicateNot(SDK.Claimant.predicateBeforeRelativeTime(windowSeconds))),
@@ -156,7 +291,7 @@ export async function buildStepXdr(step, input, client, SDK, opts = {}) {
       // the wrapper. (Encoding an unsigned fee-bump envelope first drops
       // inner signatures on round-trip — proven in ground-truth testing.)
       const inner = await build(input.source, [SDK.Operation.payment({
-        destination: p.innerDestination, asset: asset(p.assetCode, p.assetIssuer), amount: String(p.amount),
+        destination: p.innerDestination, asset: asset(p.assetCode, p.assetIssuer), amount: canonAmount(p.amount),
       })], p.memo || "");
       const xdr = inner.toXDR();
       validateBuiltXdr(xdr, SDK, networkPassphrase, {
@@ -172,14 +307,7 @@ export async function buildStepXdr(step, input, client, SDK, opts = {}) {
 
 export function decodeXdrSummary(xdr, SDK, network, opts = {}) {
   const tx = SDK.TransactionBuilder.fromXDR(xdr, resolveNetworkPassphrase(network, opts));
-  const inner = tx.innerTransaction || tx;
-  return {
-    feeBump: Boolean(tx.innerTransaction),
-    source: tx.source,
-    fee: tx.fee,
-    operations: inner.operations.map((op) => ({ type: op.type, source: op.source || inner.source })),
-    memo: memoText(inner.memo),
-  };
+  return summarizeTransaction(tx);
 }
 
 // Sponsor side: wrap a sender-signed inner transaction in a fee-bump
@@ -191,7 +319,8 @@ export function wrapFeeBump(signedInnerXdr, sponsor, SDK, network = "mainnet", f
   const wrapped = SDK.TransactionBuilder.buildFeeBumpTransaction(sponsor, String(feeStroops || SDK.BASE_FEE), inner, pass);
   const xdr = wrapped.toXDR();
   const decoded = SDK.TransactionBuilder.fromXDR(xdr, pass);
-  if (!decoded.innerTransaction || decoded.source !== sponsor)
+  if (!decoded.innerTransaction || decoded.feeSource !== sponsor ||
+      decoded.innerTransaction.source !== inner.source)
     throw new Error("fee-bump XDR failed round-trip validation; refusing to present it");
   return xdr;
 }

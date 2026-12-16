@@ -1,6 +1,6 @@
 # Stellar Pre-Flight — public benchmark
 
-Mock rows re-run 2026-12-16T00:17:07.013Z by `node scripts/benchmark.mjs --mock-only --preserve-testnet`.
+Mock rows re-run 2026-12-16T02:16:38.618Z by `node scripts/benchmark.mjs --mock-only --preserve-testnet`.
 Testnet rows were NOT re-run: they are preserved verbatim from the
 2026-12-15T21:58:54.866Z run (verdicts, finding codes, latencies, hashes and
 attempt outcomes exactly as recorded then). Combined totals below therefore
@@ -75,27 +75,28 @@ the ground-truth attempt, made only after both detectors have spoken.
   share the group time divided by row count. These are single-run figures,
   not a latency guarantee.
 
-## Results (mock re-run 2026-12-16T00:17:07.013Z + preserved testnet 2026-12-15T21:58:54.866Z)
+## Results (mock re-run 2026-12-16T02:16:38.618Z + preserved testnet 2026-12-15T21:58:54.866Z)
 
 | detector | rows | TP | FP | TN | FN | accuracy | detection (recall) | FPR | FNR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Pre-Flight (all rows) | 154 | 84 | 7 | 61 | 2 | 94.2% | 97.7% | 10.3% | 2.3% |
-| SDK build-only (all rows) | 154 | 16 | 1 | 67 | 70 | 53.9% | 18.6% | 1.5% | 81.4% |
-| SDK build + memo guard (testnet rows only) | 26 | 4 | 0 | 8 | 14 | 46.2% | 22.2% | 0.0% | 77.8% |
-| Pre-Flight (mock rows) | 128 | 67 | 7 | 53 | 1 | 93.8% | 98.5% | 11.7% | 1.5% |
-| Pre-Flight (testnet rows) | 26 | 17 | 0 | 8 | 1 | 96.2% | 94.4% | 0.0% | 5.6% |
+| Pre-Flight (mock rows) | 128 | 67 | 4 | 56 | 1 | 96.1% | 98.5% | 6.7% | 1.5% |
+| Pre-Flight (testnet rows, preserved) | 26 | 17 | 0 | 8 | 1 | 96.2% | 94.4% | 0.0% | 5.6% |
 | SDK build-only (testnet rows) | 26 | 3 | 0 | 8 | 15 | 42.3% | 16.7% | 0.0% | 83.3% |
+| SDK build + memo guard (testnet rows only) | 26 | 4 | 0 | 8 | 14 | 46.2% | 22.2% | 0.0% | 77.8% |
+| Pre-Flight (all rows combined — do not headline; mixes tiers/dates) | 154 | 84 | 4 | 64 | 2 | 96.1% | 97.7% | 5.9% | 2.3% |
+| SDK build-only (all rows combined — do not headline) | 154 | 16 | 1 | 67 | 70 | 53.9% | 18.6% | 1.5% | 81.4% |
 
-Pre-Flight exact verdict match (GO/RISKY/WILL_FAIL, not just binary):
-**94.2%** of 154 rows.
+Per-tier figures above are the headline. Combined rows mix mock and
+preserved testnet evidence from different dates and must not be quoted as
+a single accuracy figure.
 Expected mix: GO 68, WILL_FAIL 68, RISKY 18.
 Testnet ground truth confirmed by the real attempt on 26/26 rows (preserved 2026-12-15T21:58:54.866Z run).
 
 Latency (median / p95, ms): Pre-Flight mock
-0.335 / 0.743,
+0.635 / 1.726,
 Pre-Flight testnet
-1023.949 / 2784.72,
-SDK build all rows 0.353 / 0.756, SDK memo guard (testnet) 125.063 / 168.352.
+664.684 / 2784.72,
+SDK build all rows 0.401 / 0.906, SDK memo guard (testnet) 125.063 / 168.352.
 Full latency distributions are in the JSON summary.
 
 ### By category
@@ -108,22 +109,19 @@ Full latency distributions are in the JSON summary.
 | authorization | 17 | 100.0% (17/17) | 0.0% |
 | issuer-identity | 17 | 100.0% (17/17) | 40.0% |
 | reserve-fee | 15 | 93.3% (14/15) | 0.0% |
-| batch-capacity | 19 | 84.2% (16/19) | 0.0% |
+| batch-capacity | 19 | 89.5% (17/19) | 0.0% |
 | duplicate | 19 | 94.7% (18/19) | 0.0% |
-| input-format | 15 | 80.0% (12/15) | 100.0% |
+| input-format | 15 | 93.3% (14/15) | 100.0% |
 
 ### Pre-Flight misses (fresh mock rows + preserved testnet rows, published, not hidden)
 
 | id | evidence | category | scenario | expected | verdict | type |
 |---|---|---|---|---|---|---|
 | M12 | mock | memo | memo-required, wrong memo content | RISKY | GO | FN |
-| R12 | mock | reserve-fee | conservative p90 fee estimate vs base fee | GO | WILL_FAIL | FP |
+| R12 | mock | reserve-fee | conservative p90 fee estimate vs base fee | GO | RISKY | FP |
 | B02.2 | mock | batch-capacity | two rows exactly dest capacity | GO | RISKY | FP |
 | B03.2 | mock | batch-capacity | third row crosses dest capacity | GO | RISKY | FP |
-| B08.2 | mock | batch-capacity | failed first row, small second row | GO | WILL_FAIL | FP |
 | F04 | mock | input-format | amount exponent notation | GO | WILL_FAIL | FP |
-| F05 | mock | input-format | amount trailing dot | GO | WILL_FAIL | FP |
-| F06 | mock | input-format | amount plus sign | GO | WILL_FAIL | FP |
 | L21.2 | testnet | duplicate | exact duplicate payment submitted twice | RISKY | GO | FN |
 
 Known gaps behind the remaining misses: wrong memo *content* cannot be
@@ -191,7 +189,7 @@ fresh mock rows above, not re-run on testnet.
 - Verdicts describe ledger state at check time. Balances, trustlines,
   authorization and fees can change before submission; GO is not a
   guarantee. Re-run pre-flight immediately before signing.
-- Mixed run dates: mock rows are from 2026-12-16T00:17:07.013Z, testnet rows from
+- Mixed run dates: mock rows are from 2026-12-16T02:16:38.618Z, testnet rows from
   2026-12-15T21:58:54.866Z. Combined metrics average the two; testnet verdicts
   predate detector changes made after that run and were not recomputed.
 - Latencies are from the machine/conditions of each tier's own run.

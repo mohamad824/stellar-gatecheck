@@ -55,9 +55,11 @@ Set `PREFLIGHT_POLICY_PATH` to a JSON file the **host** controls:
 
 (a bare policy object is also accepted; use `spentTodayByAsset` for
 multi-asset policies — a bare `spentToday` is applied to whichever
-asset is evaluated). The policy is loaded and validated once at
-startup; `spendingState` is re-read from the file on every gated
-call so the host can update daily spend without a restart. See
+asset is evaluated). The **whole file** — policy and `spendingState`
+— is re-read and re-validated on every gated call, so tightening,
+corrupting or deleting it takes effect immediately and fail-closed
+(the startup snapshot is never silently kept); fixing the file
+restores gated tools without a restart. See
 [agent-risk-policies.md](agent-risk-policies.md) for the policy
 schema.
 
@@ -65,7 +67,10 @@ When configured, every payment-bearing tool (`preflight_check`,
 `preflight_repair`, `preflight_propose`, `diagnose_payment`,
 `failure_risk` with a payment, `preflight_batch`,
 `preflight_batch_repair`, `batch_intelligence`, `batch_optimize`,
-`preflight_signing_handoff`) is evaluated against the policy
+`preflight_signing_handoff`, and `claimable_audit` with
+`includeXdr` — reclaim XDR is signing material with no payment
+intent to evaluate, so it is refused under a configured policy;
+the audit alone stays ungated) is evaluated against the policy
 **before** any ledger read or signing material is produced:
 
 - `DENY` refuses the call (including read-only checks — no
@@ -82,8 +87,13 @@ When configured, every payment-bearing tool (`preflight_check`,
   events (no full addresses, memos, or secrets).
 
 The model cannot loosen its own limits: policy/limit/state/webhook
-knobs in tool arguments (including nested in batch rows and
-`proposal.payment`) are refused as host-only parameters, and the
+knobs in tool arguments (including nested in batch rows,
+`proposal.payment`, receipts and extras, at any depth) are refused
+as host-only parameters; unknown argument keys are refused rather
+than ignored, argument structures are depth/node capped, and each
+stdin request line is capped (default 2 MiB,
+`PREFLIGHT_MCP_MAX_LINE_BYTES`) with oversize lines refused without
+killing the server. The
 intent evaluated is built from a whitelist of payment fields. A
 configured-but-unreadable or invalid policy file fails closed:
 gated tools are refused, non-payment tools keep working. Without

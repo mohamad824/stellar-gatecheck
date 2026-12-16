@@ -1,6 +1,6 @@
 # Pemecahan Masalah — Stellar Pre-Flight
 
-> Berlaku untuk repo versi **1.0.0-rc.3**. Aturan pertama: verdict `ERROR`
+> Berlaku untuk repo versi **1.0.0-rc.4**. Aturan pertama: verdict `ERROR`
 > berarti pemeriksaan tidak selesai — **jangan mengirim pembayaran
 > berdasarkan hasil itu**. `RISKY` berarti berhenti dan tinjau, bukan
 > lanjut diam-diam. Kode finding dan kode error dirinci di
@@ -15,7 +15,8 @@
 | `npm run demo` keluar dengan kode 1 | Secara desain: demo memuat baris look-alike `WILL_FAIL`. | Bukan kegagalan instalasi. Periksa output verdict-nya; exit 1 adalah perilaku CI-gate yang benar. |
 | `node cli.mjs` tanpa perintah mencetak bantuan, perintah salah keluar 2 | Kesalahan penggunaan (usage). | Ikuti format di bantuan/`README.md`. Exit 2 = argumen salah; exit 1 = ada `WILL_FAIL`/`ERROR` atau pemeriksaan gagal. |
 | Web: verdict jalan tetapi tombol XDR gagal | SDK browser dimuat dari CDN jsDelivr; CDN terblokir/gagal. | Gunakan link SEP-7, atau bangun XDR lewat CLI (`--repair --xdr`). Periksa konsol browser untuk error muat modul. |
-| Web: pill freshness menunjukkan basi | Verdict berumur >60 detik. | Jalankan ulang pemeriksaan tepat sebelum menandatangani; keadaan ledger dapat berubah. |
+| Web: pill freshness menunjukkan basi / badge berubah STALE | Verdict berumur >60 detik; badge GO/RISKY menua menjadi STALE di tempat (BLOCKED tidak pernah melunak). | Jalankan ulang pemeriksaan tepat sebelum menandatangani; keadaan ledger dapat berubah. |
+| Web: batch ditolak cap 500 baris / file 1 MB | Batas web per run (selaras cap REST/MCP 500); baris tidak dibuang diam-diam. | Pecah file menjadi beberapa run ≤500 baris. Untuk batch lebih besar gunakan CLI. |
 
 ## 2. Verdict yang tidak diharapkan
 
@@ -60,7 +61,10 @@
 | 429 dari Horizon / verdict `ERROR` beruntun | Anda menabrak batas laju upstream. Provider sudah melakukan backoff+jitter+`Retry-After` dan circuit breaker (5 kegagalan → 30 dtk fail-fast). Kurangi laju/ukuran batch; tunggu breaker pulih; pertimbangkan provider Horizon/RPC sendiri. |
 | REST 401 `unauthorized` | Token diatur tetapi header `Authorization: Bearer <token>` hilang/salah. Semua route kecuali `GET /health` memerlukannya. |
 | REST menolak start: non-loopback tanpa token | Secara desain fail-closed. Atur `PREFLIGHT_AUTH_TOKEN` (dan TLS di proxy), atau bind loopback. Jangan gunakan opt-out tanpa autentikasi di jaringan tak tepercaya. |
-| REST 413 `body_too_large` | Body melewati cap (default 1 MB). Pecah batch (maks. 500 baris) atau naikkan cap secara sadar di opsi server. |
+| REST 413 `body_too_large` | Body melewati cap (default 1 MB, dihitung dalam byte — karakter multibyte tidak bisa menyelundup). Pecah batch (maks. 500 baris) atau naikkan cap secara sadar di opsi server. |
+| REST 503 `too_many_concurrent_requests` | Cap konkurensi request kerja jenuh. `GET /health` tetap menjawab (di luar cap) — bila health juga gagal, prosesnya yang mati. | Hormati `Retry-After: 1`; kurangi konkurensi klien atau naikkan `maxConcurrentRequests` secara sadar. |
+| REST 504 `deadline_exceeded` | Deadline per-request (default 30 dtk) tercapai; kerja batch kooperatif diabort. | Pecah batch, periksa kesehatan upstream, atau naikkan `deadlineMs` secara sadar. `correlationId` di body adalah kunci join ke log server. |
+| REST 400 `request_failed` tanpa detail | Disengaja: pesan upstream/URL provider ber-kredensial tidak dipantulkan ke klien. | Bercabang pada `code`; cari detail di log server via `correlationId`. |
 | REST 429 `rate_limited` / `upstream_budget_exceeded` | Limit 120 request/menit/IP atau budget 2.000 baris/menit/IP terlampaui. Hormati `Retry-After`/`retryAfterMs`; pecah batch; limit bersifat per-proses/per-IP. |
 | REST 501 `capability_unavailable` | Provider terpilih (biasanya RPC) tidak mendukung route itu, mis. statistik aset. Gunakan `provider: "horizon"` untuk route tersebut. Tidak ada data parsial yang dikembalikan. |
 | REST 400 `provider_network_mismatch` | Provider yang diinjeksikan terikat network lain dari yang diminta body. Samakan network; server menolak menjawab untuk network yang salah. |

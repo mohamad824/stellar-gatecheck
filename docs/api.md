@@ -24,9 +24,7 @@ import { validateToolArguments, createRateLimiter, guardianDiagnosis }
   from "../src/guardian.js";
 ```
 
-Other subpaths: `./provider`, `./repair`, `./claimable`, `./tracking`,
-`./xdr`, `./intelligence`, `./repair-simulation`, `./approval`, `./sdp`,
-`./savings`, `./rest`, `./metrics`.
+The complete subpath list is at the end of this document.
 
 Verdicts: `GO | RISKY | WILL_FAIL | ERROR`, each with findings
 (severity/code/message/fix/source/checkedAt), provenance
@@ -57,10 +55,21 @@ POST `/v1/check`, `/v1/repair`, `/v1/batch`, `/v1/batch-optimize`,
 `/v1/asset`, `/v1/failure-classify` (accepts `{code}` or Horizon
 `{extras:{result_codes}}`), `/v1/validate-xdr`, `/v1/verify-receipt`.
 
-Limits: batch ≤ 500 rows, body ≤ 1 MB, 120 requests/min/IP
-(429 + `Retry-After`). Errors: `{error, code, schema}` with stable
-codes (`invalid_json`, `invalid_arguments`, `invalid_network`,
-`missing_fields`, `body_too_large`, `rate_limited`, `not_found`).
+Limits: batch ≤ 500 rows, body ≤ 1 MB counted in **bytes** (not
+characters), 120 requests/min/IP (429 + `Retry-After`), concurrency
+cap 32 in-flight work requests (`503 too_many_concurrent_requests`;
+`GET /health` is outside the cap so liveness stays answerable under
+load, still rate-limited), and a per-request deadline (default
+30 s, `opts.deadlineMs`) answering `504 deadline_exceeded` and
+aborting cooperative batch work. Errors: `{error, code, schema}`
+with stable codes (`invalid_json`, `invalid_arguments`,
+`invalid_network`, `missing_fields`, `body_too_large`,
+`rate_limited`, `upstream_budget_exceeded`, `unauthorized`,
+`capability_unavailable`, `provider_network_mismatch`,
+`too_many_concurrent_requests`, `deadline_exceeded`,
+`request_failed`, `not_found`). Unexpected failures return a generic
+`request_failed` message with a correlation id — upstream messages
+and credentialed provider URLs are never echoed.
 Success bodies are stable within `rest@1`; additive fields may appear.
 Every response carries `X-Preflight-Schema: stellar-preflight/rest@1`.
 
@@ -74,4 +83,4 @@ to start; with a token, all routes except `GET /health` require
 `Authorization: Bearer <token>` (401 `unauthorized`).
 
 
-All package subpath exports (1.0.0-rc.3): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`; webhooks (host-only, no REST trigger): `docs/webhooks.md`.
+All package subpath exports (1.0.0-rc.4): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`; webhooks (host-only, no REST trigger): `docs/webhooks.md`.

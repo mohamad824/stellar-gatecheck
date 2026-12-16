@@ -2,7 +2,6 @@
 process.stdout.on("error", () => process.exit(0));
 // MCP server (stdio, JSON-RPC 2.0) so agents can call pre-flight before paying.
 // 16 tools (check/batch/repair/claimable/guardian/approval/intelligence). No keys, no signing.
-import { createInterface } from "node:readline";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
@@ -12,7 +11,7 @@ import { simulateSavings } from "./src/savings.js";
 import { analyzeBatch } from "./src/intelligence.js";
 import { assetIntelligence } from "./src/asset.js";
 import { classifyFailure, historicalRiskSignal } from "./src/failure-intelligence.js";
-import { validateUnsignedXdr, verifyReceipt, authorizeTool, sanitizeUntrusted, looksLikeInjection, validateToolArguments, createRateLimiter, guardianDiagnosis, createMcpPolicyGate, POLICY_GATED_TOOLS } from "./src/guardian.js";
+import { validateUnsignedXdr, verifyReceipt, authorizeTool, sanitizeUntrusted, looksLikeInjection, validateToolArguments, createRateLimiter, guardianDiagnosis, createMcpPolicyGate, POLICY_GATED_TOOLS, isPolicyGatedCall } from "./src/guardian.js";
 import { optimizeBatch } from "./src/batch-optimizer.js";
 import { simulateRepair, explainPlan } from "./src/repair-simulation.js";
 import { readFileSync } from "node:fs";
@@ -41,11 +40,13 @@ if (process.env.PREFLIGHT_NONCE_STORE_PATH) {
 // PREFLIGHT_POLICY_PATH to a JSON file the HOST controls:
 //   { "policy": { ...src/policy.js config... },
 //     "spendingState": { "spentToday": "0", "window": "2026-12-16" } }
-// (a bare policy object is also accepted). The policy is loaded and
-// validated once at startup; spendingState is re-read from the file
-// on every gated call so the host can update daily spend without a
-// restart. When configured, every payment-bearing tool (see
-// POLICY_GATED_TOOLS in src/guardian.js) is evaluated against the
+// (a bare policy object is also accepted). The WHOLE file — policy
+// and spendingState — is re-read and re-validated on every gated
+// call (guardian policyProvider), so tightening, corrupting or
+// deleting the file takes effect immediately and fail-closed; the
+// startup snapshot is never silently kept. When configured, every
+// payment-bearing tool (see POLICY_GATED_TOOLS in src/guardian.js,
+// plus claimable_audit with includeXdr) is evaluated against the
 // policy before any ledger read: DENY refuses the call,
 // REQUIRE_APPROVAL is attached to the result (and refuses direct
 // unsigned-XDR repair). Tool arguments can never carry or loosen the
@@ -53,25 +54,22 @@ if (process.env.PREFLIGHT_NONCE_STORE_PATH) {
 // unreadable/invalid policy file fails closed: gated tools are
 // refused, non-payment tools keep working. Without the env var no
 // policy is enforced and behaviour is unchanged.
-let POLICY_GATE = null, POLICY_GATE_ERROR = null;
-if (process.env.PREFLIGHT_POLICY_PATH) {
-  const policyPath = process.env.PREFLIGHT_POLICY_PATH;
-  const readPolicyFile = () => JSON.parse(readFileSync(policyPath, "utf8"));
-  try {
-    const parsed = readPolicyFile();
-    const policyConfig = parsed && typeof parsed === "object" &&
+const POLICY_PATH = process.env.PREFLIGHT_POLICY_PATH || null;
+let POLICY_GATE = null;
+if (POLICY_PATH) {
+  const readPolicySnapshot = () => {
+    const parsed = JSON.parse(readFileSync(POLICY_PATH, "utf8"));
+    const policy = parsed && typeof parsed === "object" &&
       parsed.policy && typeof parsed.policy === "object"
       ? parsed.policy : parsed;
-    POLICY_GATE = createMcpPolicyGate({
-      policy: policyConfig,
-      // Re-read per call; a throw here yields no state, which policy
-      // evaluation denies wherever a daily limit applies.
-      spendingStateProvider: () => readPolicyFile()?.spendingState,
-    });
-    console.error(`agent risk policy enforced (id=${POLICY_GATE.policyId}) for: ${Object.keys(POLICY_GATED_TOOLS).join(", ")}`);
+    return { policy, spendingState: parsed?.spendingState };
+  };
+  POLICY_GATE = createMcpPolicyGate({ policyProvider: readPolicySnapshot });
+  try {
+    readPolicySnapshot();
+    console.error(`agent risk policy enforced (re-read per gated call) for: ${Object.keys(POLICY_GATED_TOOLS).join(", ")}`);
   } catch (e) {
-    POLICY_GATE_ERROR = e;
-    console.error(`agent risk policy unavailable (gated tools fail-closed): ${e.message}`);
+    console.error(`agent risk policy unavailable at startup (gated tools fail-closed until the file is fixed): ${e.message}`);
   }
 }
 const TOOLS = [
@@ -290,64 +288,120 @@ async function dispatchTool(name, a) {
 }
 
 async function callTool(name, a) {
-  if (POLICY_GATE || POLICY_GATE_ERROR) {
-    // Validate first so reserved policy knobs in tool arguments are
-    // refused outright, then enforce the host policy before dispatch
-    // (no ledger read, no signing material for denied payments).
+  if (POLICY_GATE) {
+    // Validate first so reserved/unknown policy knobs in tool
+    // arguments are refused outright, then enforce the host policy
+    // (re-read for this call) before dispatch: no ledger read, no
+    // signing material for denied payments.
     const validation = validateToolArguments(name, a);
     if (!validation.valid)
       throw new Error(`invalid arguments: ${validation.problems.join("; ")}`);
-    if (POLICY_GATED_TOOLS[name]) {
-      if (POLICY_GATE_ERROR)
-        throw new Error(`policy gate refused ${name} (fail-closed): host policy file unavailable: ${POLICY_GATE_ERROR.message}`);
+    if (isPolicyGatedCall(name, a)) {
       const gate = await POLICY_GATE.enforce(name, a);
-      if (gate.gated) {
-        for (const d of gate.decisions)
-          if (d.auditEvent)
-            console.error(JSON.stringify({ policyDecision: d.auditEvent }));
-        if (!gate.allowed) throw new Error(gate.message);
-        const out = await dispatchTool(name, a);
-        if (out && typeof out === "object" && !Array.isArray(out)) {
-          try {
-            if (gate.decision) out.policyDecision = gate.decision;
-            else out.policyDecisions = gate.decisions;
-            if (gate.requiresApproval) out.policyRequiresApproval = true;
-            return out;
-          } catch { /* frozen result: wrap instead of mutating */ }
-        }
-        return { result: out, policyDecision: gate.decision,
-          policyDecisions: gate.decisions,
-          ...(gate.requiresApproval ? { policyRequiresApproval: true } : {}) };
+      for (const d of gate.decisions)
+        if (d.auditEvent)
+          console.error(JSON.stringify({ policyDecision: d.auditEvent }));
+      if (!gate.allowed) throw new Error(gate.message);
+      const out = await dispatchTool(name, a);
+      if (out && typeof out === "object" && !Array.isArray(out)) {
+        try {
+          if (gate.decision) out.policyDecision = gate.decision;
+          else out.policyDecisions = gate.decisions;
+          if (gate.requiresApproval) out.policyRequiresApproval = true;
+          return out;
+        } catch { /* frozen result: wrap instead of mutating */ }
       }
+      return { result: out, policyDecision: gate.decision,
+        policyDecisions: gate.decisions,
+        ...(gate.requiresApproval ? { policyRequiresApproval: true } : {}) };
     }
   }
   return dispatchTool(name, a);
 }
 
-const rl = createInterface({ input: process.stdin });
+// Bounded stdin line reader: one JSON-RPC request per line, hard cap
+// per line (default 2 MiB, PREFLIGHT_MCP_MAX_LINE_BYTES clamped
+// 64 KiB..16 MiB). readline would buffer an unterminated line
+// without bound; here an oversize line is refused and discarded up
+// to its newline, and the server keeps serving later requests.
+const MAX_LINE_BYTES = Math.min(16 * 1024 * 1024, Math.max(64 * 1024,
+  Number(process.env.PREFLIGHT_MCP_MAX_LINE_BYTES) || 2 * 1024 * 1024));
 const inFlight = new Set();
-for await (const line of rl) {
-  if (!line.trim()) continue;
-  let msg; try { msg = JSON.parse(line); } catch { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }) + "\n"); continue; }
-  const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n");
-  const replyError = (e) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: String(e.message || e) } }) + "\n");
+function handleLine(line) {
+  if (!line.trim()) return;
+  let msg;
+  try { msg = JSON.parse(line); }
+  catch {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null,
+      error: { code: -32700, message: "parse error" } }) + "\n");
+    return;
+  }
+  const reply = (result) => process.stdout.write(
+    JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n");
+  const replyError = (e) => process.stdout.write(
+    JSON.stringify({ jsonrpc: "2.0", id: msg.id,
+      error: { code: -32000, message: String(e.message || e) } }) + "\n");
   try {
-    if (msg.method === "initialize") reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "stellar-preflight", version: VERSION } });
+    if (msg.method === "initialize")
+      reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} },
+        serverInfo: { name: "stellar-preflight", version: VERSION } });
     else if (msg.method === "tools/list") reply({ tools: TOOLS });
     else if (msg.method === "tools/call") {
+      const params = msg.params && typeof msg.params === "object"
+        ? msg.params : {};
+      const name = params.name;
+      const callArgs = params.arguments && typeof params.arguments === "object" &&
+        !Array.isArray(params.arguments) ? params.arguments : {};
+      if (typeof name !== "string") { replyError(new Error("tool name required")); return; }
       // Not awaited here: the read loop keeps accepting calls while
       // this one runs in the bounded queue (handoff serialized).
-      const name = msg.params.name, callArgs = msg.params.arguments || {};
       const job = toolQueue.run(() => name === "preflight_signing_handoff"
         ? handoffMutex.run(() => callTool(name, callArgs))
         : callTool(name, callArgs));
       const tracked = job.then(
-        (out) => reply({ content: [{ type: "text", text: JSON.stringify(out, null, 2) }] }),
+        (out) => reply({ content: [{ type: "text",
+          text: JSON.stringify(out, null, 2) }] }),
         replyError);
       inFlight.add(tracked);
       tracked.then(() => inFlight.delete(tracked));
-    } else if (msg.id !== undefined) process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "method not found" } }) + "\n");
+    } else if (msg.id !== undefined)
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id,
+        error: { code: -32601, message: "method not found" } }) + "\n");
   } catch (e) { replyError(e); }
+}
+{
+  let buffered = Buffer.alloc(0);
+  let discardingOversize = false;
+  for await (const chunk of process.stdin) {
+    let data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    while (data.length) {
+      if (discardingOversize) {
+        const nl = data.indexOf(0x0a);
+        if (nl === -1) { data = Buffer.alloc(0); break; }
+        data = data.subarray(nl + 1);
+        discardingOversize = false;
+        continue;
+      }
+      const nl = data.indexOf(0x0a);
+      const take = nl === -1 ? data : data.subarray(0, nl);
+      if (buffered.length + take.length > MAX_LINE_BYTES) {
+        process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null,
+          error: { code: -32600,
+            message: `request line exceeds ${MAX_LINE_BYTES} bytes; refused` } }) + "\n");
+        buffered = Buffer.alloc(0);
+        if (nl === -1) { discardingOversize = true; data = Buffer.alloc(0); }
+        else data = data.subarray(nl + 1);
+        continue;
+      }
+      buffered = buffered.length ? Buffer.concat([buffered, take]) : Buffer.from(take);
+      if (nl === -1) { data = Buffer.alloc(0); break; }
+      handleLine(buffered.toString("utf8"));
+      buffered = Buffer.alloc(0);
+      data = data.subarray(nl + 1);
+    }
+  }
+  if (!discardingOversize && buffered.length)
+    handleLine(buffered.toString("utf8"));
 }
 // stdin closed: drain queued/in-flight calls before exiting so no
 // reply is lost.

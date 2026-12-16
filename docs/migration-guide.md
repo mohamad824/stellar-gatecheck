@@ -1,6 +1,6 @@
 # Migration guide
 
-## v1.0.0-rc.2 → 1.0.0-rc.3
+## v1.0.0-rc.2 → 1.0.0-rc.4
 
 Additive/opt-in: new `./webhooks`, `./anomaly`, `./fee-advice`, and
 `./signer-readiness` subpaths; optional MCP server-side policy gate via

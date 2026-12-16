@@ -8,7 +8,8 @@ import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216rc3";
 import { freshnessPillState, renderWindow, RENDER_CAP, escapeHtml, riskLabel,
   groupFindings, recommendedActions, repairExplanation, batchPreview,
   createSessionActivity, recordInspections, recordBatch, recordProviderCheck,
-  recordGuardian, summarizeSession } from "./src/web-ux.js?v=20261216rc3";
+  recordGuardian, summarizeSession, WEB_BATCH_CAP, WEB_CSV_MAX_BYTES,
+  batchCapState, csvFileSizeState, debounce, agedBadgeLabel } from "./src/web-ux.js?v=20261216rc3";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -146,8 +147,9 @@ function freshnessPill(r) {
   const cls = f.state === "FRESH" ? "fresh-ok" : "fresh-warn";
   return `<span class="pill ${cls}" data-checked-at="${esc(checkedAt)}" title="${esc(f.reason || "Ledger read was fresh at check time")}">freshness: ${esc(f.state)}${age}</span>`;
 }
-// Pills age in place: once a verdict is >60s old it must stop
-// reading FRESH even if the user never re-runs the check.
+// Pills AND verdict badges age in place: once a verdict is >60s old
+// it must stop reading FRESH/GO even if the user never re-runs the
+// check. A GO/RISKY badge becomes STALE; BLOCKED never softens.
 setInterval(() => {
   document.querySelectorAll(".pill[data-checked-at]").forEach((el) => {
     const { stale, ageSeconds } = freshnessPillState(el.dataset.checkedAt);
@@ -157,6 +159,20 @@ setInterval(() => {
     el.className = "pill fresh-stale";
     el.textContent = text;
     el.title = "Verdict describes ledger state at check time; re-run before signing";
+  });
+  document.querySelectorAll("article.verdict[data-checked-at]").forEach((el) => {
+    const aged = agedBadgeLabel(el.dataset.riskLabel, el.dataset.checkedAt);
+    if (!aged) return;
+    el.classList.remove(`risk-${el.dataset.riskLabel}`);
+    el.dataset.riskLabel = aged;
+    el.classList.add(`risk-${aged}`);
+    el.setAttribute("aria-label",
+      el.getAttribute("aria-label").replace(/: (GO|RISKY)$/, `: ${aged}`));
+    const badge = el.querySelector(".badge");
+    if (badge) badge.innerHTML = `${ICONS.RISKY}${aged}`;
+    const plain = el.querySelector(".risk-plain");
+    if (plain) plain.textContent =
+      "This verdict is too old to rely on. Re-run the check to get a current answer before sending.";
   });
   renderDashboard(); // signature-guarded: re-renders only on change (STALE ageing)
 }, 5000);
@@ -183,12 +199,30 @@ function verdictSection(title, items, r, emptyText) {
     ${items.length ? items.map((e) => findingHtml(e, r)).join("") : `<p class="sub">${esc(emptyText)}</p>`}
   </section>`;
 }
+// Repair plans are built lazily for the displayed window only: a
+// 500-row batch must not pay 500 plan builds to show 100 cards.
+// Exports call ensureAllPlans() to materialize every row on demand.
+function planFor(i) {
+  if (!(i in lastPlans)) {
+    try { lastPlans[i] = buildRepairPlan(lastResults[i], repairOpts()); }
+    catch { lastPlans[i] = null; }
+  }
+  return lastPlans[i];
+}
+function ensureAllPlans() {
+  for (let i = 0; i < lastResults.length; i++) planFor(i);
+  return lastPlans;
+}
 function render(results, { scroll = true, limit = RENDER_CAP, record = true, kind = "single", network = null } = {}) {
   renderLimit = limit;
   lastResults = results;
-  lastPlans = results.map((r) => { try { return buildRepairPlan(r, repairOpts()); } catch { return null; } });
+  lastPlans = [];
   trackers = {};
-  lastPlans.forEach((p, i) => { if (p && p.steps.length) trackers[i] = createTracker(p); });
+  const shownCount = Math.min(results.length, limit);
+  for (let i = 0; i < shownCount; i++) {
+    const p = planFor(i);
+    if (p && p.steps.length) trackers[i] = createTracker(p);
+  }
   if (record && results.length) {
     session = recordInspections(session, results, { kind, network: network || $("network").value });
     renderDashboard();
@@ -207,7 +241,11 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
   $("exportJson").disabled = $("exportCsv").disabled = $("exportManifest").disabled = !results.length;
   if (results.length > 1) {
     try {
-      const opt = optimizeBatch(results, lastPlans);
+      // Optimizer runs on the displayed window only (same bound as
+      // repair plans); when truncated the summary says so explicitly
+      // instead of presenting window numbers as whole-batch numbers.
+      const winResults = results.slice(0, shownCount);
+      const opt = optimizeBatch(winResults, winResults.map((_, i) => planFor(i)));
       const overCap = [...opt.aggregates.bySenderAsset, ...opt.aggregates.byDestinationAsset]
         .filter((g) => g.fitsAggregate === false).length;
       $("summary").innerHTML += [
@@ -216,6 +254,8 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
         `<span class="stat">signers: ${esc(opt.signerGroups.map((g) => `${g.signerRole} ${g.stepCount}`).join(", ") || "none")}</span>`,
         `<span class="stat">safe order: ${esc(opt.ordering.recommendedOrder.join(" → "))}</span>`,
         opt.fees.totalModeFeeXlm ? `<span class="stat">est. fees ${esc(opt.fees.totalModeFeeXlm)} XLM</span>` : "",
+        shownCount < results.length
+          ? `<span class="stat sub">optimizer stats cover first ${shownCount} of ${results.length} rows shown; exports cover all rows</span>` : "",
       ].join("");
     } catch { /* summary extras are best-effort; verdicts already rendered */ }
   }
@@ -229,7 +269,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
       ? repairExplanation(r, lastPlans[i]) : null;
     const icon = risk.label === "GO" ? ICONS.GO : risk.label === "RISKY" || risk.label === "STALE" ? ICONS.RISKY : ICONS.WILL_FAIL;
     return `
-    <article class="verdict ${esc(r.status)} risk-${risk.label}" aria-label="Payment ${i + 1}: ${risk.label}">
+    <article class="verdict ${esc(r.status)} risk-${risk.label}" data-risk-label="${risk.label}" data-checked-at="${esc(r.checkedAt || (r.provenance && r.provenance.checkedAt) || "")}" aria-label="Payment ${i + 1}: ${risk.label}">
       <div class="verdict-top">
         <span class="badge">${icon}${risk.label}</span>
         <span class="pill resp" title="Original verdict status; presentation label never replaces it">verdict: ${esc(r.status.replace("_", " "))}</span>
@@ -436,8 +476,15 @@ $("emptyDemo").addEventListener("click", (e) => runDemo(e.currentTarget));
 
 function updateBatchPreview() {
   const box = $("batchPreview");
-  const text = $("csvText").value.trim();
+  const raw = $("csvText").value;
+  const text = raw.trim();
   if (!text) { box.hidden = true; box.innerHTML = ""; return; }
+  const sizeState = csvFileSizeState(new TextEncoder().encode(raw).length);
+  if (sizeState.tooLarge) {
+    box.hidden = false;
+    box.innerHTML = `<p class="form-error">${esc(sizeState.warning)}</p>`;
+    return;
+  }
   let inputs;
   try { inputs = parseCsv(text); }
   catch (err) {
@@ -447,17 +494,22 @@ function updateBatchPreview() {
   }
   if (!inputs.length) { box.hidden = true; box.innerHTML = ""; return; }
   const pv = batchPreview(inputs);
+  const capState = batchCapState(pv.total);
   box.hidden = false;
   box.innerHTML = `<h3>Batch preview <span class="sub">(local parse only — no network read yet)</span></h3>
+    ${capState.overCap ? `<p class="form-error">${esc(capState.warning)}</p>` : ""}
     <p>${pv.total} row(s) · ${pv.uniqueDestinations} unique destination(s) · ${pv.uniqueAssets} asset(s)
     · ${pv.duplicates} exact duplicate(s) · ${pv.incomplete} incomplete row(s)</p>
     ${pv.totalsByAsset.length ? `<p class="sub">Totals: ${pv.totalsByAsset.map((t) => `${esc(t.total)} ${esc(t.asset)}`).join(" · ")}</p>` : ""}
     <ul class="dash-list">${pv.sample.map((r) => `<li><span>${esc(r.amount)} ${esc(r.assetCode)} → <span class="mono" title="${esc(r.destination)}">${esc(short(r.destination))}</span></span></li>`).join("")}</ul>
     ${pv.sampleHidden ? `<p class="sub">…and ${pv.sampleHidden} more row(s) not shown in preview.</p>` : ""}`;
 }
-$("csvText").addEventListener("input", updateBatchPreview);
+// Debounced: typing/pasting must not re-parse the whole CSV per keystroke.
+$("csvText").addEventListener("input", debounce(updateBatchPreview, 250));
 async function loadCsvFile(file) {
   if (!file) return;
+  const sizeState = csvFileSizeState(file.size);
+  if (sizeState.tooLarge) { showError("batchError", sizeState.warning); return; }
   $("csvText").value = await file.text();
   $("fileName").textContent = file.name;
   showError("batchError", "");
@@ -475,6 +527,8 @@ $("batchBtn").addEventListener("click", async () => {
   try { inputs = parseCsv($("csvText").value); }
   catch (err) { showError("batchError", `Could not parse CSV: ${err.message}`); return; }
   if (!inputs.length) { showError("batchError", "No rows parsed. Expected columns: destination,asset_code,asset_issuer,amount,memo — or download the sample CSV."); return; }
+  const capState = batchCapState(inputs.length);
+  if (capState.overCap) { showError("batchError", capState.warning); return; }
   setBusy($("batchBtn"), true, "Checking batch…");
   const controller = new AbortController();
   const cancelBtn = $("batchCancelBtn");
@@ -521,8 +575,8 @@ function download(name, text, type) {
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   URL.revokeObjectURL(a.href);
 }
-$("exportJson").addEventListener("click", () => download("preflight-report.json", JSON.stringify({ summary: summarize(lastResults), results: lastResults.map(({ context, ...r }) => r), repairPlans: lastPlans }, null, 2), "application/json"));
-$("exportManifest").addEventListener("click", () => download("repair-manifest.csv", repairManifestCsv(buildBatchRepairPlan(lastResults, repairOpts())), "text/csv"));
+$("exportJson").addEventListener("click", () => download("preflight-report.json", JSON.stringify({ summary: summarize(lastResults), results: lastResults.map(({ context, ...r }) => r), repairPlans: ensureAllPlans() }, null, 2), "application/json"));
+$("exportManifest").addEventListener("click", () => { ensureAllPlans(); download("repair-manifest.csv", repairManifestCsv(buildBatchRepairPlan(lastResults, repairOpts())), "text/csv"); });
 $("exportCsv").addEventListener("click", () => {
   const lines = ["destination,asset_code,asset_issuer,amount,memo,verdict,codes"];
   for (const r of lastResults) lines.push([r.input.destination, r.input.assetCode, r.input.assetIssuer, r.input.amount, r.input.memo, r.status, r.findings.map((f) => f.code).join(";")].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(","));

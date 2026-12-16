@@ -423,7 +423,8 @@ test("policy gate: non-payment tools ungated, failure_risk gated with payment", 
   assert.equal(withPayment.gated, true);
   assert.equal(withPayment.allowed, false);
   assert.deepEqual(Object.keys(POLICY_GATED_TOOLS).sort(), [
-    "batch_intelligence", "batch_optimize", "diagnose_payment",
+    "batch_intelligence", "batch_optimize", "claimable_audit",
+    "diagnose_payment",
     "failure_risk", "preflight_batch", "preflight_batch_repair",
     "preflight_check", "preflight_propose", "preflight_repair",
     "preflight_signing_handoff"]);

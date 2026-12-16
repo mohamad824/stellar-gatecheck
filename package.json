@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -25,7 +25,8 @@
     "sdp-demo": "node examples/sdp-workflow-demo.mjs",
     "perf:batch": "node --expose-gc scripts/perf-batch.mjs",
     "load:rest": "node scripts/load-rest.mjs",
-    "validate-signer": "node scripts/validate-signer-readiness.mjs"
+    "validate-signer": "node scripts/validate-signer-readiness.mjs",
+    "wild-accounts": "node scripts/wild-accounts.mjs"
   },
   "keywords": [
     "stellar",
@@ -89,7 +90,9 @@
     "./webhooks": "./src/webhooks.js",
     "./anomaly": "./src/anomaly.js",
     "./fee-advice": "./src/fee-advice.js",
-    "./signer-readiness": "./src/signer-readiness.js"
+    "./signer-readiness": "./src/signer-readiness.js",
+    "./ssrf": "./src/ssrf.js",
+    "./redact": "./src/redact.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -135,7 +138,9 @@
     "src/webhooks.js",
     "src/anomaly.js",
     "src/fee-advice.js",
-    "src/signer-readiness.js"
+    "src/signer-readiness.js",
+    "src/ssrf.js",
+    "src/redact.js"
   ],
   "engines": {
     "node": ">=22.12.0"

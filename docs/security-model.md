@@ -2,7 +2,7 @@
 
 > Pasangan `docs/threat-model.md` (ancaman) — dokumen ini menyatakan
 > prinsip, invarian, dan kontrol yang diimplementasikan repo pada versi
-> **0.9.3**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
+> **1.0.0-rc.4**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
 > `SECURITY.md`; laporan audit self-audit ada di `docs/security-v091.md`
 > dan `docs/security-audit.md`. Tidak ada klaim audit eksternal atau
 > siap produksi hosted.
@@ -49,8 +49,13 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
 ### Lapisan A — Permukaan (web, CLI, MCP, REST, SDK)
 
 - **Web**: statis, tanpa kunci/akun; browser memanggil Horizon langsung.
-  SDK untuk membangun XDR dimuat dari CDN jsDelivr 17.5.0 tanpa SRI —
-  risiko rantai pasok yang diketahui (lihat §7).
+  Batch web dibatasi 500 baris / 1 MB per run (ditolak dengan
+  peringatan, baris tidak pernah dibuang diam-diam), preview CSV
+  di-debounce, badge GO/RISKY menua menjadi STALE sesudah 60 dtk, dan
+  repair/optimizer hanya dihitung untuk jendela tampil (ekspor
+  menghitung semua baris saat diklik). SDK untuk membangun XDR dimuat
+  dari CDN jsDelivr 17.5.0 tanpa SRI — risiko rantai pasok yang
+  diketahui (lihat §7).
 - **CLI**: exit code membedakan hasil (`WILL_FAIL`/`ERROR` → 1; kesalahan
   penggunaan → 2); pesan error menyatakan jangan mengirim berdasarkan
   hasil yang tidak mencapai verdict.
@@ -64,9 +69,15 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
   ditolak saat konstruksi maupun `listen()` eksplisit; Bearer token
   (`PREFLIGHT_AUTH_TOKEN`) wajib untuk semua route kecuali `GET /health`;
   limit 120 request/menit/IP, budget upstream 2.000 baris/menit/IP,
-  body maks. 1 MB default; error terstruktur `{error, code, schema}`
-  (lihat `docs/error-codes.md`). Transport HTTP polos — TLS adalah
-  tanggung jawab proxy operator.
+  body maks. 1 MB default dihitung dalam **byte**, cap konkurensi 32
+  request kerja (`GET /health` di luar cap agar liveness tetap
+  terjawab saat jenuh, tetap kena rate limit), deadline per-request
+  (default 30 dtk → `504 deadline_exceeded` + abort kerja batch
+  kooperatif); error terstruktur `{error, code, schema}` dan error
+  tak terduga bersifat generik — pesan upstream/URL provider
+  ber-kredensial tidak pernah dipantulkan (lihat
+  `docs/error-codes.md`). Transport HTTP polos — TLS adalah tanggung
+  jawab proxy operator.
 - **SDK**: ekspor subpath di `package.json`; hanya 6 dari 28 ekspor
   mempunyai deklarasi TypeScript (`.d.ts` untuk core, provider, repair,
   claimable, tracking, xdr).
@@ -158,7 +169,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (1.0.0-rc.3), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (1.0.0-rc.4), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios

@@ -25,6 +25,7 @@
 // invents a fallback value (no default base reserve, no default fee):
 // unavailable data surfaces as null / a thrown ProviderError and the
 // caller must downgrade the verdict (see UNCERTAINTY in core.js).
+import { validatePublicHttpsUrl } from "./ssrf.js";
 
 export const NETWORKS = {
   mainnet: "https://horizon.stellar.org",
@@ -79,7 +80,12 @@ export function normalizeProviderError(e, { provider = "provider", operation = "
     if (!e.operation) e.operation = operation;
     return e;
   }
-  const status = e && Number.isSafeInteger(e.status) ? e.status : null;
+  // HTTP status wherever the upstream put it: fetch-style e.status or
+  // axios/SDK-style e.response.status. The FINAL error must carry it
+  // structured, not only inside the message text.
+  const rawStatus = e && (e.status ?? (e.response && e.response.status));
+  const status = Number.isSafeInteger(rawStatus) &&
+    rawStatus >= 100 && rawStatus <= 599 ? rawStatus : null;
   const label = provider === "rpc" ? "Stellar RPC" : provider === "horizon" ? "Horizon" : provider;
   return new ProviderError("PROVIDER_UNAVAILABLE",
     `${label} ${operation} failed: ${(e && e.message) || e}`, e,
@@ -181,11 +187,35 @@ function pageRecords(page) {
 // Next-page path from a HAL page, restricted to the same endpoint
 // prefix (a hostile/buggy next link must not steer reads elsewhere).
 // Returns { path } or { path: null, invalid: true }.
+// Anti-traversal: the pathname must be exactly the prefix or under
+// prefix + "/" ("/assetsXYZ" is not "/assets"), and no path segment
+// may be "." / ".." in raw or percent-encoded form ("/assets/../
+// accounts", "/assets/%2e%2e/accounts", "/assets/..%2faccounts").
+// WHATWG URL parsing already collapses plain/encoded dot segments,
+// which then fails the prefix check; the explicit segment scan
+// catches encodings the parser leaves behind. Backslashes, control
+// characters and fragments are refused outright. Only pathname+query
+// are ever returned, so the host in the href can never steer the
+// fetch off the configured base.
 function nextPagePath(page, prefix) {
   const href = page && page._links && page._links.next && page._links.next.href;
   if (typeof href !== "string" || !href) return { path: null, invalid: true };
-  const path = href.replace(/^https?:\/\/[^/]+/, "");
-  return path.startsWith(prefix) ? { path } : { path: null, invalid: true };
+  if (/[\\\u0000-\u0020\u007f#]/.test(href)) return { path: null, invalid: true };
+  let url;
+  try { url = new URL(href, "https://pagination.invalid"); }
+  catch { return { path: null, invalid: true }; }
+  const path = url.pathname;
+  if (path !== prefix && !path.startsWith(prefix + "/"))
+    return { path: null, invalid: true };
+  for (const segment of path.split("/")) {
+    let decoded;
+    try { decoded = decodeURIComponent(segment); }
+    catch { return { path: null, invalid: true }; }
+    if (decoded === "." || decoded === ".." ||
+        decoded.includes("/") || decoded.includes("\\"))
+      return { path: null, invalid: true };
+  }
+  return { path: path + url.search };
 }
 
 // Shared HAL pagination over any page getter (HorizonProvider.get or a
@@ -221,8 +251,8 @@ export async function paginatePages(getPage, firstPath, prefix,
 // StrKey validation without the SDK: base32 + CRC16-XModem, version
 // byte 0x10 for contracts (SEP-23), 56 chars / 35 raw bytes.
 const B32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-function strKeyPayloadValid(addr, versionByte) {
-  if (typeof addr !== "string" || addr.length !== 56) return false;
+function strKeyPayloadValid(addr, versionByte, expectedLength = 56) {
+  if (typeof addr !== "string" || addr.length !== expectedLength) return false;
   let bits = 0, value = 0; const out = [];
   for (const ch of addr) {
     const idx = B32_ALPHABET.indexOf(ch);
@@ -230,19 +260,26 @@ function strKeyPayloadValid(addr, versionByte) {
     value = (value << 5) | idx; bits += 5;
     if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
   }
-  if (out.length !== 35 || out[0] !== versionByte) return false;
+  const rawLength = expectedLength === 69 ? 41 : 35;
+  if (out.length !== rawLength || out[0] !== versionByte) return false;
   let crc = 0;
   for (const b of out.slice(0, -2)) {
     crc ^= b << 8;
     for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
   }
-  return crc === (out[33] | (out[34] << 8));
+  return crc === (out[rawLength - 2] | (out[rawLength - 1] << 8));
 }
 export function isContractAddress(addr) {
-  return typeof addr === "string" && addr.startsWith("C") && strKeyPayloadValid(addr.trim(), 0x10);
+  return typeof addr === "string" && addr === addr.trim() &&
+    addr.startsWith("C") && strKeyPayloadValid(addr, 0x10);
 }
 export function isAccountAddress(addr) {
-  return typeof addr === "string" && addr.startsWith("G") && strKeyPayloadValid(addr.trim(), 0x30);
+  return typeof addr === "string" && addr === addr.trim() &&
+    addr.startsWith("G") && strKeyPayloadValid(addr, 0x30);
+}
+export function isMuxedAddress(addr) {
+  return typeof addr === "string" && addr === addr.trim() &&
+    addr.startsWith("M") && strKeyPayloadValid(addr, 0x60, 69);
 }
 // Stellar Asset Contract id for a classic asset (or native XLM),
 // derived ONLY through an injected SDK (Asset.contractId, verified
@@ -282,48 +319,208 @@ export function deriveSacContractId(sdk, asset, networkPassphrase) {
 // FEDERATION_SERVER, then GET ?q=<address>&type=name. Read-only: no
 // signing, no payment. The resolved account/memo are claims by that
 // domain's server, not on-chain proof — callers must still preflight
-// the account. https only; IP literals / localhost / *.local are
-// refused (the domain comes from user input). DNS-level SSRF
-// (rebinding to private addresses) cannot be checked through fetch
+// the account.
+//
+// Anti-SSRF (the domain and the FEDERATION_SERVER URL are both
+// attacker-influenced): every URL — stellar.toml and federation
+// server alike — must pass the shared webhook validator
+// (src/ssrf.js validatePublicHttpsUrl: https, public host, no
+// credentials/fragment, port 443 unless the host allowlists more).
+// Redirects are refused (redirect:"error" plus an explicit 3xx /
+// final-URL check for fetch implementations that follow anyway), so
+// a public endpoint cannot bounce the lookup to private space.
+// Response bodies are capped WHILE streaming (64 KiB), and one total
+// deadline covers toml + lookup. DNS-level rebinding (a public name
+// resolving to a private address) cannot be pinned through fetch
 // and remains the host's responsibility; stated, not hidden.
 const FEDERATION_MAX_BYTES = 65536;
 export function parseFederationAddress(address) {
   const s = String(address || "").trim();
+  if (s.length > 320) return null;
   const star = s.indexOf("*");
   if (star <= 0 || star !== s.lastIndexOf("*")) return null;
   const name = s.slice(0, star), domain = s.slice(star + 1).toLowerCase();
-  if (!/^[^\s*]+$/.test(name)) return null;
-  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain))
+  // Name: no whitespace/control or URL-structural characters; it is
+  // sent as a query value, never interpolated into a path/host.
+  if (name.length > 128 || !/^[^\s*\/?#\\@]+(@[^\s*\/?#\\@]+)?$/.test(name) ||
+      /[\u0000-\u001f\u007f]/.test(name)) return null;
+  if (domain.length > 253 ||
+      !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain))
     return null;
-  if (domain === "localhost" || domain.endsWith(".local")) return null;
-  if (/^[0-9.]+$/.test(domain)) return null; // IP literal, not a domain
+  // Same public-host rule as webhooks: .local/.internal/.corp/... and
+  // IP literals are not federation domains.
+  if (!validatePublicHttpsUrl(`https://${domain}/`,
+      { label: "federation domain" }).ok) return null;
   return { name, domain, stellarAddress: `${name}*${domain}` };
 }
-async function federationFetchText(fetchFn, url, timeoutMs) {
+function federationError(message, opts = {}) {
+  return new ProviderError("PROVIDER_UNAVAILABLE", message, null,
+    { provider: "federation", operation: "resolveFederationAddress", ...opts });
+}
+// Read a response body with a hard byte cap enforced while streaming
+// and a shared deadline. A body that exceeds the cap is cancelled,
+// never fully buffered first (the previous text()-then-measure shape
+// let a hostile server stream unbounded data into memory).
+async function federationReadBody(res, url, deadlineAt) {
+  const remaining = () => deadlineAt - Date.now();
+  const declared = Number(res.headers?.get?.("content-length"));
+  if (Number.isFinite(declared) && declared > FEDERATION_MAX_BYTES)
+    throw federationError(
+      `federation response from ${url} declares ${declared} bytes, over the ${FEDERATION_MAX_BYTES}-byte cap`);
+  const withDeadline = (promise) => {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(federationError(
+        `federation lookup timed out for ${url}`)),
+        Math.max(0, remaining()));
+    })]).finally(() => clearTimeout(timer));
+  };
+  let bytes;
+  const reader = res.body && typeof res.body.getReader === "function"
+    ? res.body.getReader() : null;
+  if (reader) {
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await withDeadline(reader.read());
+      if (done) break;
+      const chunk = value instanceof Uint8Array
+        ? value : new TextEncoder().encode(String(value ?? ""));
+      total += chunk.byteLength;
+      if (total > FEDERATION_MAX_BYTES) {
+        try { await reader.cancel(); } catch { /* already closed */ }
+        throw federationError(
+          `federation response from ${url} exceeds ${FEDERATION_MAX_BYTES} bytes`);
+      }
+      chunks.push(chunk);
+    }
+    bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  } else if (typeof res.text === "function") {
+    const text = await withDeadline(res.text());
+    if (typeof text !== "string")
+      throw federationError(`federation response from ${url} is not text`);
+    bytes = new TextEncoder().encode(text);
+    if (bytes.byteLength > FEDERATION_MAX_BYTES)
+      throw federationError(
+        `federation response from ${url} exceeds ${FEDERATION_MAX_BYTES} bytes`);
+  } else {
+    throw federationError(`federation response from ${url} has no readable body`);
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw federationError(`federation response from ${url} is not valid UTF-8`);
+  }
+}
+async function federationFetchText(fetchFn, url, deadlineAt, validateOpts) {
+  const check = validatePublicHttpsUrl(url,
+    { label: "federation url", ...validateOpts });
+  if (!check.ok)
+    throw federationError(
+      `federation lookup refused: ${check.problems.join("; ")}`);
+  const remaining = deadlineAt - Date.now();
+  if (remaining <= 0)
+    throw federationError(`federation lookup timed out for ${url}`);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const timer = setTimeout(() => ctrl.abort(), remaining);
   try {
     const res = await Promise.race([
-      fetchFn(url, { signal: ctrl.signal, redirect: "follow" }),
+      Promise.resolve().then(() => fetchFn(url, {
+        signal: ctrl.signal, redirect: "error",
+        headers: { accept: "application/json, text/plain" } })),
       new Promise((_, rej) => ctrl.signal.addEventListener("abort",
-        () => rej(Object.assign(new Error("aborted"), { name: "AbortError" })), { once: true }))]);
-    if (res.status === 404) return { status: 404, text: null };
-    if (!res.ok) throw new ProviderError("PROVIDER_UNAVAILABLE",
+        () => rej(Object.assign(new Error("aborted"), { name: "AbortError" })),
+        { once: true }))]);
+    if (!res || typeof res.status !== "number")
+      throw federationError(`federation lookup GET ${url} returned no response`);
+    // Redirects are errors, never followed: the Location could point
+    // at private space. Also catch fetch implementations that
+    // followed despite redirect:"error" via the final URL.
+    if (res.status >= 300 && res.status < 400)
+      throw federationError(
+        `federation lookup GET ${url} -> HTTP ${res.status} redirect refused (redirects are never followed)`,
+        { status: res.status, retryable: false });
+    if (typeof res.url === "string" && res.url && res.url !== url)
+      throw federationError(
+        `federation lookup GET ${url} was redirected to ${res.url}; redirects are refused`,
+        { retryable: false });
+    if (res.status === 404) {
+      try { await res.body?.cancel?.(); } catch { /* ignore */ }
+      return { status: 404, text: null };
+    }
+    if (!res.ok) throw federationError(
       `federation lookup GET ${url} -> HTTP ${res.status}`,
-      null, { status: res.status, retryable: res.status === 429 || res.status >= 500,
-        provider: "federation", operation: "resolveFederationAddress" });
-    const text = await res.text();
-    if (typeof text !== "string" || text.length > FEDERATION_MAX_BYTES)
-      throw new ProviderError("PROVIDER_UNAVAILABLE",
-        `federation response from ${url} exceeds ${FEDERATION_MAX_BYTES} bytes or is not text`,
-        null, { provider: "federation", operation: "resolveFederationAddress" });
+      { status: res.status, retryable: res.status === 429 || res.status >= 500 });
+    const text = await federationReadBody(res, url, deadlineAt);
     return { status: res.status, text };
   } catch (e) {
     if (e instanceof ProviderError) throw e;
     throw normalizeProviderError(
-      e && e.name === "AbortError" ? new Error(`timeout after ${timeoutMs}ms for ${url}`) : e,
+      e && e.name === "AbortError"
+        ? new Error(`timeout for ${url} (total federation deadline)`) : e,
       { provider: "federation", operation: "resolveFederationAddress" });
   } finally { clearTimeout(timer); }
+}
+// FEDERATION_SERVER is a TOP-LEVEL stellar.toml key (SEP-1). A key
+// nested under a [table] header, or inside a multiline string, is
+// not the federation server and must not be honoured; duplicate
+// top-level declarations are ambiguous and refused.
+function parseTopLevelFederationServer(toml) {
+  const found = [];
+  let multiline = null; // '"""' or "'''"
+  for (const rawLine of String(toml).split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (multiline) {
+      if (line.includes(multiline)) multiline = null;
+      continue;
+    }
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith("[")) break; // first table header: top level ends
+    const triple = line.includes('"""') ? '"""'
+      : line.includes("'''") ? "'''" : null;
+    const m = /^FEDERATION_SERVER\s*=\s*(?:"([^"\\]*)"|'([^']*)')\s*(?:#.*)?$/
+      .exec(line);
+    if (m) found.push(m[1] ?? m[2]);
+    else if (/^FEDERATION_SERVER\s*=/.test(line))
+      return { server: null, malformed: true };
+    if (triple && line.split(triple).length < 3) multiline = triple;
+  }
+  if (found.length > 1) return { server: null, malformed: true };
+  return { server: found[0] ?? null, malformed: false };
+}
+// Validate the SEP-2 memo pair. A memo the caller cannot use exactly
+// as returned (wrong type, overlong text, non-uint64 id, non-32-byte
+// hash, one half missing, non-string silently dropped) is refused
+// rather than half-trusted: paying with a dropped/garbled memo at a
+// pooled account is the exact failure federation exists to prevent.
+function validateFederationMemo(body, server) {
+  const hasType = body.memo_type !== undefined && body.memo_type !== null;
+  const hasMemo = body.memo !== undefined && body.memo !== null;
+  if (!hasType && !hasMemo) return { memoType: null, memo: null };
+  const bad = (why) => { throw federationError(
+    `federation server ${server} returned an invalid memo (${why}); refusing to trust the response`); };
+  if (hasType !== hasMemo) bad("memo_type and memo must be returned together");
+  const memoType = body.memo_type, memo = body.memo;
+  if (typeof memoType !== "string" || typeof memo !== "string" || !memo)
+    bad("memo_type and memo must be non-empty strings");
+  if (/[\u0000-\u001f\u007f]/.test(memo)) bad("memo contains control characters");
+  if (memoType === "text") {
+    if (new TextEncoder().encode(memo).length > 28)
+      bad("text memo exceeds 28 bytes");
+  } else if (memoType === "id") {
+    if (!/^(0|[1-9]\d*)$/.test(memo) || BigInt(memo) > 18446744073709551615n)
+      bad("id memo is not a uint64");
+  } else if (memoType === "hash") {
+    const hexOk = /^[0-9a-fA-F]{64}$/.test(memo);
+    let b64Ok = false;
+    if (!hexOk && /^[A-Za-z0-9+/]{43}=$/.test(memo)) {
+      try { b64Ok = atob(memo).length === 32; } catch { b64Ok = false; }
+    }
+    if (!hexOk && !b64Ok) bad("hash memo is not 32 bytes (base64 or hex)");
+  } else bad(`unknown memo_type ${JSON.stringify(memoType)}`);
+  return { memoType, memo };
 }
 export async function resolveFederationAddress(address, opts = {}) {
   const parsed = parseFederationAddress(address);
@@ -331,55 +528,76 @@ export async function resolveFederationAddress(address, opts = {}) {
     `"${address}" is not a federation address (expected name*domain with a public domain)`,
     null, { provider: "federation", operation: "resolveFederationAddress" });
   const fetchFn = opts.fetchFn || ((...a) => fetch(...a));
-  const timeoutMs = opts.timeoutMs || 10000;
+  const timeoutRaw = Number(opts.timeoutMs ?? 10000);
+  const timeoutMs = Number.isFinite(timeoutRaw)
+    ? Math.min(30000, Math.max(100, Math.floor(timeoutRaw))) : 10000;
+  const deadlineAt = Date.now() + timeoutMs; // total: toml + lookup
+  const validateOpts = {
+    allowHttp: opts.allowHttp === true,
+    allowedPorts: Array.isArray(opts.allowedPorts) &&
+        opts.allowedPorts.length &&
+        opts.allowedPorts.every((p) => Number.isInteger(p) && p > 0 && p < 65536)
+      ? opts.allowedPorts : (opts.allowHttp ? [80, 443] : [443]),
+  };
   let server = opts.federationServerUrl || null;
+  if (server !== null && typeof server !== "string")
+    throw federationError("federationServerUrl must be a string URL");
   let tomlUrl = null;
   if (!server) {
     tomlUrl = `https://${parsed.domain}/.well-known/stellar.toml`;
-    const toml = await federationFetchText(fetchFn, tomlUrl, timeoutMs);
+    const toml = await federationFetchText(fetchFn, tomlUrl, deadlineAt,
+      { allowedPorts: [443] });
     if (toml.status === 404) return { found: false, ...parsed, accountId: null,
       memoType: null, memo: null, federationServer: null, tomlUrl,
       reason: "no stellar.toml at domain (HTTP 404); no federation server declared",
       source: `SEP-2 lookup via ${tomlUrl}` };
-    // Only the FEDERATION_SERVER string key is read; this is not a
-    // general TOML parser and does not claim to be one.
-    const m = toml.text.match(/^\s*FEDERATION_SERVER\s*=\s*"([^"]+)"\s*$/m)
-      || toml.text.match(/^\s*FEDERATION_SERVER\s*=\s*'([^']+)'\s*$/m);
-    if (!m) return { found: false, ...parsed, accountId: null, memoType: null,
-      memo: null, federationServer: null, tomlUrl,
-      reason: "stellar.toml declares no FEDERATION_SERVER",
+    const declared = parseTopLevelFederationServer(toml.text);
+    if (declared.malformed)
+      throw federationError(
+        `stellar.toml at ${tomlUrl} declares FEDERATION_SERVER ambiguously or malformed at top level; refusing to guess`);
+    if (!declared.server) return { found: false, ...parsed, accountId: null,
+      memoType: null, memo: null, federationServer: null, tomlUrl,
+      reason: "stellar.toml declares no top-level FEDERATION_SERVER",
       source: `SEP-2 lookup via ${tomlUrl}` };
-    server = m[1];
+    server = declared.server;
   }
   let serverUrl;
   try { serverUrl = new URL(server); } catch {
-    throw new ProviderError("PROVIDER_UNAVAILABLE",
-      `federation server URL "${server}" is not a valid URL`,
-      null, { provider: "federation", operation: "resolveFederationAddress" }); }
-  if (serverUrl.protocol !== "https:" && !(opts.allowHttp && serverUrl.protocol === "http:"))
-    throw new ProviderError("PROVIDER_UNAVAILABLE",
-      `federation server URL "${server}" is not https; refusing plaintext lookup`,
-      null, { provider: "federation", operation: "resolveFederationAddress" });
+    throw federationError(
+      `federation server URL "${server}" is not a valid URL`); }
+  const serverCheck = validatePublicHttpsUrl(serverUrl.toString(),
+    { label: "federation server url", ...validateOpts });
+  if (!serverCheck.ok)
+    throw federationError(
+      `federation server URL "${server}" refused: ${serverCheck.problems.join("; ")}` +
+      (serverUrl.protocol !== "https:" && !validateOpts.allowHttp
+        ? " (not https; refusing plaintext lookup)" : ""));
   serverUrl.searchParams.set("q", parsed.stellarAddress);
   serverUrl.searchParams.set("type", "name");
-  const res = await federationFetchText(fetchFn, serverUrl.toString(), timeoutMs);
+  const res = await federationFetchText(fetchFn, serverUrl.toString(),
+    deadlineAt, validateOpts);
   if (res.status === 404) return { found: false, ...parsed, accountId: null,
     memoType: null, memo: null, federationServer: server, tomlUrl,
     reason: "federation server returned 404 for this address",
     source: `SEP-2 lookup via ${server}` };
   let body;
   try { body = JSON.parse(res.text); } catch {
-    throw new ProviderError("PROVIDER_UNAVAILABLE",
-      `federation server ${server} returned non-JSON response`,
-      null, { provider: "federation", operation: "resolveFederationAddress" }); }
-  const accountId = body && typeof body.account_id === "string" ? body.account_id : null;
-  if (!accountId || !isAccountAddress(accountId))
-    throw new ProviderError("PROVIDER_UNAVAILABLE",
-      `federation server ${server} returned no valid account_id; refusing to trust the response`,
-      null, { provider: "federation", operation: "resolveFederationAddress" });
-  return { found: true, ...parsed, accountId,
-    memoType: typeof body.memo_type === "string" ? body.memo_type : null,
-    memo: typeof body.memo === "string" ? body.memo : null,
+    throw federationError(
+      `federation server ${server} returned non-JSON response`); }
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    throw federationError(
+      `federation server ${server} returned a non-object JSON response`);
+  if (body.stellar_address !== undefined &&
+      body.stellar_address !== parsed.stellarAddress)
+    throw federationError(
+      `federation server ${server} answered for a different stellar_address; refusing to trust the response`);
+  const accountId = typeof body.account_id === "string" ? body.account_id : null;
+  if (!accountId || accountId !== accountId.trim() ||
+      !(isAccountAddress(accountId) || isMuxedAddress(accountId)))
+    throw federationError(
+      `federation server ${server} returned no valid account_id; refusing to trust the response`);
+  const { memoType, memo } = validateFederationMemo(body, server);
+  return { found: true, ...parsed, accountId, memoType, memo,
     federationServer: server, tomlUrl,
     note: "Account/memo are claims by the domain's federation server, not on-chain proof; preflight the account before paying.",
     source: `SEP-2 lookup via ${server}` };
@@ -637,7 +855,10 @@ export class HorizonProvider {
           if (res.status === 404) { clearTimeout(timer); this.breaker.onSuccess(); return null; }
           if (res.status === 429 || res.status >= 500) {
             clearTimeout(timer);
-            lastErr = new Error(`Horizon ${res.status} for ${path}`);
+            // Structured status on the final error (not just in the
+            // message): normalizeProviderError/failover read e.status.
+            lastErr = Object.assign(new Error(`Horizon ${res.status} for ${path}`),
+              { status: res.status });
             retryAfterMs = parseRetryAfterMs(
               res.headers && typeof res.headers.get === "function"
                 ? res.headers.get("retry-after") : null, this.nowFn());
@@ -785,8 +1006,16 @@ export class HorizonProvider {
   async feeStats() { return this.get("/fee_stats"); }
   async getFeeEstimate(opts = {}) {
     const d = await this.get("/fee_stats", opts);
-    const fc = d && typeof d === "object" ? d.fee_charged : null;
-    if (!fc || typeof fc !== "object") return null;
+    const fc = d && typeof d === "object" && !Array.isArray(d) ? d.fee_charged : null;
+    // A successfully-read but broken envelope (no fee_charged object,
+    // 404 body, array/string fee_charged) is MALFORMED data, exactly
+    // like garbage mode/p90: core downgrades it to RISKY even for
+    // recipient-only verdicts. Returning null here once read as
+    // "fee unavailable" and let recipient-only verdicts stay GO on a
+    // broken fee read. A thrown read still surfaces as unavailable.
+    if (!fc || typeof fc !== "object" || Array.isArray(fc))
+      return validateFeeEstimate(undefined, undefined,
+        `Horizon ${this.network} GET /fee_stats fee_charged (envelope malformed)`);
     return validateFeeEstimate(fc.mode, fc.p90,
       `Horizon ${this.network} GET /fee_stats fee_charged`);
   }
@@ -1070,8 +1299,13 @@ export class RpcProvider {
     const server = this.requireServer("getFeeStats");
     return this.cached("feeEstimate", async () => {
       const d = await server.getFeeStats();
-      const inc = d && typeof d === "object" ? (d.inclusionFee || d.inclusion_fee) : null;
-      if (!inc || typeof inc !== "object") return null;
+      const inc = d && typeof d === "object" && !Array.isArray(d)
+        ? (d.inclusionFee || d.inclusion_fee) : null;
+      // Broken envelope = malformed, same rule as Horizon (see above):
+      // RISKY consistently, never a silent recipient-only GO.
+      if (!inc || typeof inc !== "object" || Array.isArray(inc))
+        return validateFeeEstimate(undefined, undefined,
+          `Stellar RPC ${this.network} getFeeStats inclusionFee (envelope malformed)`);
       return validateFeeEstimate(inc.mode, inc.p90,
         `Stellar RPC ${this.network} getFeeStats inclusionFee`);
     }, opts);
@@ -1301,8 +1535,15 @@ export class FailoverProvider {
       if (p.network !== this.network)
         throw new ProviderError("INVALID_NETWORK",
           `FailoverProvider providers must share one network (got ${this.network} and ${p.network})`);
-    this.kind = this.providers[0].kind;
-    this.base = this.providers[0].base || "";
+    this.isFailover = true;
+    // Provenance honesty: kind/base are LIVE getters naming whoever
+    // last served a successful read (the primary before any read),
+    // never frozen at the primary while a secondary serves the data.
+    // lastServed + per-member served/failed counters feed
+    // failoverSnapshot(), which core attaches to each verdict.
+    this.lastServed = null;
+    this.servedCounts = this.providers.map(() => 0);
+    this.failedCounts = this.providers.map(() => 0);
     this.cooldownMs = Number.isFinite(opts.cooldownMs)
       ? Math.max(0, Math.floor(opts.cooldownMs)) : 30000;
     this.nowFn = opts.nowFn || (() => Date.now());
@@ -1316,8 +1557,31 @@ export class FailoverProvider {
         if (v) caps[k] = v;
     this.capabilities = Object.keys(caps).length ? caps : null;
   }
+  get kind() {
+    return this.lastServed ? this.lastServed.kind : this.providers[0].kind;
+  }
+  get base() {
+    return this.lastServed ? this.lastServed.base : (this.providers[0].base || "");
+  }
+  memberSource(p) {
+    return p.describeSource ? p.describeSource()
+      : `${p.kind} ${p.network}${p.base ? ` (${p.base})` : ""}`;
+  }
   describeSource() {
-    return `failover[${this.providers.map((p) => p.describeSource()).join(" -> ")}] active=${this.activeIndex}`;
+    const last = this.lastServed
+      ? ` lastServed=${this.lastServed.index} (${this.lastServed.source})`
+      : " lastServed=none";
+    return `failover[${this.providers.map((p) => this.memberSource(p)).join(" -> ")}] active=${this.activeIndex}${last}`;
+  }
+  failoverSnapshot() {
+    return { activeIndex: this.activeIndex,
+      lastServed: this.lastServed ? { ...this.lastServed } : null,
+      providers: this.providers.map((p, index) => ({ index, kind: p.kind,
+        base: p.base || "", source: this.memberSource(p),
+        servedCalls: this.servedCounts[index],
+        failedCalls: this.failedCounts[index] })),
+      failovers: this.stats.failovers,
+      capabilityFallbacks: this.stats.capabilityFallbacks };
   }
   clearCache() { for (const p of this.providers) p.clearCache?.(); }
   statsSnapshot() { return { ...this.stats, activeIndex: this.activeIndex,
@@ -1335,8 +1599,15 @@ export class FailoverProvider {
         this.stats.capabilityFallbacks++;
         continue;
       }
-      try { return await provider[method](...args); }
-      catch (e) {
+      try {
+        const result = await provider[method](...args);
+        this.servedCounts[i]++;
+        this.lastServed = { index: i, kind: provider.kind,
+          base: provider.base || "", source: this.memberSource(provider),
+          method, at: new Date(this.nowFn()).toISOString() };
+        return result;
+      } catch (e) {
+        this.failedCounts[i]++;
         lastErr = e;
         // Deterministic rejection (retryable:false, e.g. Horizon
         // 4xx) cannot be fixed by another provider: surface it.
@@ -1357,7 +1628,24 @@ export class FailoverProvider {
     throw lastErr || new ProviderError("PROVIDER_UNAVAILABLE", "all failover providers unavailable");
   }
   getAccount(id, opts) { return this.call("getAccount", id, opts); }
-  getAccountLookup(id, opts) { return this.call("getAccountLookup", id, opts); }
+  async getAccountLookup(id, opts) {
+    try { return await this.call("getAccountLookup", id, opts); }
+    catch (e) {
+      // No member exposes cache provenance: fall back to getAccount
+      // through the same failover chain and say provenance is unknown
+      // (mirrors the legacy-client adapter), instead of failing every
+      // verdict for a provenance nicety.
+      if (!e || e.code !== "CAPABILITY_UNAVAILABLE") throw e;
+      const account = await this.call("getAccount", id, opts);
+      return { account: account ?? null, notFound: account == null,
+        cached: null, dedupedInFlight: null, negative: account == null,
+        cacheAgeMs: null, ttlMs: null, negativeCacheTtlMs: null,
+        fetchedAt: null,
+        cachedAtLedger: parseLedgerSequence(opts && opts.ledgerSequence),
+        cachedAtLedgerClosedAt: parseClosedAt(opts && opts.ledgerClosedAt),
+        source: `${this.describeSource()}; cache provenance not exposed` };
+    }
+  }
   resolveFederationAddress(address, opts) {
     return this.call("resolveFederationAddress", address, opts); }
   deriveSacContractId(asset, opts) {

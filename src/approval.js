@@ -16,7 +16,7 @@
 // proposal/payment/steps/network); they are not signatures and anyone can
 // recompute them, so they never substitute for host gating.
 // No custody, no secret: signing always happens in the human's wallet.
-import { canonicalJson, sha256Hex, sep7PayLink, toStroops } from "./core.js";
+import { canonicalJson, sha256Hex, sep7PayLink, toStroops, parseInputAmountStroops, canonicalInputAmount } from "./core.js";
 import { validateUnsignedXdr } from "./guardian.js";
 import { asProvider } from "./provider.js";
 
@@ -55,7 +55,13 @@ function validNonceStore(store) {
     typeof store.has === "function" && typeof store.consume === "function";
 }
 export async function paymentDigestFor(network, payment) {
-  return sha256Hex(canonicalJson({ network, payment: payment ?? null }));
+  // Digest over the canonical amount spelling, so "5."/"+5"/"5.50"
+  // and the verdict's canonical "5"/"5.5" are the same payment.
+  const canonical = payment && typeof payment === "object" &&
+      !Array.isArray(payment) && canonicalInputAmount(payment.amount) !== null
+    ? { ...payment, amount: canonicalInputAmount(payment.amount) }
+    : payment ?? null;
+  return sha256Hex(canonicalJson({ network, payment: canonical }));
 }
 export async function stepsDigestFor(steps) {
   return sha256Hex(canonicalJson(steps ?? []));
@@ -395,7 +401,7 @@ export async function signingHandoff(proposal, approval, opts = {}) {
     const payment = proposal?.payment && typeof proposal.payment === "object"
       ? proposal.payment : null;
     const payDest = payment ? String(payment.destination || "").trim() : "";
-    const payStroops = payment ? toStroops(payment.amount) : null;
+    const payStroops = payment ? parseInputAmountStroops(payment.amount) : null;
     const payCode = payment ? String(payment.assetCode || "XLM").trim() || "XLM" : null;
     const payIssuer = payment ? String(payment.assetIssuer || "").trim() : "";
     for (let i = 0; i < unsignedSteps.length; i++) {

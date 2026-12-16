@@ -1,6 +1,6 @@
 # Ringkasan Produk — Stellar Pre-Flight
 
-> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.3**
+> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.4**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
 > dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight adalah
 > proyek **pra-1.0**: belum diterbitkan ke npm, belum mempunyai pilot yang
@@ -152,7 +152,7 @@ git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
 npm test
-node cli.mjs --version   # 1.0.0-rc.3
+node cli.mjs --version   # 1.0.0-rc.4
 npm run demo             # read-only mainnet; keluar 1 secara desain
 ```
 

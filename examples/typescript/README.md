@@ -2,10 +2,12 @@
 
 `preflight.ts` shows typed core usage. Honest limits:
 
-- Types ship for the core entry only (`src/core.d.ts`, wired as the
-  package `types` field). Subpath modules (`/repair`, `/savings`,
-  `/approval`, `/sdp`, `/claimable`, `/tracking`, `/xdr`) are plain ESM
-  without declaration files today — import them and narrow the results
+- Types ship for six entries: core (`src/core.d.ts`, wired as the
+  package `types` field) plus `./provider`, `./repair`,
+  `./claimable`, `./tracking` and `./xdr` (each with its own
+  `.d.ts`). The remaining subpaths (`./savings`, `./approval`,
+  `./sdp`, `./intelligence`, `./rest`, …) are plain ESM without
+  declaration files today — import them and narrow the results
   with your own types, or vendor minimal declarations.
 - The example imports from relative clone paths (`../../src/core.js`):
   the project is not published to npm and the bare `stellar-preflight`

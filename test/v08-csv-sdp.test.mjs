@@ -181,7 +181,10 @@ test("sdp manifest: receiver-controlled cells cannot inject spreadsheet formulas
 test("large file: 5000 SDP rows parse, gate and manifest correctly", () => {
   const lines = ["email,id,amount,verification,paymentID,walletAddress"];
   for (let i = 1; i <= 5000; i++)
-    lines.push(`user${i}@x.org,${i},1.5,1990-01-01,"pay,${i}",${DEST}`);
+    // Unique amount per row: identical wallet+amount repeats are now
+    // duplicate_wallet_amount warnings, which this perf fixture is
+    // not about.
+    lines.push(`user${i}@x.org,${i},1.${String(i).padStart(4, "0")},1990-01-01,"pay,${i}",${DEST}`);
   const text = lines.join("\r\n") + "\r\n";
   assert.equal(parseCsvRows(text).length, 5001);
   const rows = parseSdpCsv(text);
@@ -190,7 +193,7 @@ test("large file: 5000 SDP rows parse, gate and manifest correctly", () => {
   assert.equal(rows[4999].id, "5000");
   assert.equal(rows[4999].paymentID, "pay,5000");
   assert.equal(rows[4999].row, 5001);
-  assert.equal(rows.reduce((sum, r) => sum + Number(r.amount), 0), 7500);
+  assert.equal(rows[0].amount, "1.0001"); assert.equal(rows[4999].amount, "1.5000");
   const gate = sdpGate(sdpRowsToPayments(rows, { assetCode: "XLM" }),
     rows.map(() => GO));
   assert.equal(gate.decision, "APPROVE_TO_SEND");

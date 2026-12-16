@@ -33,11 +33,17 @@ have happened yet.
    rows across trustline, balance, memo, authorization, issuer identity,
    reserve/fee, batch capacity, duplicates and input format. 128 labelled
    mock-Horizon rows + 26 real testnet rows with attempts, hashes and result
-   codes (ground truth confirmed 26/26). Measured: Pre-Flight accuracy
-   **94.2%**, detection recall **97.7%**, FPR **10.1%**, FNR **2.4%**;
-   native SDK build-only baseline 54.5% accuracy / 18.8% recall (classic
-   payments have no Horizon dry-run; Soroban `simulateTransaction` rejects
-   payment operations, recorded in the data). Misses are published, not
+   codes (ground truth confirmed 26/26). Measured per tier (never
+   combined across provenance/dates): mock accuracy **93.8%**, recall
+   **98.5%**, FPR **11.7%**; testnet accuracy **96.2%**, recall
+   **94.4%**, FPR **0/8** (small n). Native SDK build-only baseline:
+   mock 56.3% accuracy / 19.1% recall, testnet 42.3% / 16.7%. Classic
+   payments have no Horizon dry-run endpoint and Soroban
+   `simulateTransaction` rejects payment operations (recorded in the
+   data); current SDK docs do document an advisory
+   `rpc.preflightPayment`, not exported by SDK 17.5.0 at audit time,
+   so it is not yet in the baseline (see `docs/benchmark.md`).
+   Misses are published, not
    hidden. The benchmark found three real product gaps — exact-duplicate
    payments unflagged, lowercase `usdc` look-alike bypass, non-native `XLM`
    asset — all three fixed with regression tests and the mock suite re-run.

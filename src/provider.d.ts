@@ -20,6 +20,7 @@ export function attachPagination<T>(records: T[], meta: Partial<PaginationMeta> 
 export function paginatePages(getPage: (path: string) => Promise<unknown>, firstPath: string, prefix: string, opts: { limit: number; pageSize: number; provider?: string }): Promise<{ records: unknown[] } & PaginationMeta>;
 export function isContractAddress(addr: string): boolean;
 export function isAccountAddress(addr: string): boolean;
+export function isMuxedAddress(addr: string): boolean;
 export interface SacContractId {
   contractId: string; assetCode: string; assetIssuer: string | null;
   networkPassphrase: string; kind: "stellar_asset_contract";
@@ -34,7 +35,7 @@ export interface FederationResult {
   reason?: string; note?: string; source: string;
 }
 export function parseFederationAddress(address: string): { name: string; domain: string; stellarAddress: string } | null;
-export function resolveFederationAddress(address: string, opts?: { fetchFn?: typeof fetch; timeoutMs?: number; federationServerUrl?: string; allowHttp?: boolean }): Promise<FederationResult>;
+export function resolveFederationAddress(address: string, opts?: { fetchFn?: typeof fetch; timeoutMs?: number; federationServerUrl?: string; allowHttp?: boolean; allowedPorts?: number[] }): Promise<FederationResult>;
 export interface AccountLookup {
   account: AccountRecord | null; notFound: boolean;
   cached: boolean | null; dedupedInFlight?: boolean | null;

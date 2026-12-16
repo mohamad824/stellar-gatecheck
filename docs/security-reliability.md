@@ -12,7 +12,7 @@
 - rc.3: host-only signed webhooks (anti-SSRF, no MCP/REST trigger),
   MCP server-side policy gate fail-closed, explicit pagination
   truncation, cached-404 provenance, Horizon/RPC error parity.
-- Tests: 317/317 unit/integration (RC 1.0.0-rc.3), ground truth
+- Tests: 317/317 unit/integration (RC 1.0.0-rc.4), ground truth
   54/54 + signer readiness 3/3 (separate), benchmark per-tier with
   published misses (mock re-run on rc.3 unchanged; testnet preserved).
 - Known risks: Horizon public rate limits and EOL direction (RPC migration

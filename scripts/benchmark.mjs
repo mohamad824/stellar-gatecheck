@@ -937,15 +937,16 @@ ${preserved
 
 | detector | rows | TP | FP | TN | FN | accuracy | detection (recall) | FPR | FNR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-${metricsTable("Pre-Flight (all rows)", s.preflight)}
-${metricsTable("SDK build-only (all rows)", s.sdkBuild)}
-${s.sdkMemoGuardTestnetOnly ? metricsTable("SDK build + memo guard (testnet rows only)", s.sdkMemoGuardTestnetOnly) : "| SDK build + memo guard | — | — | — | — | — | not run (mock-only) | — | — | — |"}
 ${s.byEvidence.mock ? metricsTable("Pre-Flight (mock rows)", s.byEvidence.mock.preflight) : ""}
-${s.byEvidence.testnet ? metricsTable("Pre-Flight (testnet rows)", s.byEvidence.testnet.preflight) : ""}
+${s.byEvidence.testnet ? metricsTable("Pre-Flight (testnet rows, preserved)", s.byEvidence.testnet.preflight) : ""}
 ${s.byEvidence.testnet ? metricsTable("SDK build-only (testnet rows)", s.byEvidence.testnet.sdkBuild) : ""}
+${s.sdkMemoGuardTestnetOnly ? metricsTable("SDK build + memo guard (testnet rows only)", s.sdkMemoGuardTestnetOnly) : "| SDK build + memo guard | — | — | — | — | — | not run (mock-only) | — | — | — |"}
+${metricsTable("Pre-Flight (all rows combined — do not headline; mixes tiers/dates)", s.preflight)}
+${metricsTable("SDK build-only (all rows combined — do not headline)", s.sdkBuild)}
 
-Pre-Flight exact verdict match (GO/RISKY/WILL_FAIL, not just binary):
-**${pct(s.preflight.exactVerdictMatch)}** of ${s.rows} rows.
+Per-tier figures above are the headline. Combined rows mix mock and
+preserved testnet evidence from different dates and must not be quoted as
+a single accuracy figure.
 Expected mix: ${Object.entries(s.expectedCounts).map(([k, v]) => `${k} ${v}`).join(", ")}.
 ${live.length ? `Testnet ground truth confirmed by the real attempt on ${live.filter((r) => r.groundTruthConfirmed).length}/${live.length} rows${preserved ? ` (preserved ${out.testnetRunAt} run)` : ""}.` : "No testnet rows in this run."}
 

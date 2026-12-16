@@ -33,7 +33,7 @@
 // even then only to the normal pre-flight + human-approval flow:
 // policy ALLOW is not a guarantee the payment will succeed on-ledger.
 
-import { validateAddress, muxedBaseAccount, toStroops, fmtStroops }
+import { validateAddress, muxedBaseAccount, parseInputAmountStroops, fmtStroops }
   from "./core.js";
 import { createAuditTrail, maskAddress, sanitizeCorrelationId }
   from "./observability.js";
@@ -80,7 +80,6 @@ export function assertPolicyAllows(decision) {
 }
 
 const MAX_STROOPS = 9223372036854775807n;
-const AMOUNT_RE = /^(?:\d+(?:\.\d{1,7})?|\.\d{1,7})$/;
 const ASSET_CODE_RE = /^[A-Za-z0-9]{1,12}$/;
 const SECRET_VALUE_RE = /\bS[A-Z2-7]{55}\b/;
 const SECRET_KEY_RE = /(secret|password|passwd|private_?key|mnemonic|seed)/i;
@@ -106,12 +105,16 @@ const POLICY_KEYS = new Set([
 const normKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Parse a policy/intent amount: plain decimal string -> stroops, or
- *  null. Numbers are refused (floats cannot represent stroops). */
+ *  null. Numbers are refused (floats cannot represent stroops).
+ *  Operator-input spellings ("5.", "+5") canonicalize via the shared
+ *  input parser; exponent notation stays rejected. */
 function parseAmount(value, { allowZero = false } = {}) {
+  // No surrounding whitespace: the shared input parser trims, but a
+  // policy/intent amount must be exactly the decimal it claims to be.
   if (typeof value !== "string" || value.length > 40 ||
-      !AMOUNT_RE.test(value))
+      value !== value.trim())
     return null;
-  const stroops = toStroops(value);
+  const stroops = parseInputAmountStroops(value);
   if (stroops === null || stroops > MAX_STROOPS) return null;
   if (allowZero ? stroops < 0n : stroops <= 0n) return null;
   return stroops;

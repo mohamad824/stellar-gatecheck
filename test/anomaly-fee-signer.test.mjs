@@ -9,7 +9,9 @@ import { classifyFailure } from "../src/failure-intelligence.js";
 
 const DEST = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
 const DEST2 = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
-const DEST3 = "GBZXN7PIRZGNMHGA7MUUUF4GWPY5XPV6LY4UV2GL6VJGIQRXFDNMADI";
+// Valid StrKey (AQUA issuer from the registry): the previous fixture
+// had a bad checksum, which signer StrKey validation now rejects.
+const DEST3 = "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA";
 const row = (destination, amount, status = "GO", findings = []) =>
   ({ status, findings, input: { destination, amount, assetCode: "XLM", assetIssuer: "", memo: "" } });
 const failRow = (destination, code) =>

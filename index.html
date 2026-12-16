@@ -137,7 +137,8 @@
         <span class="pill">Disbursements</span>
       </div>
       <p class="sub">Columns: <code>destination,asset_code,asset_issuer,amount,memo,source</code> (source optional).
-      Processed locally in your browser; destinations are deduped and cached.</p>
+      Processed locally in your browser; destinations are deduped and cached.
+      Web cap: 500 rows and 1 MB per run (split larger files; rows are never silently dropped).</p>
       <label class="drop" id="dropZone" for="csvFile">
         <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span><strong>Drop a CSV</strong> or click to choose a file</span>

@@ -21,24 +21,17 @@
 // Everything here is in-memory and dependency-free (Node + browser).
 // Persistence, shipping and alerting are the host's job: pass a sink.
 
-export const REDACTED = "[REDACTED]";
+import { REDACTED, isSecretFieldName, isMemoFieldName,
+  redactSecretString } from "./redact.js";
+export { REDACTED };
 export const OBSERVABILITY_SCHEMA = "stellar-preflight/observability@1";
 
-const STELLAR_SECRET_RE = /\bS[A-Z2-7]{55}\b/g;
 const STELLAR_ADDRESS_RE = /\b(?:M[A-Z2-7]{68}|G[A-Z2-7]{55})\b/g;
-const BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi;
-const JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
-const SECRET_KEY_RE =
-  /(secret|password|passwd|privatekey|mnemonic|seedphrase|apikey|accesstoken|refreshtoken|idtoken|authorization|credential|cookie|signingkey|sessionkey|authkey)/;
-const MEMO_KEYS = new Set(["memo", "memotext", "destinationmemo", "paymentmemo"]);
-
 const normKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, "");
-function isSecretField(key) {
-  const n = normKey(key);
-  return SECRET_KEY_RE.test(n) || n === "seed" || n.endsWith("seed") ||
-    n === "token" || n === "auth" || n === "bearer";
-}
-function isMemoField(key) { return MEMO_KEYS.has(normKey(key)); }
+// Shared vocabulary (src/redact.js): same secret/memo field rules as
+// core and guardian, so no surface leaks what another redacts.
+const isSecretField = isSecretFieldName;
+const isMemoField = isMemoFieldName;
 
 /** Mask a Stellar G.../M... address to first4...last4. Non-address
  *  strings are returned unchanged; non-strings become null. */
@@ -51,15 +44,7 @@ export function maskAddress(value) {
 }
 
 function redactString(s, { includeFullAddresses, maxStringLength }) {
-  const trimmed = s.trim();
-  const words = trimmed.split(/\s+/);
-  // Bare mnemonic-shaped phrase (12/15/18/21/24 lowercase words).
-  if ([12, 15, 18, 21, 24].includes(words.length) &&
-      words.every((w) => /^[a-z]{3,8}$/.test(w)))
-    return REDACTED;
-  let out = s.replace(STELLAR_SECRET_RE, REDACTED)
-    .replace(BEARER_RE, `Bearer ${REDACTED}`)
-    .replace(JWT_RE, REDACTED);
+  let out = redactSecretString(s);
   if (!includeFullAddresses)
     out = out.replace(STELLAR_ADDRESS_RE, (m) => maskAddress(m));
   if (out.length > maxStringLength)
@@ -93,6 +78,9 @@ export function redactForLog(value, opts = {}) {
       ? Math.min(10000, Math.max(1, Math.floor(opts.maxKeys))) : 100,
   };
   const seen = new WeakSet();
+  // Total node budget on top of per-object caps: a doubling DAG
+  // (shared references, not a cycle) must not expand exponentially.
+  const budget = { nodes: 10000 };
   const walk = (v, depth) => {
     if (typeof v === "string") return redactString(v, cfg);
     if (typeof v === "bigint") return v.toString();
@@ -102,18 +90,33 @@ export function redactForLog(value, opts = {}) {
       return undefined;
     if (v instanceof Date)
       return Number.isNaN(v.getTime()) ? null : v.toISOString();
+    if (v instanceof Uint8Array) return REDACTED; // bytes may be a key
     if (depth > cfg.maxDepth) return "[TRUNCATED:depth]";
+    if (--budget.nodes < 0) return "[TRUNCATED:budget]";
     if (seen.has(v)) return "[CIRCULAR]";
     seen.add(v);
     try {
       if (v instanceof Error)
         return { name: redactString(String(v.name || "Error"), cfg),
           message: redactString(String(v.message || ""), cfg) };
-      if (Array.isArray(v))
-        return v.slice(0, cfg.maxKeys).map((x) => {
+      if (Array.isArray(v) || v instanceof Set)
+        return [...v].slice(0, cfg.maxKeys).map((x) => {
           const r = walk(x, depth + 1);
           return r === undefined ? null : r;
         });
+      if (v instanceof Map) {
+        const out = {};
+        let count = 0;
+        for (const [k, child] of v) {
+          if (count++ >= cfg.maxKeys) { out["[TRUNCATED:keys]"] = true; break; }
+          const key = String(k);
+          if (isMemoField(key)) continue;
+          const safeKey = redactString(key, cfg);
+          out[safeKey] = isSecretField(key) ? REDACTED
+            : walk(child, depth + 1);
+        }
+        return out;
+      }
       const out = {};
       let count = 0;
       for (const k of Object.keys(v)) {

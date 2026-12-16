@@ -75,6 +75,16 @@ export function isLoopbackHost(host) {
   return h === "localhost" || h === "::1" ||
     h === "0:0:0:0:0:0:0:1" || LOOPBACK_127.test(h);
 }
+// Error text leaving the server must never carry a credentialed
+// upstream URL (operator-configured Horizon/RPC URLs may embed
+// user:password or api-key query values). Strip userinfo and
+// credential-looking query parameters from any URL in a message.
+export function redactUrlCredentials(text) {
+  return String(text ?? "")
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, "$1[redacted]@")
+    .replace(/([?&](?:api[-_]?key|access[-_]?token|token|secret|password|auth)=)[^&\s"']+/gi,
+      "$1[redacted]");
+}
 function tokenMatches(header, token) {
   const m = /^Bearer\s+(.+)$/i.exec(String(header || ""));
   if (!m) return false;
@@ -166,6 +176,12 @@ export function createRestServer(opts = {}) {
   const headersTimeoutMs = Number.isFinite(opts.headersTimeoutMs)
     ? Math.min(requestTimeoutMs, Math.max(1000, Math.floor(opts.headersTimeoutMs)))
     : Math.min(10000, requestTimeoutMs);
+  // Per-request work deadline: when it fires the handler answers
+  // 504 deadline_exceeded (if nothing was sent yet) and aborts the
+  // AbortSignal handed to batch work so no new rows start. Defaults
+  // to requestTimeoutMs; opts.deadlineMs may set a tighter bound.
+  const deadlineMs = Number.isFinite(opts.deadlineMs)
+    ? Math.max(50, Math.floor(opts.deadlineMs)) : requestTimeoutMs;
   let inFlight = 0;
   const host = opts.host || REST_DEFAULT_HOST;
   const authToken = typeof opts.authToken === "string" && opts.authToken
@@ -201,9 +217,9 @@ export function createRestServer(opts = {}) {
         && sharedProviders.has(`${kind}:${network}`))
         provider = sharedProviders.get(`${kind}:${network}`);
       else if (kind === "rpc") {
-        const sdk = opts.sdk || await import("@stellar/stellar-sdk").catch((e) => {
+        const sdk = opts.sdk || await import("@stellar/stellar-sdk").catch(() => {
           throw capabilityUnavailable("rpc", route, ROUTE_CAPABILITIES[route] || [],
-            `Stellar RPC provider requires @stellar/stellar-sdk, which could not be loaded: ${e.message || e}`);
+            "Stellar RPC provider requires @stellar/stellar-sdk, which could not be loaded");
         });
         provider = new RpcProvider(network, { sdk, rpcServer: opts.rpcServer,
           url: opts.rpcUrl, ...(opts.providerOpts || {}) });
@@ -237,21 +253,28 @@ export function createRestServer(opts = {}) {
     ? opts.observability : null;
   const server = createServer(async (req, res) => {
     const startedAt = Date.now();
-    if (inFlight >= maxConcurrent) {
+    let pathname = null;
+    try { pathname = new URL(req.url, "http://localhost").pathname; } catch { /* handled below */ }
+    // Liveness must stay answerable exactly when the server is
+    // saturated: GET /health is outside the concurrency cap (it is
+    // still rate-limited below and does no ledger work).
+    const isHealth = req.method === "GET" && pathname === "/health";
+    if (!isHealth && inFlight >= maxConcurrent) {
       res.writeHead(503, { "content-type": "application/json",
         "x-preflight-schema": REST_SCHEMA, "retry-after": "1" });
       res.end(JSON.stringify({ error: `too many concurrent requests (cap ${maxConcurrent}); retry later`,
         code: "too_many_concurrent_requests", schema: REST_SCHEMA }));
       return;
     }
-    inFlight++;
+    if (!isHealth) inFlight++;
     let released = false;
-    const release = () => { if (!released) { released = true; inFlight--; } };
+    const release = () => { if (!released) { released = true; if (!isHealth) inFlight--; } };
     res.on("finish", release); res.on("close", release);
     const correlationId = sanitizeCorrelationId(req.headers["x-correlation-id"])
       || generateCorrelationId();
     let routeLabel = "unknown", observed = false;
     const send = (code, obj, headers = {}) => {
+      if (res.writableEnded || res.headersSent) return;
       res.writeHead(code, { "content-type": "application/json",
         "x-preflight-schema": REST_SCHEMA,
         "x-correlation-id": correlationId, ...headers });
@@ -271,7 +294,31 @@ export function createRestServer(opts = {}) {
       }
     };
     const fail = (code, errorCode, message, extra = {}) =>
-      send(code, { error: message, code: errorCode, schema: REST_SCHEMA, ...extra });
+      send(code, { error: redactUrlCredentials(message), code: errorCode,
+        schema: REST_SCHEMA, ...extra });
+    // Deadline/abort: fire once, answer 504 if unsent, and abort
+    // cooperative work (batch rows check the signal). Client
+    // disconnect aborts too. Health is exempt (no work to bound).
+    const deadline = new AbortController();
+    let deadlineTimer = null, deadlineFired = false;
+    if (!isHealth) {
+      deadlineTimer = setTimeout(() => {
+        deadlineFired = true;
+        deadline.abort(new Error("deadline_exceeded"));
+        fail(504, "deadline_exceeded",
+          `request exceeded the ${deadlineMs}ms deadline; retry with a smaller batch or later`,
+          { correlationId });
+      }, deadlineMs);
+      deadlineTimer.unref?.();
+      // Client disconnect: res closes before the response ended.
+      // (req 'close' also fires when the body stream merely ends,
+      // so it must not be used as a disconnect signal.)
+      res.on("close", () => {
+        if (!res.writableEnded) deadline.abort(new Error("client_disconnected"));
+      });
+      const clearDeadline = () => { if (deadlineTimer) clearTimeout(deadlineTimer); };
+      res.on("finish", clearDeadline); res.on("close", clearDeadline);
+    }
     try {
       const url = new URL(req.url, "http://localhost");
       // Bounded label set only: attacker-chosen paths never become
@@ -316,8 +363,10 @@ export function createRestServer(opts = {}) {
             upstreamBudgetPerMinutePerIp: opts.maxUpstreamPerMinute ?? 2000,
             upstreamBudgetNote: "batch routes charged per payment row, single ledger checks per request; bounds upstream amplification per IP",
             maxConcurrentRequests: maxConcurrent,
-            requestTimeoutMs, headersTimeoutMs,
-            getRateLimitNote: "GET /health and /v1/schema share the per-IP rate limit" },
+            healthOutsideConcurrencyCap: true,
+            requestTimeoutMs, headersTimeoutMs, deadlineMs,
+            deadlineNote: "work exceeding deadlineMs answers 504 deadline_exceeded and aborts cooperative batch work",
+            getRateLimitNote: "GET /health and /v1/schema share the per-IP rate limit; /health is outside the concurrency cap" },
           auth: { required: Boolean(authToken),
             scheme: authToken ? "Authorization: Bearer <token> (all routes except GET /health)" : null,
             nonLoopback: "bind refused without a token unless allowUnauthenticatedNonLoopback is set explicitly" },
@@ -340,10 +389,19 @@ export function createRestServer(opts = {}) {
         { error: "rate limit exceeded", code: "rate_limited", schema: REST_SCHEMA,
           retryAfterMs: rate.retryAfterMs },
         { "retry-after": String(Math.ceil(rate.retryAfterMs / 1000)) });
-      let body = "";
-      for await (const c of req) { body += c;
-        if (body.length > maxBody) return fail(413, "body_too_large",
-          `body exceeds ${maxBody} bytes`); }
+      // Body cap counts BYTES, not UTF-16 code units: multibyte
+      // characters must not smuggle an over-cap body past the limit.
+      const chunks = [];
+      let bodyBytes = 0;
+      for await (const c of req) {
+        const buf = Buffer.isBuffer(c) ? c : Buffer.from(c);
+        bodyBytes += buf.length;
+        if (bodyBytes > maxBody) return fail(413, "body_too_large",
+          `body exceeds ${maxBody} bytes`);
+        chunks.push(buf);
+      }
+      if (deadlineFired) return; // 504 already sent
+      const body = Buffer.concat(chunks).toString("utf8");
       let a;
       try { a = body ? JSON.parse(body) : {}; }
       catch { return fail(400, "invalid_json", "request body is not valid JSON"); }
@@ -399,7 +457,8 @@ export function createRestServer(opts = {}) {
         return send(200, { result: pub, plan: buildRepairPlan(result, a) });
       }
       if (url.pathname === "/v1/batch" || url.pathname === "/v1/batch-optimize") {
-        const results = await preflightBatch(a.payments, client, { includeContext: true });
+        const results = await preflightBatch(a.payments, client,
+          { includeContext: true, signal: deadline.signal });
         const batch = buildBatchRepairPlan(results, a);
         if (url.pathname === "/v1/batch-optimize")
           return send(200, optimizeBatch(results, batch.plans));
@@ -433,7 +492,12 @@ export function createRestServer(opts = {}) {
             catch { return null; } })() });
       if (e instanceof ProviderError && e.code === "INVALID_NETWORK")
         return fail(400, "invalid_network", e.message);
-      return fail(400, "request_failed", String(e.message || e));
+      // Generic on purpose: upstream/internal messages can embed
+      // credentialed provider URLs or host details. The correlation
+      // id is the join key for server-side logs.
+      return fail(400, "request_failed",
+        "request failed; retry later or check server logs by correlation id",
+        { correlationId });
     }
   });
   // Default loopback bind even for server.listen(port, cb) callers.
@@ -456,6 +520,7 @@ export function createRestServer(opts = {}) {
   server.requestTimeout = requestTimeoutMs;
   server.headersTimeout = headersTimeoutMs;
   server.preflightMaxConcurrent = maxConcurrent;
+  server.preflightDeadlineMs = deadlineMs;
   server.preflightHost = host;
   server.preflightVersion = version;
   server.preflightObservability = obs;

@@ -262,11 +262,22 @@ test("v08 malformed: native balance/subentry counts garbage", () => {
 test("v08 malformed: negative/zero reserve and negative fee never inflate spendable", () => {
   const xlmSrc = { destination: DEST, amount: "99", assetCode: "XLM", assetIssuer: "", memo: "", source: SRC };
   for (const extra of [{ baseReserveStroops: -5000000 }, { baseReserveStroops: 0 },
-    { baseReserve: -0.5 }, { baseReserve: "garbage" }, { feeStroops: -100000000 },
-    { feeStroops: 1.5 }, { feeStroops: "x" }]) {
+    { baseReserve: -0.5 }, { baseReserve: "garbage" }]) {
     const r = evaluatePayment(xlmSrc, ctx(acct(), { sourceAccount: acct(), ...extra }));
     assert.equal(r.status, "RISKY", JSON.stringify(extra));
     assert.ok(codes(r).includes("provider_data_malformed"));
+    assert.ok(!codes(r).includes("sender_funded"));
+  }
+  // Malformed fee estimate: still flagged, never consumed — but the
+  // amount + 100-stroop protocol minimum fee provably exceeds
+  // spendable (99 + min > 98.5) from valid balance/reserve data, so
+  // the verdict is a certain WILL_FAIL, not merely RISKY.
+  for (const extra of [{ feeStroops: -100000000 }, { feeStroops: 1.5 },
+    { feeStroops: "x" }]) {
+    const r = evaluatePayment(xlmSrc, ctx(acct(), { sourceAccount: acct(), ...extra }));
+    assert.equal(r.status, "WILL_FAIL", JSON.stringify(extra));
+    assert.ok(codes(r).includes("provider_data_malformed"));
+    assert.ok(codes(r).includes("op_underfunded"));
     assert.ok(!codes(r).includes("sender_funded"));
   }
 });

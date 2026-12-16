@@ -1,6 +1,6 @@
 // Payment Intelligence Engine: batch-wide understanding on top of verdicts.
 // Pure functions over preflight results (+repair plans). No network, no keys.
-import { toStroops, fmtStroops } from "./core.js";
+import { parseInputAmountStroops, fmtStroops } from "./core.js";
 
 const RESPONSIBLE = {
   op_no_trust: "recipient", op_line_full: "recipient", aggregate_op_line_full: "recipient",
@@ -70,14 +70,30 @@ export function batchDependencies(results, plans = []) {
   results.forEach((r, i) => {
     if (r.findings?.some((f) => f.code === "duplicate_payment"))
       edges.push({ type: "duplicate_conflict", rows: [i + 1], explanation: "Exact duplicate of an earlier row; both can succeed on-chain (no idempotency)." });
-    const plan = plans[i];
-    if (plan?.steps?.length) {
-      const siblings = results.map((r2, j) => j).filter((j) => j !== i &&
-        results[j].input?.destination === r.input?.destination && (results[j].input?.assetCode || "XLM") === (r.input?.assetCode || "XLM"));
-      if (siblings.length) edges.push({ type: "repair_unblocks_siblings", rows: [i + 1, ...siblings.map((j) => j + 1)],
-        explanation: "This row's repair (e.g. recipient trustline) also unblocks sibling rows to the same destination+asset; dedupe before signing." });
-    }
   });
+  // Repair-unblocks-siblings, de-quadratized: group rows by
+  // destination+asset ONCE (O(n)) and emit at most one edge per group
+  // instead of one edge per repaired row each listing every sibling
+  // (O(n^2) time and output when many rows share a destination).
+  // `repairRows` names the rows whose plan carries steps; `rows` is
+  // the whole sibling group the repair can unblock.
+  const byDestAsset = new Map();
+  results.forEach((r, i) => {
+    const dest = r.input?.destination;
+    if (!dest) return;
+    const k = `${dest}|${r.input?.assetCode || "XLM"}`;
+    if (!byDestAsset.has(k)) byDestAsset.set(k, []);
+    byDestAsset.get(k).push(i);
+  });
+  for (const rows of byDestAsset.values()) {
+    if (rows.length < 2) continue;
+    const repairRows = rows.filter((i) => plans[i]?.steps?.length);
+    if (!repairRows.length) continue;
+    edges.push({ type: "repair_unblocks_siblings",
+      rows: rows.map((i) => i + 1),
+      repairRows: repairRows.map((i) => i + 1),
+      explanation: "A repair on the repairRows (e.g. recipient trustline) also unblocks sibling rows to the same destination+asset; dedupe before signing." });
+  }
   return edges;
 }
 
@@ -90,7 +106,7 @@ export function orderingRecommendation(results, plans = []) {
     recipient_blocked: 4, issuer_blocked: 5, unknown: 6, unrepairable: 7 };
   const rows = results.map((r, i) => ({ row: i + 1, status: r.status,
     repairability: repairability(r, plans[i]).class,
-    amountStroops: String(toStroops(r.input?.amount) ?? 0n) }));
+    amountStroops: String(parseInputAmountStroops(r.input?.amount) ?? 0n) }));
   const order = [...rows].sort((a, b) =>
     (rank[a.repairability] - rank[b.repairability]) ||
     (BigInt(b.amountStroops) > BigInt(a.amountStroops) ? 1 : -1) || (a.row - b.row));
@@ -109,7 +125,7 @@ export function analyzeBatch(results, plans = []) {
     const p = responsibleParty(f.code); byParty[p] = (byParty[p] || 0) + 1;
   }
   let totalStroops = 0n, atRiskStroops = 0n;
-  for (const r of results) { const a = toStroops(r.input?.amount) ?? 0n; totalStroops += a;
+  for (const r of results) { const a = parseInputAmountStroops(r.input?.amount) ?? 0n; totalStroops += a;
     if (r.status !== "GO") atRiskStroops += a; }
   return {
     rows: results.length, perRow, findingsByCode: byCode, findingsByResponsibleParty: byParty,

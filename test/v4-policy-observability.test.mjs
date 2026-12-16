@@ -256,12 +256,21 @@ test("policy adversarial: reserved intent parameters are denied", () => {
 
 test("policy adversarial: amount formats cannot smuggle value", () => {
   const pol = basePolicy({ approvalThresholds: undefined });
-  for (const amt of [40, 40.0, "1e3", "+40", "-40", " 40", "40 ",
-      "40,000", "0x28", "0", "0.0000000", "0.00000001", "", "40.",
+  for (const amt of [40, 40.0, "1e3", "-40", " 40", "40 ",
+      "40,000", "0x28", "0", "0.0000000", "0.00000001", "",
       "NaN", "Infinity", "999999999999999999999", null, undefined, {}]) {
     const d = evaluateAgentPolicy(pol, intent({ amount: amt }), state());
     assert.equal(d.decision, "DENY", JSON.stringify(amt));
     assert.ok(d.reasonCodes.includes("invalid_amount"), JSON.stringify(amt));
+  }
+  // "+40" / "40." canonicalize to exactly 40 (shared input parser):
+  // allowed only because the canonical value passes the same limits,
+  // and the audit event records the canonical amount checked.
+  for (const amt of ["+40", "40.", "+40."]) {
+    const d = evaluateAgentPolicy(pol, intent({ amount: amt }), state());
+    assert.equal(d.decision, "ALLOW", amt);
+    assert.equal(d.auditEvent.amount, "40.0000000", amt);
+    assert.equal(d.limits.projectedToday, "140.0000000", amt);
   }
   assert.equal(evaluateAgentPolicy(pol, intent({ amount: ".5" }), state())
     .decision, "ALLOW");

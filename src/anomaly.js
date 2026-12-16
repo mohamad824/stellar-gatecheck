@@ -10,7 +10,8 @@
 // threshold an assumption, so an operator can disagree with it.
 //
 // Pure functions over verdict objects. No network, no keys, no state.
-import { toStroops } from "./core.js";
+import { parseInputAmountStroops, validateAddress, muxedBaseAccount,
+  scrubSecrets } from "./core.js";
 import { analyzeFailures } from "./failure-intelligence.js";
 
 // All thresholds are operator-tunable ASSUMPTIONS chosen for triage,
@@ -31,18 +32,56 @@ export const DEFAULT_ANOMALY_THRESHOLDS = Object.freeze({
   duplicateRows: { value: 2, basis: "assumption: Stellar has no payment idempotency, so even one exact repeat can double-pay; threshold is the repeat count, minimum meaningful value is 2" },
 });
 
+const THRESHOLD_RANGES = {
+  willFailShare: [0, 1], destinationConcentrationShare: [0, 1],
+  unknownDestinationShare: [0, 1], amountOutlierFactor: [1, 1e6],
+  historicalShareRatio: [1, 1e6], duplicateRows: [2, 10000],
+};
 function resolveThresholds(overrides = {}) {
+  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides))
+    throw new TypeError("anomaly thresholds must be an object");
+  for (const key of Object.keys(overrides))
+    if (!DEFAULT_ANOMALY_THRESHOLDS[key])
+      throw new RangeError(`unknown anomaly threshold "${key}" (refusing to guess its meaning)`);
   const out = {};
   for (const [key, def] of Object.entries(DEFAULT_ANOMALY_THRESHOLDS)) {
     const raw = overrides[key];
     if (raw === undefined) { out[key] = { ...def, source: "default_assumption" }; continue; }
     const value = typeof raw === "object" && raw !== null ? raw.value : raw;
-    if (!Number.isFinite(value) || value <= 0)
-      throw new RangeError(`anomaly threshold "${key}" must be a positive finite number, got ${JSON.stringify(raw)}`);
+    const [lo, hi] = THRESHOLD_RANGES[key];
+    if (!Number.isFinite(value) || value <= lo && lo === 0 ||
+        value < lo || value > hi ||
+        (key === "duplicateRows" && !Number.isInteger(value)))
+      throw new RangeError(`anomaly threshold "${key}" must be a finite number in (${lo}, ${hi}], got ${JSON.stringify(raw)}`);
     out[key] = { value, basis: def.basis, source: "operator_override" };
   }
   return out;
 }
+
+// Destination normalization: surrounding whitespace must not split
+// one destination into two buckets, and muxed (M...) destinations
+// aggregate onto their base pooled account for concentration/known
+// checks (different muxed ids still pay the same account), while
+// exact-duplicate detection keeps the full muxed address (different
+// ids are different recipients). Echoed values are untrusted input:
+// control characters stripped, secrets scrubbed, length capped.
+export const MAX_ANOMALY_ROWS = 10000;
+const cleanText = (v, cap = 128) => scrubSecrets(
+  String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ")).slice(0, cap);
+function normalizeDestination(raw) {
+  if (typeof raw !== "string") return null;
+  const exact = raw.trim();
+  if (!exact) return null;
+  const v = validateAddress(exact);
+  const base = v.kind === "muxed" ? muxedBaseAccount(exact) : exact;
+  return { exact, base, kind: v.kind || "unparsed",
+    display: cleanText(base) };
+}
+const trimField = (v) => typeof v === "string" ? v.trim() : "";
+const cleanCode = (v) => {
+  const code = cleanText(v, 64).trim();
+  return /^[a-z0-9_]+$/i.test(code) ? code : "untrusted_code";
+};
 
 const share = (count, total) => (total ? count / total : 0);
 const pct = (x) => +(100 * x).toFixed(1);
@@ -74,6 +113,8 @@ function historicalBasis(historical) {
 // opts: { thresholds, historical, knownDestinations, now }
 export function scanBatchAnomalies(results, opts = {}) {
   if (!Array.isArray(results)) throw new TypeError("scanBatchAnomalies: results must be an array of verdicts");
+  if (results.length > MAX_ANOMALY_ROWS)
+    throw new RangeError(`scanBatchAnomalies: at most ${MAX_ANOMALY_ROWS} rows per scan, got ${results.length}; split the batch`);
   const thresholds = resolveThresholds(opts.thresholds || {});
   const history = historicalBasis(opts.historical);
   const n = results.length;
@@ -96,17 +137,20 @@ export function scanBatchAnomalies(results, opts = {}) {
   checksEvaluated.push("destination_concentration");
   const byDestination = new Map();
   results.forEach((r, i) => {
-    const d = r.input?.destination;
+    const d = normalizeDestination(r.input?.destination);
     if (!d) return;
-    if (!byDestination.has(d)) byDestination.set(d, []);
-    byDestination.get(d).push(i + 1);
+    if (!byDestination.has(d.base))
+      byDestination.set(d.base, { rows: [], display: d.display, kind: d.kind });
+    byDestination.get(d.base).rows.push(i + 1);
   });
   if (n >= 4 && byDestination.size) {
-    const [topDestination, topRows] = [...byDestination.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+    const top = [...byDestination.values()].sort((a, b) => b.rows.length - a.rows.length)[0];
+    const topRows = top.rows;
     const observed = share(topRows.length, n);
     if (topRows.length >= 3) push({ code: "destination_concentration",
       severity: severityFor(observed, thresholds.destinationConcentrationShare.value),
-      observed: { destination: topDestination, rowsToDestination: topRows.length, rows: n, sharePct: pct(observed) },
+      observed: { destination: top.display, destinationKind: top.kind,
+        untrusted: true, rowsToDestination: topRows.length, rows: n, sharePct: pct(observed) },
       threshold: thresholds.destinationConcentrationShare, rows: topRows,
       explanation: `${topRows.length}/${n} rows (${pct(observed)}%) pay one destination. Legitimate for treasury sweeps; suspicious for a recipient disbursement list (possible paste error).` });
   }
@@ -116,18 +160,24 @@ export function scanBatchAnomalies(results, opts = {}) {
   const byExactRow = new Map();
   results.forEach((r, i) => {
     const inp = r.input || {};
-    if (!inp.destination) return;
-    const key = [inp.destination, inp.assetCode || "XLM", inp.assetIssuer || "",
-      String(toStroops(inp.amount) ?? inp.amount ?? ""), inp.memo || ""].join("|");
+    const d = normalizeDestination(inp.destination);
+    if (!d) return;
+    const key = [d.exact, trimField(inp.assetCode) || "XLM",
+      trimField(inp.assetIssuer),
+      String(parseInputAmountStroops(inp.amount) ?? cleanText(inp.amount, 64)),
+      trimField(inp.memo)].join("|");
     if (!byExactRow.has(key)) byExactRow.set(key, []);
     byExactRow.get(key).push(i + 1);
   });
   for (const rows of byExactRow.values()) {
     if (rows.length >= Math.max(2, thresholds.duplicateRows.value)) {
       const inp = results[rows[0] - 1].input;
+      const d = normalizeDestination(inp.destination);
       push({ code: "duplicate_rows", severity: "flag",
-        observed: { repeats: rows.length, destination: inp.destination,
-          assetCode: inp.assetCode || "XLM", amount: inp.amount ?? null },
+        observed: { repeats: rows.length, destination: cleanText(d.exact),
+          untrusted: true,
+          assetCode: cleanText(trimField(inp.assetCode) || "XLM", 32),
+          amount: cleanText(inp.amount, 64) || null },
         threshold: thresholds.duplicateRows, rows,
         explanation: `Rows ${rows.join(", ")} are exact duplicates (destination+asset+amount+memo). Both can succeed on-chain; confirm the repeat is intended before signing.` });
     }
@@ -137,9 +187,9 @@ export function scanBatchAnomalies(results, opts = {}) {
   checksEvaluated.push("amount_outlier");
   const byAsset = new Map();
   results.forEach((r, i) => {
-    const amount = toStroops(r.input?.amount);
+    const amount = parseInputAmountStroops(r.input?.amount);
     if (amount === null || amount <= 0n) return;
-    const key = `${r.input?.assetCode || "XLM"}|${r.input?.assetIssuer || ""}`;
+    const key = `${trimField(r.input?.assetCode) || "XLM"}|${trimField(r.input?.assetIssuer)}`;
     if (!byAsset.has(key)) byAsset.set(key, []);
     byAsset.get(key).push({ row: i + 1, amount });
   });
@@ -151,17 +201,18 @@ export function scanBatchAnomalies(results, opts = {}) {
       const ratio = Number(e.amount) / Number(median);
       const severity = severityFor(ratio, thresholds.amountOutlierFactor.value);
       if (severity) push({ code: "amount_outlier", severity,
-        observed: { asset: assetKey.split("|")[0], amountStroops: String(e.amount),
+        observed: { asset: cleanText(assetKey.split("|")[0], 32), untrusted: true, amountStroops: String(e.amount),
           medianStroops: String(median), ratioToMedian: +ratio.toFixed(2), groupRows: entries.length },
         threshold: thresholds.amountOutlierFactor, rows: [e.row],
-        explanation: `Row ${e.row} is ${ratio.toFixed(1)}x the median ${assetKey.split("|")[0]} amount in this batch. Check for a decimal-place or unit slip before signing.` });
+        explanation: `Row ${e.row} is ${ratio.toFixed(1)}x the median ${cleanText(assetKey.split("|")[0], 32)} amount in this batch. Check for a decimal-place or unit slip before signing.` });
     }
   }
 
   // 5. Look-alike asset findings already proven by the verdict layer.
   checksEvaluated.push("lookalike_asset_present");
   const lookalikeRows = results.map((r, i) =>
-    (r.findings || []).some((f) => String(f.code).startsWith("lookalike")) ? i + 1 : null).filter(Boolean);
+    (Array.isArray(r.findings) ? r.findings.slice(0, 100) : [])
+      .some((f) => String(f?.code).startsWith("lookalike")) ? i + 1 : null).filter(Boolean);
   if (lookalikeRows.length) push({ code: "lookalike_asset_present", severity: "flag",
     observed: { rows: lookalikeRows.length },
     threshold: { value: 1, basis: "deterministic verdict finding, not a statistical threshold", source: "verdict_finding" },
@@ -171,10 +222,17 @@ export function scanBatchAnomalies(results, opts = {}) {
   // 6. Unknown destinations vs an operator-supplied known list.
   if (Array.isArray(opts.knownDestinations)) {
     checksEvaluated.push("unknown_destination_share");
-    const known = new Set(opts.knownDestinations);
-    const unknownRows = results.map((r, i) =>
-      r.input?.destination && !known.has(r.input.destination) ? i + 1 : null).filter(Boolean);
-    const withDestination = results.filter((r) => r.input?.destination).length;
+    const known = new Set();
+    for (const entry of opts.knownDestinations.slice(0, MAX_ANOMALY_ROWS)) {
+      const d = normalizeDestination(entry);
+      if (d) { known.add(d.exact); known.add(d.base); }
+    }
+    const unknownRows = results.map((r, i) => {
+      const d = normalizeDestination(r.input?.destination);
+      return d && !known.has(d.exact) && !known.has(d.base) ? i + 1 : null;
+    }).filter(Boolean);
+    const withDestination = results.filter(
+      (r) => normalizeDestination(r.input?.destination)).length;
     if (withDestination >= 4 && unknownRows.length >= 3) {
       const observed = share(unknownRows.length, withDestination);
       push({ code: "unknown_destination_share",
@@ -192,11 +250,15 @@ export function scanBatchAnomalies(results, opts = {}) {
   // thing; it is still a descriptive comparison, not a rate model.
   if (history) {
     checksEvaluated.push("historical_failure_mix");
-    const failing = results.filter((r) => (r.findings || []).some((f) => f.severity === "fail"));
+    const findingsOf = (r) => Array.isArray(r.findings)
+      ? r.findings.slice(0, 100) : [];
+    const failing = results.filter((r) =>
+      findingsOf(r).some((f) => f?.severity === "fail"));
     if (failing.length >= 3) {
       const batchByCode = {};
       for (const r of failing)
-        for (const code of new Set(r.findings.filter((f) => f.severity === "fail").map((f) => f.code)))
+        for (const code of new Set(findingsOf(r)
+            .filter((f) => f?.severity === "fail").map((f) => cleanCode(f.code))))
           batchByCode[code] = (batchByCode[code] || 0) + 1;
       for (const [code, count] of Object.entries(batchByCode)) {
         if (count < 3) continue;

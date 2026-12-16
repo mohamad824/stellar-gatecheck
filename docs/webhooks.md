@@ -74,7 +74,8 @@ every check passes:
   must be public. Loopback, RFC1918, link-local (including the cloud
   metadata address `169.254.169.254`), CGNAT, documentation/
   benchmark ranges, multicast, reserved space, IPv6 loopback/ULA/
-  link-local/multicast, and IPv4-mapped/6to4/NAT64 embeddings of
+  link-local/multicast, ORCHIDv1/v2, and IPv4-mapped/translated/
+6to4/NAT64 embeddings of
   non-public addresses are refused. One private answer among public
   ones refuses the delivery (mixed answers are a rebinding signal).
   `localhost`, `*.local`, `*.internal`, and single-label names are
@@ -97,6 +98,17 @@ every check passes:
   only — no path/query, headers, or body). A payload containing the
   secret itself, or a Stellar secret-seed-shaped string, is refused
   before anything is sent.
+
+Delivery is bounded end-to-end: `totalTimeoutMs` (default 60s) is a
+wall-clock deadline covering DNS, every attempt and backoff sleep —
+a hanging resolver/transport cannot extend `send()` past it
+(`deadline_exceeded`). Response bodies are capped at 64 KiB and an
+oversize body settles the attempt immediately instead of hanging.
+Byte secrets (`Uint8Array`/`Buffer`) are copied at construction and
+their utf8/hex/base64/base64url spellings are refused in payloads
+and scrubbed from logs, same as string secrets. Signature
+verification fails closed on non-finite `nowSeconds`/
+`toleranceSeconds` and caps tolerance at 3600s.
 
 ## Semantics and limits
 

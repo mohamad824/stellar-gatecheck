@@ -23,6 +23,47 @@ export function renderWindow(total, limit = RENDER_CAP) {
     nextLimit: shown + RENDER_CAP };
 }
 
+// Web batch bounds, aligned with the REST/MCP batch cap (500 rows) so
+// the browser never queues an unbounded number of Horizon reads. The
+// cap refuses the run with a warning — rows are never silently dropped.
+export const WEB_BATCH_CAP = 500;
+export const WEB_CSV_MAX_BYTES = 1_000_000;
+export function batchCapState(rowCount, cap = WEB_BATCH_CAP) {
+  const total = Math.max(0, Math.floor(Number(rowCount) || 0));
+  return { total, cap, overCap: total > cap, excess: Math.max(0, total - cap),
+    warning: total > cap
+      ? `Batch has ${total} rows, over the web cap of ${cap} rows per run. Split the file and run it in parts — no rows were checked and none were silently dropped.`
+      : null };
+}
+export function csvFileSizeState(sizeBytes, maxBytes = WEB_CSV_MAX_BYTES) {
+  const size = Math.max(0, Math.floor(Number(sizeBytes) || 0));
+  return { sizeBytes: size, maxBytes, tooLarge: size > maxBytes,
+    warning: size > maxBytes
+      ? `CSV file is ${size} bytes, over the web limit of ${maxBytes} bytes. Split the file (max ${WEB_BATCH_CAP} rows per run) and load it in parts.`
+      : null };
+}
+// Trailing-edge debounce for the CSV preview: parsing on every
+// keystroke re-scans the whole textarea; coalesce bursts instead.
+// Timer functions are injectable for tests.
+export function debounce(fn, waitMs = 250, timers = {}) {
+  const setT = timers.setTimeout || setTimeout;
+  const clearT = timers.clearTimeout || clearTimeout;
+  let handle = null;
+  const debounced = (...args) => {
+    if (handle !== null) clearT(handle);
+    handle = setT(() => { handle = null; fn(...args); }, waitMs);
+  };
+  debounced.cancel = () => { if (handle !== null) { clearT(handle); handle = null; } };
+  return debounced;
+}
+// A rendered GO/RISKY badge must age into STALE in place (not only
+// the freshness pill): returns the label the badge should show now,
+// or null when no change is needed. BLOCKED never softens.
+export function agedBadgeLabel(currentLabel, checkedAt, nowMs = Date.now()) {
+  if (currentLabel !== "GO" && currentLabel !== "RISKY") return null;
+  return freshnessPillState(checkedAt, nowMs).stale ? "STALE" : null;
+}
+
 // Single HTML-escaping rule for every interpolated value in the web UI.
 export function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) =>

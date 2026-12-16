@@ -130,7 +130,7 @@ sticky per cooldown so one verdict never mixes two providers'
 snapshots. Still not production-ready as a hosted service; see
 `docs/quality-gates.md`.
 
-## v1.0.0-rc.3
+## v1.0.0-rc.4
 
 Outbound webhooks are opt-in and host-only (`src/webhooks.js`): no MCP
 tool or REST route can trigger one, and the model/agent never supplies

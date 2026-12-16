@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-16T00:17:07.013Z",
-  "mockRunAt": "2026-12-16T00:17:07.013Z",
+  "generatedAt": "2026-12-16T02:16:38.618Z",
+  "mockRunAt": "2026-12-16T02:16:38.618Z",
   "testnetRunAt": "2026-12-15T21:58:54.866Z",
   "testnetPreserved": true,
-  "provenanceNote": "Mock rows re-run 2026-12-16T00:17:07.013Z; testnet rows preserved verbatim from 2026-12-15T21:58:54.866Z and NOT re-run. Combined summary mixes both run dates.",
+  "provenanceNote": "Mock rows re-run 2026-12-16T02:16:38.618Z; testnet rows preserved verbatim from 2026-12-15T21:58:54.866Z and NOT re-run. Combined summary mixes both run dates.",
   "mode": "mock-rerun+preserved-testnet",
   "sdkVersion": "17.5.0",
   "baselineDefinition": {
@@ -36,21 +36,21 @@
     "preflight": {
       "n": 154,
       "tp": 84,
-      "fp": 7,
-      "tn": 61,
+      "fp": 4,
+      "tn": 64,
       "fn": 2,
-      "accuracy": 0.9416,
+      "accuracy": 0.961,
       "detectionRateRecall": 0.9767,
-      "precision": 0.9231,
-      "falsePositiveRate": 0.1029,
+      "precision": 0.9545,
+      "falsePositiveRate": 0.0588,
       "falseNegativeRate": 0.0233,
-      "exactVerdictMatch": 0.9416,
+      "exactVerdictMatch": 0.961,
       "latency": {
         "n": 154,
-        "medianMs": 0.35,
+        "medianMs": 0.668,
         "p95Ms": 2016.065,
-        "meanMs": 181.069,
-        "minMs": 0.098,
+        "meanMs": 181.584,
+        "minMs": 0.184,
         "maxMs": 3055.457
       }
     },
@@ -67,9 +67,9 @@
       "falseNegativeRate": 0.814,
       "latency": {
         "n": 154,
-        "medianMs": 0.353,
-        "p95Ms": 0.756,
-        "meanMs": 0.509,
+        "medianMs": 0.401,
+        "p95Ms": 0.906,
+        "meanMs": 0.556,
         "minMs": 0.015,
         "maxMs": 21.543
       }
@@ -101,13 +101,13 @@
         "preflight": {
           "n": 128,
           "tp": 67,
-          "fp": 7,
-          "tn": 53,
+          "fp": 4,
+          "tn": 56,
           "fn": 1,
-          "accuracy": 0.9375,
+          "accuracy": 0.9609,
           "detectionRateRecall": 0.9853,
-          "precision": 0.9054,
-          "falsePositiveRate": 0.1167,
+          "precision": 0.9437,
+          "falsePositiveRate": 0.0667,
           "falseNegativeRate": 0.0147
         },
         "sdkBuild": {
@@ -124,19 +124,19 @@
         },
         "preflightLatency": {
           "n": 128,
-          "medianMs": 0.335,
-          "p95Ms": 0.743,
-          "meanMs": 0.388,
-          "minMs": 0.098,
-          "maxMs": 2.991
+          "medianMs": 0.635,
+          "p95Ms": 1.726,
+          "meanMs": 1.007,
+          "minMs": 0.202,
+          "maxMs": 17.919
         },
         "sdkBuildLatency": {
           "n": 128,
-          "medianMs": 0.335,
-          "p95Ms": 0.544,
-          "meanMs": 0.33,
+          "medianMs": 0.384,
+          "p95Ms": 0.756,
+          "meanMs": 0.387,
           "minMs": 0.015,
-          "maxMs": 1.125
+          "maxMs": 1.067
         }
       },
       "testnet": {
@@ -167,7 +167,7 @@
         },
         "preflightLatency": {
           "n": 26,
-          "medianMs": 1023.949,
+          "medianMs": 664.684,
           "p95Ms": 2784.72,
           "meanMs": 1070.575,
           "minMs": 0.184,
@@ -175,7 +175,7 @@
         },
         "sdkBuildLatency": {
           "n": 26,
-          "medianMs": 0.56,
+          "medianMs": 0.557,
           "p95Ms": 2.242,
           "meanMs": 1.39,
           "minMs": 0.137,
@@ -351,13 +351,13 @@
         "preflight": {
           "n": 19,
           "tp": 6,
-          "fp": 3,
-          "tn": 10,
+          "fp": 2,
+          "tn": 11,
           "fn": 0,
-          "accuracy": 0.8421,
+          "accuracy": 0.8947,
           "detectionRateRecall": 1,
-          "precision": 0.6667,
-          "falsePositiveRate": 0.2308,
+          "precision": 0.75,
+          "falsePositiveRate": 0.1538,
           "falseNegativeRate": 0
         },
         "sdkBuild": {
@@ -405,13 +405,13 @@
         "preflight": {
           "n": 15,
           "tp": 9,
-          "fp": 3,
-          "tn": 3,
+          "fp": 1,
+          "tn": 5,
           "fn": 0,
-          "accuracy": 0.8,
+          "accuracy": 0.9333,
           "detectionRateRecall": 1,
-          "precision": 0.75,
-          "falsePositiveRate": 0.5,
+          "precision": 0.9,
+          "falsePositiveRate": 0.1667,
           "falseNegativeRate": 0
         },
         "sdkBuild": {
@@ -452,10 +452,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.438,
+      "preflightLatencyMs": 0.874,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.518,
+      "sdkBuildLatencyMs": 0.549,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -481,10 +481,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.536,
+      "preflightLatencyMs": 1.404,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.441,
+      "sdkBuildLatencyMs": 0.468,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -510,10 +510,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.378,
+      "preflightLatencyMs": 0.648,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.405,
+      "sdkBuildLatencyMs": 0.449,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -539,10 +539,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.442,
+      "preflightLatencyMs": 0.624,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.433,
+      "sdkBuildLatencyMs": 0.446,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -568,10 +568,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.378,
+      "preflightLatencyMs": 0.697,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.388,
+      "sdkBuildLatencyMs": 0.442,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -597,10 +597,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.43,
+      "preflightLatencyMs": 0.667,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.461,
+      "sdkBuildLatencyMs": 0.444,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -626,10 +626,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.408,
+      "preflightLatencyMs": 0.667,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.416,
+      "sdkBuildLatencyMs": 0.396,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -655,10 +655,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.329,
+      "preflightLatencyMs": 0.614,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.335,
+      "sdkBuildLatencyMs": 0.352,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -684,10 +684,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.374,
+      "preflightLatencyMs": 0.59,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.394,
+      "sdkBuildLatencyMs": 0.436,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -713,10 +713,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.376,
+      "preflightLatencyMs": 1.446,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.505,
+      "sdkBuildLatencyMs": 0.592,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -740,10 +740,10 @@
       "findingCodes": [
         "op_no_destination"
       ],
-      "preflightLatencyMs": 0.416,
+      "preflightLatencyMs": 0.863,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.456,
+      "sdkBuildLatencyMs": 0.566,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -769,10 +769,10 @@
         "asset_code_casing",
         "op_src_no_trust"
       ],
-      "preflightLatencyMs": 0.433,
+      "preflightLatencyMs": 0.884,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 1.125,
+      "sdkBuildLatencyMs": 0.546,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -798,10 +798,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.409,
+      "preflightLatencyMs": 0.709,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.376,
+      "sdkBuildLatencyMs": 0.568,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -827,10 +827,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.346,
+      "preflightLatencyMs": 0.756,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.356,
+      "sdkBuildLatencyMs": 0.537,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -856,10 +856,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.343,
+      "preflightLatencyMs": 0.88,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.415,
+      "sdkBuildLatencyMs": 0.925,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -885,10 +885,10 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.352,
+      "preflightLatencyMs": 1.019,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.357,
+      "sdkBuildLatencyMs": 0.609,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -914,10 +914,10 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.333,
+      "preflightLatencyMs": 2.153,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.383,
+      "sdkBuildLatencyMs": 0.547,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -943,10 +943,10 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.344,
+      "preflightLatencyMs": 0.754,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.403,
+      "sdkBuildLatencyMs": 0.48,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -972,10 +972,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.418,
+      "preflightLatencyMs": 0.621,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.407,
+      "sdkBuildLatencyMs": 0.505,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1001,10 +1001,10 @@
         "known_issuer",
         "op_src_no_trust"
       ],
-      "preflightLatencyMs": 0.335,
+      "preflightLatencyMs": 0.669,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.321,
+      "sdkBuildLatencyMs": 0.398,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1030,10 +1030,10 @@
         "known_issuer",
         "source_not_found"
       ],
-      "preflightLatencyMs": 0.328,
+      "preflightLatencyMs": 0.764,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.371,
+      "sdkBuildLatencyMs": 0.437,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1058,10 +1058,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 2.991,
+      "preflightLatencyMs": 0.663,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.752,
+      "sdkBuildLatencyMs": 0.547,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1086,10 +1086,10 @@
         "native_payment",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.425,
+      "preflightLatencyMs": 0.654,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.32,
+      "sdkBuildLatencyMs": 0.309,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1114,10 +1114,10 @@
         "native_payment",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.313,
+      "preflightLatencyMs": 0.622,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.29,
+      "sdkBuildLatencyMs": 0.299,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1143,10 +1143,10 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.335,
+      "preflightLatencyMs": 0.612,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.345,
+      "sdkBuildLatencyMs": 0.373,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1172,10 +1172,10 @@
         "known_issuer",
         "op_src_no_trust"
       ],
-      "preflightLatencyMs": 0.334,
+      "preflightLatencyMs": 0.607,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.401,
+      "sdkBuildLatencyMs": 0.366,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1200,10 +1200,10 @@
         "trustline_ok",
         "known_issuer"
       ],
-      "preflightLatencyMs": 0.346,
+      "preflightLatencyMs": 0.571,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.357,
+      "sdkBuildLatencyMs": 0.406,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1228,10 +1228,10 @@
         "op_no_trust",
         "known_issuer"
       ],
-      "preflightLatencyMs": 0.311,
+      "preflightLatencyMs": 0.549,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.389,
+      "sdkBuildLatencyMs": 0.348,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1258,10 +1258,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.408,
+      "preflightLatencyMs": 0.636,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.316,
+      "sdkBuildLatencyMs": 0.321,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1288,10 +1288,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.345,
+      "preflightLatencyMs": 0.656,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.84,
+      "sdkBuildLatencyMs": 0.963,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1319,10 +1319,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.811,
+      "preflightLatencyMs": 1.06,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.832,
+      "sdkBuildLatencyMs": 0.906,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1350,10 +1350,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.477,
+      "preflightLatencyMs": 1.298,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.488,
+      "sdkBuildLatencyMs": 0.664,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1380,10 +1380,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.363,
+      "preflightLatencyMs": 1.072,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.344,
+      "sdkBuildLatencyMs": 0.496,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1407,10 +1407,10 @@
       "findingCodes": [
         "invalid_memo"
       ],
-      "preflightLatencyMs": 0.221,
+      "preflightLatencyMs": 0.569,
       "sdkBuildDetected": true,
       "sdkBuildError": "Expects string or Uint8Array, max 28 bytes",
-      "sdkBuildLatencyMs": 0.195,
+      "sdkBuildLatencyMs": 0.193,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1437,10 +1437,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.306,
+      "preflightLatencyMs": 0.737,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.399,
+      "sdkBuildLatencyMs": 0.462,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1464,10 +1464,10 @@
       "findingCodes": [
         "invalid_memo"
       ],
-      "preflightLatencyMs": 0.18,
+      "preflightLatencyMs": 0.525,
       "sdkBuildDetected": true,
       "sdkBuildError": "Expects string or Uint8Array, max 28 bytes",
-      "sdkBuildLatencyMs": 0.161,
+      "sdkBuildLatencyMs": 0.182,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1493,10 +1493,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.317,
+      "preflightLatencyMs": 1.051,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.404,
+      "sdkBuildLatencyMs": 0.552,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1522,10 +1522,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.427,
+      "preflightLatencyMs": 1.066,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.544,
+      "sdkBuildLatencyMs": 0.645,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1552,10 +1552,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.434,
+      "preflightLatencyMs": 1.011,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.406,
+      "sdkBuildLatencyMs": 0.449,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1582,10 +1582,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.342,
+      "preflightLatencyMs": 0.749,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.348,
+      "sdkBuildLatencyMs": 0.379,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1609,10 +1609,10 @@
       "findingCodes": [
         "invalid_destination"
       ],
-      "preflightLatencyMs": 0.216,
+      "preflightLatencyMs": 0.749,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
-      "sdkBuildLatencyMs": 0.251,
+      "sdkBuildLatencyMs": 0.253,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1639,10 +1639,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.324,
+      "preflightLatencyMs": 0.743,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.365,
+      "sdkBuildLatencyMs": 0.389,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1670,10 +1670,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.377,
+      "preflightLatencyMs": 0.741,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.354,
+      "sdkBuildLatencyMs": 0.418,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1701,10 +1701,10 @@
         "issuer_auth_required",
         "op_src_not_authorized"
       ],
-      "preflightLatencyMs": 0.35,
+      "preflightLatencyMs": 0.849,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.336,
+      "sdkBuildLatencyMs": 0.526,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1732,10 +1732,10 @@
         "issuer_auth_required",
         "op_src_not_authorized"
       ],
-      "preflightLatencyMs": 0.322,
+      "preflightLatencyMs": 0.861,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.384,
+      "sdkBuildLatencyMs": 0.403,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1763,10 +1763,10 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.325,
+      "preflightLatencyMs": 0.768,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.296,
+      "sdkBuildLatencyMs": 0.375,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1794,10 +1794,10 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.27,
+      "preflightLatencyMs": 0.786,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.307,
+      "sdkBuildLatencyMs": 0.406,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1824,10 +1824,10 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.265,
+      "preflightLatencyMs": 0.64,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.304,
+      "sdkBuildLatencyMs": 0.403,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1855,10 +1855,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.293,
+      "preflightLatencyMs": 0.72,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.284,
+      "sdkBuildLatencyMs": 0.375,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1887,10 +1887,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.296,
+      "preflightLatencyMs": 0.725,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.322,
+      "sdkBuildLatencyMs": 0.383,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1918,10 +1918,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.27,
+      "preflightLatencyMs": 0.664,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.386,
+      "sdkBuildLatencyMs": 0.412,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1948,10 +1948,10 @@
         "issuer_flags_unavailable",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.518,
+      "preflightLatencyMs": 1.634,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.394,
+      "sdkBuildLatencyMs": 0.433,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1980,10 +1980,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.279,
+      "preflightLatencyMs": 0.777,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.356,
+      "sdkBuildLatencyMs": 0.35,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2011,10 +2011,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.274,
+      "preflightLatencyMs": 1.501,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.273,
+      "sdkBuildLatencyMs": 0.625,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2040,10 +2040,10 @@
         "sender_funded",
         "provider_data_malformed"
       ],
-      "preflightLatencyMs": 0.322,
+      "preflightLatencyMs": 1.124,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.281,
+      "sdkBuildLatencyMs": 0.395,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2072,10 +2072,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.35,
+      "preflightLatencyMs": 0.727,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.364,
+      "sdkBuildLatencyMs": 0.376,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2101,10 +2101,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.892,
+      "preflightLatencyMs": 0.615,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.354,
+      "sdkBuildLatencyMs": 1.067,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2130,10 +2130,10 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.385,
+      "preflightLatencyMs": 0.884,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.404,
+      "sdkBuildLatencyMs": 0.504,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2159,10 +2159,10 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.401,
+      "preflightLatencyMs": 0.793,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.324,
+      "sdkBuildLatencyMs": 0.385,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2188,10 +2188,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.311,
+      "preflightLatencyMs": 0.71,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.329,
+      "sdkBuildLatencyMs": 0.423,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2216,10 +2216,10 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.374,
+      "preflightLatencyMs": 3.027,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.315,
+      "sdkBuildLatencyMs": 0.936,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2244,10 +2244,10 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.325,
+      "preflightLatencyMs": 1.387,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.367,
+      "sdkBuildLatencyMs": 0.429,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2274,10 +2274,10 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.305,
+      "preflightLatencyMs": 1.377,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.297,
+      "sdkBuildLatencyMs": 0.408,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2303,10 +2303,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.297,
+      "preflightLatencyMs": 0.64,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
-      "sdkBuildLatencyMs": 0.036,
+      "sdkBuildLatencyMs": 0.049,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2330,10 +2330,10 @@
       "findingCodes": [
         "invalid_issuer"
       ],
-      "preflightLatencyMs": 0.14,
+      "preflightLatencyMs": 0.326,
       "sdkBuildDetected": true,
       "sdkBuildError": "Issuer is invalid",
-      "sdkBuildLatencyMs": 0.05,
+      "sdkBuildLatencyMs": 0.063,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2357,7 +2357,7 @@
       "findingCodes": [
         "invalid_issuer"
       ],
-      "preflightLatencyMs": 0.111,
+      "preflightLatencyMs": 0.316,
       "sdkBuildDetected": true,
       "sdkBuildError": "Issuer is invalid",
       "sdkBuildLatencyMs": 0.015,
@@ -2386,10 +2386,10 @@
         "lookalike_native",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.225,
+      "preflightLatencyMs": 0.603,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.355,
+      "sdkBuildLatencyMs": 0.446,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2413,10 +2413,10 @@
       "findingCodes": [
         "invalid_asset_code"
       ],
-      "preflightLatencyMs": 0.176,
+      "preflightLatencyMs": 0.369,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
-      "sdkBuildLatencyMs": 0.021,
+      "sdkBuildLatencyMs": 0.024,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2441,10 +2441,10 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.227,
+      "preflightLatencyMs": 0.543,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.777,
+      "sdkBuildLatencyMs": 0.919,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2468,10 +2468,10 @@
       "findingCodes": [
         "invalid_asset_code"
       ],
-      "preflightLatencyMs": 0.176,
+      "preflightLatencyMs": 0.331,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
-      "sdkBuildLatencyMs": 0.021,
+      "sdkBuildLatencyMs": 0.023,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2497,10 +2497,10 @@
         "destination_below_min_reserve",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.301,
+      "preflightLatencyMs": 0.58,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.356,
+      "sdkBuildLatencyMs": 0.366,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2526,10 +2526,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.305,
+      "preflightLatencyMs": 0.633,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.353,
+      "sdkBuildLatencyMs": 0.422,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2556,10 +2556,10 @@
         "sender_funded",
         "sender_fee_underfunded"
       ],
-      "preflightLatencyMs": 0.341,
+      "preflightLatencyMs": 0.687,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.393,
+      "sdkBuildLatencyMs": 0.41,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2585,10 +2585,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.302,
+      "preflightLatencyMs": 3.914,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.307,
+      "sdkBuildLatencyMs": 0.542,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2615,10 +2615,10 @@
         "sender_funded",
         "sender_fee_underfunded"
       ],
-      "preflightLatencyMs": 0.306,
+      "preflightLatencyMs": 0.697,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.302,
+      "sdkBuildLatencyMs": 0.384,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2643,10 +2643,10 @@
         "native_payment",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.288,
+      "preflightLatencyMs": 0.482,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.313,
+      "sdkBuildLatencyMs": 0.355,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2671,10 +2671,10 @@
         "native_payment",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.271,
+      "preflightLatencyMs": 0.479,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.486,
+      "sdkBuildLatencyMs": 0.333,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2699,10 +2699,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.278,
+      "preflightLatencyMs": 0.459,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.349,
+      "sdkBuildLatencyMs": 0.384,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2726,10 +2726,10 @@
       "findingCodes": [
         "op_no_destination"
       ],
-      "preflightLatencyMs": 0.259,
+      "preflightLatencyMs": 0.454,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.258,
+      "sdkBuildLatencyMs": 0.276,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2753,10 +2753,10 @@
       "findingCodes": [
         "op_no_destination"
       ],
-      "preflightLatencyMs": 0.236,
+      "preflightLatencyMs": 0.432,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.241,
+      "sdkBuildLatencyMs": 0.255,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2781,10 +2781,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.245,
+      "preflightLatencyMs": 0.442,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.34,
+      "sdkBuildLatencyMs": 0.364,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2804,17 +2804,17 @@
         "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
       },
       "expected": "GO",
-      "verdict": "WILL_FAIL",
+      "verdict": "RISKY",
       "findingCodes": [
         "trustline_ok",
         "known_issuer",
         "sender_funded",
-        "sender_fee_underfunded"
+        "fee_headroom_below_p90"
       ],
-      "preflightLatencyMs": 0.796,
+      "preflightLatencyMs": 0.514,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.446,
+      "sdkBuildLatencyMs": 0.375,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2840,10 +2840,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.339,
+      "preflightLatencyMs": 1.726,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.465,
+      "sdkBuildLatencyMs": 0.504,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2871,10 +2871,10 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 1.339,
+      "preflightLatencyMs": 1.726,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.272,
+      "sdkBuildLatencyMs": 0.257,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2900,10 +2900,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.404,
+      "preflightLatencyMs": 0.609,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.356,
+      "sdkBuildLatencyMs": 0.349,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2930,10 +2930,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.404,
+      "preflightLatencyMs": 0.609,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.256,
+      "sdkBuildLatencyMs": 0.21,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2959,10 +2959,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.626,
+      "preflightLatencyMs": 0.533,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.503,
+      "sdkBuildLatencyMs": 0.366,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2989,10 +2989,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.626,
+      "preflightLatencyMs": 0.533,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.203,
+      "sdkBuildLatencyMs": 0.173,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3020,10 +3020,10 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.626,
+      "preflightLatencyMs": 0.533,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.164,
+      "sdkBuildLatencyMs": 0.134,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3049,10 +3049,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.508,
+      "preflightLatencyMs": 0.7,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.364,
+      "sdkBuildLatencyMs": 0.393,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3080,10 +3080,10 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.508,
+      "preflightLatencyMs": 0.7,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.209,
+      "sdkBuildLatencyMs": 0.174,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3108,10 +3108,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.389,
+      "preflightLatencyMs": 0.574,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.306,
+      "sdkBuildLatencyMs": 0.316,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3138,10 +3138,10 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.389,
+      "preflightLatencyMs": 0.574,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.146,
+      "sdkBuildLatencyMs": 0.168,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3167,10 +3167,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.743,
+      "preflightLatencyMs": 0.524,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.351,
+      "sdkBuildLatencyMs": 0.37,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3196,10 +3196,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.743,
+      "preflightLatencyMs": 0.524,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.221,
+      "sdkBuildLatencyMs": 0.649,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3225,10 +3225,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.365,
+      "preflightLatencyMs": 0.511,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.328,
+      "sdkBuildLatencyMs": 0.385,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3254,10 +3254,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.365,
+      "preflightLatencyMs": 0.511,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.215,
+      "sdkBuildLatencyMs": 0.216,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3283,10 +3283,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.638,
+      "preflightLatencyMs": 0.46,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.35,
+      "sdkBuildLatencyMs": 0.634,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3306,17 +3306,16 @@
         "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
       },
       "expected": "GO",
-      "verdict": "WILL_FAIL",
+      "verdict": "GO",
       "findingCodes": [
         "trustline_ok",
         "known_issuer",
-        "sender_funded",
-        "aggregate_op_line_full"
+        "sender_funded"
       ],
-      "preflightLatencyMs": 0.638,
+      "preflightLatencyMs": 0.46,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.258,
+      "sdkBuildLatencyMs": 0.497,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3342,10 +3341,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.373,
+      "preflightLatencyMs": 0.668,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.374,
+      "sdkBuildLatencyMs": 0.457,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3372,10 +3371,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.373,
+      "preflightLatencyMs": 0.668,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.285,
+      "sdkBuildLatencyMs": 0.288,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3400,10 +3399,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.31,
+      "preflightLatencyMs": 17.919,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.302,
+      "sdkBuildLatencyMs": 0.568,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3429,10 +3428,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.31,
+      "preflightLatencyMs": 17.919,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.141,
+      "sdkBuildLatencyMs": 0.203,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3458,10 +3457,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.286,
+      "preflightLatencyMs": 0.521,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.386,
+      "sdkBuildLatencyMs": 0.411,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3487,10 +3486,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.286,
+      "preflightLatencyMs": 0.521,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.191,
+      "sdkBuildLatencyMs": 0.219,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3516,10 +3515,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.27,
+      "preflightLatencyMs": 0.471,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.283,
+      "sdkBuildLatencyMs": 0.332,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3545,10 +3544,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.27,
+      "preflightLatencyMs": 0.471,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.16,
+      "sdkBuildLatencyMs": 0.17,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3574,10 +3573,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.269,
+      "preflightLatencyMs": 0.439,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.335,
+      "sdkBuildLatencyMs": 0.341,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3604,10 +3603,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.269,
+      "preflightLatencyMs": 0.439,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.181,
+      "sdkBuildLatencyMs": 0.21,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3634,10 +3633,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.269,
+      "preflightLatencyMs": 0.439,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.189,
+      "sdkBuildLatencyMs": 0.145,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3663,10 +3662,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.309,
+      "preflightLatencyMs": 0.495,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.319,
+      "sdkBuildLatencyMs": 0.303,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3694,10 +3693,10 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.309,
+      "preflightLatencyMs": 0.495,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.174,
+      "sdkBuildLatencyMs": 0.182,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3723,10 +3722,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.357,
+      "preflightLatencyMs": 0.512,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.304,
+      "sdkBuildLatencyMs": 0.338,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3754,10 +3753,10 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.357,
+      "preflightLatencyMs": 0.512,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.162,
+      "sdkBuildLatencyMs": 0.155,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3783,10 +3782,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.273,
+      "preflightLatencyMs": 0.442,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.303,
+      "sdkBuildLatencyMs": 0.29,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3812,10 +3811,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.273,
+      "preflightLatencyMs": 0.442,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.156,
+      "sdkBuildLatencyMs": 0.15,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3839,10 +3838,10 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.193,
+      "preflightLatencyMs": 0.313,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
-      "sdkBuildLatencyMs": 0.129,
+      "sdkBuildLatencyMs": 0.173,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3866,10 +3865,10 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.238,
+      "preflightLatencyMs": 0.364,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
-      "sdkBuildLatencyMs": 0.041,
+      "sdkBuildLatencyMs": 0.053,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3893,10 +3892,10 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.184,
+      "preflightLatencyMs": 0.423,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
-      "sdkBuildLatencyMs": 0.058,
+      "sdkBuildLatencyMs": 0.069,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3920,10 +3919,10 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.098,
+      "preflightLatencyMs": 0.202,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.299,
+      "sdkBuildLatencyMs": 0.289,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3943,14 +3942,16 @@
         "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
       },
       "expected": "GO",
-      "verdict": "WILL_FAIL",
+      "verdict": "GO",
       "findingCodes": [
-        "invalid_amount"
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
       ],
-      "preflightLatencyMs": 0.149,
+      "preflightLatencyMs": 0.574,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.263,
+      "sdkBuildLatencyMs": 0.281,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3970,14 +3971,16 @@
         "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
       },
       "expected": "GO",
-      "verdict": "WILL_FAIL",
+      "verdict": "GO",
       "findingCodes": [
-        "invalid_amount"
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
       ],
-      "preflightLatencyMs": 0.139,
+      "preflightLatencyMs": 0.875,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.586,
+      "sdkBuildLatencyMs": 0.756,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4003,10 +4006,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.425,
+      "preflightLatencyMs": 0.58,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.366,
+      "sdkBuildLatencyMs": 0.331,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4032,10 +4035,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.345,
+      "preflightLatencyMs": 0.484,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.275,
+      "sdkBuildLatencyMs": 0.294,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4059,10 +4062,10 @@
       "findingCodes": [
         "invalid_destination"
       ],
-      "preflightLatencyMs": 0.159,
+      "preflightLatencyMs": 0.3,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
-      "sdkBuildLatencyMs": 0.098,
+      "sdkBuildLatencyMs": 0.08,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4086,10 +4089,10 @@
       "findingCodes": [
         "invalid_destination"
       ],
-      "preflightLatencyMs": 0.12,
+      "preflightLatencyMs": 0.273,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
-      "sdkBuildLatencyMs": 0.05,
+      "sdkBuildLatencyMs": 0.064,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4113,10 +4116,10 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.112,
+      "preflightLatencyMs": 0.238,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
-      "sdkBuildLatencyMs": 0.067,
+      "sdkBuildLatencyMs": 0.047,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4141,10 +4144,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.588,
+      "preflightLatencyMs": 0.41,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.298,
+      "sdkBuildLatencyMs": 0.285,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },

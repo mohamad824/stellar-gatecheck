@@ -1,9 +1,10 @@
 // AI Agent Payment Guardian helpers: XDR validation, receipt verification,
 // untrusted-data defenses. The MCP server never signs and never holds keys.
-import { canonicalJson, sha256Hex, validateAddress, toStroops, fmtStroops } from "./core.js";
+import { canonicalJson, sha256Hex, validateAddress, parseInputAmountStroops, fmtStroops } from "./core.js";
 import { createAgentRiskPolicy, evaluateAgentPolicy } from "./policy.js";
-import { memoText } from "./xdr.js";
+import { memoText, summarizeOperation, summarizeTransaction } from "./xdr.js";
 import { NETWORK_PASSPHRASES, resolveNetworkPassphrase } from "./provider.js";
+import { REDACTED, isSecretFieldName, redactSecretString } from "./redact.js";
 
 // Validate UNSIGNED XDR before presenting it. Rejects: already-signed
 // envelopes (outer or fee-bump inner signatures), expired / not-yet-valid
@@ -68,16 +69,14 @@ export function validateUnsignedXdr(xdr, SDK, network = "mainnet", opts = {}) {
   if (maxTime > 0 && maxTime < nowSec - skew)
     problems.push(`timebounds expired: maxTime ${maxTime} has passed; rebuild the XDR`);
   if (!tb || maxTime === 0) warnings.push("no maxTime bound: XDR does not expire");
-  // Sources.
+  // Sources. Summary carries every fund-moving field per operation
+  // (limit/trustor/flags/predicates/sendMax/destMin/balanceId/...),
+  // and the fee-bump fee payer as feeSource: SDK envelopes expose it
+  // there, not as tx.source (undefined), so reading tx.source hid
+  // who pays the fee.
   const allowedOpSources = new Set(Array.isArray(opts.allowedOpSources) ? opts.allowedOpSources : []);
-  const operations = (inner.operations || []).map((op) => ({
-    type: op.type, source: op.source || inner.source, explicitSource: op.source || null,
-    destination: op.destination || null,
-    amount: op.amount ?? op.destAmount ?? op.startingBalance ?? null,
-    asset: op.asset ? { code: op.asset.code || "XLM",
-      issuer: op.asset.issuer || "" } : null,
-    claimants: Array.isArray(op.claimants)
-      ? op.claimants.map((c) => c.destination || c._destination || null) : null }));
+  const txSummary = summarizeTransaction(tx);
+  const operations = txSummary.operations;
   for (const op of operations) {
     if (!ALLOWED_OPS.has(op.type)) problems.push(`operation ${op.type} is outside the payment-safety allowlist`);
     if (op.explicitSource && op.explicitSource !== inner.source &&
@@ -85,7 +84,8 @@ export function validateUnsignedXdr(xdr, SDK, network = "mainnet", opts = {}) {
       problems.push(`operation ${op.type} source ${op.explicitSource} != transaction source ${inner.source} ` +
         "(declare via opts.allowedOpSources if this co-signer is intended)");
   }
-  if (opts.expectedSource && inner.source !== opts.expectedSource && tx.source !== opts.expectedSource) {
+  if (opts.expectedSource && inner.source !== opts.expectedSource &&
+      txSummary.feeSource !== opts.expectedSource) {
     if (operations.some((op) => op.explicitSource === opts.expectedSource))
       warnings.push(`transaction source ${inner.source} != expected ${opts.expectedSource}; only an operation source matches`);
     else problems.push(`source ${inner.source} != expected ${opts.expectedSource}`);
@@ -93,48 +93,66 @@ export function validateUnsignedXdr(xdr, SDK, network = "mainnet", opts = {}) {
   if (operations.length === 0) problems.push("transaction has no operations");
   if (operations.length > 100) problems.push("more than 100 operations");
   const memo = memoText(inner.memo);
-  if (memo && new TextEncoder().encode(memo).length > 28) problems.push("memo exceeds 28 bytes");
-  if (!feeBump && Number(tx.fee) > 1000000) warnings.push(`fee ${tx.fee} stroops is unusually high`);
-  return done({ feeBump, source: tx.source, innerSource: inner.source, fee: tx.fee,
-    operations, memo, signatures: outerSigs, innerSignatures: innerSigs,
-    timeBounds: tb ? { minTime: String(tb.minTime), maxTime: String(tb.maxTime) } : null,
-    network });
+  if (inner.memo?.type === "text" && memo &&
+      new TextEncoder().encode(memo).length > 28)
+    problems.push("memo exceeds 28 bytes");
+  const feeStroops = /^-?\d+$/.test(String(tx.fee ?? ""))
+    ? BigInt(tx.fee) : null;
+  if (feeStroops !== null && feeStroops > 1000000n)
+    warnings.push(`fee ${tx.fee} stroops is unusually high`);
+  return done({ ...txSummary, operations, memo,
+    signatures: outerSigs, innerSignatures: innerSigs, network });
 }
-
-// Secret redaction for logs/reports: deep-clones `value`, replacing secret
-// material with "[REDACTED]". Covers secret/password/privateKey/mnemonic/
-// seed/api-key/token fields (any casing/separator style), Stellar secret
-// seeds (S + 55 base32 chars = 56) anywhere inside strings, and bare
-// 12/15/18/21/24-word lowercase mnemonic phrases. Public G... addresses and
-// ordinary text are left intact. Input is never mutated; cycles and deep
-// nesting are capped instead of throwing.
-const REDACTED = "[REDACTED]";
-const STELLAR_SECRET_RE = /\bS[A-Z2-7]{55}\b/g;
-const SECRET_KEY_RE = /(secret|password|passwd|privatekey|mnemonic|seedphrase|apikey|accesstoken|authkey|signingkey)/;
-function isSecretField(key) {
-  const norm = String(key).toLowerCase().replace(/[^a-z0-9]/g, "");
-  return SECRET_KEY_RE.test(norm) || norm === "seed" || norm.endsWith("seed");
-}
-function redactString(s) {
-  const trimmed = s.trim();
-  const words = trimmed.split(/\s+/);
-  if ([12, 15, 18, 21, 24].includes(words.length) &&
-      words.every((w) => /^[a-z]{3,8}$/.test(w)))
-    return REDACTED; // bare mnemonic-shaped phrase
-  return s.replace(STELLAR_SECRET_RE, REDACTED);
-}
-export function redactSecrets(value, _seen = new WeakSet(), _depth = 0) {
-  if (typeof value === "string") return redactString(value);
+// Secret redaction for logs/reports: deep-clones `value`, replacing
+// secret material with "[REDACTED]" using the shared vocabulary in
+// src/redact.js (secret/password/privateKey/mnemonic/seed/api-key/
+// token/authorization/cookie/session/passphrase fields in any casing
+// or separator style; Stellar seeds, Bearer/Basic/JWT, URL userinfo,
+// query/assignment secrets and provider token shapes inside strings;
+// bare mnemonic phrases). Public G... addresses and ordinary text
+// are left intact. Input is never mutated. Path-based cycle
+// detection: shared references (DAG) clone at each use, true cycles
+// become "[CIRCULAR]", and a node budget stops exponential DAG
+// expansion. Byte arrays are redacted whole (they may BE a key);
+// Map/Set/Error clone into plain redacted shapes.
+export function redactSecrets(value, _seen = new WeakSet(), _depth = 0,
+    _budget = { nodes: 10000 }) {
+  if (typeof value === "string") return redactSecretString(value);
+  if (typeof value === "bigint") return value.toString();
   if (!value || typeof value !== "object") return value;
-  if (value instanceof Date) return value;
+  if (value instanceof Date)
+    return Number.isNaN(value.getTime()) ? null : new Date(value.getTime());
+  if (value instanceof Uint8Array) return REDACTED;
   if (_depth > 20) return REDACTED;
+  if (--_budget.nodes < 0) return "[TRUNCATED:budget]";
   if (_seen.has(value)) return "[CIRCULAR]";
   _seen.add(value);
   try {
-    if (Array.isArray(value)) return value.map((v) => redactSecrets(v, _seen, _depth + 1));
+    if (value instanceof Error)
+      return { name: redactSecretString(String(value.name || "Error")),
+        message: redactSecretString(String(value.message || "")) };
+    if (Array.isArray(value))
+      return value.slice(0, 1000).map(
+        (v) => redactSecrets(v, _seen, _depth + 1, _budget));
+    if (value instanceof Map) {
+      const out = {};
+      for (const [k, v] of value) {
+        const key = redactSecretString(String(k));
+        out[key] = isSecretFieldName(key) ? REDACTED
+          : redactSecrets(v, _seen, _depth + 1, _budget);
+      }
+      return out;
+    }
+    if (value instanceof Set)
+      return [...value].slice(0, 1000).map(
+        (v) => redactSecrets(v, _seen, _depth + 1, _budget));
     const out = {};
-    for (const [k, v] of Object.entries(value))
-      out[redactString(k)] = isSecretField(k) ? REDACTED : redactSecrets(v, _seen, _depth + 1);
+    for (const [k, v] of Object.entries(value)) {
+      let child;
+      try { child = v; } catch { out[redactSecretString(k)] = "[UNREADABLE]"; continue; }
+      out[redactSecretString(k)] = isSecretFieldName(k) ? REDACTED
+        : redactSecrets(child, _seen, _depth + 1, _budget);
+    }
     return out;
   } finally { _seen.delete(value); }
 }
@@ -197,7 +215,56 @@ export { validateAddress };
 export const RESOURCE_LIMITS = {
   maxPaymentsPerBatch: 500, maxStringLength: 512, maxMemoLength: 256,
   maxXdrLength: 200000, maxClaimableLimit: 200, maxCallsPerMinute: 120,
+  maxArgumentNodes: 20000, maxArgumentDepth: 12, maxArrayLength: 1000,
+  maxObjectKeys: 100, maxKeyLength: 128,
 };
+// Exact argument vocabulary per tool (mirrors the MCP input schemas
+// in mcp.mjs; failure_risk also accepts the REST failure-classify
+// extras/result_codes shapes). Unknown top-level keys are refused,
+// not ignored: an ignored key today becomes a smuggled knob the day
+// a surface passes arguments through wholesale.
+const PAYMENT_FIELDS = ["destination", "amount", "assetCode",
+  "assetIssuer", "memo", "source", "network"];
+const TOOL_ARG_KEYS = {
+  preflight_check: PAYMENT_FIELDS,
+  diagnose_payment: PAYMENT_FIELDS,
+  preflight_repair: [...PAYMENT_FIELDS, "sponsor", "correctedMemo",
+    "muxedDestination", "preferClaimable", "claimableWindowDays",
+    "includeXdr"],
+  preflight_propose: [...PAYMENT_FIELDS, "sponsor", "preferClaimable"],
+  preflight_batch: ["payments", "network"],
+  preflight_batch_repair: ["payments", "sponsor", "preferClaimable",
+    "network"],
+  batch_intelligence: ["payments", "network"],
+  batch_optimize: ["payments", "sponsor", "network"],
+  preflight_signing_handoff: ["proposal", "approval", "network"],
+  preflight_confirm: ["txHash", "network"],
+  savings_simulation: ["paymentsPerBatch", "batchesPerMonth",
+    "paymentsPerMonth", "costPerFailureUsd", "preset", "failureRate",
+    "preventionRate", "retryMinutesPerFailure",
+    "operatorCostPerHourUsd", "xlmPriceUsd"],
+  claimable_audit: ["address", "role", "limit", "includeXdr", "network"],
+  asset_verify: ["assetCode", "assetIssuer", "network"],
+  failure_risk: ["code", ...PAYMENT_FIELDS, "extras", "result_codes"],
+  validate_xdr: ["xdr", "expectedSource", "network"],
+  verify_receipt: ["receipt"],
+};
+const PAYMENT_ROW_KEYS = new Set(["destination", "amount", "assetCode",
+  "assetIssuer", "memo", "source"]);
+const PROPOSAL_KEYS = new Set(["v", "kind", "network", "createdAt",
+  "expiresAt", "status", "nonce", "payment", "verdictStatus",
+  "verdictReceipt", "provenance", "planStatus", "steps",
+  "paymentDigest", "stepsDigest", "xdrDigest", "proposalDigest"]);
+const PROPOSAL_PAYMENT_KEYS = new Set([...PAYMENT_ROW_KEYS, "sponsor",
+  "correctedMemo", "muxedDestination", "preferClaimable",
+  "claimableWindowDays", "includeXdr", "network"]);
+const PROPOSAL_STEP_KEYS = new Set(["id", "kind", "signerRole",
+  "signer", "title", "idempotencyKey", "xdrDigest"]);
+const APPROVAL_KEYS = new Set(["decision", "approvedBy", "approvedAt",
+  "proposalDigest", "network", "paymentDigest", "stepsDigest",
+  "xdrDigest", "nonce", "hostAttestation"]);
+const ATTESTATION_KEYS = new Set(["method", "attestedBy", "attestedAt",
+  "signature"]);
 const STRING_FIELDS = ["destination", "amount", "assetCode", "assetIssuer", "memo",
   "source", "sponsor", "correctedMemo", "muxedDestination", "address", "code",
   "txHash", "expectedSource", "preset"];
@@ -229,32 +296,52 @@ const NUMERIC_BOUNDS = { claimableWindowDays: [0, 3650],
   failureRate: [0, 1], preventionRate: [0, 1],
   retryMinutesPerFailure: [0, 1e5], operatorCostPerHourUsd: [0, 1e6],
   xlmPriceUsd: [0, 1e6] };
-// Recursive secret scan: nested objects (payments rows, proposal,
-// approval, extras) must not smuggle secret-shaped keys or Stellar
-// secret seeds past the top-level check. Depth/node caps keep hostile
-// payloads cheap to refuse. `provider` is reserved only as a tool
-// argument knob; REST strips it before validation (see rest.js), and
-// a nested proposal/approval never legitimately carries these keys.
-function scanSecrets(value, path, problems, depth = 0, budget = { nodes: 20000 }) {
-  if (depth > 12 || --budget.nodes < 0) {
-    problems.push("arguments nested too deeply / too large to validate");
+// Recursive argument scan: reserved host-only keys, secret-shaped
+// keys and Stellar secret seeds are refused at ANY depth (payments
+// rows, proposal, approval, receipt, extras), and the whole argument
+// tree is structurally capped (depth/nodes/array length/object keys/
+// key+string length) so hostile payloads stay cheap to refuse.
+function scanArguments(value, path, problems, limits,
+    depth = 0, budget = { nodes: limits.maxArgumentNodes }) {
+  if (depth > limits.maxArgumentDepth || --budget.nodes < 0) {
+    if (!problems.some((p) => p.includes("nested too deeply")))
+      problems.push("arguments nested too deeply / too large to validate");
     return;
   }
   if (typeof value === "string") {
+    if (value.length > limits.maxXdrLength)
+      problems.push(`argument ${path} exceeds length limit`);
     if (/\bS[A-Z2-7]{55}\b/.test(value))
       problems.push(`argument ${path} looks like a Stellar secret seed; never pass keys to tools`);
     return;
   }
   if (!value || typeof value !== "object") return;
   if (Array.isArray(value)) {
-    value.forEach((v, i) => scanSecrets(v, `${path}[${i}]`, problems, depth + 1, budget));
+    if (value.length > limits.maxArrayLength)
+      problems.push(`argument ${path} exceeds ${limits.maxArrayLength} entries`);
+    value.slice(0, limits.maxArrayLength).forEach(
+      (v, i) => scanArguments(v, `${path}[${i}]`, problems, limits,
+        depth + 1, budget));
     return;
   }
-  for (const [k, v] of Object.entries(value)) {
-    if (/secret|seed|private_?key|mnemonic/i.test(k))
+  const entries = Object.entries(value);
+  if (entries.length > limits.maxObjectKeys)
+    problems.push(`argument ${path} exceeds ${limits.maxObjectKeys} keys`);
+  for (const [k, v] of entries.slice(0, limits.maxObjectKeys)) {
+    if (k.length > limits.maxKeyLength)
+      problems.push(`argument ${path} has an overlong key`);
+    if (RESERVED_PARAMS.has(k))
+      problems.push(`argument ${path}.${k} is a host-only parameter and must not be supplied by tool callers`);
+    if (/secret|seed|private_?key|mnemonic|passphrase/i.test(k))
       problems.push(`argument ${path}.${k} looks like secret material; never pass keys to tools`);
-    scanSecrets(v, `${path}.${k}`, problems, depth + 1, budget);
+    scanArguments(v, `${path}.${k}`, problems, limits, depth + 1, budget);
   }
+}
+function refuseUnknownKeys(obj, allowed, path, problems) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
+  for (const k of Object.keys(obj))
+    if (!allowed.has(k))
+      problems.push(`unknown argument ${path}.${k} (refusing to guess its meaning)`);
 }
 export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS) {
   const problems = [];
@@ -262,6 +349,9 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
     problems.push(`unknown tool ${name}`);
   if (!args || typeof args !== "object" || Array.isArray(args))
     return { valid: false, problems: ["arguments must be an object"] };
+  const allowedKeys = TOOL_ARG_KEYS[name];
+  if (allowedKeys)
+    refuseUnknownKeys(args, new Set(allowedKeys), "args", problems);
   if (args.network !== undefined && !["mainnet", "testnet"].includes(args.network))
     problems.push("network must be mainnet|testnet");
   for (const k of STRING_FIELDS) {
@@ -282,18 +372,18 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
         else if (!p.destination || p.amount === undefined)
           problems.push(`payments[${i}] requires destination and amount`);
         else {
-          for (const k of STRING_FIELDS)
-            if (p[k] !== undefined && typeof p[k] !== "string")
-              problems.push(`payments[${i}].${k} must be a string`);
-          for (const k of Object.keys(p))
-            if (RESERVED_PARAMS.has(k))
-              problems.push(`payments[${i}].${k} is a host-only parameter and must not be supplied by tool callers`);
+          refuseUnknownKeys(p, PAYMENT_ROW_KEYS, `payments[${i}]`, problems);
+          for (const k of PAYMENT_ROW_KEYS)
+            if (p[k] !== undefined && (typeof p[k] !== "string" ||
+                p[k].length > (k === "memo" ? limits.maxMemoLength
+                  : limits.maxStringLength)))
+              problems.push(`payments[${i}].${k} must be a string within length limit`);
         }
       });
     }
   }
-  if (args.limit !== undefined && (!Number.isFinite(Number(args.limit)) ||
-      Number(args.limit) < 1 || Number(args.limit) > limits.maxClaimableLimit))
+  if (args.limit !== undefined && (!Number.isInteger(args.limit) ||
+      args.limit < 1 || args.limit > limits.maxClaimableLimit))
     problems.push(`limit must be 1..${limits.maxClaimableLimit}`);
   if (args.txHash !== undefined && !/^[0-9a-fA-F]{64}$/.test(String(args.txHash)))
     problems.push("txHash must be 64 hex characters");
@@ -309,21 +399,24 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
       problems.push(`${k} must be a finite number in ${lo}..${hi}`);
   if (args.role !== undefined && !["sponsor", "claimant"].includes(args.role))
     problems.push("role must be sponsor|claimant");
-  // Reserved host-only parameters are refused outright, on every tool.
-  for (const k of Object.keys(args))
-    if (RESERVED_PARAMS.has(k))
-      problems.push(`argument ${k} is a host-only parameter and must not be supplied by tool callers`);
-  // Same for the payment inside a model-supplied proposal: policy
-  // knobs smuggled there are refused, not merely ignored.
-  const proposalPayment = args.proposal && typeof args.proposal === "object" &&
-    !Array.isArray(args.proposal) ? args.proposal.payment : null;
-  if (proposalPayment && typeof proposalPayment === "object" &&
-      !Array.isArray(proposalPayment))
-    for (const k of Object.keys(proposalPayment))
-      if (RESERVED_PARAMS.has(k))
-        problems.push(`proposal.payment.${k} is a host-only parameter and must not be supplied by tool callers`);
-  // Secret material must never enter tool arguments, at any depth.
-  scanSecrets(args, "args", problems);
+  // Unknown keys inside the structured handoff bodies are refused
+  // too (receipt bodies stay open-shaped but structurally capped and
+  // reserved/secret-scanned below).
+  if (name === "preflight_signing_handoff") {
+    refuseUnknownKeys(args.proposal, PROPOSAL_KEYS, "proposal", problems);
+    refuseUnknownKeys(args.proposal?.payment, PROPOSAL_PAYMENT_KEYS,
+      "proposal.payment", problems);
+    if (Array.isArray(args.proposal?.steps))
+      args.proposal.steps.forEach((step, i) =>
+        refuseUnknownKeys(step, PROPOSAL_STEP_KEYS,
+          `proposal.steps[${i}]`, problems));
+    refuseUnknownKeys(args.approval, APPROVAL_KEYS, "approval", problems);
+    refuseUnknownKeys(args.approval?.hostAttestation, ATTESTATION_KEYS,
+      "approval.hostAttestation", problems);
+  }
+  // Reserved host-only parameters and secret material are refused
+  // recursively, at any depth, on every tool.
+  scanArguments(args, "args", problems, limits);
   return { valid: problems.length === 0, problems };
 }
 // Simple fixed-window rate limiter (per MCP process / REST server).
@@ -397,9 +490,18 @@ export function guardianDiagnosis(result, plan, simulation) {
 // - A spending-state provider that throws yields no state, which
 //   policy evaluation denies whenever a daily limit applies; a
 //   broken audit log refuses the call rather than deciding unaudited.
-// Tools with no payment intent (asset_verify, claimable_audit,
-// savings_simulation, validate_xdr, verify_receipt,
-// preflight_confirm, failure_risk without a payment) are not gated.
+// - With policyProvider (host file re-read), the WHOLE policy +
+//   spending state snapshot is re-read and re-validated on every
+//   gated call: a policy file that becomes unreadable/invalid, or
+//   is tightened, takes effect immediately and fail-closed — the
+//   startup policy is never silently kept enforcing (or not).
+// - claimable_audit with includeXdr produces reclaim signing
+//   material with no payment intent to evaluate and no approval
+//   flow to bind it to, so under a configured policy it is refused;
+//   the audit itself (includeXdr absent/false) stays ungated.
+// Tools with no payment intent (asset_verify, savings_simulation,
+// validate_xdr, verify_receipt, preflight_confirm, failure_risk
+// without a payment, claimable_audit without includeXdr) are not gated.
 export const POLICY_GATED_TOOLS = Object.freeze({
   preflight_check: "single", preflight_repair: "single",
   preflight_propose: "single", diagnose_payment: "single",
@@ -407,7 +509,19 @@ export const POLICY_GATED_TOOLS = Object.freeze({
   preflight_batch: "batch", preflight_batch_repair: "batch",
   batch_intelligence: "batch", batch_optimize: "batch",
   preflight_signing_handoff: "handoff",
+  claimable_audit: "claimable",
 });
+/** Would this call be policy-gated? (failure_risk needs a payment,
+ *  claimable_audit needs includeXdr.) */
+export function isPolicyGatedCall(toolName, args = {}) {
+  const kind = POLICY_GATED_TOOLS[toolName];
+  if (!kind) return false;
+  const a = args && typeof args === "object" && !Array.isArray(args)
+    ? args : {};
+  if (toolName === "failure_risk") return Boolean(a.destination && a.amount);
+  if (toolName === "claimable_audit") return a.includeXdr === true;
+  return true;
+}
 function policyIntentFrom(payment, network) {
   const p = payment && typeof payment === "object" && !Array.isArray(payment)
     ? payment : {};
@@ -427,7 +541,7 @@ function policyIntentFrom(payment, network) {
 }
 const assetKeyOf = (intent) => intent.assetIssuer
   ? `${intent.assetCode}:${intent.assetIssuer}` : intent.assetCode;
-const GATE_KEYS = new Set(["policy", "spendingState",
+const GATE_KEYS = new Set(["policy", "policyProvider", "spendingState",
   "spendingStateProvider", "auditLog", "now"]);
 /**
  * Build the host-side policy gate. Throws on invalid host config
@@ -436,6 +550,9 @@ const GATE_KEYS = new Set(["policy", "spendingState",
  *   createMcpPolicyGate({ policy, spendingState? |
  *     spendingStateProvider?: () => state | Promise<state>,
  *     auditLog?: createPolicyAuditLog(), now? })
+ *   or createMcpPolicyGate({ policyProvider:
+ *     () => ({ policy, spendingState }) | Promise<...>, ... })
+ *   policyProvider is re-read on every gated call (fail-closed).
  * gate.enforce(toolName, args) -> Promise<{
  *   gated, allowed, requiresApproval, policyId, decisions,
  *   decision (single/handoff), reasonCodes, message? }>
@@ -452,7 +569,18 @@ export function createMcpPolicyGate(config = {}) {
   if (config.spendingStateProvider !== undefined &&
       typeof config.spendingStateProvider !== "function")
     throw new TypeError("spendingStateProvider must be a function returning host spending state");
-  const policy = createAgentRiskPolicy(config.policy); // throws if invalid
+  if (config.policyProvider !== undefined &&
+      typeof config.policyProvider !== "function")
+    throw new TypeError("policyProvider must be a function returning { policy, spendingState }");
+  if (config.policyProvider !== undefined &&
+      (config.policy !== undefined || config.spendingState !== undefined ||
+       config.spendingStateProvider !== undefined))
+    throw new TypeError("supply policyProvider alone, or policy + spending state, not both");
+  // Initial load validates host config at startup; with
+  // policyProvider every gated call re-loads (see loadSnapshot).
+  let policy = null;
+  if (config.policyProvider === undefined)
+    policy = createAgentRiskPolicy(config.policy); // throws if invalid
   const auditLog = config.auditLog ?? null;
   if (auditLog !== null && typeof auditLog.record !== "function")
     throw new TypeError("auditLog must provide record(decision) (see createPolicyAuditLog)");
@@ -467,6 +595,23 @@ export function createMcpPolicyGate(config = {}) {
         ? state : null; // null state denies wherever a daily limit applies
     } catch { return null; }
   }
+  // One consistent snapshot per gated call. With policyProvider the
+  // policy is re-read AND re-validated every time; any failure is a
+  // thrown error the caller turns into a fail-closed DENY.
+  async function loadSnapshot() {
+    if (config.policyProvider === undefined)
+      return { policy, state: await hostState() };
+    const snapshot = await config.policyProvider();
+    if (!snapshot || typeof snapshot !== "object" ||
+        Array.isArray(snapshot))
+      throw new TypeError("policyProvider must return { policy, spendingState }");
+    const fresh = createAgentRiskPolicy(snapshot.policy); // throws if invalid
+    policy = fresh;
+    const state = snapshot.spendingState;
+    return { policy: fresh,
+      state: state && typeof state === "object" && !Array.isArray(state)
+        ? state : null };
+  }
   // Per-row state with intra-batch accumulation. When the host base
   // figure for an asset is absent/unparseable the original state is
   // passed through untouched so policy evaluation reports the exact
@@ -477,7 +622,7 @@ export function createMcpPolicyGate(config = {}) {
     const byAsset = base.spentTodayByAsset;
     const baseRaw = byAsset && typeof byAsset === "object" &&
         !Array.isArray(byAsset) ? byAsset[key] : base.spentToday;
-    const baseStroops = typeof baseRaw === "string" ? toStroops(baseRaw) : null;
+    const baseStroops = typeof baseRaw === "string" ? parseInputAmountStroops(baseRaw) : null;
     if (baseStroops === null) return base;
     return { spentToday: fmtStroops(baseStroops + (addedByAsset.get(key) ?? 0n)),
       ...(base.window !== undefined ? { window: base.window } : {}),
@@ -488,28 +633,53 @@ export function createMcpPolicyGate(config = {}) {
     const kind = POLICY_GATED_TOOLS[toolName];
     const a = args && typeof args === "object" && !Array.isArray(args) ? args : {};
     const ungated = { gated: false, allowed: true, requiresApproval: false,
-      policyId: policy.id, decisions: [], decision: null, reasonCodes: [] };
-    if (!kind) return ungated;
-    if (toolName === "failure_risk" && !(a.destination && a.amount))
-      return ungated; // classification only, no payment intent
+      policyId: policy?.id ?? null, decisions: [], decision: null,
+      reasonCodes: [] };
+    if (!isPolicyGatedCall(toolName, a)) return ungated;
 
-    const state = await hostState();
+    // Re-read the whole policy snapshot for THIS call. A policy
+    // source that now fails (file deleted/corrupt/tightened into
+    // invalidity) denies fail-closed; the previous policy is never
+    // silently kept.
+    let activePolicy, state;
+    try {
+      ({ policy: activePolicy, state } = await loadSnapshot());
+    } catch (e) {
+      const decision = Object.freeze({
+        decision: "DENY", allowed: false, requiresApproval: false,
+        policyId: policy?.id ?? null,
+        reasonCodes: Object.freeze(["policy_unavailable"]),
+        reasons: Object.freeze([Object.freeze({
+          code: "policy_unavailable", severity: "deny",
+          message: `host policy could not be re-read/validated (${e.message || e}); refusing fail-closed` })]),
+        auditEvent: Object.freeze({ policyId: policy?.id ?? null,
+          decision: "DENY", reasonCodes: ["policy_unavailable"] }) });
+      return { gated: true, allowed: false, requiresApproval: false,
+        policyId: policy?.id ?? null, decisions: [decision], decision,
+        reasonCodes: ["policy_unavailable"],
+        message: `policy gate refused ${toolName} (fail-closed): host policy unavailable on re-read: ${e.message || e}` };
+    }
     const decisions = [];
     const syntheticDeny = (code, message) => Object.freeze({
       decision: "DENY", allowed: false, requiresApproval: false,
-      policyId: policy.id, reasonCodes: Object.freeze([code]),
+      policyId: activePolicy.id, reasonCodes: Object.freeze([code]),
       reasons: Object.freeze([Object.freeze(
-        { code, severity: "deny", message })]) });
+        { code, severity: "deny", message })]),
+      auditEvent: Object.freeze({ policyId: activePolicy.id,
+        decision: "DENY", reasonCodes: [code] }) });
 
-    if (kind === "batch") {
+    if (kind === "claimable") {
+      decisions.push(syntheticDeny("claimable_xdr_requires_approval",
+        "claimable_audit includeXdr produces reclaim signing material with no payment intent to evaluate against policy and no approval flow to bind it to; under a configured policy it is refused — run the audit without includeXdr, or have the host build reclaim XDR outside the agent tool surface"));
+    } else if (kind === "batch") {
       const rows = Array.isArray(a.payments) ? a.payments : [];
       const addedByAsset = new Map();
       for (const row of rows) {
         const intent = policyIntentFrom(row, a.network);
-        decisions.push(evaluateAgentPolicy(policy, intent,
+        decisions.push(evaluateAgentPolicy(activePolicy, intent,
           rowState(state, intent, addedByAsset), nowOpt()));
         const stroops = typeof intent.amount === "string"
-          ? toStroops(intent.amount) : null;
+          ? parseInputAmountStroops(intent.amount) : null;
         if (stroops !== null && stroops > 0n) {
           const key = assetKeyOf(intent);
           addedByAsset.set(key, (addedByAsset.get(key) ?? 0n) + stroops);
@@ -524,11 +694,11 @@ export function createMcpPolicyGate(config = {}) {
       if (a.network && proposal.network && a.network !== proposal.network)
         decisions.push(syntheticDeny("network_mismatch",
           `tool network ${a.network} differs from proposal network ${proposal.network}; refusing handoff under ambiguous network`));
-      decisions.push(evaluateAgentPolicy(policy,
+      decisions.push(evaluateAgentPolicy(activePolicy,
         policyIntentFrom(proposal.payment, proposal.network || a.network),
         state, nowOpt()));
     } else {
-      decisions.push(evaluateAgentPolicy(policy,
+      decisions.push(evaluateAgentPolicy(activePolicy,
         policyIntentFrom(a, a.network), state, nowOpt()));
     }
 
@@ -536,7 +706,7 @@ export function createMcpPolicyGate(config = {}) {
       try { for (const d of decisions) if (d.auditEvent) auditLog.record(d); }
       catch {
         return { gated: true, allowed: false, requiresApproval: false,
-          policyId: policy.id, decisions,
+          policyId: activePolicy.id, decisions,
           decision: decisions.length === 1 ? decisions[0] : null,
           reasonCodes: ["policy_audit_unavailable"],
           message: `policy gate refused ${toolName}: audit log unavailable (fail-closed, decision not recorded)` };
@@ -546,25 +716,28 @@ export function createMcpPolicyGate(config = {}) {
     const requiresApproval = decisions.some(
       (d) => d.decision === "REQUIRE_APPROVAL");
     const reasonCodes = [...new Set(decisions.flatMap((d) => d.reasonCodes))];
-    const base = { gated: true, requiresApproval, policyId: policy.id,
+    const base = { gated: true, requiresApproval, policyId: activePolicy.id,
       decisions, decision: decisions.length === 1 ? decisions[0] : null,
       reasonCodes };
     if (denied.length) {
       const detail = denied.flatMap((d) => d.reasons.map((r) => r.message))
         .slice(0, 5).join("; ");
       return { ...base, allowed: false,
-        message: `policy DENY (${policy.id}) for ${toolName}: ` +
+        message: `policy DENY (${activePolicy.id}) for ${toolName}: ` +
           `${[...new Set(denied.flatMap((d) => d.reasonCodes))].join(", ")}` +
           (detail ? ` — ${detail}` : "") };
     }
     if (requiresApproval && toolName === "preflight_repair" &&
         a.includeXdr === true)
       return { ...base, allowed: false,
-        message: `policy REQUIRE_APPROVAL (${policy.id}) for ${toolName}: ` +
+        message: `policy REQUIRE_APPROVAL (${activePolicy.id}) for ${toolName}: ` +
           "amount is at/above the host approval threshold, so unsigned XDR " +
           "is not produced directly; use preflight_propose and obtain human " +
           "approval, then preflight_signing_handoff" };
     return { ...base, allowed: true };
   }
-  return Object.freeze({ policyId: policy.id, policy, enforce });
+  return Object.freeze({
+    get policyId() { return policy?.id ?? null; },
+    get policy() { return policy; },
+    enforce });
 }
