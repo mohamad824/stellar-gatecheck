@@ -281,3 +281,25 @@ input[type="checkbox"]{width:18px;height:18px;flex:none;margin:0;padding:0;accen
   .dist-row{grid-template-columns:64px 1fr 2em}
 }
 @media (max-width:420px){.dash-grid{grid-template-columns:1fr}}
+
+/* rc.2 UX: session pill wrap, compact empty dashboard, mobile nav anchors */
+.card-head{flex-wrap:wrap}
+.pill{max-width:100%;overflow-wrap:anywhere}
+.session-pill{white-space:normal;text-align:center;line-height:1.35}
+.dashboard-empty{padding-top:16px;padding-bottom:16px}
+.dashboard-empty .dash-grid{display:none}
+.dashboard-empty .dash-cols{grid-template-columns:1fr;margin-top:0}
+.dashboard-empty .dash-cols section:not(:nth-child(2)){display:none}
+@media (max-width:860px){
+  .topbar-in{flex-wrap:wrap;padding-bottom:8px}
+  .topnav{order:2;flex:1 1 100%;gap:6px;overflow-x:auto;scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;padding-bottom:4px}
+  .topnav::-webkit-scrollbar{display:none}
+  .topnav a:not(.nav-cta){display:inline-flex;align-items:center;min-height:44px;
+    padding:6px 10px;white-space:nowrap;border:1px solid var(--line-soft);border-radius:999px}
+  .topnav .nav-cta{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
+}
+@media (max-width:520px){
+  .card-head{gap:8px}
+  .session-pill{font-size:.68rem;letter-spacing:.04em}
+}

@@ -52,7 +52,10 @@ async function printPlan(result, plan) {
 }
 const cmd = args[0];
 if (cmd === "check") {
-  const [, destination, amount, asset] = args;
+  // Asset is optional: a flag in its position (e.g. --testnet with no
+  // asset) is a flag, never an asset code.
+  const [, destination, amount] = args;
+  const asset = args[3] && !args[3].startsWith("--") ? args[3] : undefined;
   if (!destination || !amount) { console.error("usage: node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet]"); process.exit(2); }
   const memoIdx = args.indexOf("--memo"); const fromIdx = args.indexOf("--from");
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
@@ -126,7 +129,7 @@ if (cmd === "check") {
     retryMinutesPerFailure: opt("--retry-minutes") ? Number(opt("--retry-minutes")) : undefined,
     operatorCostPerHourUsd: opt("--operator-usd") ? Number(opt("--operator-usd")) : undefined }), null, 2));
 } else if (cmd === "sdp-gate") {
-  const { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv, sdpWorkflowState, sdpMiddlewareDecision, SDP_POLICIES } = await import("./src/sdp.js");
+  const { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv, sdpWorkflowState, sdpMiddlewareDecision, SDP_POLICIES, SDP_DEFAULT_POLICY } = await import("./src/sdp.js");
   const [file, asset] = [args[1], args[2] && !args[2].startsWith("--") ? args[2] : undefined];
   if (!file) { console.error("usage: node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv] [--testnet]"); process.exit(2); }
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
@@ -134,7 +137,7 @@ if (cmd === "check") {
   // --policy with no value (or an empty =) must fail closed, never
   // silently degrade to "balanced".
   const policyEq = args.find((a) => a.startsWith("--policy="));
-  let policyName = "balanced";
+  let policyName = SDP_DEFAULT_POLICY;
   if (policyEq !== undefined) policyName = policyEq.slice("--policy=".length);
   else if (args.includes("--policy")) {
     const v = args[args.indexOf("--policy") + 1];
@@ -154,8 +157,13 @@ if (cmd === "check") {
     Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])),
     policyName);
   const policyDecision = sdpMiddlewareDecision(gate, policyName);
+  // Top-level label stays aligned with policyDecision and the gate:
+  // APPROVE_TO_SEND only when policy allows AND every row is READY
+  // (gate.decision already downgrades NEEDS_REGISTRATION/warning rows
+  // to ALLOW_READY_WITH_WARNINGS).
   console.log(JSON.stringify({ decision: policyDecision.action === "HOLD_DO_NOT_CALL_READY" ? "HOLD_DO_NOT_APPROVE_YET"
-      : gate.decision === "APPROVE_TO_SEND" ? gate.decision : "ALLOW_READY_WITH_WARNINGS",
+      : gate.rows.every((r) => r.gate === "READY") ? "APPROVE_TO_SEND"
+      : "ALLOW_READY_WITH_WARNINGS",
     policyDecision, summary: gate.summary, rows: gate.rows, workflow,
     repairGroupedBySigner: Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])), operatorNote: gate.operatorNote }, null, 2));
   process.exitCode = policyDecision.action.startsWith("HOLD") ? 1 : 0;

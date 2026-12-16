@@ -1,16 +1,16 @@
 # Kerangka Release Candidate v1.0.0-rc — Stellar Pre-Flight
 
 > Dokumen ini adalah **kerangka** menuju calon rilis `v1.0.0-rc`, bukan
-> pengumuman bahwa RC itu ada. Versi repo saat ini **1.0.0-rc.1** (RC ini); tag `v1.0.0-rc.1` terpisah dari `v0.9.3`; tidak ada
+> pengumuman bahwa RC itu ada. Versi repo saat ini **1.0.0-rc.2** (RC ini); tag `v1.0.0-rc.2` terpisah dari `v0.9.3`; tidak ada
 > bump versi, tag RC, publikasi npm, pilot, atau klaim siap produksi yang
 > dibuat oleh dokumen ini. Penilaian gerbang ada di
 > `docs/quality-gates.md`.
 
-## 1. Penilaian kesiapan produksi (jujur, pada 1.0.0-rc.1)
+## 1. Penilaian kesiapan produksi (jujur, pada 1.0.0-rc.2)
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
-| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 257 tes lulus, ground truth seeded 54/54, benchmark per-tier dengan miss diterbitkan, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
+| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 270 tes lulus, ground truth seeded 54/54, benchmark per-tier dengan miss diterbitkan, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
 | Distribusi npm | **Not ready** | Belum diterbitkan; nama tak ber-scope milik proyek lain; nama ber-scope belum diputuskan/dimiliki terverifikasi (`docs/npm-publishing.md`). |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
@@ -43,15 +43,15 @@ mengusulkan pembekuan berikut untuk diputuskan maintainer:
 ## 3. Kriteria masuk RC (checklist)
 
 Semua item harus terbukti di repo pada pin RC, bukan sekadar direncanakan.
-Status saat ini terhadap 1.0.0-rc.1 dinyatakan apa adanya.
+Status saat ini terhadap 1.0.0-rc.2 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
 - [ ] Tes penuh lulus pada pin RC dan hasilnya tercatat (saat ini:
-  257/257 pada 1.0.0-rc.1 — perlu diulang pada pin RC).
+  270/270 pada 1.0.0-rc.2 — perlu diulang pada pin RC).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   pada Node yang dinyatakan `engines` (saat ini: workflow belum
-  ter-track, gerbang B/F).
+  ter-track — push ditolak tanpa scope `workflow`, gerbang B/F).
 - [ ] `npm audit` dijalankan dari jaringan tak terbatas dan hasilnya
   tercatat, termasuk disposisi setiap advisory (saat ini: belum
   terverifikasi, 403 policy).

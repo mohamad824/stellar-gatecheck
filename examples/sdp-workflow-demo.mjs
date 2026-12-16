@@ -10,7 +10,7 @@
 // Without --review-approved the workflow stops at HOLD_AWAITING_REVIEW:
 // approval is a human/operator decision, never automatic here.
 import { readFileSync, writeFileSync } from "node:fs";
-import { HorizonClient, preflightBatch } from "../src/core.js";
+import { HorizonProvider, preflightBatch } from "../src/core.js";
 import { parseSdpCsv, runSdpWorkflow, SDP_POLICIES } from "../src/sdp.js";
 import { buildBatchRepairPlan } from "../src/repair.js";
 const args = process.argv.slice(2);
@@ -33,7 +33,7 @@ if (!SDP_POLICIES[policyName]) {
 }
 const rows = parseSdpCsv(readFileSync(file, "utf8"));
 if (!rows.length) { console.error("ERROR: empty disbursement CSV; failing closed."); process.exit(2); }
-const client = new HorizonClient(args.includes("--testnet") ? "testnet" : "mainnet");
+const client = new HorizonProvider(args.includes("--testnet") ? "testnet" : "mainnet");
 const out = await runSdpWorkflow({
   rows, asset: { assetCode, assetIssuer: assetIssuer || "", source: opt("--source") },
   policyName,

@@ -16,20 +16,26 @@ merchants, DAO treasuries, and agents that pay.
 
 Live demo: https://mohamad824.github.io/stellar-preflight/ · Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
 
-## v1.0.0-rc.1 — V4 Final Product Transformation (release candidate)
+## v1.0.0-rc.2 — simulation-fix release candidate
 
 Release candidate, not a stable 1.0 and not published to npm. Consolidates
 the existing product: honest session dashboard (empty states, no fabricated
 statistics), payment inspection + risk report (GO/RISKY/BLOCKED/STALE display
 labels over the unchanged verdict schema), repair center, batch preview/cancel,
-AI-agent risk policies (`stellar-preflight/policy`: spending limits, recipient
+AI-agent risk policies (`src/policy.js`: spending limits, recipient
 allowlist, asset restrictions, approval thresholds, fail-closed), and
-observability (`stellar-preflight/observability`: structured redacted logging,
+observability (`src/observability.js`: structured redacted logging,
 correlation IDs, health, metrics, privacy-conscious audit trail). Threat model,
 security model, quality gates A–F, and RC readiness: `docs/threat-model.md`,
 `docs/security-model.md`, `docs/quality-gates.md`, `docs/release-candidate.md`.
-Quality gates are conditional/not-ready where evidence says so (pilot: none;
-npm: not published; CI: not yet tracked). Tests: 257/257. Tag `v0.9.3` preserved.
+rc.2 fixes the 8-direction simulation defects of rc.1 (docs import paths,
+SDP decision labels/duplicate-paymentID hard block, always-validated
+signing-handoff XDR, verdict redaction, Horizon header timeout, REST/MCP
+concurrency caps, mobile UX) and adds opt-in provider failover, seeded
+fuzz/differential tests, and an offline REST load smoke
+(`docs/repository-evolution.md`). Quality gates are conditional/not-ready
+where evidence says so (pilot: none; npm: not published). Tests: 270/270.
+Tags `v1.0.0-rc.1` and `v0.9.3` preserved.
 
 ## The problem
 
@@ -179,9 +185,12 @@ Tools: `preflight_check`, `preflight_batch`, `preflight_repair`, `preflight_batc
 
 ## Integration: SDK, wallet, payment gateway, SDP
 
-**Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (a scoped publish name is undecided) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone. Subpath exports so apps embed validation
-instead of writing their own: `stellar-preflight` (core, dependency-free),
-`/repair`, `/claimable`, `/savings`, `/approval`, `/sdp`, `/tracking`, `/xdr`.
+**Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (a scoped publish name is undecided) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone. Import from the clone paths so apps embed validation instead of writing
+their own: `src/core.js` (dependency-free), `src/repair.js`,
+`src/claimable.js`, `src/savings.js`, `src/approval.js`, `src/sdp.js`,
+`src/tracking.js`, `src/xdr.js` (package subpath exports mirror these
+paths for a future scoped publish; do not use bare `stellar-preflight`
+specifiers until then — that npm name is a different project).
 Runnable examples in `examples/`: payment-gateway middleware gate
 (check → block with repair plan, or send), wallet handoff (SEP-7 link +
 digest-bound proposal for wallet `signTransaction`, SEP-43-style; signing
@@ -195,7 +204,7 @@ import the SDP instruction CSV (columns subset of
 docs), rows with a `walletAddress` are pre-flighted against the
 distribution account + asset, rows without one are `NEEDS_REGISTRATION`
 (SDP invites the receiver first), and the operator gets an
-`APPROVE_TO_SEND` / `HOLD_DO_NOT_APPROVE_YET` decision, repair steps grouped
+`APPROVE_TO_SEND` (only when every row is READY) / `ALLOW_READY_WITH_WARNINGS` / `HOLD_DO_NOT_APPROVE_YET` decision, repair steps grouped
 by signer, and a manifest CSV. Run:
 `node cli.mjs sdp-gate disbursement.csv USDC:<issuer> --source <distribution G...> --manifest out.csv`
 or `node examples/sdp-gate.mjs ...`. **Honest boundary: this is an example

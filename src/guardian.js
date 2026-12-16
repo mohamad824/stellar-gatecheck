@@ -70,7 +70,13 @@ export function validateUnsignedXdr(xdr, SDK, network = "mainnet", opts = {}) {
   // Sources.
   const allowedOpSources = new Set(Array.isArray(opts.allowedOpSources) ? opts.allowedOpSources : []);
   const operations = (inner.operations || []).map((op) => ({
-    type: op.type, source: op.source || inner.source, explicitSource: op.source || null }));
+    type: op.type, source: op.source || inner.source, explicitSource: op.source || null,
+    destination: op.destination || null,
+    amount: op.amount ?? op.destAmount ?? op.startingBalance ?? null,
+    asset: op.asset ? { code: op.asset.code || "XLM",
+      issuer: op.asset.issuer || "" } : null,
+    claimants: Array.isArray(op.claimants)
+      ? op.claimants.map((c) => c.destination || c._destination || null) : null }));
   for (const op of operations) {
     if (!ALLOWED_OPS.has(op.type)) problems.push(`operation ${op.type} is outside the payment-safety allowlist`);
     if (op.explicitSource && op.explicitSource !== inner.source &&
@@ -202,7 +208,7 @@ const BOOLEAN_FIELDS = ["includeXdr", "preferClaimable"];
 // defense in depth at the shared validator.
 const RESERVED_PARAMS = new Set(["now", "clockSkewSeconds", "allowedOpSources",
   "networkPassphrase", "trustedVerifier", "seenDigests", "nonceStore",
-  "consumeReplay", "freshPreflight", "unsignedSteps", "provider",
+  "consumeReplay", "freshPreflight", "unsignedSteps", "provider", "sdk",
   "providerFactory", "authToken", "humanApproval",
   // Agent risk policy is host configuration (src/policy.js): limits,
   // lists, thresholds and spending state must never arrive through

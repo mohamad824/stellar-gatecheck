@@ -1,4 +1,4 @@
-// REST client example: node src/rest.js 8787, then node examples/rest-client.mjs
+// REST client example: node cli.mjs rest 8787, then node examples/rest-client.mjs
 const base = process.env.PREFLIGHT_REST || "http://127.0.0.1:8787";
 const post = async (path, body) => (await fetch(base + path, { method: "POST",
   headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();

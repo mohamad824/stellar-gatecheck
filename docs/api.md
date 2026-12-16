@@ -12,16 +12,16 @@ rejected by validation).
 > specifiers below show the package-export shape.
 
 ```js
-import { preflightOne, preflightBatch, HorizonProvider } from "stellar-preflight";
+import { preflightOne, preflightBatch, HorizonProvider } from "../src/core.js";
 import { optimizeBatch, batchOptimizerCsv, batchManifest }
-  from "stellar-preflight/batch-optimizer";
+  from "../src/batch-optimizer.js";
 import { classifyFailure, parseResultCodes, failurePatterns,
   repairOutcomeStats, sanitizeFailureRecord }
-  from "stellar-preflight/failure-intelligence";
+  from "../src/failure-intelligence.js";
 import { assetIntelligence, classifyAssetRegistry, lookAlikeSimilarity }
-  from "stellar-preflight/asset";
+  from "../src/asset.js";
 import { validateToolArguments, createRateLimiter, guardianDiagnosis }
-  from "stellar-preflight/guardian";
+  from "../src/guardian.js";
 ```
 
 Other subpaths: `./provider`, `./repair`, `./claimable`, `./tracking`,
@@ -50,7 +50,7 @@ Asset registry status is `VERIFIED | OBSERVED | UNKNOWN` with
 source/timestamp/method/confidence/evidence per claim. It is never a
 "safety" label.
 
-## REST (`node src/rest.js [port]`, default 8787)
+## REST (canonical command: `node cli.mjs rest [port]`, default 8787)
 
 `GET /health`, `GET /v1/schema` (machine-readable route schema), and
 POST `/v1/check`, `/v1/repair`, `/v1/batch`, `/v1/batch-optimize`,
@@ -74,4 +74,4 @@ to start; with a token, all routes except `GET /health` require
 `Authorization: Bearer <token>` (401 `unauthorized`).
 
 
-All package subpath exports (1.0.0-rc.1): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./observability`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`.
+All package subpath exports (1.0.0-rc.2): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./observability`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`.

@@ -7,8 +7,8 @@
   `/approval`, `/sdp`, `/claimable`, `/tracking`, `/xdr`) are plain ESM
   without declaration files today — import them and narrow the results
   with your own types, or vendor minimal declarations.
-- The example imports from `stellar-preflight` (the published-package
-  shape). From a clone, point your `tsconfig` paths at `../../src/core.js`
-  or run the JS example (`../js-sdk.mjs`) which uses relative imports.
+- The example imports from relative clone paths (`../../src/core.js`):
+  the project is not published to npm and the bare `stellar-preflight`
+  specifier would resolve to a different project.
 - Replace the placeholder `G...` addresses before running; the example is
   illustrative and is not executed by the test suite.

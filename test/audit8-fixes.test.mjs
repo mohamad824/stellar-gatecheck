@@ -131,8 +131,10 @@ test("audit8-4: SDP duplicate/missing paymentID HOLD (strict+balanced)", () => {
     assert.equal(d.reason, "HOLD_DUPLICATE_PAYMENT_ID", policy);
     assert.deepEqual(d.duplicatePaymentIds, ["p1"]);
   }
-  // warn_only surfaces the HOLD rows as warnings (a payable row exists).
-  assert.equal(sdpMiddlewareDecision(gate, "warn_only").action, "ALLOW_READY_WITH_WARNINGS");
+  // rc.2: duplicate paymentID hard-blocks even warn_only (double-pay risk).
+  const warn = sdpMiddlewareDecision(gate, "warn_only");
+  assert.equal(warn.action, "HOLD_DO_NOT_CALL_READY");
+  assert.equal(warn.reason, "HOLD_DUPLICATE_PAYMENT_ID");
 
   const missing = sdpGate(sdpEntries(
     `id,amount,paymentID,walletAddress\n1,10,,${DEST}\n2,10,p2,${DEST}\n`), [GO, GO]);
@@ -240,7 +242,7 @@ test("audit8-6: approval age >5m at handoff refused; attestation mismatch/signat
   const handoffAt = (mins) => signingHandoff(p, approvalFor(), {
     network: "mainnet", unsignedSteps: [],
     now: new Date(base.getTime() + mins * 60000),
-    freshPreflight: { status: "GO",
+    freshPreflight: { status: "GO", paymentDigest: p.paymentDigest,
       checkedAt: new Date(base.getTime() + mins * 60000).toISOString() } });
   assert.equal((await handoffAt(4)).ok, true);
   const stale = await handoffAt(6);

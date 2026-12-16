@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stellar Pre-Flight — Evidence</title>
 <meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Pre-Flight.">
-<link rel="stylesheet" href="styles.css?v=20261216e">
+<link rel="stylesheet" href="styles.css?v=20261216rc2">
 </head>
 <body>
 <header class="topbar">
@@ -29,15 +29,39 @@
   <a href="data/repair-validation.json">repair-validation.json</a> ·
   <a href="data/claimable-validation.json">claimable-validation.json</a> ·
   <a href="data/claimable-scan.json">claimable-scan.json</a>.</p>
-  <section id="summary" aria-live="polite"><p class="sub">Loading evidence…</p></section>
+  <section id="summary" aria-live="polite">
+    <!-- Static summary (readable without JavaScript; the script below
+         re-renders the same figures from the raw JSON when it runs).
+         Figures recorded 15 Dec 2026 in data/*.json. -->
+    <div class="summary-stats">
+      <span class="stat"><strong>25/25</strong> recipient ground truth</span>
+      <span class="stat"><strong>5/5</strong> sender ground truth</span>
+      <span class="stat"><strong>12/12</strong> repair ground truth</span>
+      <span class="stat"><strong>12/12</strong> claimable audit ground truth</span>
+      <span class="stat"><strong>54/54</strong> ground truth total</span>
+      <span class="stat"><strong>2780/5000</strong> mainnet oldest-5000 provably dead</span>
+      <span class="stat"><strong>1889.5 XLM</strong> dead reserve locked</span>
+      <span class="stat"><strong>50</strong> mainnet stress rows, <strong>0</strong> errors</span>
+    </div>
+    <p class="sub">Static summary above needs no JavaScript; per-scenario tables below
+    load from the raw JSON files linked at the top.</p>
+  </section>
   <section id="tables"></section>
 
-  <section id="benchmark"><h2>Benchmark</h2><p class="sub" id="benchmarkBody">Checking for published benchmark data…</p>
+  <section id="benchmark"><h2>Benchmark</h2><p class="sub" id="benchmarkBody">Benchmark per tier (never combined): mock 128 rows accuracy 93.8%, recall 98.5%, FPR 11.7%; testnet ground truth 26 rows accuracy 96.2%, recall 94.4%, FPR 0.0% (small n). Misses are published in docs/benchmark.md.</p>
   <p class="sub">Benchmark v2 (<code>npm run benchmark:v2</code> → <a href="data/benchmark-v2.json">data/benchmark-v2.json</a>,
   schema <code>stellar-preflight/benchmark@2</code>, package 0.9.2): sections keep their original run
   dates and are not combined across dates — 128 designed mock rows (run 2026-12-15) accuracy 93.8%,
   recall 98.5%; 26 testnet ground-truth rows (run 2026-12-15, preserved) accuracy 96.2%, recall 94.4%.
-  Misses are published in the JSON, not hidden.</p></section>
+  Misses are published in the JSON, not hidden.</p>
+  <p class="sub">How to read the labels: <strong>mock</strong> = 128 designed rows against
+  in-memory mock Horizon fixtures (expected outcomes from protocol result-code semantics,
+  not live attempts); <strong>testnet ground truth</strong> = 26 real testnet payment attempts
+  with the verdict computed before each attempt (small n). <strong>Accuracy</strong> = share of
+  rows whose predicted pass/fail matched the expected/actual outcome; <strong>recall</strong>
+  (detection rate) = share of genuinely failing rows the check caught; <strong>FPR</strong> =
+  share of genuinely passing rows wrongly flagged. Tiers keep separate provenance and run
+  dates and are never combined into one headline number.</p></section>
   <section id="features"><h2>Supported features</h2>
   <p class="sub">Recipient + sender readiness verdicts (GO / RISKY / WILL FAIL / ERROR) with provenance and
   receipt digests; Repair Plan Engine (8 repair kinds, unsigned XDR per signer, batch dedupe/manifest,
@@ -63,7 +87,7 @@
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
   degraded). Not published to npm yet: the unscoped npm name <code>stellar-preflight</code> is a
-  different project — clone the repo. Package version 1.0.0-rc.1 (release candidate; pin a commit or tag).</p></section>
+  different project — clone the repo. Package version 1.0.0-rc.2 (release candidate; pin a commit or tag).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -71,7 +95,7 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (257 unit tests, offline, all passing) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (270 unit tests, offline, all passing) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·

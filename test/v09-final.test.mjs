@@ -26,8 +26,8 @@ const approvalFor = (p) => ({ decision: "approved", approvedBy: "Zul",
   stepsDigest: p.stepsDigest, xdrDigest: p.xdrDigest, nonce: p.nonce,
   hostAttestation: { method: "host_session", attestedBy: "Zul",
     attestedAt: new Date().toISOString() } });
-const handoffOpts = (store) => ({ network: "testnet",
-  freshPreflight: { status: "GO", checkedAt: new Date().toISOString() },
+const handoffOpts = (store, p) => ({ network: "testnet",
+  freshPreflight: { status: "GO", paymentDigest: p?.paymentDigest, checkedAt: new Date().toISOString() },
   unsignedSteps: [{ step: "s1", kind: "payment", signer: DEST, unsignedXdr: null }],
   nonceStore: store });
 
@@ -36,19 +36,19 @@ test("v09 nonce store: replay refused after restart (new store instance, same fi
   const path = join(dir, "nested", "nonces.jsonl");
   const p = await createProposal(result(), plan, "testnet");
   const a = approvalFor(p);
-  const first = await signingHandoff(p, a, handoffOpts(createFileNonceStore(path)));
+  const first = await signingHandoff(p, a, handoffOpts(createFileNonceStore(path), p));
   assert.equal(first.ok, true, JSON.stringify(first.errors));
   // Simulated restart: brand-new store object over the same file,
   // no in-memory seenDigests carried over.
   const restarted = createFileNonceStore(path);
   assert.equal((await verifyApproval(p, a, { nonceStore: restarted })).ok, false);
-  const replay = await signingHandoff(p, a, handoffOpts(restarted));
+  const replay = await signingHandoff(p, a, handoffOpts(restarted, p));
   assert.equal(replay.ok, false);
   assert.match(replay.errors.join(" "), /replay/);
   // A different proposal is unaffected.
   const p2 = await createProposal(result(), plan, "testnet");
   assert.equal((await signingHandoff(p2, approvalFor(p2),
-    handoffOpts(restarted))).ok, true);
+    handoffOpts(restarted, p2))).ok, true);
 });
 
 test("v09 nonce store: corrupt file and throwing host store fail closed", async () => {
@@ -61,14 +61,14 @@ test("v09 nonce store: corrupt file and throwing host store fail closed", async 
   const throwing = { has() { throw new Error("db down"); },
     consume() { throw new Error("db down"); } };
   assert.equal((await verifyApproval(p, a, { nonceStore: throwing })).ok, false);
-  const blocked = await signingHandoff(p, a, handoffOpts(throwing));
+  const blocked = await signingHandoff(p, a, handoffOpts(throwing, p));
   assert.equal(blocked.ok, false);
   assert.match(blocked.errors.join(" "), /fail-closed/);
   // Malformed store shape is refused, never ignored.
   assert.equal((await verifyApproval(p, a, { nonceStore: {} })).ok, false);
   // Consume-time race: has() says free, consume() says already taken.
   const racy = { has: () => false, consume: () => false };
-  const lost = await signingHandoff(p, a, handoffOpts(racy));
+  const lost = await signingHandoff(p, a, handoffOpts(racy, p));
   assert.equal(lost.ok, false);
   assert.match(lost.errors.join(" "), /replay/);
   // Memory store honours the same interface.
@@ -150,7 +150,7 @@ test("v09 web UX: freshness pill goes stale after 60s, render is capped", () => 
 
 test("v09 version consistency: all surfaces at current version, framing + adoption docs", async () => {
   const { VERSION } = await import("../src/version.js");
-  assert.equal(VERSION, "1.0.0-rc.1");
+  assert.equal(VERSION, "1.0.0-rc.2");
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   assert.equal(JSON.parse(read("package.json")).version, VERSION);
   const lock = JSON.parse(read("package-lock.json"));
@@ -161,7 +161,7 @@ test("v09 version consistency: all surfaces at current version, framing + adopti
   assert.match(read("README.md"), /## v0\.9\.0 /);
   assert.match(read("README.md"),
     /Security Infrastructure for AI-Powered Stellar Payments/);
-  assert.match(read("evidence.html"), /Package version 1\.0\.0-rc\.1/);
+  assert.match(read("evidence.html"), /Package version 1\.0\.0-rc\.2/);
   for (const doc of ["docs/error-codes.md", "docs/version-compatibility.md",
       "docs/migration-guide.md", "docs/npm-publishing.md",
       "docs/security-audit.md"])

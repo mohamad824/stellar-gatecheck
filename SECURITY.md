@@ -114,3 +114,16 @@ external audit; no absolute-security or production-ready claim.
 ## v1.0.0-rc.1 release candidate
 
 Agent risk policies fail closed and cannot be loosened via MCP tool arguments (reserved parameters); observability redaction cannot be disabled and never logs secrets/memos/full addresses by default. Host identity, daily-spend state truth, and serialization remain host responsibilities. Not production-ready as a hosted service; see `docs/quality-gates.md`.
+
+## v1.0.0-rc.2
+
+Signing handoff validates every handed-off XDR (unsigned, operation
+allowlist, destination/amount/asset against the approved payment) even
+when no XDR digest was bound, and requires the fresh pre-flight to be
+digest-bound to the proposal payment. Verdict inputs redact
+apiKey/token/authorization/mnemonic material and label memo content
+untrusted. REST bounds concurrency and rate-limits GET routes; the MCP
+tool queue bounds pending calls. Provider failover is opt-in only and
+sticky per cooldown so one verdict never mixes two providers'
+snapshots. Still not production-ready as a hosted service; see
+`docs/quality-gates.md`.

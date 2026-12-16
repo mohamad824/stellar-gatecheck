@@ -101,5 +101,26 @@ export class RpcProvider implements LedgerProvider {
   listAssetsByCode(code: string, limit?: number): Promise<Record<string, unknown>[]>;
   preflightPayment(request: unknown): Promise<unknown>;
 }
+export class FailoverProvider implements LedgerProvider {
+  constructor(providers: LedgerProvider[], opts?: { cooldownMs?: number; nowFn?: () => number });
+  kind: string; network: string; base: string; activeIndex: number;
+  capabilities: Record<string, boolean | string> | null;
+  clearCache(): void; describeSource(): string;
+  statsSnapshot(): Record<string, unknown>;
+  getAccount(id: string, opts?: { fresh?: boolean }): Promise<AccountRecord | null>;
+  account(id: string, opts?: { fresh?: boolean }): Promise<AccountRecord | null>;
+  getLatestLedger(opts?: { fresh?: boolean }): Promise<LedgerInfo | null>;
+  latestLedger(opts?: { fresh?: boolean }): Promise<LedgerInfo | null>;
+  getBaseReserveStroops(): Promise<number | null>;
+  baseReserve(): Promise<number | null>;
+  getFeeEstimate(): Promise<FeeEstimate | null>;
+  feeEstimate(): Promise<FeeEstimate | null>;
+  getTransaction(hash: string): Promise<TransactionRecord | null>;
+  getTransactionOperations(hash: string): Promise<OperationRecord[] | null>;
+  listClaimableBalances(q: { sponsor?: string; claimant?: string; limit?: number }): Promise<{ records: unknown[]; truncated: boolean }>;
+  getClaimableBalance(id: string): Promise<unknown>;
+  getAssetStats(code: string, issuer: string): Promise<Record<string, unknown> | null>;
+  listAssetsByCode(code: string, limit?: number): Promise<Record<string, unknown>[]>;
+}
 export function createProvider(opts?: { kind?: "horizon" | "rpc"; provider?: string; network?: string; fetchFn?: typeof fetch } & HorizonProviderOpts & RpcProviderOpts): LedgerProvider;
 export function asProvider(client: LedgerProvider | Record<string, unknown>): LedgerProvider;

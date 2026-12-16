@@ -1,4 +1,4 @@
-# Error code reference (through 1.0.0-rc.1)
+# Error code reference (through 1.0.0-rc.2)
 
 Stable machine-readable codes across web, CLI, SDK, MCP, and REST.
 Finding `code` values and verdict statuses are additive within a
@@ -114,9 +114,9 @@ refusals that throw before verification); parse errors `-32700`,
 unknown methods `-32601`. A blocked handoff is a normal tool result
 with `ok: false`, not a transport error.
 
-## Agent policy reason codes (added in 1.0.0-rc.1; reference introduced in 0.9.0)
+## Agent policy reason codes (added in 1.0.0-rc.2; reference introduced in 0.9.0)
 
-`evaluateAgentPolicy` (`stellar-preflight/policy`) returns `ALLOW`,
+`evaluateAgentPolicy` (`src/policy.js`) returns `ALLOW`,
 `REQUIRE_APPROVAL`, or `DENY` with stable reason codes from
 `POLICY_REASON_CODES` (spending-limit, allowlist/blocklist, asset-restriction,
 approval-threshold, reserved-parameter, and spending-state classes).

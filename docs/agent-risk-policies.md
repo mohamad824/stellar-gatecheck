@@ -3,7 +3,7 @@
 Deterministic, model-independent spending/recipient/asset policy
 enforcement for AI agents that propose Stellar payments. The policy
 lives in host configuration (`src/policy.js`, export
-`stellar-preflight/policy`); the model supplies only a payment
+`src/policy.js`); the model supplies only a payment
 intent. Nothing in the intent can loosen a limit: policy-shaped
 fields (`approved`, `spendingLimits`, `spentToday`, `bypass`, …)
 inside the intent are a `reserved_parameter` denial, and the MCP/REST
@@ -28,7 +28,7 @@ spending state) can satisfy an approval threshold.
 
 ```js
 import { createAgentRiskPolicy, evaluateAgentPolicy, assertPolicyAllows }
-  from "stellar-preflight/policy";
+  from "../src/policy.js";
 
 const policy = createAgentRiskPolicy({
   id: "support-agent-1",

@@ -2,23 +2,22 @@
 // writing recipient validation yourself.
 //   node examples/js-sdk.mjs <destination> <amount> [CODE:ISSUER] [--from G...] [--testnet]
 // Not published to npm yet, and the unscoped npm name "stellar-preflight"
-// is a different project — do not install it. From a future scoped
-// package the imports would become:
-//   import { HorizonClient, preflightOne } from "stellar-preflight";
-//   import { buildRepairPlan } from "stellar-preflight/repair";
-//   import { simulateSavings } from "stellar-preflight/savings";
-import { HorizonClient, preflightOne, preflightBatch, summarize } from "../src/core.js";
+// is a different project — do not install it, and do not use bare
+// "stellar-preflight" import specifiers. Imports are relative clone
+// paths until a scoped package is published.
+import { HorizonProvider, preflightOne, preflightBatch, summarize } from "../src/core.js";
 import { buildRepairPlan } from "../src/repair.js";
 import { simulateSavings } from "../src/savings.js";
 
-const [destination, amount, asset] = process.argv.slice(2);
+const [destination, amount] = process.argv.slice(2);
+const asset = process.argv[4] && !process.argv[4].startsWith("--") ? process.argv[4] : undefined;
 if (!destination || !amount) {
   console.error("usage: node examples/js-sdk.mjs <destination> <amount> [CODE:ISSUER] [--from G...] [--testnet]");
   process.exit(2);
 }
 const from = process.argv.includes("--from") ? process.argv[process.argv.indexOf("--from") + 1] : "";
 const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
-const client = new HorizonClient(process.argv.includes("--testnet") ? "testnet" : "mainnet");
+const client = new HorizonProvider(process.argv.includes("--testnet") ? "testnet" : "mainnet");
 
 // 1) Single payment: verdict + provenance + receipt. GO is not a guarantee;
 //    re-check immediately before signing.

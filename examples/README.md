@@ -8,11 +8,11 @@ cd stellar-preflight && npm install
 ```
 
 ```js
-import { HorizonClient, preflightOne } from "stellar-preflight";
-import { buildRepairPlan } from "stellar-preflight/repair";
-import { simulateSavings } from "stellar-preflight/savings";
-import { createProposal, signingHandoff, confirmTransaction } from "stellar-preflight/approval";
-import { parseSdpCsv, sdpGate } from "stellar-preflight/sdp";
+import { HorizonProvider, preflightOne } from "../src/core.js";
+import { buildRepairPlan } from "../src/repair.js";
+import { simulateSavings } from "../src/savings.js";
+import { createProposal, signingHandoff, confirmTransaction } from "../src/approval.js";
+import { parseSdpCsv, sdpGate } from "../src/sdp.js";
 ```
 
 Full walkthrough: [`docs/developer-onboarding.md`](../docs/developer-onboarding.md)

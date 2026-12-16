@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // REST API (node:http, no framework): same engines as SDK/CLI/MCP.
-// Read-only ledger calls; never signs. Run: node src/rest.js [port]
+// Read-only ledger calls; never signs. Canonical command: node cli.mjs rest [port]
 // P2 hardening: stable route schema (GET /v1/schema), argument validation,
 // per-IP rate limit, body-size cap, additive error codes. Success bodies
 // keep their pre-P2 shape for compatibility; schema version is also sent
@@ -32,7 +32,7 @@
 //   answering for the wrong network.
 // - Bind host defaults to 127.0.0.1 (opts.host overrides). The default
 //   is applied even when the caller does server.listen(port, cb), so
-//   `node cli.mjs rest` / `node src/rest.js` are loopback-only unless
+//   `node cli.mjs rest` is loopback-only unless
 //   the operator explicitly opts into another host.
 // - Default version is src/version.js VERSION (opts.version overrides).
 // - Optional observability (opts.observability from
@@ -65,9 +65,15 @@ export const REST_SCHEMA = "stellar-preflight/rest@1";
 // (see createRestServer): a non-loopback bind without opts.authToken
 // throws unless the operator explicitly passes
 // allowUnauthenticatedNonLoopback: true.
+const IPV4_OCTET = "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])";
+const LOOPBACK_127 = new RegExp(`^127\\.${IPV4_OCTET}\\.${IPV4_OCTET}\\.${IPV4_OCTET}$`);
 export function isLoopbackHost(host) {
   const h = String(host || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
-  return h === "localhost" || h === "::1" || h.startsWith("127.");
+  // Strict 127.0.0.0/8 only: "127.evil.example", "127.999.0.1" and the
+  // shorthand "127.1" are NOT loopback here (fail closed: they need a
+  // token), even if some resolver might treat them as local.
+  return h === "localhost" || h === "::1" ||
+    h === "0:0:0:0:0:0:0:1" || LOOPBACK_127.test(h);
 }
 function tokenMatches(header, token) {
   const m = /^Bearer\s+(.+)$/i.exec(String(header || ""));
@@ -150,6 +156,17 @@ export function createRestServer(opts = {}) {
   const upstreamLimiter = opts.upstreamRateLimiter || createRateLimiter(
     { maxPerMinute: opts.maxUpstreamPerMinute ?? 2000 });
   const maxBody = opts.maxBodyBytes ?? 1e6;
+  // Concurrency cap: rate limits bound requests/minute, not how many
+  // slow upstream-bound requests pile up at once. Beyond the cap the
+  // server answers 503 immediately instead of queueing unboundedly.
+  const maxConcurrent = Number.isFinite(opts.maxConcurrentRequests)
+    ? Math.min(1024, Math.max(1, Math.floor(opts.maxConcurrentRequests))) : 32;
+  const requestTimeoutMs = Number.isFinite(opts.requestTimeoutMs)
+    ? Math.max(1000, Math.floor(opts.requestTimeoutMs)) : 30000;
+  const headersTimeoutMs = Number.isFinite(opts.headersTimeoutMs)
+    ? Math.min(requestTimeoutMs, Math.max(1000, Math.floor(opts.headersTimeoutMs)))
+    : Math.min(10000, requestTimeoutMs);
+  let inFlight = 0;
   const host = opts.host || REST_DEFAULT_HOST;
   const authToken = typeof opts.authToken === "string" && opts.authToken
     ? opts.authToken : null;
@@ -220,6 +237,17 @@ export function createRestServer(opts = {}) {
     ? opts.observability : null;
   const server = createServer(async (req, res) => {
     const startedAt = Date.now();
+    if (inFlight >= maxConcurrent) {
+      res.writeHead(503, { "content-type": "application/json",
+        "x-preflight-schema": REST_SCHEMA, "retry-after": "1" });
+      res.end(JSON.stringify({ error: `too many concurrent requests (cap ${maxConcurrent}); retry later`,
+        code: "too_many_concurrent_requests", schema: REST_SCHEMA }));
+      return;
+    }
+    inFlight++;
+    let released = false;
+    const release = () => { if (!released) { released = true; inFlight--; } };
+    res.on("finish", release); res.on("close", release);
     const correlationId = sanitizeCorrelationId(req.headers["x-correlation-id"])
       || generateCorrelationId();
     let routeLabel = "unknown", observed = false;
@@ -254,6 +282,16 @@ export function createRestServer(opts = {}) {
         return send(401, { error: "missing or invalid bearer token",
           code: "unauthorized", schema: REST_SCHEMA },
           { "www-authenticate": "Bearer" });
+      // GET routes are rate-limited too: /health and /v1/schema are
+      // cheap but not free, and an unauthenticated flood must not be
+      // able to pin the process through them.
+      if (req.method === "GET" && (url.pathname === "/health" || url.pathname === "/v1/schema")) {
+        const getRate = limiter.check(req.socket?.remoteAddress || "unknown");
+        if (!getRate.allowed) return send(429,
+          { error: "rate limit exceeded", code: "rate_limited", schema: REST_SCHEMA,
+            retryAfterMs: getRate.retryAfterMs },
+          { "retry-after": String(Math.ceil(getRate.retryAfterMs / 1000)) });
+      }
       if (req.method === "GET" && url.pathname === "/health") {
         let observability = null;
         if (obs) {
@@ -276,7 +314,10 @@ export function createRestServer(opts = {}) {
           limits: { maxPaymentsPerBatch: 500, maxBodyBytes: maxBody,
             rateLimitPerMinutePerIp: opts.maxPerMinute ?? 120,
             upstreamBudgetPerMinutePerIp: opts.maxUpstreamPerMinute ?? 2000,
-            upstreamBudgetNote: "batch routes charged per payment row, single ledger checks per request; bounds upstream amplification per IP" },
+            upstreamBudgetNote: "batch routes charged per payment row, single ledger checks per request; bounds upstream amplification per IP",
+            maxConcurrentRequests: maxConcurrent,
+            requestTimeoutMs, headersTimeoutMs,
+            getRateLimitNote: "GET /health and /v1/schema share the per-IP rate limit" },
           auth: { required: Boolean(authToken),
             scheme: authToken ? "Authorization: Bearer <token> (all routes except GET /health)" : null,
             nonLoopback: "bind refused without a token unless allowUnauthenticatedNonLoopback is set explicitly" },
@@ -412,6 +453,9 @@ export function createRestServer(opts = {}) {
       return originalListen({ ...args[0], host }, ...args.slice(1));
     return originalListen(...args);
   };
+  server.requestTimeout = requestTimeoutMs;
+  server.headersTimeout = headersTimeoutMs;
+  server.preflightMaxConcurrent = maxConcurrent;
   server.preflightHost = host;
   server.preflightVersion = version;
   server.preflightObservability = obs;

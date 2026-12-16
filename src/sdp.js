@@ -65,7 +65,12 @@ export function sdpRowsToPayments(rows, asset = {}) {
         note: "No walletAddress yet: SDP must invite/register the receiver first; pre-flight runs once a wallet address exists." });
 }
 // Gate decision for the operator BEFORE approving/starting the disbursement.
+export const SDP_DEFAULT_POLICY = "balanced";
 export function sdpGate(entries, results, opts = {}) {
+  // Default entrypoint policy is balanced everywhere (CLI, workflow,
+  // middleware, example, and this gate): a bare sdpGate() call must not
+  // silently use stricter RISKY handling than the documented default.
+  opts = { ...SDP_POLICIES[SDP_DEFAULT_POLICY], ...opts };
   const list = entries || [], res = results || [];
   // paymentID integrity: a duplicated non-empty paymentID can double-pay
   // or mis-reconcile in SDP; an empty one (when the column exists) cannot
@@ -86,7 +91,13 @@ export function sdpGate(entries, results, opts = {}) {
     if (!e.payment) return { ...pick(e.sdp), gate: hold || "NEEDS_REGISTRATION",
       note: hold ? `paymentID integrity: ${hold}; fix the disbursement file before approving. ${e.note || ""}`.trim() : e.note };
     const r = res[i];
-    const gate = hold || (!r ? "ERROR" : r.status === "GO" ? "READY" : r.status === "RISKY" ? (opts.allowRisky ? "READY_WITH_RISK" : "HOLD_RISKY")
+    const codes = r ? (r.findings || []).map((f) => f.code) : [];
+    // provider_data_malformed means the verdict rests on unreadable
+    // provider data: never READY_WITH_RISK under balanced (or any
+    // allowRisky policy) — hold until a healthy provider re-checks.
+    const malformed = r && r.status === "RISKY" && codes.includes("provider_data_malformed");
+    const gate = hold || (malformed ? "HOLD_PROVIDER_DATA_MALFORMED"
+      : !r ? "ERROR" : r.status === "GO" ? "READY" : r.status === "RISKY" ? (opts.allowRisky ? "READY_WITH_RISK" : "HOLD_RISKY")
       : r.status === "WILL_FAIL" ? "HOLD_REPAIRABLE_OR_FIX_DATA" : "HOLD_ERROR");
     return { ...pick(e.sdp), gate, verdict: r && r.status, codes: r ? (r.findings || []).map((f) => f.code) : [],
       provenance: r && r.provenance ? { ledgerSequence: r.provenance.ledgerSequence, checkedAt: r.provenance.checkedAt } : null };
@@ -95,8 +106,13 @@ export function sdpGate(entries, results, opts = {}) {
   // An empty batch must never read as approval: zero rows usually means the
   // wrong file, a header-only export, or a parse that dropped everything.
   const empty = rows.length === 0;
+  // APPROVE_TO_SEND only when every row is plain READY: any
+  // NEEDS_REGISTRATION / READY_WITH_RISK / ERROR row is a warning the
+  // operator must see, never a clean approval label.
+  const warnings = rows.filter((r) => r.gate !== "READY");
   return {
-    decision: empty ? "HOLD_EMPTY_BATCH" : holds.length ? "HOLD_DO_NOT_APPROVE_YET" : "APPROVE_TO_SEND",
+    decision: empty ? "HOLD_EMPTY_BATCH" : holds.length ? "HOLD_DO_NOT_APPROVE_YET"
+      : warnings.length ? "ALLOW_READY_WITH_WARNINGS" : "APPROVE_TO_SEND",
     summary: rows.reduce((m, r) => ((m[r.gate] = (m[r.gate] || 0) + 1), m), {}),
     rows,
     operatorNote: empty
@@ -135,7 +151,7 @@ function sdpPolicy(policyName) {
       `${Object.keys(SDP_POLICIES).join(", ")} (fail-closed: refusing to fall back to "balanced")`);
   return policy;
 }
-export function sdpMiddlewareDecision(gate, policyName = "balanced") {
+export function sdpMiddlewareDecision(gate, policyName = SDP_DEFAULT_POLICY) {
   const policy = sdpPolicy(policyName);
   const gateRows = (gate && gate.rows) || [];
   const total = gateRows.length;
@@ -148,9 +164,9 @@ export function sdpMiddlewareDecision(gate, policyName = "balanced") {
   // balanced/warn_only previously read as ALLOW with nothing to pay.
   const payable = gateRows.filter((r) => String(r.gate).startsWith("READY")).length;
   const noPayable = !empty && payable === 0;
-  // paymentID integrity blocks strict/balanced outright (not just via the
-  // hold-share threshold, which a large batch could dilute); warn_only
-  // surfaces it as a warning via the HOLD rows instead.
+  // Duplicate paymentID hard-blocks EVERY policy including warn_only:
+  // it can double-pay / mis-reconcile in SDP, so it is never a mere
+  // warning. Missing paymentID blocks strict/balanced outright.
   const pidCounts = new Map();
   for (const r of gateRows) {
     const pid = String(r.paymentID ?? "").trim();
@@ -159,8 +175,8 @@ export function sdpMiddlewareDecision(gate, policyName = "balanced") {
   const duplicatePaymentIds = [...pidCounts.entries()].filter(([, n]) => n > 1).map(([pid]) => pid);
   const missingPaymentId = gateRows.some((r) =>
     !String(r.paymentID ?? "").trim() && r.hasPaymentIdColumn);
-  const pidBlocked = policyName !== "warn_only" &&
-    (duplicatePaymentIds.length > 0 || missingPaymentId);
+  const pidBlocked = duplicatePaymentIds.length > 0 ||
+    (policyName !== "warn_only" && missingPaymentId);
   const blocked = empty || noPayable || pidBlocked ||
     (policyName !== "warn_only" && holdSharePct > policy.maxHoldSharePct);
   return { policy: policyName, holds, total, holdSharePct, payable,
@@ -198,7 +214,7 @@ export function sdpReconcile(gate, outcomes) {
 // revalidation (immediately before approving) still passes policy.
 export const SDP_WORKFLOW_STAGES = ["batch", "analysis", "repair", "review",
   "revalidation", "decision"];
-export function sdpWorkflowState(entries, gate, repairSummary, policyName = "balanced") {
+export function sdpWorkflowState(entries, gate, repairSummary, policyName = SDP_DEFAULT_POLICY) {
   const decision = sdpMiddlewareDecision(gate, policyName);
   return { schema: "stellar-preflight/sdp-workflow@1",
     stage: "review", stages: SDP_WORKFLOW_STAGES,
@@ -217,7 +233,7 @@ export function sdpWorkflowState(entries, gate, repairSummary, policyName = "bal
 // free and testable): preflightFn(payments) -> results; buildRepairFn
 // (results) -> {plans, groupedBySigner}; reviewFn(state) -> {approved,
 // reviewer} (human/operator decision, never auto-approved here).
-export async function runSdpWorkflow({ rows, asset, policyName = "balanced",
+export async function runSdpWorkflow({ rows, asset, policyName = SDP_DEFAULT_POLICY,
     preflightFn, buildRepairFn, reviewFn }) {
   const policy = sdpPolicy(policyName); // typo throws before any preflight runs
   const entries = sdpRowsToPayments(rows, asset);

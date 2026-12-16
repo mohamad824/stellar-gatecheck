@@ -13,12 +13,12 @@ Subpath exports keep bundles small; core is dependency-free (Node ≥22.12 +
 browser), XDR building takes the Stellar SDK as an injected dependency.
 
 ```js
-import { HorizonProvider, preflightOne, preflightBatch } from "stellar-preflight";
-import { buildRepairPlan, buildBatchRepairPlan } from "stellar-preflight/repair";
-import { simulateSavings } from "stellar-preflight/savings";
-import { createProposal, signingHandoff, confirmTransaction } from "stellar-preflight/approval";
-import { parseSdpCsv, sdpRowsToPayments, sdpGate } from "stellar-preflight/sdp";
-import { auditClaimable, buildReclaimPlan } from "stellar-preflight/claimable";
+import { HorizonProvider, preflightOne, preflightBatch } from "../src/core.js";
+import { buildRepairPlan, buildBatchRepairPlan } from "../src/repair.js";
+import { simulateSavings } from "../src/savings.js";
+import { createProposal, signingHandoff, confirmTransaction } from "../src/approval.js";
+import { parseSdpCsv, sdpRowsToPayments, sdpGate } from "../src/sdp.js";
+import { auditClaimable, buildReclaimPlan } from "../src/claimable.js";
 ```
 
 Runnable: `examples/js-sdk.mjs` (plain JS) and
@@ -131,7 +131,7 @@ reach the ledger).
   runtime dependency, used for unsigned-XDR building.
 - Networks: Stellar mainnet + testnet. All ledger reads go through the
   `LedgerProvider` abstraction (`src/provider.js`, subpath
-  `stellar-preflight/provider`): `HorizonProvider` (keyless, CORS-open;
+  `src/provider.js`): `HorizonProvider` (keyless, CORS-open;
   `HorizonClient` is a back-compat alias) or `RpcProvider` (Stellar RPC
   via an injected `@stellar/stellar-sdk`). RPC capability gaps (no
   claimable listing, no asset holder stats, no operation-level tx

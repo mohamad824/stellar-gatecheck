@@ -3,16 +3,17 @@
 // conditions); remaining subpaths are plain ESM.
 //   Do NOT npm install stellar-preflight: that unscoped npm name is a
 //   different project. Not published yet (scoped name undecided):
-//   git clone this repo + npm install; imports below assume a future
-//   scoped package or a local path mapping to this repo.
+//   git clone this repo + npm install; imports below are relative
+//   clone paths (no bare "stellar-preflight" specifier until a scoped
+//   package is published).
 //   npx tsc examples/typescript/preflight.ts --module nodenext --target es2022
-import { HorizonClient, preflightOne, preflightBatch, summarize } from "stellar-preflight";
-import type { PaymentInput, Verdict } from "stellar-preflight";
+import { HorizonProvider, preflightOne, preflightBatch, summarize } from "../../src/core.js";
+import type { PaymentInput, Verdict } from "../../src/core.js";
 // Subpath imports (typed: repair/claimable/tracking/xdr/provider):
-// import { buildRepairPlanFresh } from "stellar-preflight/repair";
-// import { simulateSavings } from "stellar-preflight/savings";
+// import { buildRepairPlanFresh } from "../../src/repair.js";
+// import { simulateSavings } from "../../src/savings.js";
 
-const client = new HorizonClient("mainnet");
+const client = new HorizonProvider("mainnet");
 
 async function gate(payment: PaymentInput): Promise<"send" | "block"> {
   const result: Verdict = await preflightOne(payment, client, { includeContext: true });

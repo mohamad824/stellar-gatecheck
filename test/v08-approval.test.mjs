@@ -19,7 +19,7 @@ async function goodApproval(proposal, over = {}) {
     paymentDigest: proposal.paymentDigest, stepsDigest: proposal.stepsDigest, xdrDigest: proposal.xdrDigest,
     nonce: proposal.nonce, hostAttestation: att(), ...over };
 }
-const fresh = (status = "GO", ageMs = 0) => ({ status, checkedAt: new Date(Date.now() - ageMs).toISOString() });
+const fresh = (status = "GO", ageMs = 0, p = null) => ({ status, paymentDigest: p?.paymentDigest, checkedAt: new Date(Date.now() - ageMs).toISOString() });
 const unsigned = [{ step: "s1", kind: "payment" }, { step: "s2", kind: "change_trust" }];
 
 test("v2 proposal binds payment/steps/network/nonce into digest", async () => {
@@ -91,16 +91,16 @@ test("anti-replay: seenDigests checked in verify, consumed by handoff", async ()
   const p = await createProposal(result(), plan, "mainnet");
   const a = await goodApproval(p);
   const seen = new Set();
-  const opts = { network: "mainnet", freshPreflight: fresh(), unsignedSteps: unsigned, seenDigests: seen };
+  const opts = { network: "mainnet", freshPreflight: fresh("GO", 0, p), unsignedSteps: unsigned, seenDigests: seen };
   assert.equal((await signingHandoff(p, a, opts)).ok, true);
   assert.ok(seen.has(p.proposalDigest));
-  const replay = await signingHandoff(p, a, { ...opts, freshPreflight: fresh() });
+  const replay = await signingHandoff(p, a, { ...opts, freshPreflight: fresh("GO", 0, p) });
   assert.equal(replay.ok, false); assert.match(replay.errors.join(" "), /replay/);
   assert.equal((await verifyApproval(p, a, { seenDigests: seen })).ok, false);
   // Pre-check mode does not consume.
   const p2 = await createProposal(result(), plan, "mainnet");
   const seen2 = new Set();
-  const o2 = { network: "mainnet", freshPreflight: fresh(), unsignedSteps: unsigned,
+  const o2 = { network: "mainnet", freshPreflight: fresh("GO", 0, p2), unsignedSteps: unsigned,
     seenDigests: seen2, consumeReplay: false };
   assert.equal((await signingHandoff(p2, await goodApproval(p2), o2)).ok, true);
   assert.equal(seen2.size, 0);
@@ -109,12 +109,12 @@ test("anti-replay: seenDigests checked in verify, consumed by handoff", async ()
 test("signingHandoff requires matching network, fresh non-worse preflight, matching steps", async () => {
   const p = await createProposal(result("RISKY"), plan, "testnet");
   const a = await goodApproval(p);
-  const base = { network: "testnet", freshPreflight: fresh("RISKY"), unsignedSteps: unsigned };
+  const base = { network: "testnet", freshPreflight: fresh("RISKY", 0, p), unsignedSteps: unsigned };
   assert.equal((await signingHandoff(p, a, base)).ok, true);
-  assert.equal((await signingHandoff(p, a, { ...base, freshPreflight: fresh("GO") })).ok, true); // improved ok
+  assert.equal((await signingHandoff(p, a, { ...base, freshPreflight: fresh("GO", 0, p) })).ok, true); // improved ok
   for (const over of [{ network: undefined }, { network: "mainnet" },
-    { freshPreflight: undefined }, { freshPreflight: fresh("WILL_FAIL") },
-    { freshPreflight: fresh("RISKY", 121e3) }, { freshPreflight: fresh("RISKY", -3600e3) },
+    { freshPreflight: undefined }, { freshPreflight: fresh("WILL_FAIL", 0, p) },
+    { freshPreflight: fresh("RISKY", 121e3, p) }, { freshPreflight: fresh("RISKY", -3600e3, p) },
     { freshPreflight: { status: "MAYBE", checkedAt: new Date().toISOString() } },
     { unsignedSteps: [] }, { unsignedSteps: [unsigned[1], unsigned[0]] },
     { unsignedSteps: [{ step: "s1", kind: "payment" }, { step: "s2", kind: "payment" }] },

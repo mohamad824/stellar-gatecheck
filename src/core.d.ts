@@ -5,7 +5,7 @@ export type { LedgerProvider, FeeEstimate, Freshness, UncertaintyState,
   AccountRecord, AccountBalance, LedgerInfo, TransactionRecord,
   OperationRecord } from "./provider.js";
 export { NETWORKS, RPC_NETWORKS, NETWORK_PASSPHRASES, PROVIDER_CAPABILITIES,
-  UNCERTAINTY, HorizonProvider, RpcProvider, createProvider, asProvider,
+  UNCERTAINTY, HorizonProvider, RpcProvider, FailoverProvider, createProvider, asProvider,
   ProviderError, resolveNetworkPassphrase, assessFreshness } from "./provider.js";
 export const HorizonClient: typeof HorizonProvider;
 

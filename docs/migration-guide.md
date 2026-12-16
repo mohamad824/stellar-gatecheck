@@ -1,6 +1,6 @@
 # Migration guide
 
-## v0.9.3 → 1.0.0-rc.1
+## v0.9.3 → 1.0.0-rc.2
 
 Additive only: new `./policy` and `./observability` subpaths, dashboard/risk-label display over the unchanged verdict schema, REST correlation-id header + additive health/schema fields. No verdict, proposal, approval, REST `rest@1`, or MCP tool schema changes. Policy daily-spend state must come from the host; observability redaction cannot be disabled.
 
@@ -15,7 +15,7 @@ tag. Actions by surface:
 
 - Optional but recommended: persist anti-replay state. Pass
   `nonceStore: createFileNonceStore(path)` (new subpath export
-  `stellar-preflight/nonce-store`, Node only) or your own
+  `src/nonce-store.js`, Node only) or your own
   `{has, consume}` store to `signingHandoff`/`verifyApproval`.
   Existing `seenDigests` Sets keep working unchanged. Store errors
   now fail closed — a handoff that previously succeeded with a broken

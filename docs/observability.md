@@ -2,7 +2,7 @@
 
 Structured logging, metrics counters, health checks and an audit
 trail for hosts running Stellar Pre-Flight (`src/observability.js`,
-export `stellar-preflight/observability`). Dependency-free, in-memory,
+export `src/observability.js`). Dependency-free, in-memory,
 Node + browser. Persistence/shipping/alerting stay with the host:
 pass a sink and forward lines to your log pipeline.
 
@@ -33,7 +33,7 @@ pass a sink and forward lines to your log pipeline.
 ## Logger + correlation IDs
 
 ```js
-import { createObservability } from "stellar-preflight/observability";
+import { createObservability } from "../src/observability.js";
 
 const obs = createObservability({
   sink: (line) => process.stdout.write(line + "\n"), // JSON per line
@@ -120,7 +120,7 @@ decision records as `DENY`, never `ALLOW`.
 ## REST integration
 
 ```js
-import { createRestServer } from "stellar-preflight/rest";
+import { createRestServer } from "../src/rest.js";
 const server = createRestServer({ observability: obs });
 ```
 

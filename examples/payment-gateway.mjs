@@ -4,10 +4,10 @@
 //   import { preflightGate } from "./payment-gateway.mjs";
 //   const send = preflightGate(async (payment) => wallet.signAndSubmit(payment));
 //   await send({ destination, amount, assetCode, assetIssuer, source });
-import { HorizonClient, preflightOne } from "../src/core.js";
+import { HorizonProvider, preflightOne } from "../src/core.js";
 import { buildRepairPlan } from "../src/repair.js";
 export function preflightGate(sendFn, { network = "mainnet", allowRisky = false } = {}) {
-  const client = new HorizonClient(network);
+  const client = new HorizonProvider(network);
   return async (payment) => {
     const result = await preflightOne(payment, client, { includeContext: true });
     if (result.status === "GO" || (allowRisky && result.status === "RISKY"))

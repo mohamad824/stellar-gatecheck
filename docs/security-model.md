@@ -158,7 +158,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (1.0.0-rc.1), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (1.0.0-rc.2), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios

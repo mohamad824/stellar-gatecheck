@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -20,11 +20,11 @@
     "benchmark": "node scripts/benchmark.mjs",
     "benchmark:mock": "node scripts/benchmark.mjs --mock-only",
     "collect-failures": "node scripts/collect-failures.mjs",
-    "rest": "node src/rest.js",
     "metrics": "node scripts/metrics.mjs",
     "benchmark:v2": "node scripts/benchmark-v2.mjs",
     "sdp-demo": "node examples/sdp-workflow-demo.mjs",
-    "perf:batch": "node --expose-gc scripts/perf-batch.mjs"
+    "perf:batch": "node --expose-gc scripts/perf-batch.mjs",
+    "load:rest": "node scripts/load-rest.mjs"
   },
   "keywords": [
     "stellar",
@@ -36,7 +36,7 @@
     "agent-payments",
     "disbursement"
   ],
-  "author": "",
+  "author": "Mohamad Zulfikar (mohamad824)",
   "license": "MIT",
   "type": "module",
   "types": "src/core.d.ts",

@@ -16,7 +16,8 @@
 // proposal/payment/steps/network); they are not signatures and anyone can
 // recompute them, so they never substitute for host gating.
 // No custody, no secret: signing always happens in the human's wallet.
-import { canonicalJson, sha256Hex, sep7PayLink } from "./core.js";
+import { canonicalJson, sha256Hex, sep7PayLink, toStroops } from "./core.js";
+import { validateUnsignedXdr } from "./guardian.js";
 import { asProvider } from "./provider.js";
 
 export const HOST_IDENTITY_BOUNDARY =
@@ -319,8 +320,10 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
 
 // Only after a verified approval: hand the human's wallet what to sign.
 // Required opts: network (must equal proposal.network), freshPreflight
-// {status, checkedAt} no older than 120s and no worse than the proposal
-// verdict, unsignedSteps matching proposal step id/kind in order.
+// {status, checkedAt, paymentDigest} no older than 120s, no worse than
+// the proposal verdict, paymentDigest bound to the proposal payment;
+// unsignedSteps matching proposal step id/kind in order; opts.sdk
+// whenever any step carries XDR (always validated, digest or not).
 // Optional: trustedVerifier, seenDigests / nonceStore (consumed on
 // success unless opts.consumeReplay === false, e.g. for a pre-check
 // call; nonceStore consumption is atomic and fail-closed, so two
@@ -357,7 +360,13 @@ export async function signingHandoff(proposal, approval, opts = {}) {
     }
     if (fresh.network !== undefined && proposal && fresh.network !== proposal.network)
       errors.push("freshPreflight.network does not match proposal network");
-    if (fresh.paymentDigest !== undefined && proposal?.v === 2 && fresh.paymentDigest !== proposal.paymentDigest)
+    // The fresh re-check must provably be about THIS payment: its
+    // paymentDigest is required and must match the proposal's.
+    const expectedDigest = proposal?.paymentDigest
+      ?? (proposal ? await paymentDigestFor(proposal.network, proposal.payment) : null);
+    if (!nonBlank(fresh.paymentDigest))
+      errors.push("freshPreflight.paymentDigest required: the fresh pre-flight must be bound to the proposal payment (paymentDigestFor(network, payment))");
+    else if (expectedDigest && fresh.paymentDigest !== expectedDigest)
       errors.push("freshPreflight.paymentDigest does not match proposal payment");
   }
   const proposalSteps = Array.isArray(proposal?.steps) ? proposal.steps : [];
@@ -375,15 +384,64 @@ export async function signingHandoff(proposal, approval, opts = {}) {
         errors.push(`unsignedSteps[${i}] signer does not match proposal step signer`);
     });
   }
-  // Exact-XDR binding: a step approved with an XDR digest may only hand
-  // off those exact bytes; modified/rebuilt XDR is refused.
+  // XDR validation ALWAYS runs on any XDR handed off — not only when
+  // a digest was bound at proposal time. Unsigned + allowlisted ops
+  // (guardian validator), and any payment-like operation must match
+  // the approved payment destination/amount/asset when a payment is
+  // bound. opts.sdk (@stellar/stellar-sdk) is required to validate;
+  // without it an XDR-bearing handoff fails closed. Steps with no XDR
+  // (instruction-only) carry nothing to validate.
   if (Array.isArray(unsignedSteps)) {
+    const payment = proposal?.payment && typeof proposal.payment === "object"
+      ? proposal.payment : null;
+    const payDest = payment ? String(payment.destination || "").trim() : "";
+    const payStroops = payment ? toStroops(payment.amount) : null;
+    const payCode = payment ? String(payment.assetCode || "XLM").trim() || "XLM" : null;
+    const payIssuer = payment ? String(payment.assetIssuer || "").trim() : "";
     for (let i = 0; i < unsignedSteps.length; i++) {
       const want = proposalSteps[i], s = unsignedSteps[i];
-      if (!want?.xdrDigest || !s || typeof s !== "object") continue;
-      const got = await xdrBytesDigest(s.unsignedXdr ?? s.xdr ?? null);
-      if (got !== want.xdrDigest)
-        errors.push(`unsignedSteps[${i}] XDR does not match the exact XDR approved in the proposal (xdrDigest mismatch)`);
+      if (!s || typeof s !== "object") continue;
+      const xdr = s.unsignedXdr ?? s.xdr ?? null;
+      if (want?.xdrDigest) {
+        const got = await xdrBytesDigest(xdr);
+        if (got !== want.xdrDigest)
+          errors.push(`unsignedSteps[${i}] XDR does not match the exact XDR approved in the proposal (xdrDigest mismatch)`);
+      }
+      if (xdr === null || xdr === undefined || xdr === "") continue;
+      if (!opts.sdk) {
+        errors.push(`unsignedSteps[${i}] carries XDR but opts.sdk was not supplied: XDR cannot be validated (unsigned/allowlist/payment match), refusing handoff`);
+        continue;
+      }
+      const allowedOpSources = [...new Set(proposalSteps
+        .map((st) => st.signer).filter((v) => nonBlank(v)))];
+      const check = validateUnsignedXdr(xdr, opts.sdk,
+        proposal?.network || opts.network,
+        { expectedSource: want?.signer || s.signer || undefined,
+          allowedOpSources, now: now.getTime() });
+      if (!check.valid)
+        errors.push(`unsignedSteps[${i}] XDR failed validation: ${check.problems.join("; ")}`);
+      if (payment && check.summary) {
+        for (const op of check.summary.operations) {
+          const dests = op.type === "createClaimableBalance"
+            ? (op.claimants || []) : op.destination ? [op.destination] : [];
+          const paymentLike = ["payment", "createAccount",
+            "pathPaymentStrictReceive", "pathPaymentStrictSend",
+            "createClaimableBalance"].includes(op.type);
+          if (!paymentLike) continue;
+          if (payDest && dests.length && !dests.includes(payDest))
+            errors.push(`unsignedSteps[${i}] XDR ${op.type} destination ${dests.join(",")} does not match approved payment destination ${payDest}`);
+          if (payStroops !== null && op.amount !== null) {
+            const opStroops = toStroops(op.amount);
+            // A tranche/repair step may legitimately be smaller than
+            // the full payment, never larger.
+            if (opStroops === null || opStroops > payStroops)
+              errors.push(`unsignedSteps[${i}] XDR ${op.type} amount ${op.amount} exceeds approved payment amount ${payment.amount}`);
+          }
+          if (op.asset && (op.asset.code !== payCode ||
+              (payCode !== "XLM" && op.asset.issuer !== payIssuer)))
+            errors.push(`unsignedSteps[${i}] XDR ${op.type} asset ${op.asset.code}:${op.asset.issuer} does not match approved payment asset ${payCode}:${payIssuer}`);
+        }
+      }
     }
   }
   if (errors.length)

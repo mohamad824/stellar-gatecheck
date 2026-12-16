@@ -1,6 +1,6 @@
 # Gerbang Kualitas — Stellar Pre-Flight
 
-> Penilaian berbasis bukti repo pada versi **1.0.0-rc.1** (audit dokumentasi
+> Penilaian berbasis bukti repo pada versi **1.0.0-rc.2** (audit dokumentasi
 > V4). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
 > gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
 > ada celah yang diketahui), **not ready** (celah menghalangi klaim
@@ -11,12 +11,12 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 257 tes + ground truth 54/54 + benchmark per-tier, tetapi RPC parsial, registry 7 issuer, dan miss benchmark diterbitkan. |
-| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat, tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track, dan batas identitas host tidak terpecahkan di modul. |
+| A. Functionality | **conditional** | 270 tes + ground truth 54/54 + benchmark per-tier, tetapi RPC parsial, registry 7 issuer, dan miss benchmark diterbitkan. |
+| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat, tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track (push workflow ditolak tanpa scope `workflow`), dan batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit, tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock dan latensi per-tier tercatat, tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted. |
-| E. Experience | **conditional** | Web/CLI/MCP/REST/SDK dan contoh ada, tetapi instalasi hanya dari clone, tipe TypeScript parsial, dan beberapa dokumen tertinggal versi. |
-| F. Adoption | **not ready** | Pilot nol, npm belum diterbitkan, CI belum berjalan dari repo, tidak ada bukti pengguna/integrasi eksternal di repo. |
+| E. Experience | **conditional** | rc.2 memperbaiki impor relatif docs/contoh, satu perintah REST kanonis, evidence statis, dan UX mobile; tetapi instalasi hanya dari clone, tipe TypeScript parsial, tanpa uji pengguna. |
+| F. Adoption | **not ready** | Pilot nol, npm belum diterbitkan, CI belum ter-track, tidak ada bukti pengguna/integrasi eksternal di repo. |
 
 Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
 dijalankan sendiri; not ready sebagai layanan hosted atau rilis 1.0 yang
@@ -31,7 +31,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 257 tes lulus (`npm test` pada audit ini), mencakup verdict, repair,
+- 270 tes lulus (`npm test` pada audit ini), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   dan regresi hardening v0.8–v0.9.3.
 - Ground truth testnet seeded 54/54 (25 penerima + 5 pengirim + 12 repair
@@ -85,9 +85,10 @@ serta dapat dioperasikan host.
 
 - **Not verified:** `npm audit` tidak dapat dijalankan dari lingkungan
   build (403 policy registry). Cek advisory manual bukan pengganti.
-- CI `.github/workflows/ci.yml` belum ter-track, jadi tidak ada CI yang
-  berjalan dari repo; action dipin tag mutable, belum ada blok
-  `permissions:`, belum ada Dependabot/Renovate (dicatat audit v0.9.1).
+- CI `.github/workflows/ci.yml` belum ter-track: push rc.2 ditolak
+  GitHub karena token tanpa scope `workflow` (file siap di working
+  tree dengan `permissions: contents: read`). Action dipin tag mutable,
+  belum ada Dependabot/Renovate (dicatat audit v0.9.1).
 - Tidak ada audit eksternal/penetration test pihak ketiga.
 - Batas identitas host: MCP stdio tidak dapat membuktikan manusia
   menyetujui; keamanan alur agen bergantung konfigurasi host.
@@ -183,6 +184,14 @@ selaras versi.
   provenance dan peringatan GO-bukan-jaminan di semua permukaan.
 - Dokumen V4 ini menambah ringkasan produk, model ancaman/keamanan,
   deployment, troubleshooting, gerbang kualitas, dan kerangka RC.
+- rc.2 (disegarkan): snippet docs/contoh memakai impor relatif clone
+  (tanpa specifier bare `stellar-preflight` yang menunjuk proyek lain),
+  contoh memakai `HorizonProvider`, satu perintah REST kanonis
+  (`node cli.mjs rest [port]`), halaman evidence punya ringkasan statis
+  tanpa JavaScript + label benchmark dijelaskan, UX mobile diperbaiki
+  (pill session tidak overflow, dashboard kosong ringkas, interval
+  render hanya saat berubah, anchor nav mobile terjangkau), dan
+  penilaian evolusi repo terdokumentasi (`docs/repository-evolution.md`).
 
 **Yang gagal/kurang:**
 
@@ -190,8 +199,8 @@ selaras versi.
   gesekan dan risiko salah instal yang nyata.
 - Tipe TypeScript hanya untuk 6 dari 22 ekspor; embedder TS pada subpath
   lain tanpa deklarasi.
-- Inkonsistensi dokumen yang ditemukan audit ini (belum diperbaiki di
-  luar cakupan V4): `docs/version-compatibility.md` berhenti di v0.9.0
+- Inkonsistensi dokumen yang ditemukan audit V4 (sebagian diselaraskan
+  versi di rc.2; sisa isi belum tuntas): `docs/version-compatibility.md` berhenti di v0.9.0
   dan menyatakan Node `>=20` padahal `engines` sekarang `>=22.12.0`;
   `docs/security-reliability.md` kini menyatakan jumlah tes RC;
   `docs/migration-guide.md`, `docs/error-codes.md`, dan
@@ -228,8 +237,8 @@ pengembang / 3 batch pilot / 2 integrasi SDK / 1 pilot terdokumentasi
 - Pilot: **nol**. Target program adalah tujuan, bukan hasil.
 - npm: belum diterbitkan; nama ber-scope belum diputuskan/dimiliki
   terverifikasi.
-- CI: belum ter-track/berjalan dari repo; tidak ada badge/status yang
-  dapat dirujuk pengguna.
+- CI: belum ter-track/berjalan dari repo (scope `workflow`); tidak
+  ada badge/status yang dapat dirujuk pengguna.
 - Tidak ada integrasi eksternal, testimoni, atau data penggunaan yang
   tercatat di repo. Simulasi penghematan bukan bukti adopsi/nilai.
 - Adapter SDP contoh, bukan plugin resmi; tidak ada akses instans SDP
@@ -242,7 +251,7 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 ## Cara membaca gerbang ini
 
-Status gerbang adalah penilaian pada 1.0.0-rc.1, bukan janji roadmap. Menaikkan
+Status gerbang adalah penilaian pada 1.0.0-rc.2, bukan janji roadmap. Menaikkan
 status memerlukan bukti baru di repo (tes, data bertanggal, dokumen
 selaras), bukan sekadar perubahan kata. Setiap rilis berikutnya sebaiknya
 memperbarui tabel ringkasan dan menyebut bukti yang mengubah status.

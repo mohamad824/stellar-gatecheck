@@ -2,8 +2,33 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (1.0.0-rc.1 currently). Metrics below are
+`package.json` (1.0.0-rc.2 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 1.0.0-rc.2 — 8-direction simulation fixes (2026-12-16)
+
+Docs snippets use relative clone imports (no bare `stellar-preflight`
+specifier until a scoped publish), examples use `HorizonProvider`,
+package author filled, one canonical REST command
+(`node cli.mjs rest [port]`), evidence page static summary + benchmark
+labels explained. SDP: decision label aligned with policy (never
+`APPROVE_TO_SEND` with NEEDS_REGISTRATION/warning rows), duplicate
+paymentID hard-blocks every policy including warn_only, RISKY
+`provider_data_malformed` holds, balanced default everywhere, CLI
+`check` without asset + `--testnet` parses correctly. Signing handoff
+always validates XDR (unsigned/allowlist/destination-amount-asset vs
+approved payment; `opts.sdk` required) and requires
+`freshPreflight.paymentDigest`. Verdict input redacts
+apiKey/token/authorization/mnemonic and labels memo untrusted. Horizon
+header wait races the timeout; loopback host check is strict 127/8.
+REST concurrency cap + GET rate limit + request/headers timeouts; MCP
+queue pending cap. Mobile UX: session pill wraps, compact empty
+dashboard, change-only interval rendering, reachable mobile nav anchors.
+Repository evolution: opt-in sticky `FailoverProvider`, seeded
+fuzz/differential tests, offline REST load smoke
+(`docs/repository-evolution.md`); webhooks/anomaly/fee-bidding/signer
+threshold documented as roadmap. Tests 257 → 270. Tag `v1.0.0-rc.1`
+preserved. Not published to npm.
 
 ## 1.0.0-rc.1 — V4 Final Product Transformation, release candidate (2026-12-16)
 

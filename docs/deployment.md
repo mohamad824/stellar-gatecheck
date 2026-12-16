@@ -1,9 +1,9 @@
 # Deployment — Stellar Pre-Flight
 
-> Keadaan repo pada versi **1.0.0-rc.1**. Dokumen ini menjelaskan mode jalan
+> Keadaan repo pada versi **1.0.0-rc.2**. Dokumen ini menjelaskan mode jalan
 > yang benar-benar ada di repo dan batasnya. **Tidak ada layanan hosted
 > yang disediakan proyek, tidak ada paket npm yang diterbitkan, tidak ada
-> Dockerfile/compose/manifest platform, dan CI belum ter-track di repo.**
+> Dockerfile/compose/manifest platform, dan CI belum ter-track di repo (push workflow ditolak tanpa scope `workflow`).**
 > Mode hosted apa pun adalah deployment operator sendiri dengan tanggung
 > jawab operasional operator.
 
@@ -15,7 +15,7 @@
 | CLI dari clone | `npm install`, lalu `node cli.mjs ...` | Operator batch, CI gate milik pengguna | Instal dari sumber; nama npm tak ber-scope milik proyek lain. |
 | Library/SDK dari clone | Impor path repo / subpath ekspor `package.json` | Gateway, wallet, backend yang menyematkan | Pra-1.0: pin commit/tag. Hanya 6 dari 22 ekspor ber-`.d.ts`. |
 | MCP stdio | `npm run mcp` (`node mcp.mjs`) | Host agen lokal | Stdio, bukan server jaringan; host wajib membatasi persetujuan manusia; anti-replay persisten opsional via env. |
-| REST loopback | `node cli.mjs rest [port]` atau `node src/rest.js [port]` (default 8787, host 127.0.0.1) | Integrasi lokal/sidecar | HTTP polos; limit per-IP/per-proses; bukan multi-tenant. |
+| REST loopback | `node cli.mjs rest [port]` — satu-satunya perintah REST kanonis (default 8787, host 127.0.0.1) | Integrasi lokal/sidecar | HTTP polos; limit per-IP/per-proses; bukan multi-tenant. |
 | REST di belakang proxy operator | Bind non-loopback + `PREFLIGHT_AUTH_TOKEN`, TLS/auth/rate-limit terdistribusi di proxy operator | Tim yang meng-host sendiri | Seluruh pengerasan jaringan, observabilitas, dan penskalaan adalah pekerjaan operator; repo tidak menyediakan manifestnya. |
 | Contoh SDP | `node cli.mjs sdp-gate ...` / `examples/sdp-gate.mjs` | Evaluasi alur gate disbursement | Contoh adapter, bukan plugin resmi SDF; tidak terhubung ke instans SDP produksi. |
 
@@ -35,16 +35,16 @@
 git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
-npm test                 # 257 tes
-node cli.mjs --version   # 1.0.0-rc.1
+npm test                 # 270 tes
+node cli.mjs --version   # 1.0.0-rc.2
 ```
 
 ## 3. Konfigurasi (variabel lingkungan yang benar-benar dibaca kode)
 
 | Variabel | Dibaca di | Arti |
 |---|---|---|
-| `HOST` | `cli.mjs` (perintah `rest`), `src/rest.js` (main) | Host bind REST. Default `127.0.0.1`. Non-loopback tanpa token ditolak. |
-| `PREFLIGHT_AUTH_TOKEN` | `cli.mjs`, `src/rest.js` | Bearer token REST; wajib untuk semua route kecuali `GET /health` bila diatur, dan wajib ada untuk bind non-loopback. |
+| `HOST` | `cli.mjs` (perintah `rest`) | Host bind REST. Default `127.0.0.1`. Non-loopback tanpa token ditolak. |
+| `PREFLIGHT_AUTH_TOKEN` | `cli.mjs` (perintah `rest`) | Bearer token REST; wajib untuk semua route kecuali `GET /health` bila diatur, dan wajib ada untuk bind non-loopback. |
 | `PREFLIGHT_NONCE_STORE_PATH` | `mcp.mjs` | Path file nonce store persisten anti-replay handoff MCP. Tanpa ini, anti-replay hanya per-proses. File korup → handoff ditolak (fail-closed), tool read-only tetap jalan. |
 | `PREFLIGHT_MCP_CONCURRENCY` | `mcp.mjs` | Ukuran antrean tool MCP. Default 4. |
 | `PREFLIGHT_MCP_UPSTREAM_PER_MINUTE` | `mcp.mjs` | Budget upstream per-baris MCP. Default 2.000 baris/menit. |
@@ -109,7 +109,7 @@ curl http://127.0.0.1:8787/v1/schema
 Untuk eksposur di luar loopback (tanggung jawab operator sepenuhnya):
 
 ```bash
-HOST=0.0.0.0 PREFLIGHT_AUTH_TOKEN='<token-kuat>' node src/rest.js 8787
+HOST=0.0.0.0 PREFLIGHT_AUTH_TOKEN='<token-kuat>' node cli.mjs rest 8787
 ```
 
 lalu letakkan di belakang reverse proxy yang menyediakan TLS, autentikasi
@@ -170,9 +170,9 @@ persetujuan v1 dinyatakan kompatibel lintas 0.8.1→0.9.0 di
 
 ## 8. Verifikasi pasca-deploy (smoke check operator)
 
-1. `node cli.mjs --version` mencetak versi yang dipin (1.0.0-rc.1 untuk repo
+1. `node cli.mjs --version` mencetak versi yang dipin (1.0.0-rc.2 untuk repo
    ini).
-2. `npm test` lulus 257/257 pada pin tersebut.
+2. `npm test` lulus 270/270 pada pin tersebut.
 3. REST: `GET /health` mengembalikan versi; `GET /v1/schema` (dengan
    token bila diatur) mencantumkan route `rest@1`; request tanpa token ke
    route terlindungi mengembalikan 401.

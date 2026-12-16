@@ -1,6 +1,6 @@
 # Arsitektur — Stellar Pre-Flight
 
-> Konsolidasi dokumentasi V4 terhadap repo versi **1.0.0-rc.1**. Lapisan A–F di
+> Konsolidasi dokumentasi V4 terhadap repo versi **1.0.0-rc.2**. Lapisan A–F di
 > bawah adalah pengelompokan dokumentasi atas modul yang ada, bukan lapisan
 > kode baru: tidak ada modul yang dipindah atau diubah oleh dokumen ini.
 > Prinsip yang tidak berubah: mesin verdict murni, satu-satunya pembicara
@@ -21,8 +21,7 @@ D Provider       HorizonProvider (penuh) · RpcProvider (parsial bertipe) ·
                  Horizon / Stellar RPC  (tidak tepercaya, read-only)
 
 E Data & bukti   data/*.json ber-provenance · skrip validasi/benchmark · fixtures
-F Operasional    version.js · package.json/lockfile · SECURITY/docs · CI (belum
-                 ter-track) · web statis GitHub Pages yang dinyatakan README
+F Operasional    version.js · package.json/lockfile · SECURITY/docs · CI (belum ter-track) · web statis GitHub Pages yang dinyatakan README
 ```
 
 Arah dependensi: A → B → C → D → ledger. E berjalan offline terhadap C/D
@@ -144,7 +143,7 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan F — Operasional
 
-- `src/version.js` — sumber versi tunggal 1.0.0-rc.1 untuk package, REST
+- `src/version.js` — sumber versi tunggal 1.0.0-rc.2 untuk package, REST
   `/health`, MCP `serverInfo`, CLI `--version`; dijaga tes konsistensi.
 - `package.json`/`package-lock.json` — Node `>=22.12.0`, satu dependensi
   runtime `@stellar/stellar-sdk ^17.5.0`, override axios 1.22.0, allowlist
@@ -152,8 +151,9 @@ validasi B untuk argumen tak tepercaya.
 - `SECURITY.md`, `CHANGELOG.md`, `docs/` — kebijakan, riwayat, dan
   dokumentasi termasuk model ancaman/keamanan, deployment,
   troubleshooting, gerbang kualitas, dan kerangka RC.
-- `.github/workflows/ci.yml` ada di working tree tetapi belum ter-track,
-  sehingga CI belum berjalan dari repo. Tidak ada Dockerfile/manifest
+- `.github/workflows/ci.yml` ada di working tree (npm ci + npm test,
+  permissions contents:read) tetapi belum ter-track: push ditolak
+  karena token tanpa scope `workflow`; CI belum berjalan dari repo. Tidak ada Dockerfile/manifest
   hosted. Deployment yang ada adalah mode operator-sendiri di
   `docs/deployment.md`.
 

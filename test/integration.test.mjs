@@ -71,7 +71,7 @@ test("approval flow: digest-bound, refuses without/mismatched/expired approval, 
     network: proposal.network, paymentDigest: proposal.paymentDigest, stepsDigest: proposal.stepsDigest, xdrDigest: proposal.xdrDigest, nonce: proposal.nonce,
     hostAttestation: { method: "host_session", attestedBy: "Zul", attestedAt: nowIso } };
   assert.equal((await verifyApproval(tampered, good)).ok, false);
-  const h = await signingHandoff(proposal, good, { unsignedSteps: [], network: "mainnet", freshPreflight: { status: result.status, checkedAt: new Date().toISOString() } });
+  const h = await signingHandoff(proposal, good, { unsignedSteps: [], network: "mainnet", freshPreflight: { status: result.status, paymentDigest: proposal.paymentDigest, checkedAt: new Date().toISOString() } });
   assert.equal(h.ok, true); assert.match(h.sep7PayLink, /^web\+stellar:pay/);
   const expired = await createProposal(result, { status: "GO", steps: [] }, "mainnet", { ttlSeconds: -1 });
   assert.equal((await verifyApproval(expired, { ...good, proposalDigest: expired.proposalDigest, nonce: expired.nonce, paymentDigest: expired.paymentDigest, stepsDigest: expired.stepsDigest, xdrDigest: expired.xdrDigest })).ok, false);
@@ -91,5 +91,6 @@ test("SDP adapter: parse documented columns, registration rows held apart, gate 
   assert.equal(gate.rows[0].gate, "HOLD_REPAIRABLE_OR_FIX_DATA");
   assert.match(sdpManifestCsv(gate), /NEEDS_REGISTRATION/);
   const go = sdpGate(entries, [{ status: "GO", findings: [], provenance: fake.provenance }, null]);
-  assert.equal(go.decision, "APPROVE_TO_SEND");
+  // rc.2: a NEEDS_REGISTRATION row means never a clean APPROVE label.
+  assert.equal(go.decision, "ALLOW_READY_WITH_WARNINGS");
 });

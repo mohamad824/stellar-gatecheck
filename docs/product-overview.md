@@ -1,6 +1,6 @@
 # Ringkasan Produk — Stellar Pre-Flight
 
-> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.1**
+> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.2**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
 > dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight adalah
 > proyek **pra-1.0**: belum diterbitkan ke npm, belum mempunyai pilot yang
@@ -105,7 +105,7 @@ lintas provenance/tanggal.
 
 | Bukti | Hasil tercatat |
 |---|---|
-| Tes otomatis | **257 tes**, lulus pada audit ini (`npm test`, `node --test`). |
+| Tes otomatis | **270 tes**, lulus pada audit ini (`npm test`, `node --test`). |
 | Ground truth testnet | **54/54**: 25 skenario penerima + 5 pengirim + 12 repair + 12 claimable (`data/validation.json`, `data/sender-validation.json`, `data/repair-validation.json`, `data/claimable-validation.json`, dijalankan 15 Des 2026). Skenario seeded, bukan akurasi akun liar. |
 | Benchmark mock | 128 baris fixture terdesain (run 16 Des 2026): akurasi 93,75%, detection/recall 98,53%, FPR 11,67% (7 FP, 1 FN); median latensi 0,335 ms, p95 0,743 ms (komputasi lokal atas fixture). |
 | Benchmark testnet | 26 baris percobaan nyata (run 15 Des 2026, dipertahankan verbatim): akurasi 96,15%, recall 94,44%, FPR 0/8 (n kecil, interval kepercayaan lebar); median 664,684 ms, p95 2.784,72 ms termasuk pembacaan Horizon. |
@@ -148,7 +148,7 @@ git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
 npm test
-node cli.mjs --version   # 1.0.0-rc.1
+node cli.mjs --version   # 1.0.0-rc.2
 npm run demo             # read-only mainnet; keluar 1 secara desain
 ```
 

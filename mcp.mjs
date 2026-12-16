@@ -7,7 +7,7 @@ import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/co
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
-import { createProposal, signingHandoff, confirmTransaction } from "./src/approval.js";
+import { createProposal, signingHandoff, confirmTransaction, paymentDigestFor } from "./src/approval.js";
 import { simulateSavings } from "./src/savings.js";
 import { analyzeBatch } from "./src/intelligence.js";
 import { assetIntelligence } from "./src/asset.js";
@@ -110,7 +110,10 @@ const upstreamLimiter = createRateLimiter({
 // serialized: its anti-replay set must not interleave. Clients are
 // shared per network so provider cache/breaker persist across calls.
 const toolQueue = createTaskQueue({
-  maxConcurrent: Number(process.env.PREFLIGHT_MCP_CONCURRENCY) || 4 });
+  maxConcurrent: Number(process.env.PREFLIGHT_MCP_CONCURRENCY) || 4,
+  // Bounded pending queue (default 64): beyond it calls are refused
+  // with queue_full instead of pinning unbounded batch arguments.
+  maxPending: Number(process.env.PREFLIGHT_MCP_MAX_PENDING) || 64 });
 const handoffMutex = createMutex();
 const clients = new Map();
 const clientFor = (network) => {
@@ -191,7 +194,9 @@ async function callTool(name, a) {
       catch (e) { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, unsignedXdr: null, xdrError: String(e.message || e) }); }
     }
     return signingHandoff(proposal, a.approval, { unsignedSteps, network: client.network,
-      freshPreflight: { status: result.status, checkedAt: new Date().toISOString() },
+      sdk: SDK,
+      freshPreflight: { status: result.status, checkedAt: new Date().toISOString(),
+        paymentDigest: await paymentDigestFor(client.network, proposal.payment) },
       seenDigests: HANDOFF_SEEN,
       ...(HANDOFF_STORE ? { nonceStore: HANDOFF_STORE } : {}) });
   }

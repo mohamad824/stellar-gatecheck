@@ -325,10 +325,18 @@ export class HorizonProvider {
           timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
           let res;
           this.stats.requests++; if (attempt > 0) this.stats.retries++;
-          try { res = await this.fetchFn(this.base + path, { signal: ctrl.signal }); }
+          // Race the header wait against the abort signal too: a
+          // fetchFn that never resolves (and ignores the signal) must
+          // still time out instead of hanging the verdict forever.
+          try { res = await Promise.race([
+            this.fetchFn(this.base + path, { signal: ctrl.signal }),
+            new Promise((_, rej) => ctrl.signal.addEventListener("abort",
+              () => rej(Object.assign(new Error("aborted"), { name: "AbortError" })),
+              { once: true }))]); }
           catch (e) { clearTimeout(timer); throw e; }
           if (res.status === 404) { clearTimeout(timer); this.breaker.onSuccess(); return null; }
           if (res.status === 429 || res.status >= 500) {
+            clearTimeout(timer);
             lastErr = new Error(`Horizon ${res.status} for ${path}`);
             retryAfterMs = parseRetryAfterMs(
               res.headers && typeof res.headers.get === "function"
@@ -846,6 +854,95 @@ export class RpcProvider {
   describeSource() { return `Stellar RPC ${this.network} (${this.base})`; }
 }
 
+// Opt-in provider failover (rc.2): ordered read-only providers for the
+// SAME network. Sticky: once the active provider fails with
+// PROVIDER_UNAVAILABLE, later calls go to the next provider for a
+// cooldown window instead of mixing two providers' ledger snapshots
+// inside one verdict. CAPABILITY_UNAVAILABLE tries the next provider
+// for that call only (e.g. RPC primary + Horizon for asset stats).
+// Null results (404/not-found) are answers, never failover triggers.
+// Not wired by default anywhere: hosts opt in explicitly, because a
+// second provider is a second trust/latency decision.
+export class FailoverProvider {
+  constructor(providers, opts = {}) {
+    if (!Array.isArray(providers) || providers.length < 2)
+      throw new ProviderError("INVALID_NETWORK",
+        "FailoverProvider requires at least two providers");
+    this.providers = providers.map((p) => asProvider(p));
+    this.network = this.providers[0].network;
+    for (const p of this.providers)
+      if (p.network !== this.network)
+        throw new ProviderError("INVALID_NETWORK",
+          `FailoverProvider providers must share one network (got ${this.network} and ${p.network})`);
+    this.kind = this.providers[0].kind;
+    this.base = this.providers[0].base || "";
+    this.cooldownMs = Number.isFinite(opts.cooldownMs)
+      ? Math.max(0, Math.floor(opts.cooldownMs)) : 30000;
+    this.nowFn = opts.nowFn || (() => Date.now());
+    this.activeIndex = 0;
+    this.activeUntil = 0;
+    this.stats = { failovers: 0, capabilityFallbacks: 0, calls: 0 };
+    // Union of capabilities: a capability any member serves is served.
+    const caps = {};
+    for (const p of this.providers)
+      for (const [k, v] of Object.entries(p.capabilities || {}))
+        if (v) caps[k] = v;
+    this.capabilities = Object.keys(caps).length ? caps : null;
+  }
+  describeSource() {
+    return `failover[${this.providers.map((p) => p.describeSource()).join(" -> ")}] active=${this.activeIndex}`;
+  }
+  clearCache() { for (const p of this.providers) p.clearCache?.(); }
+  statsSnapshot() { return { ...this.stats, activeIndex: this.activeIndex,
+    providers: this.providers.map((p) => p.statsSnapshot ? p.statsSnapshot() : null) }; }
+  async call(method, ...args) {
+    this.stats.calls++;
+    if (this.activeIndex > 0 && this.nowFn() >= this.activeUntil)
+      this.activeIndex = 0; // cooldown over: probe the primary again
+    let lastErr = null;
+    for (let i = this.activeIndex; i < this.providers.length; i++) {
+      const provider = this.providers[i];
+      if (typeof provider[method] !== "function") {
+        lastErr = new ProviderError("CAPABILITY_UNAVAILABLE",
+          `provider ${provider.kind} has no ${method}`);
+        this.stats.capabilityFallbacks++;
+        continue;
+      }
+      try { return await provider[method](...args); }
+      catch (e) {
+        lastErr = e;
+        if (e && e.code === "PROVIDER_UNAVAILABLE" && i + 1 < this.providers.length) {
+          this.stats.failovers++;
+          this.activeIndex = i + 1;
+          this.activeUntil = this.nowFn() + this.cooldownMs;
+          continue;
+        }
+        if (e && e.code === "CAPABILITY_UNAVAILABLE" && i + 1 < this.providers.length) {
+          this.stats.capabilityFallbacks++;
+          continue;
+        }
+        throw e;
+      }
+    }
+    throw lastErr || new ProviderError("PROVIDER_UNAVAILABLE", "all failover providers unavailable");
+  }
+  getAccount(id, opts) { return this.call("getAccount", id, opts); }
+  account(id, opts) { return this.getAccount(id, opts); }
+  getLatestLedger(opts) { return this.call("getLatestLedger", opts); }
+  latestLedger(opts) { return this.getLatestLedger(opts); }
+  getBaseReserveStroops() { return this.call("getBaseReserveStroops"); }
+  async baseReserve() { const s = await this.getBaseReserveStroops();
+    return s == null ? null : s / 1e7; }
+  getFeeEstimate(opts) { return this.call("getFeeEstimate", opts); }
+  feeEstimate(opts) { return this.getFeeEstimate(opts); }
+  getTransaction(hash) { return this.call("getTransaction", hash); }
+  getTransactionOperations(hash) { return this.call("getTransactionOperations", hash); }
+  listClaimableBalances(q) { return this.call("listClaimableBalances", q); }
+  getClaimableBalance(id) { return this.call("getClaimableBalance", id); }
+  getAssetStats(code, issuer) { return this.call("getAssetStats", code, issuer); }
+  listAssetsByCode(code, limit) { return this.call("listAssetsByCode", code, limit); }
+}
+
 export function createProvider(opts = {}) {
   const kind = opts.kind || opts.provider || "horizon";
   if (kind === "horizon") return new HorizonProvider(opts.network || "mainnet", opts.fetchFn, opts);
@@ -859,7 +956,7 @@ export function createProvider(opts = {}) {
 // taken at their word; a null/undefined return means unavailable.
 export function asProvider(client) {
   if (!client) throw new ProviderError("INVALID_NETWORK", "a ledger provider/client is required");
-  if (client instanceof HorizonProvider || client instanceof RpcProvider) return client;
+  if (client instanceof HorizonProvider || client instanceof RpcProvider || client instanceof FailoverProvider) return client;
   if (typeof client.getAccount === "function" && typeof client.getLatestLedger === "function") return client;
   const legacy = client;
   // Ledger tag per account read, so a legacy client with its own cache

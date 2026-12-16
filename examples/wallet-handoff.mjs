@@ -2,14 +2,14 @@
 // signTransaction contract): Pre-Flight checks and proposes; the wallet
 // signs. No keys ever enter Pre-Flight.
 //   node examples/wallet-handoff.mjs <destination> <amount> [CODE:ISSUER] [--from G...]
-import { HorizonClient, preflightOne, sep7PayLink } from "../src/core.js";
+import { HorizonProvider, preflightOne, sep7PayLink } from "../src/core.js";
 import { buildRepairPlan } from "../src/repair.js";
 import { createProposal } from "../src/approval.js";
 const [destination, amount, asset] = process.argv.slice(2);
 const from = process.argv.includes("--from") ? process.argv[process.argv.indexOf("--from") + 1] : "";
 const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
 const payment = { destination, amount, assetCode, assetIssuer: assetIssuer || "", source: from };
-const client = new HorizonClient("mainnet");
+const client = new HorizonProvider("mainnet");
 const result = await preflightOne(payment, client, { includeContext: true });
 const plan = buildRepairPlan(result, {});
 const proposal = await createProposal(result, plan, client.network);

@@ -22,7 +22,7 @@ const USDC = KNOWN_ISSUERS.USDC.issuer;
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 test("v081 version consistency: package, lock, REST, MCP, CLI, docs", () => {
-  assert.equal(VERSION, "1.0.0-rc.1");
+  assert.equal(VERSION, "1.0.0-rc.2");
   assert.equal(JSON.parse(read("package.json")).version, VERSION);
   assert.equal(JSON.parse(read("package-lock.json")).version, VERSION);
   assert.equal(REST_DEFAULT_VERSION, VERSION);
@@ -45,7 +45,7 @@ const approvalFor = (p, over = {}) => ({ decision: "approved", approvedBy: "Zul"
   xdrDigest: p.xdrDigest, nonce: p.nonce,
   hostAttestation: { method: "host_session", attestedBy: "Zul",
     attestedAt: new Date().toISOString() }, ...over });
-const fresh = () => ({ status: "GO", checkedAt: new Date().toISOString() });
+const fresh = (p) => ({ status: "GO", paymentDigest: p?.paymentDigest, checkedAt: new Date().toISOString() });
 
 test("v081 approval: Ed25519 signature verifier, tamper/transplant refused", async () => {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -76,7 +76,10 @@ test("v081 approval: Ed25519 signature verifier, tamper/transplant refused", asy
 });
 
 test("v081 approval: exact XDR bound, modified XDR refused at handoff", async () => {
-  const xdr = "AAAAAgAAAABexact-approved-bytes";
+  const xdr = new SDK.TransactionBuilder(new SDK.Account(DEST, "1"),
+    { fee: SDK.BASE_FEE, networkPassphrase: SDK.Networks.TESTNET })
+    .addOperation(SDK.Operation.payment({ destination: DEST,
+      asset: SDK.Asset.native(), amount: "5" })).setTimeout(300).build().toXDR();
   const p = await createProposal(result(), plan, "testnet",
     { unsignedSteps: [{ step: "s1", unsignedXdr: xdr }] });
   assert.ok(p.xdrDigest && p.steps[0].xdrDigest);
@@ -85,18 +88,18 @@ test("v081 approval: exact XDR bound, modified XDR refused at handoff", async ()
   assert.equal((await verifyApproval(p, { ...a, xdrDigest: "0".repeat(64) })).ok, false);
   assert.equal((await verifyApproval(p, { ...a, xdrDigest: undefined })).ok, false);
   const seen = new Set();
-  const good = await signingHandoff(p, a, { network: "testnet", freshPreflight: fresh(),
+  const good = await signingHandoff(p, a, { network: "testnet", freshPreflight: fresh(p), sdk: SDK,
     seenDigests: seen, unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: xdr }] });
   assert.equal(good.ok, true);
   // Replay of the same approval refused.
-  const replay = await signingHandoff(p, a, { network: "testnet", freshPreflight: fresh(),
+  const replay = await signingHandoff(p, a, { network: "testnet", freshPreflight: fresh(p), sdk: SDK,
     seenDigests: seen, unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: xdr }] });
   assert.equal(replay.ok, false);
   // Modified XDR refused even with a fresh, valid approval.
   const p2 = await createProposal(result(), plan, "testnet",
     { unsignedSteps: [{ step: "s1", unsignedXdr: xdr }] });
   const modified = await signingHandoff(p2, approvalFor(p2),
-    { network: "testnet", freshPreflight: fresh(),
+    { network: "testnet", freshPreflight: fresh(p2), sdk: SDK,
       unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: xdr + "tampered" }] });
   assert.equal(modified.ok, false);
   assert.match(modified.errors.join(" "), /exact XDR/);
@@ -104,7 +107,7 @@ test("v081 approval: exact XDR bound, modified XDR refused at handoff", async ()
   const expired = await createProposal(result(), plan, "testnet", { ttlSeconds: -1 });
   assert.equal((await verifyApproval(expired, approvalFor(expired))).ok, false);
   const wrongNet = await signingHandoff(p2, approvalFor(p2),
-    { network: "mainnet", freshPreflight: fresh(),
+    { network: "mainnet", freshPreflight: fresh(p2), sdk: SDK,
       unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: xdr }] });
   assert.equal(wrongNet.ok, false);
 });

@@ -1,14 +1,14 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216i";
-import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216i";
-import { buildStepXdr } from "./src/xdr.js?v=20261216i";
-import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216i";
-import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216i";
-import { responsibleParty } from "./src/intelligence.js?v=20261216i";
-import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216i";
+import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216rc2";
+import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216rc2";
+import { buildStepXdr } from "./src/xdr.js?v=20261216rc2";
+import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216rc2";
+import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js?v=20261216rc2";
+import { responsibleParty } from "./src/intelligence.js?v=20261216rc2";
+import { optimizeBatch } from "./src/batch-optimizer.js?v=20261216rc2";
 import { freshnessPillState, renderWindow, RENDER_CAP, escapeHtml, riskLabel,
   groupFindings, recommendedActions, repairExplanation, batchPreview,
   createSessionActivity, recordInspections, recordBatch, recordProviderCheck,
-  recordGuardian, summarizeSession } from "./src/web-ux.js?v=20261216i";
+  recordGuardian, summarizeSession } from "./src/web-ux.js?v=20261216rc2";
 
 const $ = (id) => document.getElementById(id);
 let lastResults = [];
@@ -40,8 +40,21 @@ const ICONS = {
 // Honest session dashboard: in-memory only, counted solely from
 // activity observed in this tab. Reloading resets it to empty.
 let session = createSessionActivity();
+let lastDashboardSignature = null;
 function renderDashboard() {
   const d = summarizeSession(session);
+  // Render only when something actually changed: the 5s freshness
+  // interval calls this every tick, but an unchanged dashboard must
+  // not churn the DOM (layout, screen-reader live regions) each time.
+  const signature = JSON.stringify([d.hasActivity, d.accountsChecked,
+    d.paymentsAnalyzed, d.riskDistribution, d.systemStatus,
+    d.recentInspections.map((r) => [r.checkedAt, r.status, r.destination]),
+    d.providerHealth, d.batchActivity, d.guardianActivity, d.claimableAudits]);
+  if (signature === lastDashboardSignature) return;
+  lastDashboardSignature = signature;
+  // Empty dashboard stays compact so the checker is close to the hero;
+  // it expands only once real session activity exists.
+  $("dashboard").classList.toggle("dashboard-empty", !d.hasActivity);
   $("systemStatus").textContent = d.systemStatus;
   const dist = d.riskDistribution;
   const distTotal = Math.max(1, d.paymentsAnalyzed);
@@ -139,11 +152,13 @@ setInterval(() => {
   document.querySelectorAll(".pill[data-checked-at]").forEach((el) => {
     const { stale, ageSeconds } = freshnessPillState(el.dataset.checkedAt);
     if (!stale) return;
+    const text = `stale · checked ${ageSeconds}s ago — re-run`;
+    if (el.textContent === text && el.className === "pill fresh-stale") return;
     el.className = "pill fresh-stale";
-    el.textContent = `stale · checked ${ageSeconds}s ago — re-run`;
+    el.textContent = text;
     el.title = "Verdict describes ledger state at check time; re-run before signing";
   });
-  renderDashboard(); // risk distribution ages into STALE honestly
+  renderDashboard(); // signature-guarded: re-renders only on change (STALE ageing)
 }, 5000);
 
 let renderLimit = RENDER_CAP;
@@ -594,7 +609,7 @@ $("providerCheckBtn").addEventListener("click", async (e) => {
 renderDashboard();
 
 // Savings simulation calculator (honest model, assumptions shown).
-import("./src/savings.js?v=20261216i").then(({ simulateSavings }) => {
+import("./src/savings.js?v=20261216rc2").then(({ simulateSavings }) => {
   const btn = $("savingsRun"); if (!btn) return;
   btn.addEventListener("click", () => {
     const numOrUndef = (id) => { const v = $(id).value.trim(); return v === "" ? undefined : Number(v); };
