@@ -974,6 +974,19 @@ export function evaluatePayment(input, ctx = {}) {
       !findings.some((f) => f.code === "issuer_clawback"))
     add("risk", "issuer_clawback", "This trustline is clawback-enabled: the issuer can take back the balance, regardless of the issuer's current clawback flag.", "Accept only if you trust this issuer's clawback policy.", `${providerLabel} ${ctx.network} trustline is_clawback_enabled=true`);
   evaluateSender(input, ctx, add, native, code, issuer, amountStroops, findings, malformed, reserve, fee);
+  // A fee read that THREW (ctx.feeEstimateUnavailable, set by
+  // gatecheckOne) is a failed read, not absent fee data: it downgrades
+  // recipient-only verdicts too, exactly like a malformed fee envelope
+  // (provider_data_malformed) and like the sender path above. A
+  // provider that simply returns no estimate (null) keeps the legacy
+  // recipient-only behaviour; only the throw is fail-closed.
+  if (ctx.feeEstimateUnavailable &&
+      !findings.some((f) => f.code === "fee_estimate_unavailable")) {
+    findings.push({ severity: "risk", code: "fee_estimate_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
+      message: "Network fee estimate could not be read, so fee headroom is unverified. No default fee was assumed.",
+      fix: "Retry when the provider can read fee statistics; do not treat this as fee-checked.",
+      source: `${providerLabel} ${ctx.network} fee statistics`, checkedAt });
+  }
   if (malformed.size) {
     findings.push({ severity: "risk", code: "provider_data_malformed", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
       message: `Provider data is malformed (${[...malformed].join(", ")}), so the checks depending on it are unverified. Malformed values were not coerced to defaults.`,
@@ -1345,6 +1358,7 @@ export async function gatecheckOne(input, client, opts = {}) {
   };
   const providerDataMalformed = [...ledgerMalformedFields(ledgerBefore)];
   let issuerFlagsUnavailable = false, sourceUnavailable = false;
+  let feeReadFailed = false;
   // All independent reads start together (destination, issuer,
   // reserve, source, fee) instead of destination first and the rest
   // after it lands: same reads, same snapshot window, one latency
@@ -1390,7 +1404,11 @@ export async function gatecheckOne(input, client, opts = {}) {
       } catch { return ledgerReserve ?? null; }
     })(),
     sourceId ? readAccount("source", sourceId).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
-    provider.getFeeEstimate().catch(() => null),
+    // The fee read always runs, recipient-only included. Distinguish a
+    // thrown read (500/timeout/broken JSON: fail-closed RISKY via
+    // feeEstimateUnavailable) from a provider returning no estimate
+    // (null: legacy fee-absent, recipient-only verdicts unchanged).
+    provider.getFeeEstimate().catch(() => { feeReadFailed = true; return null; }),
   ]);
   let account;
   try { account = await destinationRead; }
@@ -1472,7 +1490,7 @@ export async function gatecheckOne(input, client, opts = {}) {
       (accountSpan === null || (accountSpan >= 0 && accountSpan <= maxSpan)) };
   const result = evaluatePayment(input, {
     account, issuerAccount, issuerFlagsUnavailable, sourceAccount, sourceUnavailable,
-    feeStroops,
+    feeStroops, feeEstimateUnavailable: feeReadFailed,
     baseReserveStroops, baseReserve: baseReserveStroops == null ? null : Number(baseReserveStroops) / 1e7,
     network: provider.network, providerLabel, checkedAt, registry: opts.registry,
     ledgerUnavailable, ledgerUnavailableDetail, freshness,

@@ -734,6 +734,50 @@ export function assessFreshness(ledger, checkedAt, opts = {}) {
   return { state: UNCERTAINTY.FRESH, ageSeconds, maxAgeSeconds, sequence, reason: null };
 }
 
+// Horizon account-envelope validation. A real Horizon account record
+// always carries account_id alongside id, sequence, the subentry /
+// sponsoring counts, flags, data, signers, thresholds, and a balances
+// array whose native entry exists and whose every entry carries both
+// liabilities. Core gives absent fields legacy/mock defaults
+// (liabilities 0, counts 0, signers+thresholds unflagged), which is
+// right for direct evaluatePayment mock shapes — but on the Horizon
+// path a record that claims the full envelope (account_id present)
+// yet is missing verdict-feeding fields is truncated/corrupt upstream
+// data: capacity, spendable, reserve, and authorization would all be
+// computed from invented defaults. Mark the missing fields
+// provider_data_malformed (core turns that into a RISKY
+// INSUFFICIENT_DATA finding for destination/issuer/source alike)
+// instead of passing the raw JSON through. Records without
+// account_id keep the documented legacy/mock tolerance unchanged.
+// Present-but-malformed values are core's schema checks, not repeated
+// here; only absence is judged.
+function horizonAccountMalformedFields(acct) {
+  if (!acct || typeof acct !== "object" || Array.isArray(acct)) return [];
+  if (acct.account_id === undefined) return []; // legacy/mock shape
+  const missing = [];
+  for (const field of ["id", "sequence", "subentry_count",
+      "num_sponsoring", "num_sponsored", "flags", "data",
+      "signers", "thresholds"])
+    if (acct[field] === undefined) missing.push(field);
+  if (!Array.isArray(acct.balances)) missing.push("balances");
+  else {
+    const natives = acct.balances.filter((b) =>
+      b && typeof b === "object" && !Array.isArray(b) &&
+      b.asset_type === "native").length;
+    if (natives !== 1) missing.push("balances.native");
+    acct.balances.forEach((b, i) => {
+      if (!b || typeof b !== "object" || Array.isArray(b)) {
+        missing.push(`balances[${i}]`); return;
+      }
+      if (b.buying_liabilities === undefined)
+        missing.push(`balances[${i}].buying_liabilities`);
+      if (b.selling_liabilities === undefined)
+        missing.push(`balances[${i}].selling_liabilities`);
+    });
+  }
+  return missing;
+}
+
 // ---------------------------------------------------------------------
 // Horizon provider
 // ---------------------------------------------------------------------
@@ -967,8 +1011,16 @@ export class HorizonProvider {
       return { account: acct ?? null, notFound: acct == null, ...meta };
     // Annotate (on a copy) the ledger this account state was read at,
     // so provenance never claims a newer ledger than the account read.
+    // A truncated full-envelope record is marked provider_data_malformed
+    // on the copy (the cached raw body is never mutated), so core
+    // downgrades the verdict to RISKY instead of defaulting the
+    // missing fields.
+    const malformed = horizonAccountMalformedFields(acct);
     const entry = this.cache.get(path);
     return { account: { ...acct,
+        ...(malformed.length ? { provider_data_malformed: [...new Set([
+          ...(Array.isArray(acct.provider_data_malformed)
+            ? acct.provider_data_malformed : []), ...malformed])] } : {}),
         cached_at_ledger: entry ? entry.cachedAtLedger : requested,
         cached_at_ledger_closed_at: entry ? entry.cachedAtLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) },
       notFound: false, ...meta };
