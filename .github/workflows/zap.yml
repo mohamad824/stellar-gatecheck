@@ -1,0 +1,44 @@
+name: OWASP ZAP baseline
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  zap-demo:
+    name: ZAP baseline (live demo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: "https://mohamad824.github.io/stellar-gatecheck/"
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-demo-report
+  zap-rest:
+    name: ZAP baseline (REST API, local)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start REST API on loopback
+        run: |
+          nohup node cli.mjs rest 8787 > rest.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8787/health && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8787/health
+          curl -fsS http://127.0.0.1:8787/v1/schema > /dev/null
+      - uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: "http://127.0.0.1:8787/health"
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-rest-report
