@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 517](https://img.shields.io/badge/tests-517%2F517-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 518](https://img.shields.io/badge/tests-518%2F518-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -135,7 +135,7 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 517/517 unit tests pass (`npm test`) on master (v2.1.2 held-out #4
+  mock-tested only). 518/518 unit tests pass (`npm test`) on master (v2.1.2 held-out #4
   gap fixes: signer/threshold readiness wired into the verdict,
   sequential batch chain-state simulation, provider format
   strictness, impossible-ledger-state detection, input-type and

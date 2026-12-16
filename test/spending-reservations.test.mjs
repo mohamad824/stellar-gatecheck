@@ -7,8 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync, openSync, closeSync, fstatSync, readSync,
-  writeSync, ftruncateSync } from "node:fs";
+import { mkdtempSync, writeFileSync, openSync, closeSync, fstatSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMcpPolicyGate, validateToolArguments, authorizeTool }
@@ -114,7 +113,7 @@ test("reservation store: file persistence, 0600, corrupt fails closed", () => {
   // js/file-system-race): the fd pins the inode we assert on.
   // The store persists via tmp+rename, so each inspection opens a
   // fresh fd and asserts on that fd (no check-then-use on the path).
-  let fd = openSync(path, "r");
+  const fd = openSync(path, "r");
   try { assert.equal(fstatSync(fd).mode & 0o777, 0o600); }
   finally { closeSync(fd); }
   // A new instance (restart) sees the reservation and its binding.
@@ -122,23 +121,22 @@ test("reservation store: file persistence, 0600, corrupt fails closed", () => {
   assert.equal(b.getByBinding("digest-file").id, r.id);
   assert.equal(b.tryReserve({ ...base, amount: "100" }).ok, false);
   assert.equal(b.commit(r.id).ok, true);
-  fd = openSync(path, "r+");
-  try {
-    const size = fstatSync(fd).size;
-    const buf = Buffer.alloc(size);
-    readSync(fd, buf, 0, size, 0);
-    assert.equal(JSON.parse(buf.toString("utf8")).records[0].state,
-      "committed");
-    const overwrite = (text) => {
-      ftruncateSync(fd, 0);
-      writeSync(fd, text, 0, "utf8");
-    };
-    overwrite("{corrupt");
-    assert.throws(() => createFileSpendingReservationStore(path),
-      /corrupt.*refusing to reset/);
-    overwrite(JSON.stringify({ schema: "x", records: [] }));
-    assert.throws(() => createFileSpendingReservationStore(path), /corrupt/);
-  } finally { closeSync(fd); }
+  // Committed state is asserted through the store API of a fresh
+  // instance (restart), not by reading the file back by path.
+  const c = createFileSpendingReservationStore(path);
+  assert.equal(c.getByBinding("digest-file").state, "committed");
+});
+
+test("reservation store: corrupt file fails closed", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gatecheck-reserve-"));
+  const path = join(dir, "reservations.json");
+  writeFileSync(path, "{corrupt");
+  assert.throws(() => createFileSpendingReservationStore(path),
+    /corrupt.*refusing to reset/);
+  const dir2 = mkdtempSync(join(tmpdir(), "gatecheck-reserve-"));
+  const path2 = join(dir2, "reservations.json");
+  writeFileSync(path2, JSON.stringify({ schema: "x", records: [] }));
+  assert.throws(() => createFileSpendingReservationStore(path2), /corrupt/);
 });
 
 // ---------- gate integration ----------

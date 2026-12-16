@@ -44,3 +44,45 @@ limits are stated as found.
   adjudications, not silent gaps. Scorecard 3.7/10 reflects a new
   solo repo (no code review, branch protection, or 90-day history),
   stated as found.
+
+## Security-hardening addendum (2026-12-16, later same day)
+
+Evaluator-visible weaknesses named by the maintainer were addressed
+at master `fe92a04` (518 tests; CI run 49810224930, CodeQL run
+49810224894, both success):
+
+- **CodeQL test-file alerts: 6 → 0 open `js/*` alerts.** Fixed in
+  code, not dismissed: complete regex escaping in
+  `test/v081-hardening.test.mjs`; fd-based mode assertion, committed
+  state asserted through the store API, and corrupt-file cases split
+  into fresh-directory tests in `test/spending-reservations.test.mjs`
+  (test count 517 → 518).
+- **Dependency pinning:** every GitHub Action in all five workflows
+  is pinned to a full commit SHA; `.github/dependabot.yml` covers
+  github-actions + npm weekly. Scorecard Pinned-Dependencies 5 → 10,
+  Dependency-Update-Tool 0 → 10.
+- **Security policy:** SECURITY.md now states supported versions
+  (2.1.x), scope, honest solo-maintainer response targets, and links;
+  GitHub private vulnerability reporting, Dependabot alerts and
+  automated security fixes are enabled. Scorecard Security-Policy
+  4 → 10. Dependabot immediately surfaced 2 alerts in the Rust
+  receipt-anchor contract dependencies (stellar-xdr medium,
+  soroban-env-host low) with update PRs failing their cargo checks —
+  open, stated as found.
+- **Branch protection on master:** enabled 2026-12-16 — required
+  status checks `test` + `Analyze (javascript-typescript)`, branch
+  must be up to date, force-push and deletion forbidden, enforced
+  for admins. No required approving review: this is a solo repo
+  with no second reviewer, so requiring one would block all merges;
+  changes land via PR with green checks and self-merge, which is
+  **not** code review. Scorecard Code-Review remains 0 for exactly
+  that reason; mitigation is mandatory CI + CodeQL + protection.
+- **Maintained 0:** the repository was created 2026-12-15; the
+  90-day criterion cannot be met yet. That is an age fact, not a
+  process gap, and it will remain 0 until mid-March 2027.
+- **OpenSSF Scorecard: 3.7 → 5.5 / 10** (2026-12-16T13:40:48Z,
+  run 49810224846). Remaining zeros: Maintained (age), Code-Review
+  (solo), Contributors, Fuzzing, Signed-Releases, CII-Best-Practices,
+  Vulnerabilities (OSV axios count vs npm audit 0, both shown above);
+  Branch-Protection scored -1 (inconclusive) in that run although
+  protection was enabled minutes earlier.

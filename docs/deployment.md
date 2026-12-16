@@ -35,7 +35,7 @@
 git clone https://github.com/mohamad824/stellar-gatecheck
 cd stellar-gatecheck
 npm install
-npm test                 # 517 tes
+npm test                 # 518 tes
 node cli.mjs --version   # 2.1.2
 ```
 
@@ -181,7 +181,7 @@ persetujuan v1 dinyatakan kompatibel lintas versi di
 
 1. `node cli.mjs --version` mencetak versi yang dipin (2.1.2 untuk repo
    ini).
-2. `npm test` lulus 517/517 pada master v2.1.2.
+2. `npm test` lulus 518/518 pada master v2.1.2.
 3. REST: `GET /health` mengembalikan versi; `GET /v1/schema` (dengan
    token bila diatur) mencantumkan route `rest@1`; request tanpa token ke
    route terlindungi mengembalikan 401.
