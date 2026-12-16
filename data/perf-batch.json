@@ -1,0 +1,255 @@
+{
+  "note": "Deterministic mock Horizon (2ms/request). Baseline (de89fbd, tag v0.8.1) and after (Master Upgrade P0/P1) measured interleaved in 3 alternating rounds on the same machine to cancel load drift; median per scenario, repeatsMs kept. cacheHitRatio drops after because per-chunk dedupe eliminates lookups before they reach the provider cache; upstreamRequests is the comparable load metric.",
+  "baseline": {
+    "label": "baseline-de89fbd",
+    "latencyMs": 2,
+    "runs": [
+      {
+        "scenario": "unique",
+        "rows": 10,
+        "ms": 38.2,
+        "rowsPerSec": 261,
+        "upstreamRequests": 15,
+        "fetches": 15,
+        "cacheHits": 27,
+        "cacheHitRatio": 0.643,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 10,
+        "heapDeltaMB": 1.74,
+        "rssMB": 66.18,
+        "verdicts": {
+          "GO": 10
+        },
+        "repeatsMs": [
+          37.4,
+          38.2,
+          99.9
+        ]
+      },
+      {
+        "scenario": "unique",
+        "rows": 100,
+        "ms": 66,
+        "rowsPerSec": 1516,
+        "upstreamRequests": 105,
+        "fetches": 105,
+        "cacheHits": 297,
+        "cacheHitRatio": 0.739,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 10,
+        "heapDeltaMB": 1.11,
+        "rssMB": 74.11,
+        "verdicts": {
+          "GO": 100
+        },
+        "repeatsMs": [
+          59.8,
+          66,
+          110.8
+        ]
+      },
+      {
+        "scenario": "unique",
+        "rows": 500,
+        "ms": 359.8,
+        "rowsPerSec": 1389,
+        "upstreamRequests": 513,
+        "fetches": 513,
+        "cacheHits": 1497,
+        "cacheHitRatio": 0.745,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 10,
+        "heapDeltaMB": 5.82,
+        "rssMB": 83.59,
+        "verdicts": {
+          "GO": 500
+        },
+        "repeatsMs": [
+          348,
+          359.8,
+          541.6
+        ]
+      },
+      {
+        "scenario": "unique",
+        "rows": 1000,
+        "ms": 657.6,
+        "rowsPerSec": 1521,
+        "upstreamRequests": 1023,
+        "fetches": 1023,
+        "cacheHits": 2997,
+        "cacheHitRatio": 0.746,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 10,
+        "heapDeltaMB": 15.91,
+        "rssMB": 100.88,
+        "verdicts": {
+          "GO": 1000
+        },
+        "repeatsMs": [
+          553.6,
+          657.6,
+          675.6
+        ]
+      },
+      {
+        "scenario": "duplicates-500-over-50",
+        "rows": 500,
+        "ms": 214.9,
+        "rowsPerSec": 2327,
+        "upstreamRequests": 63,
+        "fetches": 63,
+        "cacheHits": 1947,
+        "cacheHitRatio": 0.969,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 10,
+        "heapDeltaMB": 1.75,
+        "rssMB": 108.49,
+        "verdicts": {
+          "GO": 50,
+          "RISKY": 450
+        },
+        "repeatsMs": [
+          185.3,
+          214.9,
+          225.3
+        ]
+      }
+    ]
+  },
+  "after": {
+    "label": "after-master-upgrade-p0p1",
+    "latencyMs": 2,
+    "runs": [
+      {
+        "scenario": "unique",
+        "rows": 10,
+        "ms": 34.6,
+        "rowsPerSec": 289,
+        "upstreamRequests": 15,
+        "fetches": 15,
+        "cacheHits": 0,
+        "cacheHitRatio": 0,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 12,
+        "heapDeltaMB": 1.29,
+        "rssMB": 66.04,
+        "verdicts": {
+          "GO": 10
+        },
+        "repeatsMs": [
+          30.7,
+          34.6,
+          60.5
+        ]
+      },
+      {
+        "scenario": "unique",
+        "rows": 100,
+        "ms": 48.2,
+        "rowsPerSec": 2076,
+        "upstreamRequests": 105,
+        "fetches": 105,
+        "cacheHits": 0,
+        "cacheHitRatio": 0,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 18,
+        "heapDeltaMB": 1.49,
+        "rssMB": 69.04,
+        "verdicts": {
+          "GO": 100
+        },
+        "repeatsMs": [
+          43.4,
+          48.2,
+          55.9
+        ]
+      },
+      {
+        "scenario": "unique",
+        "rows": 500,
+        "ms": 196.6,
+        "rowsPerSec": 2543,
+        "upstreamRequests": 513,
+        "fetches": 513,
+        "cacheHits": 12,
+        "cacheHitRatio": 0.023,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 18,
+        "heapDeltaMB": 5.94,
+        "rssMB": 84.68,
+        "verdicts": {
+          "GO": 500
+        },
+        "repeatsMs": [
+          191.4,
+          196.6,
+          197.7
+        ]
+      },
+      {
+        "scenario": "unique",
+        "rows": 1000,
+        "ms": 548.1,
+        "rowsPerSec": 1824,
+        "upstreamRequests": 1023,
+        "fetches": 1023,
+        "cacheHits": 27,
+        "cacheHitRatio": 0.026,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 18,
+        "heapDeltaMB": 14.66,
+        "rssMB": 100.63,
+        "verdicts": {
+          "GO": 1000
+        },
+        "repeatsMs": [
+          312.3,
+          548.1,
+          613.3
+        ]
+      },
+      {
+        "scenario": "duplicates-500-over-50",
+        "rows": 500,
+        "ms": 187.6,
+        "rowsPerSec": 2665,
+        "upstreamRequests": 63,
+        "fetches": 63,
+        "cacheHits": 212,
+        "cacheHitRatio": 0.771,
+        "retries": 0,
+        "errors": 0,
+        "maxInFlight": 18,
+        "heapDeltaMB": 5.52,
+        "rssMB": 108.41,
+        "verdicts": {
+          "GO": 50,
+          "RISKY": 450
+        },
+        "repeatsMs": [
+          145.8,
+          187.6,
+          469.9
+        ]
+      }
+    ]
+  },
+  "liveLimited": {
+    "network": "mainnet",
+    "rows": 10,
+    "sameDestination": true,
+    "ms": 1691,
+    "upstreamRequests": 4,
+    "note": "10 identical USDC rows to the issuer address via live Horizon; dedupe collapsed account/fee reads (opening+closing ledger + account + fee = 4). WILL_FAIL expected (issuer holds no USDC trustline to itself). Single run, real-network latency dominates."
+  }
+}

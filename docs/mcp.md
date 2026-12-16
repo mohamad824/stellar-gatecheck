@@ -34,3 +34,9 @@ bounds), receipt digest verification.
 
 Batch flow: `batch_optimize` for duplicates/aggregates/signer groups/
 ordering, then the same propose→approve→handoff path per signer group.
+
+Concurrency: tool calls run in a bounded queue (default 4,
+`PREFLIGHT_MCP_CONCURRENCY`) instead of head-of-line blocking behind
+one slow batch; replies are correlated by JSON-RPC id and may arrive
+out of order. `preflight_signing_handoff` stays serialized
+(anti-replay), and provider clients are shared per network.

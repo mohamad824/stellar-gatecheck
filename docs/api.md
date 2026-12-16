@@ -63,3 +63,12 @@ codes (`invalid_json`, `invalid_arguments`, `invalid_network`,
 `missing_fields`, `body_too_large`, `rate_limited`, `not_found`).
 Success bodies are stable within `rest@1`; additive fields may appear.
 Every response carries `X-Preflight-Schema: stellar-preflight/rest@1`.
+
+Reliability/amplification (Master Upgrade P0/P1): providers are
+shared per kind+network across requests (cache/breaker persist);
+batch routes are charged per payment row against an upstream budget
+(default 2000/min/IP, `429 upstream_budget_exceeded`) in addition to
+the per-request rate limit. Non-loopback binds are fail-closed:
+without `opts.authToken` / `PREFLIGHT_AUTH_TOKEN` the server refuses
+to start; with a token, all routes except `GET /health` require
+`Authorization: Bearer <token>` (401 `unauthorized`).

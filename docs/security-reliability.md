@@ -14,3 +14,9 @@
 - Known risks: Horizon public rate limits and EOL direction (RPC migration
   planned); registry of 7 issuers; no SAC/SEP-41/federation checks yet;
   CI badge pending workflow-scope authorization; npm publish pending account.
+- Master Upgrade P0/P1: provider retry = exponential backoff + full
+  jitter + Retry-After floor (capped 30s); circuit breaker (5 final
+  failures → 30s fail-fast, half-open probe); LRU-bounded cache;
+  REST bearer auth fail-closed on non-loopback + per-row upstream
+  budget; batch cancellation via AbortSignal. Audit + measured
+  numbers: docs/master-upgrade-audit.md, data/perf-batch.json.
