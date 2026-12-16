@@ -158,9 +158,15 @@ ledger, not that the verdict was correct;
   #3 208 rows accuracy 95.2%, precision 96.4%, recall 94.7%, F1 95.5%, exact verdict match 93.8% (13 misses,
   [docs/heldout-benchmark-3.md](docs/heldout-benchmark-3.md); dataset
   hash-locked 2026-12-16T11:37:26Z before the v2.1.1 fixes; #1/#2 are
-  now in-sample regression sets for the fixed mechanisms).
+  now in-sample regression sets for the fixed mechanisms) and
+  #4 (blind) 192 rows accuracy 76.0%, precision 91.0%, recall 71.1%,
+  F1 79.8%, exact verdict match 73.4% (51 misses,
+  [docs/heldout-benchmark-4.md](docs/heldout-benchmark-4.md); dataset
+  hash-locked 2026-12-16T11:53:07Z and committed before its single run;
+  signer-readiness, batch chain-state and provider-format strictness
+  are the measured gaps, published not tuned).
   `npm run verify:benchmarks` recomputes every stored benchmark /
-  held-out number from the raw rows offline (87 checks, 0 failures;
+  held-out number from the raw rows offline (106 checks, 0 failures;
   [docs/benchmark-reproducibility.md](docs/benchmark-reproducibility.md)).
 - **Wild-account measurement** ([docs/wild-accounts.md](docs/wild-accounts.md),
   `npm run wild-accounts`): recent real mainnet payments sampled from
@@ -223,6 +229,7 @@ simulation, not proven savings; measure your own failure rate first.
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·
   [held-out #3](docs/heldout-benchmark-3.md) ·
+  [held-out #4 (blind)](docs/heldout-benchmark-4.md) ·
   [benchmark reproducibility](docs/benchmark-reproducibility.md) ·
   [live throughput](docs/perf-live.md)
 - History: [CHANGELOG.md](CHANGELOG.md)

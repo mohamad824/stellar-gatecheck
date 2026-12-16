@@ -61,10 +61,14 @@
   docs/heldout-benchmark-2.md); #3 208 rows accuracy 95.2%, precision 96.4%, recall 94.7%, F1 95.5%, exact verdict match 93.8% (13 misses,
   docs/heldout-benchmark-3.md; dataset hash-locked
   2026-12-16T11:37:26Z before the v2.1.1 accuracy fixes; #1/#2 are now
-  in-sample regression sets for the fixed mechanisms).
+  in-sample regression sets for the fixed mechanisms); #4 (blind) 192 rows
+  accuracy 76.0%, precision 91.0%, recall 71.1%, F1 79.8%, exact verdict
+  match 73.4% (51 misses, docs/heldout-benchmark-4.md; dataset hash-locked
+  2026-12-16T11:53:07Z and committed before its single run; signer-readiness,
+  batch chain-state and provider-format gaps published, not tuned).
   <code>npm run verify:benchmarks</code>
   recomputes all stored benchmark/held-out numbers from the raw rows
-  offline: 87 checks, 0 failures (docs/benchmark-reproducibility.md).</p>
+  offline: 106 checks, 0 failures (docs/benchmark-reproducibility.md).</p>
   <p class="sub">How to read the labels: <strong>mock</strong> = 128 designed rows against
   in-memory mock Horizon fixtures (expected outcomes from protocol result-code semantics,
   not live attempts); <strong>testnet ground truth</strong> = 26 real testnet payment attempts
@@ -125,7 +129,7 @@
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
   <code>npm run scan-claimable</code> (mainnet stranded scan) ·
   <code>npm run validate-signer</code> (signer/multisig readiness, 3 scenarios) ·
-  <code>npm run verify:benchmarks</code> (87 offline recomputation checks). Verified totals: 25/25 + 5/5 + 12/12 +
+  <code>npm run verify:benchmarks</code> (106 offline recomputation checks). Verified totals: 25/25 + 5/5 + 12/12 +
   12/12 = <strong>54/54 ground truth</strong>; mainnet oldest-5,000 claimable scan 2,780 PROVABLY_DEAD /
   1,889.5 XLM reserve locked; 50-row mainnet stress batch 0 ERROR; signer readiness 3/3 testnet (separate from the 54/54).
   Benchmark mock tier re-run on rc.4 code 2026-12-16: mock FPR 11.7% → 6.7% after root-cause
