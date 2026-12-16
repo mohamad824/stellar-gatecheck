@@ -1,41 +1,41 @@
 # EXAMPLE GitHub Actions workflow — deliberately NOT an active workflow
 # in this repo. To use it, copy this file into YOUR repo as
-# .github/workflows/preflight-gate.yml and adjust paths/branch names.
+# .github/workflows/gatecheck-gate.yml and adjust paths/branch names.
 # It gates a payout CSV: the job fails (exit 1) if any row WILL FAIL,
 # before the file can be released to your signer/executor.
-name: Pre-flight payout gate (example)
+name: Gatecheck payout gate (example)
 on:
   pull_request:
     paths: ["payouts/*.csv"]
   workflow_dispatch:
     inputs:
       csv:
-        description: Payout CSV to pre-flight
+        description: Payout CSV to gatecheck
         required: true
         default: payouts/payments.csv
 jobs:
-  preflight:
+  gatecheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Not published to npm; the unscoped npm name "stellar-preflight"
-      # is a different project — do not install it. From a clone:
-      - name: Install Stellar Pre-Flight (from source)
+      # Not published to npm yet (registry 404 for both names, checked
+      # 2026-12-16). From a clone:
+      - name: Install Stellar Gatecheck (from source)
         run: |
-          git clone --depth 1 https://github.com/mohamad824/stellar-preflight /tmp/preflight
-          cd /tmp/preflight && npm install --omit=dev
-      - name: Pre-flight payout CSV (fails the job on any WILL FAIL)
+          git clone --depth 1 https://github.com/mohamad824/stellar-gatecheck /tmp/gatecheck
+          cd /tmp/gatecheck && npm install --omit=dev
+      - name: Gatecheck payout CSV (fails the job on any WILL FAIL)
         run: |
           CSV="${{ github.event.inputs.csv || 'payouts/payments.csv' }}"
-          node /tmp/preflight/cli.mjs batch "$CSV" --json > preflight-report.json
+          node /tmp/gatecheck/cli.mjs batch "$CSV" --json > gatecheck-report.json
       - name: Upload verdict report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: preflight-report
-          path: preflight-report.json
+          name: gatecheck-report
+          path: gatecheck-report.json
       # Optional: also emit a repair manifest for blocked rows.
-      # - run: node /tmp/preflight/cli.mjs batch "$CSV" --repair --manifest repair.csv
+      # - run: node /tmp/gatecheck/cli.mjs batch "$CSV" --repair --manifest repair.csv

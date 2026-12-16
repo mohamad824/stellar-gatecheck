@@ -2,7 +2,7 @@
 # To activate, copy this file to .github/ISSUE_TEMPLATE/pilot-request.yml
 # in your fork/repo. Never include secret keys or recipient personal data.
 name: Pilot request
-description: Ask to join the Stellar Pre-Flight pilot validation program
+description: Ask to join the Stellar Gatecheck pilot validation program
 title: "[pilot] "
 labels: ["pilot"]
 body:

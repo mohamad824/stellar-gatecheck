@@ -1,4 +1,4 @@
-// Type declarations for the dependency-free Stellar Pre-Flight core.
+// Type declarations for the dependency-free Stellar Gatecheck core.
 import type { LedgerProvider, HorizonProvider, FeeEstimate, Freshness,
   UncertaintyState, AccountRecord } from "./provider.js";
 export type { LedgerProvider, FeeEstimate, Freshness, UncertaintyState,
@@ -137,7 +137,7 @@ export interface EvaluateContext {
   freshness?: Freshness;
   snapshotInconsistent?: { from: number; to: number } | null;
 }
-export interface PreflightOpts {
+export interface GatecheckOpts {
   registry?: Record<string, { issuer: string; name: string }>;
   includeContext?: boolean;
   maxLedgerAgeSeconds?: number;
@@ -163,9 +163,9 @@ export function parseInputAmountStroops(x: unknown): bigint | null;
 export function canonicalInputAmount(x: unknown): string | null;
 export function fmtStroops(v: bigint): string;
 export function evaluatePayment(input: PaymentInput, ctx: EvaluateContext): Verdict;
-export function preflightOne(input: PaymentInput, client: LedgerProvider | Record<string, unknown>, opts?: PreflightOpts): Promise<Verdict>;
-export function preflightBatch(inputs: PaymentInput[], client: LedgerProvider | Record<string, unknown>,
-  opts?: PreflightOpts & { concurrency?: number;
+export function gatecheckOne(input: PaymentInput, client: LedgerProvider | Record<string, unknown>, opts?: GatecheckOpts): Promise<Verdict>;
+export function gatecheckBatch(inputs: PaymentInput[], client: LedgerProvider | Record<string, unknown>,
+  opts?: GatecheckOpts & { concurrency?: number;
     onProgress?: (done: number, total: number) => void;
     signal?: AbortSignal; snapshotChunkSize?: number; chunkSize?: number;
     /** Default true. False judges rows independently (no sequential

@@ -30,7 +30,7 @@
 // Decision: { decision: "ALLOW"|"DENY"|"REQUIRE_APPROVAL", allowed,
 // requiresApproval, reasonCodes, reasons, warnings, policyId,
 // evaluatedAt, limits, auditEvent }. Only ALLOW means proceed, and
-// even then only to the normal pre-flight + human-approval flow:
+// even then only to the normal gatecheck + human-approval flow:
 // policy ALLOW is not a guarantee the payment will succeed on-ledger.
 
 import { validateAddress, muxedBaseAccount, parseInputAmountStroops, fmtStroops }
@@ -38,7 +38,7 @@ import { validateAddress, muxedBaseAccount, parseInputAmountStroops, fmtStroops 
 import { createAuditTrail, maskAddress, sanitizeCorrelationId }
   from "./observability.js";
 
-export const POLICY_SCHEMA = "stellar-preflight/agent-risk-policy@1";
+export const POLICY_SCHEMA = "stellar-gatecheck/agent-risk-policy@1";
 
 export const POLICY_REASON_CODES = Object.freeze({
   POLICY_INVALID: "policy_invalid",
@@ -445,7 +445,7 @@ export function evaluateAgentPolicy(policyRaw, intentRaw, stateRaw = {}, opts = 
         perTransaction: null, daily: null, spentToday: null,
         projectedToday: null, approvalThreshold: null }),
       auditEvent,
-      note: "Policy decision only: ALLOW still requires pre-flight and " +
+      note: "Policy decision only: ALLOW still requires gatecheck and " +
         "the host human-approval flow before signing; it is not a " +
         "guarantee of on-ledger success.",
     });

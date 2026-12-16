@@ -13,20 +13,20 @@ test("P2 guardian: read-only default, argument validation, limits", () => {
       "requires_human_approval_record"].includes(policy), name);
   assert.equal(authorizeTool("batch_optimize").policy, "read_only");
   assert.equal(authorizeTool("diagnose_payment").policy, "read_only");
-  assert.equal(authorizeTool("preflight_signing_handoff", {}).allowed, false);
-  assert.equal(validateToolArguments("preflight_check",
+  assert.equal(authorizeTool("gatecheck_signing_handoff", {}).allowed, false);
+  assert.equal(validateToolArguments("gatecheck_check",
     { destination: DEST, amount: "1", network: "mainnet" }).valid, true);
-  assert.equal(validateToolArguments("preflight_check",
+  assert.equal(validateToolArguments("gatecheck_check",
     { destination: DEST, amount: "1", network: "https://evil.example" }).valid, false);
-  assert.equal(validateToolArguments("preflight_batch",
+  assert.equal(validateToolArguments("gatecheck_batch",
     { payments: Array(501).fill({ destination: DEST, amount: "1" }) }).valid, false);
-  assert.equal(validateToolArguments("preflight_batch",
+  assert.equal(validateToolArguments("gatecheck_batch",
     { payments: [{ destination: DEST }] }).valid, false);
-  assert.equal(validateToolArguments("preflight_check",
+  assert.equal(validateToolArguments("gatecheck_check",
     { destination: DEST, amount: "1", secretKey: "S..." }).valid, false);
   assert.equal(validateToolArguments("claimable_audit",
     { address: DEST, limit: 9999 }).valid, false);
-  assert.equal(validateToolArguments("preflight_confirm",
+  assert.equal(validateToolArguments("gatecheck_confirm",
     { txHash: "xyz" }).valid, false);
   assert.equal(validateToolArguments("nope_tool", {}).valid, false);
 });
@@ -61,7 +61,7 @@ const post = (base, path, body) => fetch(base + path, { method: "POST",
 test("P2 REST: schema endpoint, validation, error codes, compat shapes", async () => {
   await withServer({}, async (base) => {
     const schemaRes = await fetch(base + "/v1/schema");
-    assert.equal(schemaRes.headers.get("x-preflight-schema"), REST_SCHEMA);
+    assert.equal(schemaRes.headers.get("x-gatecheck-schema"), REST_SCHEMA);
     const schema = await schemaRes.json();
     assert.ok(schema.routes.some((r) => r.path === "/v1/batch-optimize"));
     const badJson = await fetch(base + "/v1/check", { method: "POST", body: "{nope" });
@@ -107,14 +107,14 @@ test("P2 SDP workflow: batch->analysis->repair->review->revalidation", async () 
       network: "mainnet" } });
   let calls = 0;
   const held = await runSdpWorkflow({ rows, asset: { assetCode: "XLM" },
-    preflightFn: async (payments) => { calls++; return payments.map(goResult); },
+    gatecheckFn: async (payments) => { calls++; return payments.map(goResult); },
     buildRepairFn: () => ({ plans: [], groupedBySigner: {} }) });
   assert.equal(held.finalDecision, "HOLD_AWAITING_REVIEW");
   assert.equal(held.revalidated, false);
   assert.equal(calls, 1);
   const approved = await runSdpWorkflow({ rows, asset: { assetCode: "XLM" },
     policyName: "balanced",
-    preflightFn: async (payments) => payments.map(goResult),
+    gatecheckFn: async (payments) => payments.map(goResult),
     buildRepairFn: () => ({ plans: [], groupedBySigner: { recipient: [{}] } }),
     reviewFn: async (state) => { assert.equal(state.stage, "review");
       return { approved: true, reviewer: "operator-1" }; } });

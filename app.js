@@ -1,4 +1,4 @@
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216rc3";
+import { HorizonClient, gatecheckOne, gatecheckBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js?v=20261216rc3";
 import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv } from "./src/repair.js?v=20261216rc3";
 import { buildStepXdr } from "./src/xdr.js?v=20261216rc3";
 import { createTracker, markSubmitted, refreshTracker, trackerSummary } from "./src/tracking.js?v=20261216rc3";
@@ -340,7 +340,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
             <div class="mono xdrOut" id="xdr-${i}-${j}" aria-live="polite"></div>
           </li>`).join("")}
         </ol>
-        <div class="source">Sign in your own wallet — Pre-Flight never signs or submits. Rebuild XDR after any sequence change; re-run pre-flight after each confirmed step.</div>
+        <div class="source">Sign in your own wallet — Gatecheck never signs or submits. Rebuild XDR after any sequence change; re-run gatecheck after each confirmed step.</div>
       </div>` : ""}
       ${r.status === "GO" ? `
       <div class="verdict-actions">
@@ -432,7 +432,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
     try {
       await refreshTracker(trackers[i], new HorizonClient(verdictNetwork(lastResults[i])));
       const s = trackerSummary(trackers[i]);
-      $(`track-${i}-${j}`).textContent = trackers[i].steps[j].status + (s.allConfirmed ? " — all confirmed, re-run pre-flight" : "");
+      $(`track-${i}-${j}`).textContent = trackers[i].steps[j].status + (s.allConfirmed ? " — all confirmed, re-run gatecheck" : "");
     } catch (e) { alert(e.message); }
     finally { setBusy(btn, false); }
   }));
@@ -471,7 +471,7 @@ $("single").addEventListener("submit", async (e) => {
   setBusy($("singleBtn"), true, "Checking…");
   const client = new HorizonClient(runNetwork);
   try {
-    const result = await preflightOne(input, client, { includeContext: true });
+    const result = await gatecheckOne(input, client, { includeContext: true });
     noteProviderFromResults(client, runNetwork, [result]);
     render([result], { kind: "single", network: runNetwork });
   } catch (err) {
@@ -500,7 +500,7 @@ async function runDemo(btn) {
   setBusy(btn, true, "Checking live mainnet…");
   const client = new HorizonClient("mainnet");
   try {
-    const results = await preflightBatch(rows, client, { includeContext: true });
+    const results = await gatecheckBatch(rows, client, { includeContext: true });
     noteProviderFromResults(client, "mainnet", results);
     if (status) status.textContent = "Demo done — verdicts and repair plan below.";
     render(results, { kind: "demo", network: "mainnet", labels });
@@ -590,7 +590,7 @@ $("batchBtn").addEventListener("click", async () => {
   setProgress(0, inputs.length);
   const client = new HorizonClient(runNetwork);
   try {
-    const results = await preflightBatch(inputs, client,
+    const results = await gatecheckBatch(inputs, client,
       { onProgress: setProgress, includeContext: true, signal: controller.signal });
     setProgress(inputs.length, inputs.length);
     const cancelled = results.filter((r) => r.findings.some((f) => f.code === "cancelled")).length;
@@ -620,12 +620,12 @@ function download(name, text, type) {
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   URL.revokeObjectURL(a.href);
 }
-$("exportJson").addEventListener("click", () => download("preflight-report.json", JSON.stringify({ summary: summarize(lastResults), results: lastResults.map(({ context, ...r }) => r), repairPlans: ensureAllPlans() }, null, 2), "application/json"));
+$("exportJson").addEventListener("click", () => download("gatecheck-report.json", JSON.stringify({ summary: summarize(lastResults), results: lastResults.map(({ context, ...r }) => r), repairPlans: ensureAllPlans() }, null, 2), "application/json"));
 $("exportManifest").addEventListener("click", () => { ensureAllPlans(); download("repair-manifest.csv", repairManifestCsv(buildBatchRepairPlan(lastResults, repairOpts())), "text/csv"); });
 $("exportCsv").addEventListener("click", () => {
   const lines = ["destination,asset_code,asset_issuer,amount,memo,verdict,codes"];
   for (const r of lastResults) lines.push([r.input.destination, r.input.assetCode, r.input.assetIssuer, r.input.amount, r.input.memo, r.status, r.findings.map((f) => f.code).join(";")].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(","));
-  download("preflight-report.csv", lines.join("\n"), "text/csv");
+  download("gatecheck-report.csv", lines.join("\n"), "text/csv");
 });
 
 let lastAudit = null;
@@ -732,9 +732,9 @@ import("./src/savings.js?v=20261216rc3").then(({ simulateSavings }) => {
       <p>Per month: ${m.payments} payments (${m.expectedFailuresPerBatch} expected failures per batch) ·
       expected recipient failures ${m.expectedRecipientFailures} · avoided ${m.failuresAvoided} ·
       residual failures ${m.residualFailures}</p>
-      <p>Loss without pre-flight $${m.expectedLossUsd}/month · residual loss $${m.residualLossUsd} ·
+      <p>Loss without gatecheck $${m.expectedLossUsd}/month · residual loss $${m.residualLossUsd} ·
       <strong>savings $${m.totalSavingsUsd}/month</strong> ($${y.totalSavingsUsd}/year; operator-time portion $${m.operatorCostSavedUsd}, fees saved ${m.feesSavedXlm} XLM${m.feesSavedUsd === null ? ", not monetized — no XLM price assumption" : " = $" + m.feesSavedUsd})</p>
-      <p>Recovery time: ${m.totalRecoveryHours} h/month without pre-flight · saved ${m.recoveryHoursSaved} h · residual ${m.residualRecoveryHours} h</p>
+      <p>Recovery time: ${m.totalRecoveryHours} h/month without gatecheck · saved ${m.recoveryHoursSaved} h · residual ${m.residualRecoveryHours} h</p>
       <p class="sub">Assumptions (all labelled, replace with your measured values):<br>${out.assumptionLabels.map(esc).join("<br>")}</p>
       <p class="sub">${esc(out.disclaimer)}</p><p class="sub">${out.anchors.map(esc).join("<br>")}</p>`;
   });

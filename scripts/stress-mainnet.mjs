@@ -3,7 +3,7 @@
 // each time so cache cannot mask drift) and a 50-row mixed batch with
 // timing. Writes data/stress.json. No keys, no signing.
 import { writeFileSync } from "node:fs";
-import { HorizonClient, preflightOne, preflightBatch, summarize, KNOWN_ISSUERS } from "../src/core.js";
+import { HorizonClient, gatecheckOne, gatecheckBatch, summarize, KNOWN_ISSUERS } from "../src/core.js";
 
 const USDC = KNOWN_ISSUERS.USDC.issuer, EURC = KNOWN_ISSUERS.EURC.issuer,
   PYUSD = KNOWN_ISSUERS.PYUSD.issuer, AQUA = KNOWN_ISSUERS.AQUA.issuer;
@@ -27,7 +27,7 @@ const rounds = [];
 for (let r = 0; r < 5; r++) {
   const client = new HorizonClient("mainnet");
   const verdicts = [];
-  for (const p of probes) verdicts.push((await preflightOne(p, client)).status);
+  for (const p of probes) verdicts.push((await gatecheckOne(p, client)).status);
   rounds.push(verdicts);
   console.log(`round ${r + 1}: ${verdicts.join(" ")}`);
 }
@@ -43,7 +43,7 @@ for (let i = 0; i < 5; i++) batch.push(inp(HOLDER, "10", "PYUSD", PYUSD));
 for (let i = 0; i < 5; i++) batch.push(inp(HOLDER, "0", "USDC", USDC));
 for (let i = 0; i < 5; i++) batch.push(inp("GINVALID" + i, "10", "USDC", USDC));
 const t0 = Date.now();
-const results = await preflightBatch(batch, new HorizonClient("mainnet"));
+const results = await gatecheckBatch(batch, new HorizonClient("mainnet"));
 const elapsedMs = Date.now() - t0;
 const summary = summarize(results);
 console.log(`batch 50: ${JSON.stringify(summary)} in ${elapsedMs}ms`);

@@ -1,19 +1,19 @@
 # API reference (SDK + REST)
 
-Schema: `stellar-preflight/rest@1`. Read-only everywhere; no signing,
+Schema: `stellar-gatecheck/rest@1`. Read-only everywhere; no signing,
 no custody, no secret keys accepted (secret-looking arguments are
 rejected by validation).
 
 ## SDK (package exports)
 
-> Not published to npm yet; the unscoped npm name `stellar-preflight`
-> belongs to a different project — do not install it. Clone this repo
+> Not published to npm yet (registry 404 for both names, checked
+> 2026-12-16). Clone this repo
 > and import from its paths (scoped name
-> `@mohamad824/stellar-preflight` is integrated in `package.json`, not
+> `@mohamad824/stellar-gatecheck` is integrated in `package.json`, not
 > yet published); the specifiers below show the package-export shape.
 
 ```js
-import { preflightOne, preflightBatch, HorizonProvider } from "../src/core.js";
+import { gatecheckOne, gatecheckBatch, HorizonProvider } from "../src/core.js";
 import { optimizeBatch, batchOptimizerCsv, batchManifest }
   from "../src/batch-optimizer.js";
 import { classifyFailure, parseResultCodes, failurePatterns,
@@ -33,16 +33,16 @@ Verdicts: `GO | RISKY | WILL_FAIL | ERROR`, each with findings
 validity), fee estimate when read, and a SHA-256 receipt. GO is not a
 guarantee; re-check immediately before signing.
 
-`preflightBatch(payments, { aggregateCapacity })`: default `true`
+`gatecheckBatch(payments, { aggregateCapacity })`: default `true`
 (shared sender/recipient capacity aggregation across rows); pass
 `false` only when rows are independent payments, not one batch
 (e.g. wild-account sampling).
 
-Batch optimizer report schema: `stellar-preflight/batch-optimizer@1`
+Batch optimizer report schema: `stellar-gatecheck/batch-optimizer@1`
 (duplicates, aggregates vs capacity with nulls for unread capacity,
 fee/reserve totals, signer groups, per-row simulation + actions by
 responsible party, safe ordering). Manifest schema:
-`stellar-preflight/batch-manifest@1`.
+`stellar-gatecheck/batch-manifest@1`.
 
 Failure intelligence separates observed statistics from prediction
 (`prediction.status: "not_modeled"`); rates require an explicit
@@ -85,16 +85,16 @@ with stable codes (`invalid_json`, `invalid_arguments`,
 `request_failed` message with a correlation id — upstream messages
 and credentialed provider URLs are never echoed.
 Success bodies are stable within `rest@1`; additive fields may appear.
-Every response carries `X-Preflight-Schema: stellar-preflight/rest@1`.
+Every response carries `X-Gatecheck-Schema: stellar-gatecheck/rest@1`.
 
 Reliability/amplification (Master Upgrade P0/P1): providers are
 shared per kind+network across requests (cache/breaker persist);
 batch routes are charged per payment row against an upstream budget
 (default 2000/min/IP, `429 upstream_budget_exceeded`) in addition to
 the per-request rate limit. Non-loopback binds are fail-closed:
-without `opts.authToken` / `PREFLIGHT_AUTH_TOKEN` the server refuses
+without `opts.authToken` / `GATECHECK_AUTH_TOKEN` the server refuses
 to start; with a token, all routes except `GET /health` require
 `Authorization: Bearer <token>` (401 `unauthorized`).
 
 
-All package subpath exports (2.0.3): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./issuer-verification`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./spending-reservations`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`, `./ssrf`, `./redact`, `./sep41`, `./anchor`, `./path-quote`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`; webhooks (host-only, no REST trigger): `docs/webhooks.md`.
+All package subpath exports (2.1.0): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./issuer-verification`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./spending-reservations`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`, `./ssrf`, `./redact`, `./sep41`, `./anchor`, `./path-quote`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`; webhooks (host-only, no REST trigger): `docs/webhooks.md`.

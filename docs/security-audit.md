@@ -12,17 +12,17 @@ penetration test; no third-party audit has been performed.
 
 | # | Finding | Severity | State |
 |---|---------|----------|-------|
-| A1 | Anti-replay state was process-local (`seenDigests` Set in MCP). A restart forgot consumed approvals; a still-valid approval (proposal TTL ≤30 min, approval age ≤5 min at handoff) could be replayed after restart. | Medium | **Fixed**: optional persistent nonce store. `signingHandoff`/`verifyApproval` accept `opts.nonceStore` (`{has, consume}`, atomic consume, errors fail-closed). `src/nonce-store.js` ships `createFileNonceStore` (JSONL, temp+rename+fsync, expiry pruning, corrupt file refuses instead of resetting) and `createMemoryNonceStore`. MCP: set `PREFLIGHT_NONCE_STORE_PATH`; a configured-but-corrupt store refuses handoffs (fail-closed) while read-only tools keep working. Without the env var, replay protection remains per-process — documented, bounded by TTL/age caps. |
+| A1 | Anti-replay state was process-local (`seenDigests` Set in MCP). A restart forgot consumed approvals; a still-valid approval (proposal TTL ≤30 min, approval age ≤5 min at handoff) could be replayed after restart. | Medium | **Fixed**: optional persistent nonce store. `signingHandoff`/`verifyApproval` accept `opts.nonceStore` (`{has, consume}`, atomic consume, errors fail-closed). `src/nonce-store.js` ships `createFileNonceStore` (JSONL, temp+rename+fsync, expiry pruning, corrupt file refuses instead of resetting) and `createMemoryNonceStore`. MCP: set `GATECHECK_NONCE_STORE_PATH`; a configured-but-corrupt store refuses handoffs (fail-closed) while read-only tools keep working. Without the env var, replay protection remains per-process — documented, bounded by TTL/age caps. |
 | A2 | Guardian secret scan was top-level only: `secretKey` nested in a batch row, proposal, or `extras` passed validation. Stellar secret seeds inside string values were not refused. | Medium | **Fixed**: recursive scan (depth/node caps) over all argument values; secret-shaped keys and `S…` seed-shaped strings refused at any depth. |
-| A3 | Host-only parameters (`now`, `clockSkewSeconds`, `allowedOpSources`, `networkPassphrase`, `trustedVerifier`, `seenDigests`, `nonceStore`, `consumeReplay`, `freshPreflight`, `unsignedSteps`, provider/auth knobs) were ignored by surfaces that whitelist, but not refused — a future pass-through refactor would silently become a bypass. | Low (defense in depth) | **Fixed**: shared validator refuses reserved parameter names on every tool/route. REST strips its own `provider` selector before validation. |
+| A3 | Host-only parameters (`now`, `clockSkewSeconds`, `allowedOpSources`, `networkPassphrase`, `trustedVerifier`, `seenDigests`, `nonceStore`, `consumeReplay`, `freshGatecheck`, `unsignedSteps`, provider/auth knobs) were ignored by surfaces that whitelist, but not refused — a future pass-through refactor would silently become a bypass. | Low (defense in depth) | **Fixed**: shared validator refuses reserved parameter names on every tool/route. REST strips its own `provider` selector before validation. |
 | A4 | Boolean flags accepted truthy strings: `includeXdr: "false"` enabled XDR output. Numeric inputs (savings, claimable window) were unbounded/NaN-tolerant. `role` was unvalidated. | Low | **Fixed**: booleans must be booleans; numerics must be finite within documented bounds; `role` is `sponsor\|claimant`. |
 | A5 | `authorizeTool` accepted any truthy `humanApproval` (e.g. the string `"yes"`). Full verification in `approval.js` still blocked handoff, but the policy gate was weaker than documented. | Low | **Fixed**: approval must be a non-array object at the policy gate; full digest/attestation verification unchanged. |
-| A6 | MCP rate limiting charged one unit per call regardless of batch size (REST already charged per row): a 500-row batch cost the same as one check. | Low | **Fixed**: MCP batch tools are charged per row against a separate upstream budget (default 2000 rows/min, `PREFLIGHT_MCP_UPSTREAM_PER_MINUTE`), mirroring REST. |
+| A6 | MCP rate limiting charged one unit per call regardless of batch size (REST already charged per row): a 500-row batch cost the same as one check. | Low | **Fixed**: MCP batch tools are charged per row against a separate upstream budget (default 2000 rows/min, `GATECHECK_MCP_UPSTREAM_PER_MINUTE`), mirroring REST. |
 | A7 | MCP signing handoff dereferenced `proposal.payment` without a shape check; a malformed proposal crashed the tool instead of a clean refusal. | Low | **Fixed**: proposal/payment shape guard before any ledger read. |
 
 ## Bypass analysis: other tools and parameters
 
-- **Unsigned XDR without approval** (`preflight_repair` /
+- **Unsigned XDR without approval** (`gatecheck_repair` /
   `claimable_audit` with `includeXdr: true`, web/CLI equivalents):
   by design, and not an approval bypass. Unsigned XDR is public
   construction anyone can perform with the Stellar SDK; it moves no
@@ -63,5 +63,5 @@ penetration test; no third-party audit has been performed.
 - Dependency vulnerability state: `npm audit` could not be completed
   in the build environment (registry policy); single runtime
   dependency (`@stellar/stellar-sdk`). Re-run in CI (S10).
-- No external security audit; verdicts are advisory pre-flight
+- No external security audit; verdicts are advisory gatecheck
   checks, GO is not a guarantee (see `SECURITY.md`).

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Public benchmark: Stellar Pre-Flight vs the native Stellar SDK baseline.
+// Public benchmark: Stellar Gatecheck vs the native Stellar SDK baseline.
 //
 // Two evidence tiers, labelled per row and never mixed silently:
 //   - "mock":    designed payment rows evaluated against in-memory mock
@@ -22,11 +22,11 @@
 //                  SEP-29 guard submitTransaction runs before sending.
 //                  Measured on testnet rows only (needs a real Horizon).
 // "Submit and see the result code" is the ground-truth attempt, not a
-// preflight: a failed classic tx still consumes fee + sequence.
+// gatecheck: a failed classic tx still consumes fee + sequence.
 //
 // Metrics: unit = one payment row. Positive class = designed hazard/failure
 // (expected WILL_FAIL or RISKY); negative = expected GO. A detector predicts
-// positive when it flags the row before submit (Pre-Flight verdict != GO, or
+// positive when it flags the row before submit (Gatecheck verdict != GO, or
 // SDK construction/guard throws). FPR = FP/(FP+TN), FNR = FN/(FN+TP).
 //
 // Usage: node scripts/benchmark.mjs [--mock-only [--preserve-testnet]]
@@ -38,7 +38,7 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import * as SDK from "@stellar/stellar-sdk";
-import { preflightOne, preflightBatch } from "../src/core.js";
+import { gatecheckOne, gatecheckBatch } from "../src/core.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => performance.now();
@@ -46,7 +46,7 @@ const now = () => performance.now();
 // ---------- deterministic mock identities (fixtures only, never funded) ----------
 const addr = (label) =>
   SDK.Keypair.fromRawEd25519Seed(
-    createHash("sha256").update("stellar-preflight-benchmark:" + label).digest(),
+    createHash("sha256").update("stellar-gatecheck-benchmark:" + label).digest(),
   ).publicKey();
 export const MOCK_ADDR = {
   issuer: addr("issuer-usdc"), fakeIssuer: addr("issuer-fake-usdc"),
@@ -100,7 +100,7 @@ const baseInput = (o = {}) => ({
   destination: DEST, amount: "10", assetCode: "USDC", assetIssuer: ISS, memo: "", source: SENDER, ...o,
 });
 
-// One designed row (single) or a batch group (rows share one preflightBatch).
+// One designed row (single) or a batch group (rows share one gatecheckBatch).
 function S(id, category, name, expected, fixture, o = {}) {
   return { id, category, name, expected: [expected], fixture,
     inputs: [baseInput(o.input)], accounts: o.accounts ?? {}, feeStroops: o.feeStroops ?? 100 };
@@ -464,7 +464,7 @@ export async function runMock() {
   // Warm up JIT + crypto so latency is not first-call noise.
   const warm = buildMockScenarios()[0];
   for (let i = 0; i < 10; i++) {
-    await preflightOne(warm.inputs[0], mockClient(warm), { registry: MOCK_REGISTRY });
+    await gatecheckOne(warm.inputs[0], mockClient(warm), { registry: MOCK_REGISTRY });
     sdkBuildCheck(warm.inputs[0]);
   }
   const rows = [];
@@ -472,8 +472,8 @@ export async function runMock() {
     const client = mockClient(sc);
     const t0 = now();
     const results = sc.inputs.length === 1
-      ? [await preflightOne(sc.inputs[0], client, { registry: MOCK_REGISTRY })]
-      : await preflightBatch(sc.inputs, client, { registry: MOCK_REGISTRY });
+      ? [await gatecheckOne(sc.inputs[0], client, { registry: MOCK_REGISTRY })]
+      : await gatecheckBatch(sc.inputs, client, { registry: MOCK_REGISTRY });
     const perRowMs = (now() - t0) / sc.inputs.length;
     sc.inputs.forEach((input, i) => {
       const sdk = sdkBuildCheck(input);
@@ -482,7 +482,7 @@ export async function runMock() {
         group: sc.id, category: sc.category, name: sc.name, evidence: "mock",
         fixture: sc.fixture, input, expected: sc.expected[i],
         verdict: results[i].status, findingCodes: results[i].findings.map((f) => f.code),
-        preflightLatencyMs: round3(perRowMs),
+        gatecheckLatencyMs: round3(perRowMs),
         sdkBuildDetected: sdk.detected, sdkBuildError: sdk.error,
         sdkBuildLatencyMs: round3(sdk.latencyMs),
         sdkMemoGuardDetected: null, // needs a real Horizon; testnet rows only
@@ -526,16 +526,16 @@ function summarize(rows) {
   for (const cat of [...new Set(rows.map((r) => r.category))]) {
     const sub = rows.filter((r) => r.category === cat);
     byCategory[cat] = { rows: sub.length,
-      preflight: confusion(sub, (r) => r.verdict !== "GO"),
+      gatecheck: confusion(sub, (r) => r.verdict !== "GO"),
       sdkBuild: confusion(sub, (r) => r.sdkBuildDetected) };
   }
   const testnet = rows.filter((r) => r.evidence === "testnet");
   return {
     rows: rows.length,
     expectedCounts: countBy(rows, (r) => r.expected),
-    preflight: { ...confusion(rows, (r) => r.verdict !== "GO"),
+    gatecheck: { ...confusion(rows, (r) => r.verdict !== "GO"),
       exactVerdictMatch: round4(rows.filter((r) => r.verdict === r.expected).length / rows.length),
-      latency: latencyStats(rows.map((r) => r.preflightLatencyMs)) },
+      latency: latencyStats(rows.map((r) => r.gatecheckLatencyMs)) },
     sdkBuild: { ...confusion(rows, (r) => r.sdkBuildDetected),
       latency: latencyStats(rows.map((r) => r.sdkBuildLatencyMs)) },
     sdkMemoGuardTestnetOnly: testnet.length ? {
@@ -545,9 +545,9 @@ function summarize(rows) {
     byEvidence: Object.fromEntries(["mock", "testnet"].map((ev) => {
       const sub = rows.filter((r) => r.evidence === ev);
       return [ev, sub.length ? { rows: sub.length,
-        preflight: confusion(sub, (r) => r.verdict !== "GO"),
+        gatecheck: confusion(sub, (r) => r.verdict !== "GO"),
         sdkBuild: confusion(sub, (r) => r.sdkBuildDetected),
-        preflightLatency: latencyStats(sub.map((r) => r.preflightLatencyMs)),
+        gatecheckLatency: latencyStats(sub.map((r) => r.gatecheckLatencyMs)),
         sdkBuildLatency: latencyStats(sub.map((r) => r.sdkBuildLatencyMs)) } : null];
     })),
     byCategory,
@@ -696,7 +696,7 @@ export async function runTestnet() {
   async function live(id, category, name, expected, fixture, input, attemptFn) {
     client.cache.clear();
     const t0 = now();
-    const verdict = await preflightOne(input, client, { registry });
+    const verdict = await gatecheckOne(input, client, { registry });
     const pfMs = now() - t0;
     const { build, guardDetected, guardLatencyMs, guardError } = await sdkMemoGuard(input);
     const attempt = await attemptFn();
@@ -713,7 +713,7 @@ export async function runTestnet() {
     return { id, group: id.split(".")[0], category, name, evidence: "testnet", fixture, input,
       expected, verdict: verdict.status, findingCodes: verdict.findings.map((f) => f.code),
       ledgerSequence: verdict.provenance?.ledgerSequence ?? null,
-      preflightLatencyMs: round3(pfMs),
+      gatecheckLatencyMs: round3(pfMs),
       sdkBuildDetected: build.detected, sdkBuildError: build.error,
       sdkBuildLatencyMs: round3(build.latencyMs),
       sdkMemoGuardDetected: guardDetected, sdkMemoGuardError: guardError,
@@ -723,7 +723,7 @@ export async function runTestnet() {
   async function liveBatch(id, category, name, expected, fixture, inputs, attemptFns) {
     client.cache.clear();
     const t0 = now();
-    const verdicts = await preflightBatch(inputs, client, { registry });
+    const verdicts = await gatecheckBatch(inputs, client, { registry });
     const perRowMs = (now() - t0) / inputs.length;
     const guards = [];
     for (const input of inputs) guards.push(await sdkMemoGuard(input));
@@ -837,7 +837,7 @@ function renderDocs(out) {
   const live = rows.filter((r) => r.evidence === "testnet");
   const pfErrors = rows.filter((r) => (r.expected !== "GO") !== (r.verdict !== "GO"));
   const catRows = Object.entries(s.byCategory).map(([cat, c]) =>
-    `| ${cat} | ${c.rows} | ${pct(c.preflight.accuracy)} (${c.preflight.tp + c.preflight.tn}/${c.rows}) | ${pct(c.sdkBuild.detectionRateRecall)} |`).join("\n");
+    `| ${cat} | ${c.rows} | ${pct(c.gatecheck.accuracy)} (${c.gatecheck.tp + c.gatecheck.tn}/${c.rows}) | ${pct(c.sdkBuild.detectionRateRecall)} |`).join("\n");
   const liveRows = live.map((r) => {
     const outcome = r.attempt?.ok ? `succeeded \`${(r.attempt.hash || "").slice(0, 12)}…\``
       : r.attempt?.resultCodes ? `failed \`${JSON.stringify(r.attempt.resultCodes)}\``
@@ -847,7 +847,7 @@ function renderDocs(out) {
   const errRows = pfErrors.map((r) =>
     `| ${r.id} | ${r.evidence} | ${r.category} | ${r.name} | ${r.expected} | ${r.verdict} | ${r.expected === "GO" ? "FP" : "FN"} |`).join("\n");
   const preserved = out.testnetPreserved === true;
-  return `# Stellar Pre-Flight — public benchmark
+  return `# Stellar Gatecheck — public benchmark
 
 ${preserved
   ? `Mock rows re-run ${out.mockRunAt} by \`node scripts/benchmark.mjs --mock-only --preserve-testnet\`.
@@ -866,7 +866,7 @@ file without testnet rows), or \`node scripts/benchmark.mjs --mock-only
 
 ## What is compared
 
-**Stellar Pre-Flight** — this repo's verdict (GO / RISKY / WILL_FAIL) computed
+**Stellar Gatecheck** — this repo's verdict (GO / RISKY / WILL_FAIL) computed
 before any submission, from Horizon account state (or a mock fixture).
 
 **Native Stellar SDK baseline** — defined honestly. Classic payments have no
@@ -878,7 +878,7 @@ simulate classic payment operations${out.rpcProbe ? ` (probed live ${preserved ?
 > classic-payment check against current ledger state. It is **not**
 > exported by \`@stellar/stellar-sdk\` 17.5.0 (installed/latest on npm at
 > audit time, verified directly), so it could not be part of this
-> baseline. Any statement that the SDK has no classic-payment preflight
+> baseline. Any statement that the SDK has no classic-payment gatecheck
 > is withdrawn; the next benchmark must include it when available.
 > See \`docs/p0-audit.md\` P0-9.
 
@@ -894,7 +894,7 @@ What the SDK (\`@stellar/stellar-sdk\` ${out.sdkVersion}) can check before submi
    testnet rows only (it needs a real Horizon); it adds exactly one check:
    memo-required destination without memo/muxed id.
 
-Submitting to see the result code is **not** a preflight: a failed classic
+Submitting to see the result code is **not** a gatecheck: a failed classic
 transaction still consumes fee and sequence. In this benchmark submission is
 the ground-truth attempt, made only after both detectors have spoken.
 
@@ -908,7 +908,7 @@ the ground-truth attempt, made only after both detectors have spoken.
   A detector predicts positive when it flags the row before submit.
   FPR = FP/(FP+TN), FNR = FN/(FN+TP), detection rate = recall = TP/(TP+FN).
 - **Mock rows (${mock.length})**: designed fixtures shaped like Horizon account
-  JSON, run through the real \`preflightOne\`/\`preflightBatch\` code path with
+  JSON, run through the real \`gatecheckOne\`/\`gatecheckBatch\` code path with
   an in-memory client (mock fee estimate 100 stroops unless a row states
   otherwise, base reserve 0.5 XLM). Ground truth is the designed protocol
   outcome. No live attempt is made or claimed for these rows.
@@ -927,8 +927,8 @@ ${preserved
   (hash or Horizon result codes) confirms or refutes the designed ground
   truth per row (\`groundTruthConfirmed\`).`}
 - Latency is wall-clock per row on the machine that ran this benchmark:
-  mock Pre-Flight latency is local compute over fixtures (no network);
-  testnet Pre-Flight latency includes Horizon reads; sdkBuild is local
+  mock Gatecheck latency is local compute over fixtures (no network);
+  testnet Gatecheck latency includes Horizon reads; sdkBuild is local
   construction; the memo guard includes its Horizon account read. Batch rows
   share the group time divided by row count. These are single-run figures,
   not a latency guarantee.
@@ -937,11 +937,11 @@ ${preserved
 
 | detector | rows | TP | FP | TN | FN | accuracy | detection (recall) | FPR | FNR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-${s.byEvidence.mock ? metricsTable("Pre-Flight (mock rows)", s.byEvidence.mock.preflight) : ""}
-${s.byEvidence.testnet ? metricsTable("Pre-Flight (testnet rows, preserved)", s.byEvidence.testnet.preflight) : ""}
+${s.byEvidence.mock ? metricsTable("Gatecheck (mock rows)", s.byEvidence.mock.gatecheck) : ""}
+${s.byEvidence.testnet ? metricsTable("Gatecheck (testnet rows, preserved)", s.byEvidence.testnet.gatecheck) : ""}
 ${s.byEvidence.testnet ? metricsTable("SDK build-only (testnet rows)", s.byEvidence.testnet.sdkBuild) : ""}
 ${s.sdkMemoGuardTestnetOnly ? metricsTable("SDK build + memo guard (testnet rows only)", s.sdkMemoGuardTestnetOnly) : "| SDK build + memo guard | — | — | — | — | — | not run (mock-only) | — | — | — |"}
-${metricsTable("Pre-Flight (all rows combined — do not headline; mixes tiers/dates)", s.preflight)}
+${metricsTable("Gatecheck (all rows combined — do not headline; mixes tiers/dates)", s.gatecheck)}
 ${metricsTable("SDK build-only (all rows combined — do not headline)", s.sdkBuild)}
 
 Per-tier figures above are the headline. Combined rows mix mock and
@@ -950,20 +950,20 @@ a single accuracy figure.
 Expected mix: ${Object.entries(s.expectedCounts).map(([k, v]) => `${k} ${v}`).join(", ")}.
 ${live.length ? `Testnet ground truth confirmed by the real attempt on ${live.filter((r) => r.groundTruthConfirmed).length}/${live.length} rows${preserved ? ` (preserved ${out.testnetRunAt} run)` : ""}.` : "No testnet rows in this run."}
 
-Latency (median / p95, ms): Pre-Flight mock
-${s.byEvidence.mock ? `${s.byEvidence.mock.preflightLatency.medianMs} / ${s.byEvidence.mock.preflightLatency.p95Ms}` : "n/a"},
-Pre-Flight testnet
-${s.byEvidence.testnet ? `${s.byEvidence.testnet.preflightLatency.medianMs} / ${s.byEvidence.testnet.preflightLatency.p95Ms}` : "n/a"},
+Latency (median / p95, ms): Gatecheck mock
+${s.byEvidence.mock ? `${s.byEvidence.mock.gatecheckLatency.medianMs} / ${s.byEvidence.mock.gatecheckLatency.p95Ms}` : "n/a"},
+Gatecheck testnet
+${s.byEvidence.testnet ? `${s.byEvidence.testnet.gatecheckLatency.medianMs} / ${s.byEvidence.testnet.gatecheckLatency.p95Ms}` : "n/a"},
 SDK build all rows ${s.sdkBuild.latency.medianMs} / ${s.sdkBuild.latency.p95Ms}${s.sdkMemoGuardTestnetOnly ? `, SDK memo guard (testnet) ${s.sdkMemoGuardTestnetOnly.latency.medianMs} / ${s.sdkMemoGuardTestnetOnly.latency.p95Ms}` : ""}.
 Full latency distributions are in the JSON summary.
 
 ### By category
 
-| category | rows | Pre-Flight accuracy | SDK build detection |
+| category | rows | Gatecheck accuracy | SDK build detection |
 |---|---:|---:|---:|
 ${catRows}
 
-### Pre-Flight misses (${preserved ? "fresh mock rows + preserved testnet rows" : "this run"}, published, not hidden)
+### Gatecheck misses (${preserved ? "fresh mock rows + preserved testnet rows" : "this run"}, published, not hidden)
 
 ${pfErrors.length ? `| id | evidence | category | scenario | expected | verdict | type |
 |---|---|---|---|---|---|---|
@@ -1012,7 +1012,7 @@ ${liveRows}` : "Not run in mock-only mode."}
   as good as that registry (benchmark rows use a seeded registry entry).
 - Verdicts describe ledger state at check time. Balances, trustlines,
   authorization and fees can change before submission; GO is not a
-  guarantee. Re-run pre-flight immediately before signing.
+  guarantee. Re-run gatecheck immediately before signing.
 ${preserved ? `- Mixed run dates: mock rows are from ${out.mockRunAt}, testnet rows from
   ${out.testnetRunAt}. Combined metrics average the two; testnet verdicts
   predate detector changes made after that run and were not recomputed.
@@ -1062,7 +1062,7 @@ async function main() {
       sdkBuild: "local SDK construction only (Asset/Operation.payment/Memo.text/TransactionBuilder); no account-state reads",
       sdkMemoGuard: "sdkBuild + Horizon.Server.checkMemoRequired (SEP-29 guard inside submitTransaction); testnet rows only",
       simulation: "no Horizon dry-run for classic payments; Soroban RPC simulateTransaction rejects classic payment ops (see rpcProbe)",
-      submitAndSee: "ground-truth attempt only, not a preflight; failed classic tx consumes fee + sequence",
+      submitAndSee: "ground-truth attempt only, not a gatecheck; failed classic tx consumes fee + sequence",
     },
     rpcProbe: live.rpcProbe,
     testnetAccounts: live.accounts,
@@ -1073,9 +1073,9 @@ async function main() {
   mkdirSync(new URL("../docs/", import.meta.url), { recursive: true });
   writeFileSync(new URL("../docs/benchmark.md", import.meta.url), renderDocs(out));
   const s = out.summary;
-  console.log(`benchmark: ${s.rows} rows | Pre-Flight acc=${pct(s.preflight.accuracy)} ` +
-    `recall=${pct(s.preflight.detectionRateRecall)} FPR=${pct(s.preflight.falsePositiveRate)} ` +
-    `FNR=${pct(s.preflight.falseNegativeRate)} exact=${pct(s.preflight.exactVerdictMatch)} | ` +
+  console.log(`benchmark: ${s.rows} rows | Gatecheck acc=${pct(s.gatecheck.accuracy)} ` +
+    `recall=${pct(s.gatecheck.detectionRateRecall)} FPR=${pct(s.gatecheck.falsePositiveRate)} ` +
+    `FNR=${pct(s.gatecheck.falseNegativeRate)} exact=${pct(s.gatecheck.exactVerdictMatch)} | ` +
     `SDK build acc=${pct(s.sdkBuild.accuracy)} recall=${pct(s.sdkBuild.detectionRateRecall)}`);
   console.log("wrote data/benchmark.json + docs/benchmark.md");
 }

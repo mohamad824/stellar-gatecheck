@@ -1,5 +1,5 @@
 {
-  "schema": "stellar-preflight/perf-live@1",
+  "schema": "stellar-gatecheck/perf-live@1",
   "generatedAt": "2026-12-16T03:52:42.057Z",
   "finishedAt": "2026-12-16T03:53:25.314Z",
   "network": "mainnet",

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as SDK from "@stellar/stellar-sdk";
 import { HorizonProvider, RpcProvider, createProvider, asProvider, ProviderError,
   PROVIDER_CAPABILITIES, resolveNetworkPassphrase, assessFreshness, UNCERTAINTY } from "../src/provider.js";
-import { preflightOne, KNOWN_ISSUERS } from "../src/core.js";
+import { gatecheckOne, KNOWN_ISSUERS } from "../src/core.js";
 
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const USDC = KNOWN_ISSUERS.USDC.issuer;
@@ -126,16 +126,16 @@ test("provider: RPC capability gaps throw typed errors, never partial data", asy
   await assert.rejects(() => noSdk.getLatestLedger(), (e) => e.code === "CAPABILITY_UNAVAILABLE");
 });
 
-test("provider: preflightOne works end-to-end on RPC provider (GO only with readable reserve)", async () => {
+test("provider: gatecheckOne works end-to-end on RPC provider (GO only with readable reserve)", async () => {
   const { server, sdk } = fakeRpc();
   // Without headerXdr base reserve is unreadable: native+source verdict
   // must be RISKY, not GO on an assumed reserve.
   const rpc = new RpcProvider("testnet", { sdk, rpcServer: server });
-  const r = await preflightOne({ destination: DEST, amount: "5", assetCode: "XLM", source: DEST }, rpc);
+  const r = await gatecheckOne({ destination: DEST, amount: "5", assetCode: "XLM", source: DEST }, rpc);
   assert.equal(r.status, "RISKY");
   assert.ok(r.findings.some((f) => f.code === "base_reserve_unavailable"));
   assert.equal(r.provenance.provider, "rpc");
   // Issued-asset recipient-only verdict does not depend on reserve: GO.
-  const r2 = await preflightOne({ destination: DEST, amount: "5", assetCode: "USDC", assetIssuer: USDC }, rpc);
+  const r2 = await gatecheckOne({ destination: DEST, amount: "5", assetCode: "USDC", assetIssuer: USDC }, rpc);
   assert.equal(r2.status, "GO");
 });

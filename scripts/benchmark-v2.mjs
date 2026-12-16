@@ -14,6 +14,6 @@ const out = buildBenchmarkV2({
 });
 writeFileSync(new URL("../data/benchmark-v2.json", import.meta.url),
   JSON.stringify(out, null, 2) + "\n");
-console.log(JSON.stringify({ mock: out.mockFixtures.preflight,
-  testnet: out.testnetGroundTruth.preflight,
+console.log(JSON.stringify({ mock: out.mockFixtures.gatecheck,
+  testnet: out.testnetGroundTruth.gatecheck,
   rpcPreflightBaseline: out.rpcPreflightBaseline }, null, 2));

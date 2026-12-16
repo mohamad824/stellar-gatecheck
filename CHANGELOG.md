@@ -1,11 +1,25 @@
-# Release history — Stellar Pre-Flight
+# Release history — Stellar Gatecheck
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.0.3 CLI XDR JSON fix (adoption gate still not ready — see
+v2.1.0 rename to Stellar Gatecheck (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.0.3 currently). Metrics below are
+`package.json` (2.1.0 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 2.1.0 — Rename to Stellar Gatecheck (2026-12-16)
+
+Rename release, no behaviour change: the product was renamed from
+Stellar Pre-Flight to **Stellar Gatecheck** to avoid a namesake
+collision with a separately funded Instawards project of the old name.
+Repo renamed `mohamad824/stellar-preflight` →
+`mohamad824/stellar-gatecheck` (GitHub redirects the old URL), package
+`@mohamad824/stellar-gatecheck`, MCP tools `gatecheck_*`, env vars
+`GATECHECK_*`, REST schema `stellar-gatecheck/rest@1`. Checked
+2026-12-16: no exact-name collision on GitHub search, and both
+`stellar-gatecheck` and `@mohamad824/stellar-gatecheck` return 404 on
+the npm registry (not published yet). The official SDK's
+`rpc.preflightPayment` keeps its upstream name. 495/495 tests.
 
 ## 2.0.3 — CLI XDR JSON fix (2026-12-16)
 
@@ -84,7 +98,7 @@ npm scoped integrated NOT published, CI untracked).
 ## 2.0.0 — final packaging: RC.9 security/reliability + RC.10 adoption/DX (2026-12-16)
 
 Final release on top of rc.8; tag `v1.0.0-rc.8` preserved. Package name
-integrated as scoped `@mohamad824/stellar-preflight`, ready to publish
+integrated as scoped `@mohamad824/stellar-gatecheck`, ready to publish
 but **NOT published** (maintainer npm account/scope + explicit go-ahead
 pending). Pilot: none. CI workflow prepared locally, still untracked
 (push needs `workflow` scope). 474 tests at the `v2.0.0` tag.
@@ -114,7 +128,7 @@ Not published to npm; pilot: none; CI workflow still untracked. 454 tests.
 - Path payment quote (`src/path-quote.js`, CLI `path-quote`, MCP repair
   option): Horizon strict-send/strict-receive, exact BigInt slippage
   bound, TTL + staleness, fail-closed UNKNOWN, advisory only — never a
-  repair step, never an execution guarantee; re-quote + re-preflight
+  repair step, never an execution guarantee; re-quote + re-gatecheck
   before signing.
 - MCP 19 tools: read-only `receipt_anchor_status` (host-configured
   contract only, fail-closed) + optional `anchorInfo` on signing
@@ -146,7 +160,7 @@ Not published to npm; pilot: none; CI workflow still untracked. 426 tests.
   `data/anchor.json`). Anchoring proves existence by the anchor ledger,
   not verdict correctness. No mainnet contract claimed.
 - Minimal SEP-41/SAC verification (`src/sep41.js`, exported
-  `stellar-preflight/sep41`): RPC instance/executable/TTL checks plus
+  `stellar-gatecheck/sep41`): RPC instance/executable/TTL checks plus
   simulated `decimals/name/symbol/balance`, fail-closed UNKNOWN on any
   evidence gap, `safetyLabel` always null. Live read-only evidence:
   mainnet native + USDC SAC and testnet native SAC
@@ -160,7 +174,7 @@ Not published to npm; pilot: none; CI workflow still untracked. 426 tests.
   benchmark, as expected — reported as-is, not tuned toward a target.
 - Real mainnet case study (`docs/mainnet-case-study.md`): a 2,674.81
   USDC payment failed `paymentUnderfunded` one ledger before its
-  funding credit arrived; Pre-Flight verdicts on the identical payment
+  funding credit arrived; Gatecheck verdicts on the identical payment
   documented read-only. External feedback on this project: none yet
   (0 stars/forks/issues, pilot zero) — stated explicitly, with a
   ready-to-send request draft that has not been sent.
@@ -213,7 +227,7 @@ authorized); pilot: none; CI workflow still untracked. 405 tests.
   reservation, expiry releases, direct repair XDR
   reserves+commits, store/audit failure fails closed. Splitting a
   payment across separate calls can no longer bypass the daily
-  limit. Persistent via `PREFLIGHT_SPENDING_RESERVATION_PATH`
+  limit. Persistent via `GATECHECK_SPENDING_RESERVATION_PATH`
   (in-memory otherwise). New read-only MCP tools `policy_status`
   + `policy_reserve_preview` (18 tools total); no tool can loosen
   limits or release/commit reservations.
@@ -231,7 +245,7 @@ Not published to npm; pilot: none; CI workflow still untracked.
   digest-bound proposal body, including `provenance.provider`
   ("horizon"|"rpc"), but the guardian reserved-key scan refused a
   `provider` key at any depth — so every real MCP
-  propose → approval → `preflight_signing_handoff` round-trip failed
+  propose → approval → `gatecheck_signing_handoff` round-trip failed
   argument validation and could never complete.
 - Fix: exact-path + exact-enum exemption in `scanArguments`
   (`args.proposal.provenance.provider` only when the value is the
@@ -287,7 +301,7 @@ CI workflow still untracked.
   carrying the secret or a secret-seed-shaped string refused unsent.
   No MCP tool or REST route can trigger a webhook; no persistent
   outbox (host queues).
-- MCP server-side policy gate (`PREFLIGHT_POLICY_PATH`,
+- MCP server-side policy gate (`GATECHECK_POLICY_PATH`,
   `createMcpPolicyGate` in `src/guardian.js`): host policy enforced on
   every payment-bearing tool before dispatch — `DENY` refuses,
   `REQUIRE_APPROVAL` attached to the result and refuses direct
@@ -334,7 +348,7 @@ CI workflow still untracked.
 
 ## 1.0.0-rc.2 — 8-direction simulation fixes (2026-12-16)
 
-Docs snippets use relative clone imports (no bare `stellar-preflight`
+Docs snippets use relative clone imports (no bare `stellar-gatecheck`
 specifier until a scoped publish), examples use `HorizonProvider`,
 package author filled, one canonical REST command
 (`node cli.mjs rest [port]`), evidence page static summary + benchmark
@@ -345,7 +359,7 @@ paymentID hard-blocks every policy including warn_only, RISKY
 `check` without asset + `--testnet` parses correctly. Signing handoff
 always validates XDR (unsigned/allowlist/destination-amount-asset vs
 approved payment; `opts.sdk` required) and requires
-`freshPreflight.paymentDigest`. Verdict input redacts
+`freshGatecheck.paymentDigest`. Verdict input redacts
 apiKey/token/authorization/mnemonic and labels memo untrusted. Horizon
 header wait races the timeout; loopback host check is strict 127/8.
 REST concurrency cap + GET rate limit + request/headers timeouts; MCP
@@ -427,7 +441,7 @@ approval-payload, REST `rest@1`, or MCP tool schema changes; see
   `docs/master-upgrade-audit.md` (500 rows −45% median, mock).
 - Security: persistent anti-replay nonce store
   (`src/nonce-store.js`, file or host-provided, atomic consume,
-  fail-closed; MCP `PREFLIGHT_NONCE_STORE_PATH`) so consumed
+  fail-closed; MCP `GATECHECK_NONCE_STORE_PATH`) so consumed
   approvals stay consumed across restarts; Guardian bypass audit
   fixes (recursive secret scan, reserved host-only parameters
   refused, typed booleans/numerics, MCP per-row upstream budget).
@@ -464,7 +478,7 @@ approval-payload, REST `rest@1`, or MCP tool schema changes; see
 ## 0.8.0 — hardening (2026-12-16)
 
 - RFC4180 CSV, host-attested digest-bound approval + anti-replay + fresh
-  pre-flight handoff, provider-injected REST with capability errors,
+  gatecheck handoff, provider-injected REST with capability errors,
   sequential batch simulation, benchmark v2 provenance separation, SDP
   workflow demo, false-GO freshness/cache/malformed-data closure, XDR
   validator tightening, secret redaction. Tests 110 → 174, all passing.

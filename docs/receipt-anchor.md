@@ -1,7 +1,7 @@
 # Receipt Anchor — Soroban contract binding verdict-receipt digests
 
 A small Soroban contract (`contracts/receipt-anchor`, ~120 lines of Rust,
-3,017-byte optimized Wasm) that binds a Stellar Pre-Flight verdict-receipt
+3,017-byte optimized Wasm) that binds a Stellar Gatecheck verdict-receipt
 digest (SHA-256 of the canonical receipt body) to a ledger timestamp.
 This is the on-chain component: the verdict engine itself stays read-only
 and off-chain, because readiness checks must never require signing; the

@@ -2,7 +2,7 @@
 // This example generates a host Ed25519 keypair (in a real host the
 // private key lives in the host's auth system / HSM, never here),
 // signs approvalCanonicalPayload after its own authenticated-human
-// check, and Pre-Flight verifies it via createSignatureApprovalVerifier.
+// check, and Gatecheck verifies it via createSignatureApprovalVerifier.
 // An agent that forges approvedBy/hostAttestation without the host
 // key is rejected. Offline; no ledger access, nothing signed on-chain.
 //   node examples/host-approval.mjs
@@ -19,7 +19,7 @@ const plan = { status: "GO_AFTER_REPAIR", steps: [
     title: "Pay", params: {}, execution: "primary" }] };
 const proposal = await createProposal(result, plan, "testnet", { now });
 
-// Host: authenticated human session established OUTSIDE Pre-Flight;
+// Host: authenticated human session established OUTSIDE Gatecheck;
 // only then does the host sign the canonical approval payload.
 const { publicKey, privateKey } =
   await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
@@ -40,7 +40,7 @@ approval.hostAttestation.signature =
 const spki = Buffer.from(
   await crypto.subtle.exportKey("spki", publicKey)).toString("base64");
 console.log("host public key (configure MCP with this):");
-console.log(`  PREFLIGHT_APPROVAL_PUBLIC_KEY_B64=${spki}`);
+console.log(`  GATECHECK_APPROVAL_PUBLIC_KEY_B64=${spki}`);
 const trustedVerifier = createSignatureApprovalVerifier({ publicKey: spki });
 
 const ok = await verifyApproval(proposal, approval, { now, trustedVerifier });

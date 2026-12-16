@@ -1,4 +1,4 @@
-# Stellar Pre-Flight v2.0.0 — final
+# Stellar Gatecheck v2.0.0 — final
 
 Security infrastructure for AI-powered Stellar payments: check → verdict
 (GO / RISKY / WILL FAIL) → repair plan with unsigned XDR per signer →
@@ -13,7 +13,7 @@ Final packaging of the rc.1–rc.8 line plus:
   CI workflow prepared (npm ci + npm test + verifier; not yet tracked —
   pushing it needs the maintainer's `workflow` scope).
 - **RC.10 Adoption & DX** — scoped npm name
-  `@mohamad824/stellar-preflight` integrated and ready to publish
+  `@mohamad824/stellar-gatecheck` integrated and ready to publish
   (**not published**; maintainer npm account/scope verification and
   explicit go-ahead pending), 5-minute developer quickstart, pilot
   program (0 pilots achieved, stated honestly), final 85-second video
@@ -33,5 +33,5 @@ Master after the release adds 5 docs-sync guard tests (479 total, no
 product-code change); aligning the tag/GitHub Release with master
 requires a maintainer decision (re-tag/re-release vs a new version).
 
-Demo: https://mohamad824.github.io/stellar-preflight/
-Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
+Demo: https://mohamad824.github.io/stellar-gatecheck/
+Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html

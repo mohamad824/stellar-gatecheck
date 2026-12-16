@@ -53,14 +53,14 @@ test("v091 benchmark v2: memo-guard baseline = sdkBuild OR memo guard; mainnet p
       sdkBuildDetected: false, sdkMemoGuardDetected: false },
   ];
   const failures = { analysis: { sampleSize: 1292, byCode: [],
-    preflightDetectable: { count: 511, sharePct: 39.6 },
+    gatecheckDetectable: { count: 511, sharePct: 39.6 },
     provenance: { transactionsScanned: 3000, failedTransactions: 702,
       ledgerRange: [66016295, 66016307], collectedAt: "2026-12-15T22:14:09.336Z",
       method: "recent txs" } } };
   const out = buildBenchmarkV2({ benchmark: { rows }, failures, sdk: {} });
   assert.equal(out.testnetGroundTruth.sdkMemoGuardBaseline.tp, 2);
   assert.equal(out.testnetGroundTruth.sdkMemoGuardBaseline.fn, 0);
-  assert.equal(out.mainnetObservational.preflightDetectableSharePct, 39.6);
+  assert.equal(out.mainnetObservational.gatecheckDetectableSharePct, 39.6);
   assert.equal(out.mainnetObservational.scannedTransactions, 3000);
   assert.deepEqual(out.mainnetObservational.ledgerRange, [66016295, 66016307]);
 });
@@ -79,15 +79,15 @@ test("v091 provider: claimable/tx query parameters are URL-encoded, limit clampe
 });
 
 test("v091 version consistency: all surfaces at 0.9.1, engines match SDK", () => {
-  assert.equal(VERSION, "2.0.3");
+  assert.equal(VERSION, "2.1.0");
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "2.0.3");
-  assert.equal(lock.version, "2.0.3");
-  assert.equal(lock.packages[""].version, "2.0.3");
+  assert.equal(pkg.version, "2.1.0");
+  assert.equal(lock.version, "2.1.0");
+  assert.equal(lock.packages[""].version, "2.1.0");
   assert.equal(pkg.engines.node, ">=22.12.0");
   for (const f of ["README.md", "CHANGELOG.md", "evidence.html", "SECURITY.md"]) {
     const text = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-    assert.ok(text.includes("2.0.3"), `${f} must mention 2.0.3`);
+    assert.ok(text.includes("2.1.0"), `${f} must mention 2.1.0`);
   }
 });

@@ -348,7 +348,7 @@ record("final PF41 balances SAC vs Horizon classic", "686/291 tokens, allowance 
               aliceClawbackEnabled: horizonAlice.is_clawback_enabled } });
 
 const out = {
-  schema: "stellar-preflight/sep41-testnet-validation@1",
+  schema: "stellar-gatecheck/sep41-testnet-validation@1",
   generatedAt: new Date().toISOString(),
   network: "testnet",
   rpcUrl: RPC_URL, horizonUrl: HORIZON_URL,

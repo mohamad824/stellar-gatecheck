@@ -1,10 +1,10 @@
-# Integration guide — Stellar Pre-Flight
+# Integration guide — Stellar Gatecheck
 
-One rule for every surface: **pre-flight before signing, re-check if time
+One rule for every surface: **gatecheck before signing, re-check if time
 passes, never treat `ERROR` as GO, and keep signing in your own wallet /
-signer.** Pre-Flight holds no keys and submits nothing.
+signer.** Gatecheck holds no keys and submits nothing.
 
-Install: **Do not `npm install stellar-preflight`**: the unscoped name on npm belongs to a different project, not this one. This project is not published to npm yet (scoped name `@mohamad824/stellar-preflight` integrated, publish pending) — install from source: `git clone https://github.com/mohamad824/stellar-preflight` then `npm install` inside the clone. Import from the repo paths (examples use
+Install: This project is not published to npm yet (both `stellar-gatecheck` and the scoped name return 404 on the registry, checked 2026-12-16) (scoped name `@mohamad824/stellar-gatecheck` integrated, publish pending) — install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone. Import from the repo paths (examples use
 relative imports so they run from a clone unchanged).
 
 ## JavaScript / TypeScript SDK
@@ -13,7 +13,7 @@ Subpath exports keep bundles small; core is dependency-free (Node ≥22.12 +
 browser), XDR building takes the Stellar SDK as an injected dependency.
 
 ```js
-import { HorizonProvider, preflightOne, preflightBatch } from "../src/core.js";
+import { HorizonProvider, gatecheckOne, gatecheckBatch } from "../src/core.js";
 import { buildRepairPlan, buildBatchRepairPlan } from "../src/repair.js";
 import { simulateSavings } from "../src/savings.js";
 import { createProposal, signingHandoff, confirmTransaction } from "../src/approval.js";
@@ -22,11 +22,11 @@ import { auditClaimable, buildReclaimPlan } from "../src/claimable.js";
 ```
 
 Runnable: `examples/js-sdk.mjs` (plain JS) and
-`examples/typescript/preflight.ts` (typed, against `src/core.d.ts`).
+`examples/typescript/gatecheck.ts` (typed, against `src/core.d.ts`).
 
 ```js
 const client = new HorizonProvider("mainnet"); // or "testnet"
-const result = await preflightOne(
+const result = await gatecheckOne(
   { destination, amount: "25", assetCode: "USDC", assetIssuer, source },
   client, { includeContext: true });
 if (result.status !== "GO") {
@@ -36,7 +36,7 @@ if (result.status !== "GO") {
 ```
 
 Notes: amounts are plain decimals (≤7 fraction digits); pass `source` to
-enable sender-readiness checks; `preflightBatch` dedupes destinations,
+enable sender-readiness checks; `gatecheckBatch` dedupes destinations,
 caches per session, and aggregates shared trustline capacity / sender
 balance across rows. Every verdict carries `provenance` and a receipt
 digest — persist both with your payment record.
@@ -45,7 +45,7 @@ digest — persist both with your payment record.
 
 Wrap your send function so a non-GO payment is blocked **before** signing
 with a repair plan attached, instead of failing on-chain:
-`examples/payment-gateway.mjs` (`preflightGate(sendFn, { network,
+`examples/payment-gateway.mjs` (`gatecheckGate(sendFn, { network,
 allowRisky })`). Decide explicitly whether `RISKY` sends (default: block).
 
 ## Wallet
@@ -54,7 +54,7 @@ allowRisky })`). Decide explicitly whether `RISKY` sends (default: block).
 proposal → SEP-7 pay link for GO rows; on human approval,
 `signingHandoff` returns unsigned XDR per step for the wallet's
 `signTransaction(xdr, { networkPassphrase })` (SEP-43-style). Signing and
-submission stay in the wallet. Never paste a secret key into Pre-Flight.
+submission stay in the wallet. Never paste a secret key into Gatecheck.
 
 Handoff validation (fail-closed): the **total** fund movement across
 every payment/claimable/createAccount operation in every step must not
@@ -84,7 +84,7 @@ its own approval is a host failure, not a module guarantee.
 
 `examples/sdp-gate.mjs` + `examples/sdp-disbursement-sample.csv`, or
 `SOURCE=YOUR_DISTRIBUTION_G_ADDRESS node cli.mjs sdp-gate examples/sdp-disbursement-sample.csv USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --source "$SOURCE" --manifest out.csv`. Rows with a `walletAddress` are
-pre-flighted; rows without one are `NEEDS_REGISTRATION`; output is an
+gatechecked; rows without one are `NEEDS_REGISTRATION`; output is an
 `APPROVE_TO_SEND` / `HOLD_DO_NOT_APPROVE_YET` decision, repair steps
 grouped by signer, and an operator manifest CSV. Each verdict must bind
 to its row (destination/amount/asset/source/network) and be fresh
@@ -111,7 +111,7 @@ node cli.mjs simulate-savings --monthly-volume 10000 --payments 500 \
 ```
 
 Gate a payout file in CI before it can be released:
-`examples/ci-cd/preflight-gate.example.yml` (GitHub Actions **example
+`examples/ci-cd/gatecheck-gate.example.yml` (GitHub Actions **example
 file** — copy it into your own repo's `.github/workflows/` to activate;
 it is deliberately not an active workflow in this repo) and
 `examples/ci-cd/README.md` for generic CI. CSV columns:
@@ -123,9 +123,9 @@ it is deliberately not an active workflow in this repo) and
 npm run mcp   # stdio MCP server
 ```
 
-Tools: `preflight_check`, `preflight_batch`, `preflight_repair`,
-`preflight_batch_repair`, `preflight_propose`,
-`preflight_signing_handoff`, `preflight_confirm`, `savings_simulation`,
+Tools: `gatecheck_check`, `gatecheck_batch`, `gatecheck_repair`,
+`gatecheck_batch_repair`, `gatecheck_propose`,
+`gatecheck_signing_handoff`, `gatecheck_confirm`, `savings_simulation`,
 `claimable_audit`, `asset_verify`, `failure_risk`,
 `batch_intelligence`, `validate_xdr`, `verify_receipt`,
 `batch_optimize`, `diagnose_payment`, `policy_status`,
@@ -152,7 +152,7 @@ Web calculator, CLI `simulate-savings`, MCP `savings_simulation`, and
 `simulateSavings()` share one model (`src/savings.js`). Inputs: monthly
 volume (or batch size × batches/month), failure rate (preset or your
 measured %), prevention rate, cost per failed payment, recovery minutes,
-operator cost/hour. Outputs: expected failures, loss without pre-flight,
+operator cost/hour. Outputs: expected failures, loss without gatecheck,
 residual failures/loss, savings, recovery hours saved — monthly and
 yearly, with every assumption labelled. **Simulation on stated
 assumptions, not proven savings**; the measured anchor is a 0.161%

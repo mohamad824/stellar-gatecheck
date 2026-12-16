@@ -12,7 +12,7 @@ import { VERSION } from "../src/version.js";
 import { createProposal, verifyApproval, signingHandoff,
   approvalCanonicalPayload, createSignatureApprovalVerifier } from "../src/approval.js";
 import { HorizonProvider, RpcProvider } from "../src/provider.js";
-import { preflightOne, KNOWN_ISSUERS } from "../src/core.js";
+import { gatecheckOne, KNOWN_ISSUERS } from "../src/core.js";
 import { createRestServer, REST_DEFAULT_VERSION } from "../src/rest.js";
 import { validateToolArguments } from "../src/guardian.js";
 import { parseCsvRows } from "../src/csv.js";
@@ -22,11 +22,11 @@ const USDC = KNOWN_ISSUERS.USDC.issuer;
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 test("v081 version consistency: package, lock, REST, MCP, CLI, docs", () => {
-  assert.equal(VERSION, "2.0.3");
+  assert.equal(VERSION, "2.1.0");
   assert.equal(JSON.parse(read("package.json")).version, VERSION);
   assert.equal(JSON.parse(read("package-lock.json")).version, VERSION);
   assert.equal(REST_DEFAULT_VERSION, VERSION);
-  assert.match(read("mcp.mjs"), /serverInfo: \{ name: "stellar-preflight", version: VERSION \}/);
+  assert.match(read("mcp.mjs"), /serverInfo: \{ name: "stellar-gatecheck", version: VERSION \}/);
   assert.equal(execFileSync("node", ["cli.mjs", "--version"],
     { cwd: new URL("..", import.meta.url), encoding: "utf8" }).trim(), VERSION);
   assert.match(read("CHANGELOG.md"), new RegExp(`## ${VERSION.replace(/\./g, "\\.")} `));
@@ -88,18 +88,18 @@ test("v081 approval: exact XDR bound, modified XDR refused at handoff", async ()
   assert.equal((await verifyApproval(p, { ...a, xdrDigest: "0".repeat(64) })).ok, false);
   assert.equal((await verifyApproval(p, { ...a, xdrDigest: undefined })).ok, false);
   const seen = new Set();
-  const good = await signingHandoff(p, a, { network: "testnet", freshPreflight: fresh(p), sdk: SDK,
+  const good = await signingHandoff(p, a, { network: "testnet", freshGatecheck: fresh(p), sdk: SDK,
     seenDigests: seen, unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: xdr }] });
   assert.equal(good.ok, true);
   // Replay of the same approval refused.
-  const replay = await signingHandoff(p, a, { network: "testnet", freshPreflight: fresh(p), sdk: SDK,
+  const replay = await signingHandoff(p, a, { network: "testnet", freshGatecheck: fresh(p), sdk: SDK,
     seenDigests: seen, unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: xdr }] });
   assert.equal(replay.ok, false);
   // Modified XDR refused even with a fresh, valid approval.
   const p2 = await createProposal(result(), plan, "testnet",
     { unsignedSteps: [{ step: "s1", unsignedXdr: xdr }] });
   const modified = await signingHandoff(p2, approvalFor(p2),
-    { network: "testnet", freshPreflight: fresh(p2), sdk: SDK,
+    { network: "testnet", freshGatecheck: fresh(p2), sdk: SDK,
       unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: xdr + "tampered" }] });
   assert.equal(modified.ok, false);
   assert.match(modified.errors.join(" "), /exact XDR/);
@@ -107,7 +107,7 @@ test("v081 approval: exact XDR bound, modified XDR refused at handoff", async ()
   const expired = await createProposal(result(), plan, "testnet", { ttlSeconds: -1 });
   assert.equal((await verifyApproval(expired, approvalFor(expired))).ok, false);
   const wrongNet = await signingHandoff(p2, approvalFor(p2),
-    { network: "mainnet", freshPreflight: fresh(p2), sdk: SDK,
+    { network: "mainnet", freshGatecheck: fresh(p2), sdk: SDK,
       unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: xdr }] });
   assert.equal(wrongNet.ok, false);
 });
@@ -212,18 +212,18 @@ test("v081 provider: outage/timeout/stale/missing capability never GO", async ()
   // Outage: account read throws.
   const down = new HorizonProvider("testnet", async () => { throw new Error("down"); },
     { timeoutMs: 50 });
-  assert.notEqual((await preflightOne(pay, down)).status, "GO");
+  assert.notEqual((await gatecheckOne(pay, down)).status, "GO");
   // Timeout: fetch never resolves, abort fires.
   const slow = new HorizonProvider("testnet",
     (url, { signal }) => new Promise((_, reject) =>
       signal.addEventListener("abort", () => {
         const e = new Error("aborted"); e.name = "AbortError"; reject(e); })),
     { timeoutMs: 30 });
-  assert.notEqual((await preflightOne(pay, slow)).status, "GO");
+  assert.notEqual((await gatecheckOne(pay, slow)).status, "GO");
   // Stale ledger: closed long ago.
   const stale = new HorizonProvider("testnet", horizonFetch({
     ledgers: () => jsonRes(200, ledgerBody(new Date(Date.now() - 3600e3).toISOString())) }));
-  const staleVerdict = await preflightOne(pay, stale);
+  const staleVerdict = await gatecheckOne(pay, stale);
   assert.notEqual(staleVerdict.status, "GO");
   // RPC missing capability is typed, not partial data.
   const rpc = new RpcProvider("testnet", { sdk: rpcSdk(fakeRpcServer()) });
@@ -232,17 +232,17 @@ test("v081 provider: outage/timeout/stale/missing capability never GO", async ()
   // RPC outage on ledger read: verdict downgraded, never GO.
   const rpcDown = new RpcProvider("testnet", { sdk: rpcSdk(fakeRpcServer({
     getLatestLedger: async () => { throw new Error("rpc down"); } })) });
-  assert.notEqual((await preflightOne(pay, rpcDown)).status, "GO");
+  assert.notEqual((await gatecheckOne(pay, rpcDown)).status, "GO");
 });
 
 test("v081 security: malicious MCP args, oversized REST body and CSV", async () => {
-  assert.equal(validateToolArguments("preflight_check",
+  assert.equal(validateToolArguments("gatecheck_check",
     { destination: DEST, amount: "5", memo: "x".repeat(100000) }).valid, false);
-  assert.equal(validateToolArguments("preflight_batch",
+  assert.equal(validateToolArguments("gatecheck_batch",
     { payments: Array.from({ length: 501 }, () => ({})) }).valid, false);
   assert.equal(validateToolArguments("validate_xdr",
     { xdr: "A".repeat(200001) }).valid, false);
-  assert.equal(validateToolArguments("preflight_check",
+  assert.equal(validateToolArguments("gatecheck_check",
     { destination: DEST, amount: "5", network: "https://evil.example.com" }).valid, false);
   await withRest({ provider: new HorizonProvider("testnet", horizonFetch()),
     maxBodyBytes: 1024 }, async (base) => {

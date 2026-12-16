@@ -53,7 +53,7 @@ const approvalFor = (p) => ({
 });
 const handoff = (p, unsignedSteps) => signingHandoff(p, approvalFor(p), {
   now: T0, network: "testnet", sdk: SDK, unsignedSteps,
-  freshPreflight: { status: "WILL_FAIL", checkedAt: iso(T0),
+  freshGatecheck: { status: "WILL_FAIL", checkedAt: iso(T0),
     paymentDigest: p.paymentDigest },
 });
 function buildXdr(ops, source = kp) {

@@ -1,4 +1,4 @@
-# Pilot / developer-evaluation feedback — Stellar Pre-Flight
+# Pilot / developer-evaluation feedback — Stellar Gatecheck
 
 Negative feedback is as valuable as positive — please include what did
 not work. Share only aggregates you are comfortable sharing; no secret
@@ -18,7 +18,7 @@ keys, no recipient personal data.
 - Failures that occurred but were **not** predicted (misses):
 - False alarms (predicted failure, payment would have succeeded):
 - Repair plans offered / executed / succeeded:
-- Operator time spent pre-flighting vs your usual recovery time:
+- Operator time spent gatechecking vs your usual recovery time:
 - Your measured failure rate and cost per failure, if you tracked them:
 
 ## Experience

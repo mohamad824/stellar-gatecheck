@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HorizonClient, preflightOne, GO_NOT_A_GUARANTEE } from "../src/core.js";
+import { HorizonClient, gatecheckOne, GO_NOT_A_GUARANTEE } from "../src/core.js";
 import { simulateSavings } from "../src/savings.js";
 import { createProposal, verifyApproval, signingHandoff, confirmTransaction } from "../src/approval.js";
 import { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv } from "../src/sdp.js";
@@ -18,7 +18,7 @@ function mockClient() {
   return new HorizonClient("mainnet", fetchFn);
 }
 test("provenance: ledger sequence, timestamp, source, validity + GO warning on verdict and receipt", async () => {
-  const r = await preflightOne({ destination: DEST, amount: "5", assetCode: "XLM" }, mockClient());
+  const r = await gatecheckOne({ destination: DEST, amount: "5", assetCode: "XLM" }, mockClient());
   assert.equal(r.status, "GO");
   assert.equal(r.provenance.ledgerSequence, 66015530);
   assert.ok(Math.abs(Date.parse(r.provenance.ledgerClosedAt)-Date.now())<60000);
@@ -27,7 +27,7 @@ test("provenance: ledger sequence, timestamp, source, validity + GO warning on v
   assert.equal(r.receipt.ledgerSequence, 66015530);
 });
 test("provenance: local invalid input states no ledger read", async () => {
-  const r = await preflightOne({ destination: "bad", amount: "5" }, mockClient());
+  const r = await gatecheckOne({ destination: "bad", amount: "5" }, mockClient());
   assert.equal(r.status, "WILL_FAIL");
   assert.equal(r.provenance.ledgerSequence, null);
   assert.match(r.provenance.source, /local/);
@@ -59,7 +59,7 @@ test("savings simulation arithmetic + honest labelling", () => {
 });
 test("approval flow: digest-bound, refuses without/mismatched/expired approval, confirms tx", async () => {
   const client = mockClient();
-  const result = await preflightOne({ destination: DEST, amount: "5", assetCode: "XLM" }, client);
+  const result = await gatecheckOne({ destination: DEST, amount: "5", assetCode: "XLM" }, client);
   const proposal = await createProposal(result, { status: "GO", steps: [] }, "mainnet");
   assert.equal(proposal.status, "PENDING_HUMAN_APPROVAL");
   assert.equal((await signingHandoff(proposal, null)).ok, false);
@@ -71,7 +71,7 @@ test("approval flow: digest-bound, refuses without/mismatched/expired approval, 
     network: proposal.network, paymentDigest: proposal.paymentDigest, stepsDigest: proposal.stepsDigest, xdrDigest: proposal.xdrDigest, nonce: proposal.nonce,
     hostAttestation: { method: "host_session", attestedBy: "Zul", attestedAt: nowIso } };
   assert.equal((await verifyApproval(tampered, good)).ok, false);
-  const h = await signingHandoff(proposal, good, { unsignedSteps: [], network: "mainnet", freshPreflight: { status: result.status, paymentDigest: proposal.paymentDigest, checkedAt: new Date().toISOString() } });
+  const h = await signingHandoff(proposal, good, { unsignedSteps: [], network: "mainnet", freshGatecheck: { status: result.status, paymentDigest: proposal.paymentDigest, checkedAt: new Date().toISOString() } });
   assert.equal(h.ok, true); assert.match(h.sep7PayLink, /^web\+stellar:pay/);
   const expired = await createProposal(result, { status: "GO", steps: [] }, "mainnet", { ttlSeconds: -1 });
   assert.equal((await verifyApproval(expired, { ...good, proposalDigest: expired.proposalDigest, nonce: expired.nonce, paymentDigest: expired.paymentDigest, stepsDigest: expired.stepsDigest, xdrDigest: expired.xdrDigest })).ok, false);

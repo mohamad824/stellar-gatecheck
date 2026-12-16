@@ -35,7 +35,7 @@ test("rc5: handoff args carrying proposal.provenance.provider validate", async (
   for (const provider of ["horizon", "rpc"]) {
     const proposal = await proposalWithProvenance(provider);
     assert.equal(proposal.provenance.provider, provider);
-    const v = validateToolArguments("preflight_signing_handoff",
+    const v = validateToolArguments("gatecheck_signing_handoff",
       { proposal, approval: approvalFor(proposal), network: "testnet" });
     assert.deepEqual(v, { valid: true, problems: [] });
   }
@@ -45,7 +45,7 @@ test("rc5: provider exemption is exact-path + exact-enum only", async () => {
   const proposal = await proposalWithProvenance();
   const approval = approvalFor(proposal);
   const refused = (args) =>
-    validateToolArguments("preflight_signing_handoff", args).valid === false;
+    validateToolArguments("gatecheck_signing_handoff", args).valid === false;
   // Other values at the exempt path are still host-only knobs.
   for (const bad of ["https://evil.example", {}, ["horizon"], 1, null]) {
     const p = structuredClone(proposal);
@@ -63,7 +63,7 @@ test("rc5: provider exemption is exact-path + exact-enum only", async () => {
   p3.provenance.failover = { provider: "horizon" };
   assert.ok(refused({ proposal: p3, approval, network: "testnet" }));
   // And on other tools the provenance path does not exist to exempt.
-  assert.equal(validateToolArguments("preflight_check",
+  assert.equal(validateToolArguments("gatecheck_check",
     { destination: DEST, amount: "5", provider: "horizon" }).valid, false);
 });
 
@@ -97,13 +97,13 @@ test("rc5: MCP propose -> approval -> handoff completes end-to-end",
     try {
       // Locally-invalid destination: deterministic, no network read,
       // but the proposal still embeds provenance.provider="horizon".
-      const proposed = await call("preflight_propose",
+      const proposed = await call("gatecheck_propose",
         { destination: "not-an-address", amount: "5", network: "testnet" });
       assert.equal(proposed.error, undefined, JSON.stringify(proposed));
       const { proposal } = JSON.parse(proposed.result.content[0].text);
       assert.equal(proposal.provenance.provider, "horizon");
       assert.equal(proposal.status, "PENDING_HUMAN_APPROVAL");
-      const handed = await call("preflight_signing_handoff",
+      const handed = await call("gatecheck_signing_handoff",
         { proposal, approval: approvalFor(proposal), network: "testnet" });
       assert.equal(handed.error, undefined, JSON.stringify(handed));
       const out = JSON.parse(handed.result.content[0].text);

@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Live demo
-    url: https://mohamad824.github.io/stellar-preflight/
+    url: https://mohamad824.github.io/stellar-gatecheck/
     about: Try the checker before filing
   - name: Evidence dashboard
-    url: https://mohamad824.github.io/stellar-preflight/evidence.html
+    url: https://mohamad824.github.io/stellar-gatecheck/evidence.html
     about: Validation numbers and their limits
   - name: Pilot program
-    url: https://github.com/mohamad824/stellar-preflight/blob/master/docs/pilot-program.md
-    about: Run a real batch through Pre-Flight and report back
+    url: https://github.com/mohamad824/stellar-gatecheck/blob/master/docs/pilot-program.md
+    about: Run a real batch through Gatecheck and report back

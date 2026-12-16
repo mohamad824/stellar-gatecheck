@@ -212,7 +212,7 @@ const bench = load("data/benchmark.json");
 let benchRows = [];
 if (bench) {
   benchRows = Array.isArray(bench.rows) ? bench.rows : [];
-  validateRows(benchRows, "benchmark", { latencyKey: "preflightLatencyMs" });
+  validateRows(benchRows, "benchmark", { latencyKey: "gatecheckLatencyMs" });
   const badEvidence = benchRows.filter((r) => !["mock", "testnet"].includes(r.evidence));
   check(badEvidence.length === 0, "benchmark: evidence is mock|testnet on every row");
   const badSdk = benchRows.filter((r) => typeof r.sdkBuildDetected !== "boolean" ||
@@ -241,24 +241,24 @@ if (bench) {
   for (const cat of [...new Set(benchRows.map((r) => r.category))]) {
     const sub = benchRows.filter((r) => r.category === cat);
     byCategory[cat] = { rows: sub.length,
-      preflight: confusion(sub, (r) => r.verdict !== "GO", "benchmark"),
+      gatecheck: confusion(sub, (r) => r.verdict !== "GO", "benchmark"),
       sdkBuild: confusion(sub, (r) => r.sdkBuildDetected, "benchmark") };
   }
   const byEvidence = {};
   for (const ev of ["mock", "testnet"]) {
     const sub = benchRows.filter((r) => r.evidence === ev);
     byEvidence[ev] = sub.length ? { rows: sub.length,
-      preflight: confusion(sub, (r) => r.verdict !== "GO", "benchmark"),
+      gatecheck: confusion(sub, (r) => r.verdict !== "GO", "benchmark"),
       sdkBuild: confusion(sub, (r) => r.sdkBuildDetected, "benchmark"),
-      preflightLatency: latencyBenchmark(sub.map((r) => r.preflightLatencyMs)),
+      gatecheckLatency: latencyBenchmark(sub.map((r) => r.gatecheckLatencyMs)),
       sdkBuildLatency: latencyBenchmark(sub.map((r) => r.sdkBuildLatencyMs)) } : null;
   }
   deepEqual(bench.summary, {
     rows: benchRows.length,
     expectedCounts: countBy(benchRows, (r) => r.expected),
-    preflight: { ...confusion(benchRows, (r) => r.verdict !== "GO", "benchmark"),
+    gatecheck: { ...confusion(benchRows, (r) => r.verdict !== "GO", "benchmark"),
       exactVerdictMatch: round4(benchRows.filter((r) => r.verdict === r.expected).length / benchRows.length),
-      latency: latencyBenchmark(benchRows.map((r) => r.preflightLatencyMs)) },
+      latency: latencyBenchmark(benchRows.map((r) => r.gatecheckLatencyMs)) },
     sdkBuild: { ...confusion(benchRows, (r) => r.sdkBuildDetected, "benchmark"),
       latency: latencyBenchmark(benchRows.map((r) => r.sdkBuildLatencyMs)) },
     sdkMemoGuardTestnetOnly: testnet.length ? {
@@ -274,7 +274,7 @@ section("data/benchmark-v2.json");
 const v2 = load("data/benchmark-v2.json");
 const failuresData = load("data/failure-intelligence.json");
 if (v2 && bench) {
-  check(v2.schema === "stellar-preflight/benchmark@2", "benchmark-v2: schema tag");
+  check(v2.schema === "stellar-gatecheck/benchmark@2", "benchmark-v2: schema tag");
   const rp = v2.reproducibility || {};
   check(rp.sourceBenchmarkGeneratedAt === bench.generatedAt &&
         rp.mockRunAt === bench.mockRunAt && rp.testnetRunAt === bench.testnetRunAt &&
@@ -288,8 +288,8 @@ if (v2 && bench) {
         .map((r) => ({ id: r.id ?? null, verdict: r.verdict })),
       falseNegatives: rs.filter((r) => r.expected !== "GO" && r.verdict === "GO")
         .map((r) => ({ id: r.id ?? null, expected: r.expected })),
-      preflight: { ...confusion(rs, (r) => r.verdict !== "GO", "v2"),
-        latency: latencyV2(rs.map((r) => r.preflightLatencyMs)),
+      gatecheck: { ...confusion(rs, (r) => r.verdict !== "GO", "v2"),
+        latency: latencyV2(rs.map((r) => r.gatecheckLatencyMs)),
         providerRequestCounts: rs.every((r) => Number.isFinite(r.providerRequests))
           ? rs.reduce((s, r) => s + r.providerRequests, 0) : null,
         providerRequestNote: "null = not recorded in the source run; never estimated" },
@@ -297,7 +297,7 @@ if (v2 && bench) {
         latency: latencyV2(rs.map((r) => r.sdkBuildLatencyMs)) } };
   };
   const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k]]));
-  const sectionKeys = ["rows", "falsePositives", "falseNegatives", "preflight", "sdkBuildBaseline"];
+  const sectionKeys = ["rows", "falsePositives", "falseNegatives", "gatecheck", "sdkBuildBaseline"];
   deepEqual(pick(v2.mockFixtures, sectionKeys), v2Section("mock"), "benchmark-v2.mockFixtures");
   deepEqual(pick(v2.testnetGroundTruth, sectionKeys), v2Section("testnet"), "benchmark-v2.testnetGroundTruth");
   check(v2.mockFixtures?.runAt === bench.mockRunAt && v2.testnetGroundTruth?.runAt === bench.testnetRunAt &&
@@ -317,14 +317,14 @@ if (v2 && bench) {
   const an = failuresData?.analysis;
   if (an) {
     deepEqual(pick(mo, ["sampleSize", "scannedTransactions", "failedTransactions",
-        "ledgerRange", "collectedAt", "byCode", "preflightDetectableSharePct"]),
+        "ledgerRange", "collectedAt", "byCode", "gatecheckDetectableSharePct"]),
       { sampleSize: an.sampleSize ?? null,
         scannedTransactions: an.provenance?.transactionsScanned ?? null,
         failedTransactions: an.provenance?.failedTransactions ?? null,
         ledgerRange: an.provenance?.ledgerRange ?? null,
         collectedAt: an.provenance?.collectedAt ?? null,
         byCode: an.byCode ?? [],
-        preflightDetectableSharePct: an.preflightDetectable?.sharePct ?? null },
+        gatecheckDetectableSharePct: an.gatecheckDetectable?.sharePct ?? null },
       "benchmark-v2.mainnetObservational");
     const byCode = Array.isArray(an.byCode) ? an.byCode : [];
     check(byCode.reduce((s, c) => s + c.count, 0) === an.sampleSize,
@@ -333,11 +333,11 @@ if (v2 && bench) {
       c.sharePct !== +(100 * c.count / an.sampleSize).toFixed(1));
     check(badShare.length === 0, "failure-intelligence: every sharePct recomputes from count/sampleSize",
       badShare.length ? `first bad code=${badShare[0].code}` : undefined);
-    const detectable = byCode.filter((c) => c.preflightDetectable)
+    const detectable = byCode.filter((c) => c.gatecheckDetectable)
       .reduce((s, c) => s + c.count, 0);
-    check(an.preflightDetectable?.count === detectable &&
-          an.preflightDetectable?.sharePct === +(100 * detectable / an.sampleSize).toFixed(1),
-      "failure-intelligence: preflightDetectable count/share recompute from byCode");
+    check(an.gatecheckDetectable?.count === detectable &&
+          an.gatecheckDetectable?.sharePct === +(100 * detectable / an.sampleSize).toFixed(1),
+      "failure-intelligence: gatecheckDetectable count/share recompute from byCode");
   }
   // rpcPreflightBaseline.available must match the installed SDK's exports.
   // Resolved relative to this script (not --root) so tamper copies without
@@ -358,7 +358,7 @@ const metrics = load("data/metrics.json");
 const repairVal = load("data/repair-validation.json");
 const claimableVal = load("data/claimable-validation.json");
 if (metrics && bench) {
-  check(metrics.schema === "stellar-preflight/metrics@1", "metrics: schema tag");
+  check(metrics.schema === "stellar-gatecheck/metrics@1", "metrics: schema tag");
   deepEqual(metrics.source, {
     benchmarkGeneratedAt: bench.generatedAt ?? null,
     mockRunAt: bench.mockRunAt ?? null,
@@ -371,11 +371,11 @@ if (metrics && bench) {
     const sub = benchRows.filter((r) => r.evidence === ev);
     byEvidence[ev] = { rows: sub.length,
       confusion: confusion(sub, (r) => r.verdict !== "GO", "metrics"),
-      latency: latencyMetrics(sub.map((r) => r.preflightLatencyMs)) };
+      latency: latencyMetrics(sub.map((r) => r.gatecheckLatencyMs)) };
   }
   deepEqual(metrics.overall, { rows: benchRows.length,
     confusion: confusion(benchRows, (r) => r.verdict !== "GO", "metrics"),
-    latency: latencyMetrics(benchRows.map((r) => r.preflightLatencyMs)) },
+    latency: latencyMetrics(benchRows.map((r) => r.gatecheckLatencyMs)) },
     "metrics.overall");
   deepEqual(metrics.byEvidence, byEvidence, "metrics.byEvidence");
   const anyRequestCount = benchRows.some((r) => r.requestCount != null);

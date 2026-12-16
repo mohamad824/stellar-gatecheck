@@ -194,7 +194,7 @@ test("REST deadline answers 504 and aborts cooperative batch work", async () => 
   const gate = new Promise((r) => { release = r; });
   await withServer({ provider: slowProvider(gate), maxPerMinute: 100,
     deadlineMs: 150 }, async (base, srv) => {
-    assert.equal(srv.preflightDeadlineMs, 150);
+    assert.equal(srv.gatecheckDeadlineMs, 150);
     const t0 = Date.now();
     const res = await fetch(`${base}/v1/batch`, { method: "POST",
       headers: { "content-type": "application/json" },

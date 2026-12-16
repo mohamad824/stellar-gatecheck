@@ -25,7 +25,7 @@ export function validateUnsignedXdr(xdr, SDK, network = "mainnet", opts = {}) {
   const done = (summary) => ({ valid: problems.length === 0, problems, warnings, summary,
     note: "Structural validation only; ledger state can still reject the transaction. " +
       "Envelope does not encode network passphrase: mismatch is checked against caller-declared " +
-      "network/passphrase only, wallet must confirm passphrase at signing. Re-pre-flight before signing." });
+      "network/passphrase only, wallet must confirm passphrase at signing. Re-check before signing." });
   if (typeof xdr !== "string" || xdr.length < 20 || xdr.length > 200000)
     { problems.push("XDR missing or implausible length"); return done(null); }
   if (!SDK || !SDK.TransactionBuilder || typeof SDK.TransactionBuilder.fromXDR !== "function")
@@ -199,16 +199,16 @@ export function looksLikeInjection(value) {
 // an authenticated human: the default stdio server cannot by itself prevent
 // an agent that can call tools from fabricating an approval record.
 export const TOOL_POLICY = {
-  preflight_check: "read_only", preflight_batch: "read_only", preflight_repair: "read_only",
-  preflight_batch_repair: "read_only", claimable_audit: "read_only", savings_simulation: "read_only",
+  gatecheck_check: "read_only", gatecheck_batch: "read_only", gatecheck_repair: "read_only",
+  gatecheck_batch_repair: "read_only", claimable_audit: "read_only", savings_simulation: "read_only",
   asset_verify: "read_only", failure_risk: "read_only", validate_xdr: "read_only",
-  verify_receipt: "read_only", preflight_confirm: "read_only", batch_intelligence: "read_only",
+  verify_receipt: "read_only", gatecheck_confirm: "read_only", batch_intelligence: "read_only",
   batch_optimize: "read_only", diagnose_payment: "read_only",
-  preflight_propose: "creates_proposal_requires_human_approval",
-  preflight_signing_handoff: "requires_human_approval_record",
+  gatecheck_propose: "creates_proposal_requires_human_approval",
+  gatecheck_signing_handoff: "requires_human_approval_record",
   // Read-only policy surface: status aggregates + reserve preview.
   // Neither can create/release a reservation or loosen a limit;
-  // reservations are created only by preflight_propose (and direct
+  // reservations are created only by gatecheck_propose (and direct
   // repair XDR) inside the gate, committed at handoff.
   policy_status: "read_only", policy_reserve_preview: "read_only",
   // Read-only receipt-anchor status (simulation of get(digest));
@@ -247,21 +247,21 @@ export const RESOURCE_LIMITS = {
 const PAYMENT_FIELDS = ["destination", "amount", "assetCode",
   "assetIssuer", "memo", "source", "network"];
 const TOOL_ARG_KEYS = {
-  preflight_check: PAYMENT_FIELDS,
+  gatecheck_check: PAYMENT_FIELDS,
   diagnose_payment: PAYMENT_FIELDS,
-  preflight_repair: [...PAYMENT_FIELDS, "sponsor", "correctedMemo",
+  gatecheck_repair: [...PAYMENT_FIELDS, "sponsor", "correctedMemo",
     "muxedDestination", "preferClaimable", "claimableWindowDays",
     "includeXdr", "includePathQuote", "pathSourceAsset", "slippageBps"],
-  preflight_propose: [...PAYMENT_FIELDS, "sponsor", "preferClaimable",
+  gatecheck_propose: [...PAYMENT_FIELDS, "sponsor", "preferClaimable",
     "correctedMemo", "muxedDestination", "claimableWindowDays"],
-  preflight_batch: ["payments", "network"],
-  preflight_batch_repair: ["payments", "sponsor", "preferClaimable",
+  gatecheck_batch: ["payments", "network"],
+  gatecheck_batch_repair: ["payments", "sponsor", "preferClaimable",
     "network"],
   batch_intelligence: ["payments", "network"],
   batch_optimize: ["payments", "sponsor", "network"],
-  preflight_signing_handoff: ["proposal", "approval", "network",
+  gatecheck_signing_handoff: ["proposal", "approval", "network",
     "includeAnchorInfo"],
-  preflight_confirm: ["txHash", "network"],
+  gatecheck_confirm: ["txHash", "network"],
   savings_simulation: ["paymentsPerBatch", "batchesPerMonth",
     "paymentsPerMonth", "costPerFailureUsd", "preset", "failureRate",
     "preventionRate", "retryMinutesPerFailure",
@@ -305,7 +305,7 @@ const BOOLEAN_FIELDS = ["includeXdr", "preferClaimable", "verifyIssuer",
 // defense in depth at the shared validator.
 const RESERVED_PARAMS = new Set(["now", "clockSkewSeconds", "allowedOpSources",
   "networkPassphrase", "trustedVerifier", "seenDigests", "nonceStore",
-  "consumeReplay", "freshPreflight", "unsignedSteps", "provider", "sdk",
+  "consumeReplay", "freshGatecheck", "unsignedSteps", "provider", "sdk",
   "providerFactory", "authToken", "humanApproval",
   // Agent risk policy is host configuration (src/policy.js): limits,
   // lists, thresholds and spending state must never arrive through
@@ -457,7 +457,7 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
   // Unknown keys inside the structured handoff bodies are refused
   // too (receipt bodies stay open-shaped but structurally capped and
   // reserved/secret-scanned below).
-  if (name === "preflight_signing_handoff") {
+  if (name === "gatecheck_signing_handoff") {
     refuseUnknownKeys(args.proposal, PROPOSAL_KEYS, "proposal", problems);
     refuseUnknownKeys(args.proposal?.payment, PROPOSAL_PAYMENT_KEYS,
       "proposal.payment", problems);
@@ -504,7 +504,7 @@ export function createRateLimiter({ maxPerMinute = RESOURCE_LIMITS.maxCallsPerMi
 // summarized for a human/agent. Produces NO signing material and cannot
 // move funds; next step is always human review.
 export function guardianDiagnosis(result, plan, simulation) {
-  return { schema: "stellar-preflight/diagnosis@1",
+  return { schema: "stellar-gatecheck/diagnosis@1",
     verdict: result?.status || null,
     findings: (result?.findings || []).filter((f) => f.severity !== "info")
       .map((f) => ({ code: f.code, severity: f.severity, message: f.message, fix: f.fix })),
@@ -513,12 +513,12 @@ export function guardianDiagnosis(result, plan, simulation) {
     simulation: simulation || null,
     provenance: result?.provenance || null,
     fundControl: "none: diagnosis only; no signing, submission, or custody",
-    nextStep: "Human reviews findings; if repair is wanted, create a proposal (preflight_propose) and obtain human approval before any signing handoff." };
+    nextStep: "Human reviews findings; if repair is wanted, create a proposal (gatecheck_propose) and obtain human approval before any signing handoff." };
 }
 
 // --- Server-side agent risk policy gate for MCP tools ---
 // Connects src/policy.js to the tool surface: when the HOST configures
-// a policy (mcp.mjs: PREFLIGHT_POLICY_PATH file), every payment-bearing
+// a policy (mcp.mjs: GATECHECK_POLICY_PATH file), every payment-bearing
 // tool call is evaluated against it BEFORE any ledger read or signing
 // material is produced. The policy, limits, lists, thresholds and
 // spending state come only from host configuration; tool arguments
@@ -534,7 +534,7 @@ export function guardianDiagnosis(result, plan, simulation) {
 //   on the result and still allows read-only checks, proposal
 //   creation (the proposal is what a human approves) and signing
 //   handoff (which independently requires + verifies a human
-//   approval record in approval.js). It REFUSES preflight_repair
+//   approval record in approval.js). It REFUSES gatecheck_repair
 //   with includeXdr: unsigned XDR is signing material and must go
 //   through the propose -> human approval -> handoff flow instead.
 // - Batch rows are evaluated with intra-batch accumulation: each
@@ -555,15 +555,15 @@ export function guardianDiagnosis(result, plan, simulation) {
 //   flow to bind it to, so under a configured policy it is refused;
 //   the audit itself (includeXdr absent/false) stays ungated.
 // Tools with no payment intent (asset_verify, savings_simulation,
-// validate_xdr, verify_receipt, preflight_confirm, failure_risk
+// validate_xdr, verify_receipt, gatecheck_confirm, failure_risk
 // without a payment, claimable_audit without includeXdr) are not gated.
 export const POLICY_GATED_TOOLS = Object.freeze({
-  preflight_check: "single", preflight_repair: "single",
-  preflight_propose: "single", diagnose_payment: "single",
+  gatecheck_check: "single", gatecheck_repair: "single",
+  gatecheck_propose: "single", diagnose_payment: "single",
   failure_risk: "single",
-  preflight_batch: "batch", preflight_batch_repair: "batch",
+  gatecheck_batch: "batch", gatecheck_batch_repair: "batch",
   batch_intelligence: "batch", batch_optimize: "batch",
-  preflight_signing_handoff: "handoff",
+  gatecheck_signing_handoff: "handoff",
   claimable_audit: "claimable",
 });
 /** Would this call be policy-gated? (failure_risk needs a payment,
@@ -625,13 +625,13 @@ const RESERVATION_STORE_METHODS = ["tryReserve", "bind", "get",
  *   so later calls see earlier calls' intended spend. Hosts must
  *   NOT also add committed reservations into spendingState (that
  *   would double-count); spentToday is spend outside this system.
- * - preflight_propose atomically reserves the amount (store
+ * - gatecheck_propose atomically reserves the amount (store
  *   tryReserve re-checks the cap in the same operation, closing
  *   the evaluate/reserve race) when a daily limit applies. The
  *   host binds the reservation to the created proposal digest via
  *   gate.bindReservation (mcp.mjs does this automatically) and
  *   releases it if proposal creation fails.
- * - preflight_signing_handoff requires the bound reservation
+ * - gatecheck_signing_handoff requires the bound reservation
  *   (missing/expired/released/mismatched/already-committed all
  *   deny fail-closed — a proposal that bypassed propose, or whose
  *   reservation lapsed, must be re-proposed) and commits it before
@@ -641,7 +641,7 @@ const RESERVATION_STORE_METHODS = ["tryReserve", "bind", "get",
  *   the host rolls back via gate.rollbackReservation (mcp.mjs does
  *   this automatically); otherwise the commit stands for the
  *   window even if the human never submits (conservative).
- * - preflight_repair with includeXdr produces signing material
+ * - gatecheck_repair with includeXdr produces signing material
  *   directly, so under a store it reserves+commits the same way
  *   (REQUIRE_APPROVAL still refuses it outright, before reserving).
  * - Read-only tools never reserve; batch rows accumulate on top of
@@ -898,7 +898,7 @@ export function createMcpPolicyGate(config = {}) {
     const requiresApproval = decisions.some(
       (d) => d.decision === "REQUIRE_APPROVAL");
     const directXdrRefused = requiresApproval &&
-      toolName === "preflight_repair" && a.includeXdr === true;
+      toolName === "gatecheck_repair" && a.includeXdr === true;
     if (reservationStore && !policyDenied && !directXdrRefused &&
         kind !== "batch" && kind !== "claimable") {
       const intent = kind === "handoff" ? handoffIntent
@@ -907,7 +907,7 @@ export function createMcpPolicyGate(config = {}) {
       const dailyLimit = decision?.limits?.daily ?? null;
       const assetKey = assetKeyOf(intent);
       try {
-        if (toolName === "preflight_propose" && dailyLimit !== null) {
+        if (toolName === "gatecheck_propose" && dailyLimit !== null) {
           const baseRaw = baseRawOf(state, assetKey);
           const res = await reservationStore.tryReserve({
             policyId: activePolicy.id, window, assetKey,
@@ -929,7 +929,7 @@ export function createMcpPolicyGate(config = {}) {
             rollback = async () => reservationStore.release(
               res.reservation.id, { reason: "gate_rollback" });
           }
-        } else if (toolName === "preflight_repair" &&
+        } else if (toolName === "gatecheck_repair" &&
             a.includeXdr === true && dailyLimit !== null) {
           const baseRaw = baseRawOf(state, assetKey);
           const res = await reservationStore.tryReserve({
@@ -971,7 +971,7 @@ export function createMcpPolicyGate(config = {}) {
             (r.network ?? null) !== (intent.network ?? null));
           if (!r && dailyLimit !== null)
             decisions.push(syntheticDeny("reservation_missing",
-              "no spending reservation is bound to this proposal; propose through preflight_propose under the current policy/window first (reservations expire with the proposal)"));
+              "no spending reservation is bound to this proposal; propose through gatecheck_propose under the current policy/window first (reservations expire with the proposal)"));
           else if (mismatch)
             decisions.push(syntheticDeny("reservation_mismatch",
               "bound spending reservation does not match this proposal payment/policy/window; re-propose"));
@@ -1039,13 +1039,13 @@ export function createMcpPolicyGate(config = {}) {
           `${[...new Set(denied.flatMap((d) => d.reasonCodes))].join(", ")}` +
           (detail ? ` — ${detail}` : "") };
     }
-    if (requiresApproval && toolName === "preflight_repair" &&
+    if (requiresApproval && toolName === "gatecheck_repair" &&
         a.includeXdr === true)
       return { ...base, allowed: false,
         message: `policy REQUIRE_APPROVAL (${activePolicy.id}) for ${toolName}: ` +
           "amount is at/above the host approval threshold, so unsigned XDR " +
-          "is not produced directly; use preflight_propose and obtain human " +
-          "approval, then preflight_signing_handoff" };
+          "is not produced directly; use gatecheck_propose and obtain human " +
+          "approval, then gatecheck_signing_handoff" };
     return { ...base, allowed: true };
   }
 
@@ -1132,18 +1132,18 @@ export function createMcpPolicyGate(config = {}) {
       ...(activePolicy.spendingLimit
         ? { fallbackLimit: assetStatus(null, activePolicy.spendingLimit) }
         : {}),
-      note: "Read-only host policy status. Limits, lists and reservations are host-controlled; tool arguments cannot loosen them. Reservations are created by preflight_propose and committed at signing handoff.",
+      note: "Read-only host policy status. Limits, lists and reservations are host-controlled; tool arguments cannot loosen them. Reservations are created by gatecheck_propose and committed at signing handoff.",
     });
   }
 
   /** Dry-run: would this payment fit policy + active reservations
    *  right now? Creates NO reservation and holds no budget; the
    *  answer can change before propose. Same information surface as
-   *  a gated preflight_check. */
+   *  a gated gatecheck_check. */
   async function policyReservePreview(args = {}) {
     const a = args && typeof args === "object" && !Array.isArray(args)
       ? args : {};
-    const gate = await enforce("preflight_check", a);
+    const gate = await enforce("gatecheck_check", a);
     const decision = gate.decision;
     const daily = decision?.limits?.daily
       ? parseInputAmountStroops(decision.limits.daily) : null;
@@ -1162,7 +1162,7 @@ export function createMcpPolicyGate(config = {}) {
         ? fmtStroops(daily - projected < 0n ? 0n : daily - projected)
         : null,
       note: reservationStore
-        ? "Preview only: no budget is held. preflight_propose creates the reservation atomically; a later call may take the headroom first."
+        ? "Preview only: no budget is held. gatecheck_propose creates the reservation atomically; a later call may take the headroom first."
         : "Preview only: no reservation store is configured by the host, so propose holds no cross-call budget.",
     });
   }

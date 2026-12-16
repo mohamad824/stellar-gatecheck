@@ -2,7 +2,7 @@ import { VERSION } from "./version.js";
 // Benchmark v2: evidence separated by provenance, never combined silently.
 // Mock fixtures, testnet ground truth, and mainnet observational data are
 // reported in separate sections with their own dates. The native SDK
-// baseline and the RPC preflight baseline (when the installed SDK exports
+// baseline and the RPC gatecheck baseline (when the installed SDK exports
 // rpc.preflightPayment) are reported separately too.
 export function confusion(rows, predictedPositive) {
   let tp = 0, fp = 0, tn = 0, fn = 0;
@@ -38,8 +38,8 @@ export function buildBenchmarkV2({ benchmark, failures, sdk, sdkVersion, generat
         .map((r) => ({ id: r.id ?? null, verdict: r.verdict })),
       falseNegatives: rs.filter((r) => r.expected !== "GO" && r.verdict === "GO")
         .map((r) => ({ id: r.id ?? null, expected: r.expected })),
-      preflight: { ...confusion(rs, (r) => r.verdict !== "GO"),
-        latency: latencyStats(rs.map((r) => r.preflightLatencyMs)),
+      gatecheck: { ...confusion(rs, (r) => r.verdict !== "GO"),
+        latency: latencyStats(rs.map((r) => r.gatecheckLatencyMs)),
         providerRequestCounts: rs.every((r) => Number.isFinite(r.providerRequests))
           ? rs.reduce((s, r) => s + r.providerRequests, 0) : null,
         providerRequestNote: "null = not recorded in the source run; never estimated" },
@@ -48,7 +48,7 @@ export function buildBenchmarkV2({ benchmark, failures, sdk, sdkVersion, generat
   };
   const rpcPreflightAvailable = typeof sdk?.rpc?.preflightPayment === "function";
   return {
-    schema: "stellar-preflight/benchmark@2",
+    schema: "stellar-gatecheck/benchmark@2",
     generatedAt: generatedAt || new Date().toISOString(),
     reproducibility: { packageVersion: VERSION,
       nodeVersion: nodeVersion || null,
@@ -75,8 +75,8 @@ export function buildBenchmarkV2({ benchmark, failures, sdk, sdkVersion, generat
       collectedAt: failures?.analysis?.provenance?.collectedAt ?? null,
       provenanceNote: failures?.analysis?.provenance?.method ?? null,
       byCode: failures?.analysis?.byCode ?? [],
-      preflightDetectableSharePct: failures?.analysis?.preflightDetectable?.sharePct
-        ?? failures?.analysis?.preflightDetectableSharePct ?? null },
+      gatecheckDetectableSharePct: failures?.analysis?.gatecheckDetectable?.sharePct
+        ?? failures?.analysis?.gatecheckDetectableSharePct ?? null },
     rpcPreflightBaseline: rpcPreflightAvailable
       ? { available: true, note: "rpc.preflightPayment exported by installed SDK; run scripts/benchmark.mjs to measure it" }
       : { available: false,

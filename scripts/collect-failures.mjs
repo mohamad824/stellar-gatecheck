@@ -36,4 +36,4 @@ const analysis = analyzeFailures(records, {
 writeFileSync(new URL("../data/failure-intelligence.json", import.meta.url),
   JSON.stringify({ analysis, records }, null, 2));
 console.log(JSON.stringify({ scanned, failed, classified: records.length,
-  byCode: analysis.byCode.slice(0, 12), detectable: analysis.preflightDetectable }, null, 2));
+  byCode: analysis.byCode.slice(0, 12), detectable: analysis.gatecheckDetectable }, null, 2));

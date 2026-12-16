@@ -1,7 +1,7 @@
-# Pilot program — Stellar Pre-Flight
+# Pilot program — Stellar Gatecheck
 
 An open invitation to people who disburse or build payments on Stellar
-to test Pre-Flight against their real workflow — and to tell us where
+to test Gatecheck against their real workflow — and to tell us where
 it does not fit.
 
 > **Honest status: zero achieved.** As of this document, the program
@@ -39,9 +39,9 @@ is worth more than a large hypothetical one.
 | Stage | Target | Achieved so far | What counts |
 |---|---|---|---|
 | Discovery interviews | 10 | **0** | 30-minute conversation using the guide in [pilot-validation.md](pilot-validation.md) |
-| Developer evaluations | 5 | **0** | Developer runs/integrates Pre-Flight on their own data or code and returns the feedback form |
-| Pilot batches | 3 | **0** | A real (or realistic, consented) batch pre-flighted before send, outcomes compared with chain results |
-| SDK integrations | 2 | **0** | Pre-Flight embedded in someone else's codebase, verified by their code/config |
+| Developer evaluations | 5 | **0** | Developer runs/integrates Gatecheck on their own data or code and returns the feedback form |
+| Pilot batches | 3 | **0** | A real (or realistic, consented) batch gatechecked before send, outcomes compared with chain results |
+| SDK integrations | 2 | **0** | Gatecheck embedded in someone else's codebase, verified by their code/config |
 | Documented pilot | 1 | **0** | One pilot written up publicly with the pilot's written consent, including what did not work |
 
 A stage counts only when its evidence exists (dated notes, a returned
@@ -59,7 +59,7 @@ reported as missing, not rounded up.
    your own test data, and return
    [templates/pilot-feedback.md](templates/pilot-feedback.md) —
    including "this would not work for us because…".
-3. **Shadow pilot batch (one real batch, read-only).** Pre-flight a
+3. **Shadow pilot batch (one real batch, read-only).** Gatecheck a
    batch beside your existing process (testnet first, or mainnet
    read-only shadow). You send exactly as you normally would; we
    compare predicted failures, misses, false alarms, and repair plans
@@ -68,7 +68,7 @@ reported as missing, not rounded up.
 4. **Integration pilot.** Embed the SDK, CLI gate, or MCP server in
    your stack behind your own policy for `RISKY`/`ERROR`, with
    re-check immediately before signing. We help debug; you keep your
-   keys, your signer, and your executor — Pre-Flight never holds
+   keys, your signer, and your executor — Gatecheck never holds
    keys, signs, or submits.
 
 ## How to join
@@ -81,7 +81,7 @@ reported as missing, not rounded up.
    not attach real recipient data), and tick only the consent boxes
    you agree to — everything else defaults to no.
 3. Send it via a GitHub issue on
-   https://github.com/mohamad824/stellar-preflight with private
+   https://github.com/mohamad824/stellar-gatecheck with private
    details removed, or through a channel agreed with the maintainers
    first if your form contains anything sensitive. Issue templates
    ("Pilot request" and "Pilot feedback") are prepared in
@@ -95,7 +95,7 @@ anyone asking for them in this program's name is an impostor.
 
 ## What you get, what we ask
 
-You get: a pre-flight report on your batch shape (verdict counts,
+You get: a gatecheck report on your batch shape (verdict counts,
 failures caught, repair plans), direct debugging help during the
 pilot, and a write-up you review before anything is published.
 We ask: the feedback form with measured numbers where you have them
@@ -111,7 +111,7 @@ its outputs are never presented as pilot results.
 
 ## Data, privacy, and analytics
 
-- Default: you run Pre-Flight on your own machine and share only the
+- Default: you run Gatecheck on your own machine and share only the
   aggregates you choose. No pilot data is collected, stored, or
   quoted without explicit consent on the form.
 - **No tracking is installed** in the web UI, CLI, SDK, or MCP

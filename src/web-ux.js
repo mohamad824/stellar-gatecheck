@@ -201,14 +201,14 @@ export function recommendedActions(result, plan, nowMs = Date.now()) {
   const groups = groupFindings(result);
   const actions = [];
   const push = (a) => { if (a && !actions.includes(a)) actions.push(a); };
-  if (risk.label === "STALE") push("Re-run pre-flight now; this verdict is stale.");
+  if (risk.label === "STALE") push("Re-run gatecheck now; this verdict is stale.");
   for (const e of groups.failed) push(e.action || e.plain);
   for (const e of groups.warnings) push(e.action || e.plain);
   if (plan && Array.isArray(plan.blockers)) for (const b of plan.blockers) push(b);
   if (plan && plan.steps && plan.steps.length)
-    push(`Follow the ${plan.steps.length} repair step(s) in order, then re-run pre-flight before sending.`);
+    push(`Follow the ${plan.steps.length} repair step(s) in order, then re-run gatecheck before sending.`);
   if (risk.label === "GO")
-    push("Re-run pre-flight immediately before signing; GO describes ledger state at check time only.");
+    push("Re-run gatecheck immediately before signing; GO describes ledger state at check time only.");
   return actions.slice(0, 12);
 }
 
@@ -239,7 +239,7 @@ export function repairExplanation(result, plan, nowMs = Date.now()) {
       ? "No signature: the sender must be funded first."
       : `Needs approval/signature from the ${st.signerRole}` +
         (st.signer ? ` (${st.signer})` : " (address not supplied yet)") +
-        ". Pre-Flight never signs.",
+        ". Gatecheck never signs.",
     resource: st.reserveLockedXlm === null || st.reserveLockedXlm === undefined
       ? "Reserve locked: unverified (base reserve unreadable)."
       : Number(st.reserveLockedXlm) > 0

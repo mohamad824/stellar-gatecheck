@@ -1,4 +1,4 @@
-# Stellar Pre-Flight v2.0.3 — CLI XDR JSON fix
+# Stellar Gatecheck v2.0.3 — CLI XDR JSON fix
 
 Security infrastructure for AI-powered Stellar payments: check → verdict
 (GO / RISKY / WILL FAIL) → repair plan with unsigned XDR per signer →
@@ -16,7 +16,7 @@ What was fixed:
   `--json` payload — the surface integrations actually consume — had
   no XDR at all. XDR is now attached to each repair step before
   output through one shared helper (`attachUnsignedXdr` in
-  `src/xdr.js`, also used by the MCP `preflight_repair` tool), so CLI
+  `src/xdr.js`, also used by the MCP `gatecheck_repair` tool), so CLI
   text, CLI JSON, batch, and MCP present exactly the same material:
   `step.unsignedXdr` on success, `step.xdrError` when a build fails,
   and exclusive-alternative steps withheld (`unsignedXdr: null` +
@@ -36,12 +36,12 @@ and replace-issuer steps in the JSON payload and the claimable
 alternative withheld.
 
 Honest gates unchanged: A–E conditional, F Adoption **not ready**
-(pilot zero, scoped npm `@mohamad824/stellar-preflight` integrated but
+(pilot zero, scoped npm `@mohamad824/stellar-gatecheck` integrated but
 **not published**, demo video script only — not published, no external
 review). Self-approval remains a host boundary: the module binds
 approval to the exact proposal digest; it does not prove a human
 approved — the host must gate attestation to an authenticated human
 session/signature or supply a `trustedVerifier`.
 
-Demo: https://mohamad824.github.io/stellar-preflight/
-Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
+Demo: https://mohamad824.github.io/stellar-gatecheck/
+Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html

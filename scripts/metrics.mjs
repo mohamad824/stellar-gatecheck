@@ -15,7 +15,7 @@ const pct = (x) => x == null ? "n/a (not recorded)" : `${(100 * x).toFixed(2)}%`
 const c = metrics.overall.confusion, l = metrics.overall.latency;
 const evRows = Object.entries(metrics.byEvidence).map(([ev, e]) =>
   `| ${ev} | ${e.rows} | ${pct(e.confusion.accuracy)} | ${pct(e.confusion.falsePositiveRate)} | ${pct(e.confusion.falseNegativeRate)} | ${e.latency.medianMs} | ${e.latency.p95Ms} | ${e.latency.throughputRowsPerSecSerial} |`).join("\n");
-writeFileSync(new URL("../docs/metrics.md", import.meta.url), `# Stellar Pre-Flight — publication metrics
+writeFileSync(new URL("../docs/metrics.md", import.meta.url), `# Stellar Gatecheck — publication metrics
 
 Recomputed ${metrics.generatedAt} by \`node scripts/metrics.mjs\` from recorded
 data only (\`data/benchmark.json\`, \`data/repair-validation.json\`,
@@ -27,7 +27,7 @@ ${metrics.source.testnetRunAt} (not re-run). SDK ${metrics.source.sdkVersion}.
 > \`rpc.preflightPayment(server, request)\`, an advisory classic-payment
 > check. It is **not** exported by \`@stellar/stellar-sdk\` 17.5.0, so it is
 > not yet a benchmark baseline. Any claim that the SDK has no
-> classic-payment preflight would be wrong; the next benchmark must add it
+> classic-payment gatecheck would be wrong; the next benchmark must add it
 > as a baseline when an SDK exporting it is available.
 
 ## Detector quality (positive = WILL_FAIL/RISKY hazard)

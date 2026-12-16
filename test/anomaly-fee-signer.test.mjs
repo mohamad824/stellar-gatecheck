@@ -262,7 +262,7 @@ test("signer: op_bad_auth (the code a real under-signed multisig payment returns
   assert.equal(c.known, true);
   assert.equal(c.repairability, "signer_blocked");
   assert.equal(c.responsibleParty, "sender");
-  assert.equal(c.preflightDetectable, true); // via signer-readiness
+  assert.equal(c.gatecheckDetectable, true); // via signer-readiness
 });
 
 test("signer: provider path reads through HorizonProvider; not-found and failure are unknown", async () => {

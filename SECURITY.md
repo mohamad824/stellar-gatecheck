@@ -1,6 +1,6 @@
-# Security policy — Stellar Pre-Flight
+# Security policy — Stellar Gatecheck
 
-## What Pre-Flight never does
+## What Gatecheck never does
 
 - It never asks for, stores, or transmits secret keys. There is no
   secret-key code path in the product; all XDR output is **unsigned**,
@@ -26,7 +26,7 @@ There is no bug-bounty program and no reward is promised.
 
 - **GO is not a guarantee.** Verdicts describe ledger state at the
   checked ledger sequence (see `provenance` on every verdict). Re-run
-  pre-flight immediately before signing; balances, trustlines, limits,
+  gatecheck immediately before signing; balances, trustlines, limits,
   authorization, and fees can change.
 - **Receipts are digests, not signatures.** A verdict/plan receipt is a
   SHA-256 over canonical JSON: tamper-evident evidence of what was
@@ -60,25 +60,25 @@ There is no bug-bounty program and no reward is promised.
 
 ## Supported versions
 
-Only the latest release (currently v2.0.3) / latest commit on the
+Only the latest release (currently v2.1.0) / latest commit on the
 default branch is supported. Pin a commit or tag if you embed the
 SDK, and re-run `npm test` after updating. The scoped npm name
-`@mohamad824/stellar-preflight` is integrated but not yet published;
-do not install the unscoped `stellar-preflight` (different project).
+`@mohamad824/stellar-gatecheck` is integrated but not yet published;
+nothing is published under the unscoped `stellar-gatecheck` name yet (registry 404, checked 2026-12-16).
 
 ## Approval & host identity (v0.8.1)
 
 An `approvedBy` label alone is never accepted. Approval requires a host
 attestation (`host_session`/`host_signature`) or a caller-supplied
 `trustedVerifier`, binds the exact proposal/payment/steps/network/nonce,
-and signing handoff requires a fresh, non-worsened pre-flight. This
+and signing handoff requires a fresh, non-worsened gatecheck. This
 library cannot prove a human approved anything: the host application must
 gate approval to an authenticated human session/signature and must not let
 an agent create attestation records. REST binds 127.0.0.1 by default.
 v0.8.1 adds exact-XDR digest binding (modified XDR refused at handoff)
 and `createSignatureApprovalVerifier` for host/wallet signatures over
 the canonical approval payload; the signing key stays outside
-Pre-Flight, and proving that key belongs to an authenticated human
+Gatecheck, and proving that key belongs to an authenticated human
 remains the host's responsibility.
 
 ## Anti-replay persistence (v0.9.0)
@@ -87,10 +87,17 @@ Consumed approvals are remembered in-process by default. For replay
 protection that survives restarts, pass a persistent `nonceStore`
 (`createFileNonceStore(path)` from `src/nonce-store.js`, or a
 host-provided `{has, consume}` store with atomic consume) to
-`signingHandoff`, or set `PREFLIGHT_NONCE_STORE_PATH` for the MCP
+`signingHandoff`, or set `GATECHECK_NONCE_STORE_PATH` for the MCP
 server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
+
+## v2.1.0
+
+Rename release (495 tests): product/repo/package/MCP tools/env vars
+renamed to Stellar Gatecheck to avoid a namesake collision; no
+behaviour change. Gates unchanged: A–E conditional, F Adoption not
+ready.
 
 ## v2.0.3
 
@@ -187,7 +194,7 @@ dedupe on the event id), retries are bounded (hard cap 5), and the
 secret never appears in results, errors, or logs. There is no
 persistent outbox; hosts queue durably themselves. The MCP server can
 enforce a host agent-risk policy server-side
-(`PREFLIGHT_POLICY_PATH`): `DENY` refuses before any ledger read,
+(`GATECHECK_POLICY_PATH`): `DENY` refuses before any ledger read,
 `REQUIRE_APPROVAL` refuses direct unsigned-XDR repair, batch spend
 accumulates intra-batch, and unreadable policy/state fails closed;
 policy knobs in tool arguments are refused. Anomaly scan output is a
@@ -204,7 +211,7 @@ pilot: none, CI live on GitHub Actions; see `docs/quality-gates.md`.
 
 Signing handoff validates every handed-off XDR (unsigned, operation
 allowlist, destination/amount/asset against the approved payment) even
-when no XDR digest was bound, and requires the fresh pre-flight to be
+when no XDR digest was bound, and requires the fresh gatecheck to be
 digest-bound to the proposal payment. Verdict inputs redact
 apiKey/token/authorization/mnemonic material and label memo content
 untrusted. REST bounds concurrency and rate-limits GET routes; the MCP

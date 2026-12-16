@@ -63,7 +63,7 @@ test("version/engine agree across package, lockfile, src, README, evidence", () 
   }
   for (const f of pkg.files)
     assert.ok(existsSync(new URL(f, root)), `files entry ${f}`);
-  assert.ok(existsSync(new URL(pkg.bin["stellar-preflight"], root)), "bin target");
+  assert.ok(existsSync(new URL(pkg.bin["stellar-gatecheck"], root)), "bin target");
   const subpaths = Object.keys(pkg.exports).length - 1;
   for (const rel of ["evidence.html", "docs/architecture.md", "docs/product-overview.md"])
     assert.ok(new RegExp(`root \\+ ${subpaths}`, "i").test(read(rel)),
@@ -130,16 +130,16 @@ test("benchmark/held-out/wild numbers in README+evidence match data JSON", () =>
   const testnet = bench.summary.byEvidence.testnet;
   for (const [label, tier] of [["mock", mock], ["testnet", testnet]]) {
     assert.ok(readme.includes(`${tier.rows} rows`), `README ${label} rows`);
-    assert.ok(readme.includes(pct1(tier.preflight.accuracy)), `README ${label} accuracy`);
-    assert.ok(readme.includes(pct1(tier.preflight.detectionRateRecall)),
+    assert.ok(readme.includes(pct1(tier.gatecheck.accuracy)), `README ${label} accuracy`);
+    assert.ok(readme.includes(pct1(tier.gatecheck.detectionRateRecall)),
       `README ${label} recall`);
     assert.ok(evidence.includes(`${tier.rows} rows`), `evidence ${label} rows`);
-    assert.ok(evidence.includes(pct1(tier.preflight.accuracy)), `evidence ${label} accuracy`);
+    assert.ok(evidence.includes(pct1(tier.gatecheck.accuracy)), `evidence ${label} accuracy`);
   }
-  assert.ok(readme.includes(`FPR ${pct1(mock.preflight.falsePositiveRate)}`), "README mock FPR");
+  assert.ok(readme.includes(`FPR ${pct1(mock.gatecheck.falsePositiveRate)}`), "README mock FPR");
   const overview = read("docs/product-overview.md");
-  assert.ok(overview.includes(pct2id(mock.preflight.accuracy)), "overview mock accuracy");
-  assert.ok(overview.includes(pct2id(testnet.preflight.accuracy)),
+  assert.ok(overview.includes(pct2id(mock.gatecheck.accuracy)), "overview mock accuracy");
+  assert.ok(overview.includes(pct2id(testnet.gatecheck.accuracy)),
     "overview testnet accuracy");
   for (const rel of ["data/heldout-benchmark.json", "data/heldout2-benchmark.json"]) {
     const held = readJson(rel);

@@ -10,7 +10,7 @@
     "sdkBuild": "local SDK construction only (Asset/Operation.payment/Memo.text/TransactionBuilder); no account-state reads",
     "sdkMemoGuard": "sdkBuild + Horizon.Server.checkMemoRequired (SEP-29 guard inside submitTransaction); testnet rows only",
     "simulation": "no Horizon dry-run for classic payments; Soroban RPC simulateTransaction rejects classic payment ops (see rpcProbe)",
-    "submitAndSee": "ground-truth attempt only, not a preflight; failed classic tx consumes fee + sequence"
+    "submitAndSee": "ground-truth attempt only, not a gatecheck; failed classic tx consumes fee + sequence"
   },
   "rpcProbe": {
     "endpoint": "https://soroban-testnet.stellar.org simulateTransaction",
@@ -33,7 +33,7 @@
       "WILL_FAIL": 68,
       "RISKY": 18
     },
-    "preflight": {
+    "gatecheck": {
       "n": 154,
       "tp": 84,
       "fp": 4,
@@ -98,7 +98,7 @@
     "byEvidence": {
       "mock": {
         "rows": 128,
-        "preflight": {
+        "gatecheck": {
           "n": 128,
           "tp": 67,
           "fp": 4,
@@ -122,7 +122,7 @@
           "falsePositiveRate": 0.0167,
           "falseNegativeRate": 0.8088
         },
-        "preflightLatency": {
+        "gatecheckLatency": {
           "n": 128,
           "medianMs": 0.635,
           "p95Ms": 1.726,
@@ -141,7 +141,7 @@
       },
       "testnet": {
         "rows": 26,
-        "preflight": {
+        "gatecheck": {
           "n": 26,
           "tp": 17,
           "fp": 0,
@@ -165,7 +165,7 @@
           "falsePositiveRate": 0,
           "falseNegativeRate": 0.8333
         },
-        "preflightLatency": {
+        "gatecheckLatency": {
           "n": 26,
           "medianMs": 664.684,
           "p95Ms": 2784.72,
@@ -186,7 +186,7 @@
     "byCategory": {
       "trustline": {
         "rows": 18,
-        "preflight": {
+        "gatecheck": {
           "n": 18,
           "tp": 11,
           "fp": 0,
@@ -213,7 +213,7 @@
       },
       "insufficient-balance": {
         "rows": 17,
-        "preflight": {
+        "gatecheck": {
           "n": 17,
           "tp": 13,
           "fp": 0,
@@ -240,7 +240,7 @@
       },
       "memo": {
         "rows": 17,
-        "preflight": {
+        "gatecheck": {
           "n": 17,
           "tp": 8,
           "fp": 0,
@@ -267,7 +267,7 @@
       },
       "authorization": {
         "rows": 17,
-        "preflight": {
+        "gatecheck": {
           "n": 17,
           "tp": 13,
           "fp": 0,
@@ -294,7 +294,7 @@
       },
       "issuer-identity": {
         "rows": 17,
-        "preflight": {
+        "gatecheck": {
           "n": 17,
           "tp": 10,
           "fp": 0,
@@ -321,7 +321,7 @@
       },
       "reserve-fee": {
         "rows": 15,
-        "preflight": {
+        "gatecheck": {
           "n": 15,
           "tp": 8,
           "fp": 1,
@@ -348,7 +348,7 @@
       },
       "batch-capacity": {
         "rows": 19,
-        "preflight": {
+        "gatecheck": {
           "n": 19,
           "tp": 6,
           "fp": 2,
@@ -375,7 +375,7 @@
       },
       "duplicate": {
         "rows": 19,
-        "preflight": {
+        "gatecheck": {
           "n": 19,
           "tp": 6,
           "fp": 0,
@@ -402,7 +402,7 @@
       },
       "input-format": {
         "rows": 15,
-        "preflight": {
+        "gatecheck": {
           "n": 15,
           "tp": 9,
           "fp": 1,
@@ -452,7 +452,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.874,
+      "gatecheckLatencyMs": 0.874,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.549,
@@ -481,7 +481,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.404,
+      "gatecheckLatencyMs": 1.404,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.468,
@@ -510,7 +510,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.648,
+      "gatecheckLatencyMs": 0.648,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.449,
@@ -539,7 +539,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.624,
+      "gatecheckLatencyMs": 0.624,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.446,
@@ -568,7 +568,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.697,
+      "gatecheckLatencyMs": 0.697,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.442,
@@ -597,7 +597,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.667,
+      "gatecheckLatencyMs": 0.667,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.444,
@@ -626,7 +626,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.667,
+      "gatecheckLatencyMs": 0.667,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.396,
@@ -655,7 +655,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.614,
+      "gatecheckLatencyMs": 0.614,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.352,
@@ -684,7 +684,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.59,
+      "gatecheckLatencyMs": 0.59,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.436,
@@ -713,7 +713,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.446,
+      "gatecheckLatencyMs": 1.446,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.592,
@@ -740,7 +740,7 @@
       "findingCodes": [
         "op_no_destination"
       ],
-      "preflightLatencyMs": 0.863,
+      "gatecheckLatencyMs": 0.863,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.566,
@@ -769,7 +769,7 @@
         "asset_code_casing",
         "op_src_no_trust"
       ],
-      "preflightLatencyMs": 0.884,
+      "gatecheckLatencyMs": 0.884,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.546,
@@ -798,7 +798,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.709,
+      "gatecheckLatencyMs": 0.709,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.568,
@@ -827,7 +827,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.756,
+      "gatecheckLatencyMs": 0.756,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.537,
@@ -856,7 +856,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.88,
+      "gatecheckLatencyMs": 0.88,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.925,
@@ -885,7 +885,7 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 1.019,
+      "gatecheckLatencyMs": 1.019,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.609,
@@ -914,7 +914,7 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 2.153,
+      "gatecheckLatencyMs": 2.153,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.547,
@@ -943,7 +943,7 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.754,
+      "gatecheckLatencyMs": 0.754,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.48,
@@ -972,7 +972,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.621,
+      "gatecheckLatencyMs": 0.621,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.505,
@@ -1001,7 +1001,7 @@
         "known_issuer",
         "op_src_no_trust"
       ],
-      "preflightLatencyMs": 0.669,
+      "gatecheckLatencyMs": 0.669,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.398,
@@ -1030,7 +1030,7 @@
         "known_issuer",
         "source_not_found"
       ],
-      "preflightLatencyMs": 0.764,
+      "gatecheckLatencyMs": 0.764,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.437,
@@ -1058,7 +1058,7 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.663,
+      "gatecheckLatencyMs": 0.663,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.547,
@@ -1086,7 +1086,7 @@
         "native_payment",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.654,
+      "gatecheckLatencyMs": 0.654,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.309,
@@ -1114,7 +1114,7 @@
         "native_payment",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.622,
+      "gatecheckLatencyMs": 0.622,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.299,
@@ -1143,7 +1143,7 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.612,
+      "gatecheckLatencyMs": 0.612,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.373,
@@ -1172,7 +1172,7 @@
         "known_issuer",
         "op_src_no_trust"
       ],
-      "preflightLatencyMs": 0.607,
+      "gatecheckLatencyMs": 0.607,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.366,
@@ -1200,7 +1200,7 @@
         "trustline_ok",
         "known_issuer"
       ],
-      "preflightLatencyMs": 0.571,
+      "gatecheckLatencyMs": 0.571,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.406,
@@ -1228,7 +1228,7 @@
         "op_no_trust",
         "known_issuer"
       ],
-      "preflightLatencyMs": 0.549,
+      "gatecheckLatencyMs": 0.549,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.348,
@@ -1258,7 +1258,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.636,
+      "gatecheckLatencyMs": 0.636,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.321,
@@ -1288,7 +1288,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.656,
+      "gatecheckLatencyMs": 0.656,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.963,
@@ -1319,7 +1319,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.06,
+      "gatecheckLatencyMs": 1.06,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.906,
@@ -1350,7 +1350,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.298,
+      "gatecheckLatencyMs": 1.298,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.664,
@@ -1380,7 +1380,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.072,
+      "gatecheckLatencyMs": 1.072,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.496,
@@ -1407,7 +1407,7 @@
       "findingCodes": [
         "invalid_memo"
       ],
-      "preflightLatencyMs": 0.569,
+      "gatecheckLatencyMs": 0.569,
       "sdkBuildDetected": true,
       "sdkBuildError": "Expects string or Uint8Array, max 28 bytes",
       "sdkBuildLatencyMs": 0.193,
@@ -1437,7 +1437,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.737,
+      "gatecheckLatencyMs": 0.737,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.462,
@@ -1464,7 +1464,7 @@
       "findingCodes": [
         "invalid_memo"
       ],
-      "preflightLatencyMs": 0.525,
+      "gatecheckLatencyMs": 0.525,
       "sdkBuildDetected": true,
       "sdkBuildError": "Expects string or Uint8Array, max 28 bytes",
       "sdkBuildLatencyMs": 0.182,
@@ -1493,7 +1493,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.051,
+      "gatecheckLatencyMs": 1.051,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.552,
@@ -1522,7 +1522,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.066,
+      "gatecheckLatencyMs": 1.066,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.645,
@@ -1552,7 +1552,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.011,
+      "gatecheckLatencyMs": 1.011,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.449,
@@ -1582,7 +1582,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.749,
+      "gatecheckLatencyMs": 0.749,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.379,
@@ -1609,7 +1609,7 @@
       "findingCodes": [
         "invalid_destination"
       ],
-      "preflightLatencyMs": 0.749,
+      "gatecheckLatencyMs": 0.749,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
       "sdkBuildLatencyMs": 0.253,
@@ -1639,7 +1639,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.743,
+      "gatecheckLatencyMs": 0.743,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.389,
@@ -1670,7 +1670,7 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.741,
+      "gatecheckLatencyMs": 0.741,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.418,
@@ -1701,7 +1701,7 @@
         "issuer_auth_required",
         "op_src_not_authorized"
       ],
-      "preflightLatencyMs": 0.849,
+      "gatecheckLatencyMs": 0.849,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.526,
@@ -1732,7 +1732,7 @@
         "issuer_auth_required",
         "op_src_not_authorized"
       ],
-      "preflightLatencyMs": 0.861,
+      "gatecheckLatencyMs": 0.861,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.403,
@@ -1763,7 +1763,7 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.768,
+      "gatecheckLatencyMs": 0.768,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.375,
@@ -1794,7 +1794,7 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.786,
+      "gatecheckLatencyMs": 0.786,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.406,
@@ -1824,7 +1824,7 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.64,
+      "gatecheckLatencyMs": 0.64,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.403,
@@ -1855,7 +1855,7 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.72,
+      "gatecheckLatencyMs": 0.72,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.375,
@@ -1887,7 +1887,7 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.725,
+      "gatecheckLatencyMs": 0.725,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.383,
@@ -1918,7 +1918,7 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.664,
+      "gatecheckLatencyMs": 0.664,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.412,
@@ -1948,7 +1948,7 @@
         "issuer_flags_unavailable",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.634,
+      "gatecheckLatencyMs": 1.634,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.433,
@@ -1980,7 +1980,7 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.777,
+      "gatecheckLatencyMs": 0.777,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.35,
@@ -2011,7 +2011,7 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.501,
+      "gatecheckLatencyMs": 1.501,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.625,
@@ -2040,7 +2040,7 @@
         "sender_funded",
         "provider_data_malformed"
       ],
-      "preflightLatencyMs": 1.124,
+      "gatecheckLatencyMs": 1.124,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.395,
@@ -2072,7 +2072,7 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.727,
+      "gatecheckLatencyMs": 0.727,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.376,
@@ -2101,7 +2101,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.615,
+      "gatecheckLatencyMs": 0.615,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 1.067,
@@ -2130,7 +2130,7 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.884,
+      "gatecheckLatencyMs": 0.884,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.504,
@@ -2159,7 +2159,7 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.793,
+      "gatecheckLatencyMs": 0.793,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.385,
@@ -2188,7 +2188,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.71,
+      "gatecheckLatencyMs": 0.71,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.423,
@@ -2216,7 +2216,7 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "preflightLatencyMs": 3.027,
+      "gatecheckLatencyMs": 3.027,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.936,
@@ -2244,7 +2244,7 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.387,
+      "gatecheckLatencyMs": 1.387,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.429,
@@ -2274,7 +2274,7 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.377,
+      "gatecheckLatencyMs": 1.377,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.408,
@@ -2303,7 +2303,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.64,
+      "gatecheckLatencyMs": 0.64,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
       "sdkBuildLatencyMs": 0.049,
@@ -2330,7 +2330,7 @@
       "findingCodes": [
         "invalid_issuer"
       ],
-      "preflightLatencyMs": 0.326,
+      "gatecheckLatencyMs": 0.326,
       "sdkBuildDetected": true,
       "sdkBuildError": "Issuer is invalid",
       "sdkBuildLatencyMs": 0.063,
@@ -2357,7 +2357,7 @@
       "findingCodes": [
         "invalid_issuer"
       ],
-      "preflightLatencyMs": 0.316,
+      "gatecheckLatencyMs": 0.316,
       "sdkBuildDetected": true,
       "sdkBuildError": "Issuer is invalid",
       "sdkBuildLatencyMs": 0.015,
@@ -2386,7 +2386,7 @@
         "lookalike_native",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.603,
+      "gatecheckLatencyMs": 0.603,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.446,
@@ -2413,7 +2413,7 @@
       "findingCodes": [
         "invalid_asset_code"
       ],
-      "preflightLatencyMs": 0.369,
+      "gatecheckLatencyMs": 0.369,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
       "sdkBuildLatencyMs": 0.024,
@@ -2441,7 +2441,7 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.543,
+      "gatecheckLatencyMs": 0.543,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.919,
@@ -2468,7 +2468,7 @@
       "findingCodes": [
         "invalid_asset_code"
       ],
-      "preflightLatencyMs": 0.331,
+      "gatecheckLatencyMs": 0.331,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
       "sdkBuildLatencyMs": 0.023,
@@ -2497,7 +2497,7 @@
         "destination_below_min_reserve",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.58,
+      "gatecheckLatencyMs": 0.58,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.366,
@@ -2526,7 +2526,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.633,
+      "gatecheckLatencyMs": 0.633,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.422,
@@ -2556,7 +2556,7 @@
         "sender_funded",
         "sender_fee_underfunded"
       ],
-      "preflightLatencyMs": 0.687,
+      "gatecheckLatencyMs": 0.687,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.41,
@@ -2585,7 +2585,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 3.914,
+      "gatecheckLatencyMs": 3.914,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.542,
@@ -2615,7 +2615,7 @@
         "sender_funded",
         "sender_fee_underfunded"
       ],
-      "preflightLatencyMs": 0.697,
+      "gatecheckLatencyMs": 0.697,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.384,
@@ -2643,7 +2643,7 @@
         "native_payment",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.482,
+      "gatecheckLatencyMs": 0.482,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.355,
@@ -2671,7 +2671,7 @@
         "native_payment",
         "op_underfunded"
       ],
-      "preflightLatencyMs": 0.479,
+      "gatecheckLatencyMs": 0.479,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.333,
@@ -2699,7 +2699,7 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.459,
+      "gatecheckLatencyMs": 0.459,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.384,
@@ -2726,7 +2726,7 @@
       "findingCodes": [
         "op_no_destination"
       ],
-      "preflightLatencyMs": 0.454,
+      "gatecheckLatencyMs": 0.454,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.276,
@@ -2753,7 +2753,7 @@
       "findingCodes": [
         "op_no_destination"
       ],
-      "preflightLatencyMs": 0.432,
+      "gatecheckLatencyMs": 0.432,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.255,
@@ -2781,7 +2781,7 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.442,
+      "gatecheckLatencyMs": 0.442,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.364,
@@ -2811,7 +2811,7 @@
         "sender_funded",
         "fee_headroom_below_p90"
       ],
-      "preflightLatencyMs": 0.514,
+      "gatecheckLatencyMs": 0.514,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.375,
@@ -2840,7 +2840,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 1.726,
+      "gatecheckLatencyMs": 1.726,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.504,
@@ -2871,7 +2871,7 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 1.726,
+      "gatecheckLatencyMs": 1.726,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.257,
@@ -2900,7 +2900,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.609,
+      "gatecheckLatencyMs": 0.609,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.349,
@@ -2930,7 +2930,7 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.609,
+      "gatecheckLatencyMs": 0.609,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.21,
@@ -2959,7 +2959,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.533,
+      "gatecheckLatencyMs": 0.533,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.366,
@@ -2989,7 +2989,7 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.533,
+      "gatecheckLatencyMs": 0.533,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.173,
@@ -3020,7 +3020,7 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.533,
+      "gatecheckLatencyMs": 0.533,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.134,
@@ -3049,7 +3049,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.7,
+      "gatecheckLatencyMs": 0.7,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.393,
@@ -3080,7 +3080,7 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.7,
+      "gatecheckLatencyMs": 0.7,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.174,
@@ -3108,7 +3108,7 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.574,
+      "gatecheckLatencyMs": 0.574,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.316,
@@ -3138,7 +3138,7 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.574,
+      "gatecheckLatencyMs": 0.574,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.168,
@@ -3167,7 +3167,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.524,
+      "gatecheckLatencyMs": 0.524,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.37,
@@ -3196,7 +3196,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.524,
+      "gatecheckLatencyMs": 0.524,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.649,
@@ -3225,7 +3225,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.511,
+      "gatecheckLatencyMs": 0.511,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.385,
@@ -3254,7 +3254,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.511,
+      "gatecheckLatencyMs": 0.511,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.216,
@@ -3283,7 +3283,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.46,
+      "gatecheckLatencyMs": 0.46,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.634,
@@ -3312,7 +3312,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.46,
+      "gatecheckLatencyMs": 0.46,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.497,
@@ -3341,7 +3341,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.668,
+      "gatecheckLatencyMs": 0.668,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.457,
@@ -3371,7 +3371,7 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.668,
+      "gatecheckLatencyMs": 0.668,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.288,
@@ -3399,7 +3399,7 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 17.919,
+      "gatecheckLatencyMs": 17.919,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.568,
@@ -3428,7 +3428,7 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 17.919,
+      "gatecheckLatencyMs": 17.919,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.203,
@@ -3457,7 +3457,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.521,
+      "gatecheckLatencyMs": 0.521,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.411,
@@ -3486,7 +3486,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.521,
+      "gatecheckLatencyMs": 0.521,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.219,
@@ -3515,7 +3515,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.471,
+      "gatecheckLatencyMs": 0.471,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.332,
@@ -3544,7 +3544,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.471,
+      "gatecheckLatencyMs": 0.471,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.17,
@@ -3573,7 +3573,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.439,
+      "gatecheckLatencyMs": 0.439,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.341,
@@ -3603,7 +3603,7 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.439,
+      "gatecheckLatencyMs": 0.439,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.21,
@@ -3633,7 +3633,7 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.439,
+      "gatecheckLatencyMs": 0.439,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.145,
@@ -3662,7 +3662,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.495,
+      "gatecheckLatencyMs": 0.495,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.303,
@@ -3693,7 +3693,7 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.495,
+      "gatecheckLatencyMs": 0.495,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.182,
@@ -3722,7 +3722,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.512,
+      "gatecheckLatencyMs": 0.512,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.338,
@@ -3753,7 +3753,7 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "preflightLatencyMs": 0.512,
+      "gatecheckLatencyMs": 0.512,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.155,
@@ -3782,7 +3782,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.442,
+      "gatecheckLatencyMs": 0.442,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.29,
@@ -3811,7 +3811,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.442,
+      "gatecheckLatencyMs": 0.442,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.15,
@@ -3838,7 +3838,7 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.313,
+      "gatecheckLatencyMs": 0.313,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
       "sdkBuildLatencyMs": 0.173,
@@ -3865,7 +3865,7 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.364,
+      "gatecheckLatencyMs": 0.364,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
       "sdkBuildLatencyMs": 0.053,
@@ -3892,7 +3892,7 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.423,
+      "gatecheckLatencyMs": 0.423,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
       "sdkBuildLatencyMs": 0.069,
@@ -3919,7 +3919,7 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.202,
+      "gatecheckLatencyMs": 0.202,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.289,
@@ -3948,7 +3948,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.574,
+      "gatecheckLatencyMs": 0.574,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.281,
@@ -3977,7 +3977,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.875,
+      "gatecheckLatencyMs": 0.875,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.756,
@@ -4006,7 +4006,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.58,
+      "gatecheckLatencyMs": 0.58,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.331,
@@ -4035,7 +4035,7 @@
         "known_issuer",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.484,
+      "gatecheckLatencyMs": 0.484,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.294,
@@ -4062,7 +4062,7 @@
       "findingCodes": [
         "invalid_destination"
       ],
-      "preflightLatencyMs": 0.3,
+      "gatecheckLatencyMs": 0.3,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
       "sdkBuildLatencyMs": 0.08,
@@ -4089,7 +4089,7 @@
       "findingCodes": [
         "invalid_destination"
       ],
-      "preflightLatencyMs": 0.273,
+      "gatecheckLatencyMs": 0.273,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
       "sdkBuildLatencyMs": 0.064,
@@ -4116,7 +4116,7 @@
       "findingCodes": [
         "invalid_amount"
       ],
-      "preflightLatencyMs": 0.238,
+      "gatecheckLatencyMs": 0.238,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
       "sdkBuildLatencyMs": 0.047,
@@ -4144,7 +4144,7 @@
         "native_payment",
         "sender_funded"
       ],
-      "preflightLatencyMs": 0.41,
+      "gatecheckLatencyMs": 0.41,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.285,
@@ -4174,7 +4174,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269633,
-      "preflightLatencyMs": 2224.824,
+      "gatecheckLatencyMs": 2224.824,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.728,
@@ -4212,7 +4212,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269634,
-      "preflightLatencyMs": 258.285,
+      "gatecheckLatencyMs": 258.285,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.61,
@@ -4256,7 +4256,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269635,
-      "preflightLatencyMs": 3055.457,
+      "gatecheckLatencyMs": 3055.457,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 21.543,
@@ -4300,7 +4300,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269636,
-      "preflightLatencyMs": 1023.949,
+      "gatecheckLatencyMs": 1023.949,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.62,
@@ -4338,7 +4338,7 @@
         "op_underfunded"
       ],
       "ledgerSequence": 6269637,
-      "preflightLatencyMs": 288.133,
+      "gatecheckLatencyMs": 288.133,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.721,
@@ -4381,7 +4381,7 @@
         "op_src_no_trust"
       ],
       "ledgerSequence": 6269638,
-      "preflightLatencyMs": 2784.72,
+      "gatecheckLatencyMs": 2784.72,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.761,
@@ -4424,7 +4424,7 @@
         "op_underfunded"
       ],
       "ledgerSequence": 6269640,
-      "preflightLatencyMs": 2047.563,
+      "gatecheckLatencyMs": 2047.563,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.435,
@@ -4469,7 +4469,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269641,
-      "preflightLatencyMs": 1136.361,
+      "gatecheckLatencyMs": 1136.361,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.553,
@@ -4509,7 +4509,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269641,
-      "preflightLatencyMs": 249.737,
+      "gatecheckLatencyMs": 249.737,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.56,
@@ -4549,7 +4549,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269642,
-      "preflightLatencyMs": 290.114,
+      "gatecheckLatencyMs": 290.114,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.623,
@@ -4590,7 +4590,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269643,
-      "preflightLatencyMs": 2342.297,
+      "gatecheckLatencyMs": 2342.297,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.584,
@@ -4636,7 +4636,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269644,
-      "preflightLatencyMs": 296.801,
+      "gatecheckLatencyMs": 296.801,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.577,
@@ -4676,7 +4676,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269646,
-      "preflightLatencyMs": 2206.928,
+      "gatecheckLatencyMs": 2206.928,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.495,
@@ -4714,7 +4714,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269647,
-      "preflightLatencyMs": 251.676,
+      "gatecheckLatencyMs": 251.676,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.475,
@@ -4752,7 +4752,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269648,
-      "preflightLatencyMs": 2175.276,
+      "gatecheckLatencyMs": 2175.276,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.494,
@@ -4791,7 +4791,7 @@
         "op_src_no_trust"
       ],
       "ledgerSequence": 6269649,
-      "preflightLatencyMs": 305.419,
+      "gatecheckLatencyMs": 305.419,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.519,
@@ -4834,7 +4834,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269650,
-      "preflightLatencyMs": 2016.065,
+      "gatecheckLatencyMs": 2016.065,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.526,
@@ -4873,7 +4873,7 @@
         "sender_fee_underfunded"
       ],
       "ledgerSequence": 6269651,
-      "preflightLatencyMs": 1830.077,
+      "gatecheckLatencyMs": 1830.077,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.571,
@@ -4913,7 +4913,7 @@
         "op_underfunded"
       ],
       "ledgerSequence": 6269651,
-      "preflightLatencyMs": 286.643,
+      "gatecheckLatencyMs": 286.643,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.492,
@@ -4954,7 +4954,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269651,
-      "preflightLatencyMs": 133.607,
+      "gatecheckLatencyMs": 133.607,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.467,
@@ -4993,7 +4993,7 @@
         "aggregate_op_line_full"
       ],
       "ledgerSequence": 6269651,
-      "preflightLatencyMs": 133.607,
+      "gatecheckLatencyMs": 133.607,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.756,
@@ -5037,7 +5037,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269654,
-      "preflightLatencyMs": 1248.242,
+      "gatecheckLatencyMs": 1248.242,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 2.242,
@@ -5075,7 +5075,7 @@
         "sender_funded"
       ],
       "ledgerSequence": 6269654,
-      "preflightLatencyMs": 1248.242,
+      "gatecheckLatencyMs": 1248.242,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
       "sdkBuildLatencyMs": 0.301,
@@ -5111,7 +5111,7 @@
         "invalid_amount"
       ],
       "ledgerSequence": null,
-      "preflightLatencyMs": 0.425,
+      "gatecheckLatencyMs": 0.425,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
       "sdkBuildLatencyMs": 0.151,
@@ -5148,7 +5148,7 @@
         "invalid_destination"
       ],
       "ledgerSequence": null,
-      "preflightLatencyMs": 0.308,
+      "gatecheckLatencyMs": 0.308,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
       "sdkBuildLatencyMs": 0.137,
@@ -5185,7 +5185,7 @@
         "invalid_memo"
       ],
       "ledgerSequence": null,
-      "preflightLatencyMs": 0.184,
+      "gatecheckLatencyMs": 0.184,
       "sdkBuildDetected": true,
       "sdkBuildError": "Expects string or Uint8Array, max 28 bytes",
       "sdkBuildLatencyMs": 0.195,

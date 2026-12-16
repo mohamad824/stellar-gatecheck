@@ -4,7 +4,7 @@
 // Every case here was a GO (or crash) before the fix.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HorizonClient, preflightOne, preflightBatch, evaluatePayment,
+import { HorizonClient, gatecheckOne, gatecheckBatch, evaluatePayment,
   assessFreshness, UNCERTAINTY, KNOWN_ISSUERS } from "../src/core.js";
 import { HorizonProvider, RpcProvider } from "../src/provider.js";
 
@@ -72,18 +72,18 @@ test("v08 freshness: null/garbage closedAt or sequence is INSUFFICIENT_DATA", ()
     UNCERTAINTY.INSUFFICIENT_DATA);
 });
 
-test("v08 preflight: future-dated ledger is RISKY, never GO", async () => {
-  const r = await preflightOne(pay(), mockProvider({ ledgers: [ledger(100, 3600)] }));
+test("v08 gatecheck: future-dated ledger is RISKY, never GO", async () => {
+  const r = await gatecheckOne(pay(), mockProvider({ ledgers: [ledger(100, 3600)] }));
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("stale_ledger_data"));
   assert.equal(r.provenance.freshness.state, "STALE");
-  const skew = await preflightOne(pay(), mockProvider({ ledgers: [ledger(100, 30)] }));
+  const skew = await gatecheckOne(pay(), mockProvider({ ledgers: [ledger(100, 30)] }));
   assert.equal(skew.status, "GO");
 });
 
-test("v08 preflight: null/garbage closedAt is RISKY INSUFFICIENT_DATA, not GO", async () => {
+test("v08 gatecheck: null/garbage closedAt is RISKY INSUFFICIENT_DATA, not GO", async () => {
   for (const closedAt of [null, "garbage", undefined]) {
-    const r = await preflightOne(pay(), mockProvider({
+    const r = await gatecheckOne(pay(), mockProvider({
       ledgers: [{ sequence: 100, closedAt, baseReserveInStroops: 5000000 }] }));
     assert.equal(r.status, "RISKY", String(closedAt));
     assert.ok(codes(r).includes("ledger_unavailable"));
@@ -96,13 +96,13 @@ test("v08 preflight: null/garbage closedAt is RISKY INSUFFICIENT_DATA, not GO", 
       { sequence: 100, closed_at: "not-a-date", base_reserve_in_stroops: 5000000 }] } })
     : url.includes("/fee_stats") ? jsonRes({ fee_charged: { mode: "100", p90: "100" } })
     : jsonRes(acct()));
-  const r = await preflightOne(pay(), horizon);
+  const r = await gatecheckOne(pay(), horizon);
   assert.equal(r.status, "RISKY");
   assert.equal(r.provenance.freshness.state, "INSUFFICIENT_DATA");
 });
 
-test("v08 preflight: sequence regression between reads is RISKY", async () => {
-  const r = await preflightOne(pay(), mockProvider({ ledgers: [ledger(100), ledger(99)] }));
+test("v08 gatecheck: sequence regression between reads is RISKY", async () => {
+  const r = await gatecheckOne(pay(), mockProvider({ ledgers: [ledger(100), ledger(99)] }));
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("ledger_sequence_regression"));
   assert.equal(r.provenance.snapshot.spanLedgers, -1);
@@ -110,8 +110,8 @@ test("v08 preflight: sequence regression between reads is RISKY", async () => {
   assert.equal(r.provenance.ledgerSequence, 100); // opening/account ledger
 });
 
-test("v08 preflight: closing ledger read failure is RISKY (opening success does not cover it)", async () => {
-  const r = await preflightOne(pay(), mockProvider({
+test("v08 gatecheck: closing ledger read failure is RISKY (opening success does not cover it)", async () => {
+  const r = await gatecheckOne(pay(), mockProvider({
     ledgers: [ledger(100), new Error("closing read down")] }));
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("ledger_unavailable"));
@@ -121,8 +121,8 @@ test("v08 preflight: closing ledger read failure is RISKY (opening success does 
   assert.equal(r.provenance.freshness.state, "INSUFFICIENT_DATA");
 });
 
-test("v08 preflight: opening ledger read failure is RISKY, provenance claims no account ledger", async () => {
-  const r = await preflightOne(pay(), mockProvider({
+test("v08 gatecheck: opening ledger read failure is RISKY, provenance claims no account ledger", async () => {
+  const r = await gatecheckOne(pay(), mockProvider({
     ledgers: [new Error("opening read down"), ledger(100)] }));
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("ledger_unavailable"));
@@ -146,21 +146,21 @@ function horizonCacheFixture() {
 
 test("v08 cache: account refetched once ledger moves >2; provenance is the account ledger", async () => {
   const { state, client } = horizonCacheFixture();
-  const r1 = await preflightOne(pay(), client);
+  const r1 = await gatecheckOne(pay(), client);
   assert.equal(r1.status, "GO");
   assert.equal(r1.provenance.ledgerSequence, 100);
   assert.equal(state.destCalls, 1);
   // Ledger +2, trustline gone on-chain: cache still within lag, but
   // provenance must claim ledger 100 (when the account was read).
   state.seq = 102; state.trustline = false;
-  const r2 = await preflightOne(pay(), client);
+  const r2 = await gatecheckOne(pay(), client);
   assert.equal(state.destCalls, 1); // cache hit within lag
   assert.equal(r2.provenance.ledgerSequence, 100);
   assert.equal(r2.provenance.snapshot.accountLedgerSequence, 100);
   assert.equal(r2.provenance.snapshot.ledgerBefore, 102);
   // Ledger +3 from the tag: refetch, see the missing trustline.
   state.seq = 103;
-  const r3 = await preflightOne(pay(), client);
+  const r3 = await gatecheckOne(pay(), client);
   assert.equal(state.destCalls, 2);
   assert.equal(r3.status, "WILL_FAIL");
   assert.ok(codes(r3).includes("op_no_trust"));
@@ -292,45 +292,45 @@ test("v08 malformed: issuer flags garbage is RISKY, not read as truthy/falsy", (
   assert.equal(r2.status, "RISKY");
 });
 
-test("v08 malformed preflight: negative reserve in ledger record", async () => {
+test("v08 malformed gatecheck: negative reserve in ledger record", async () => {
   const horizon = new HorizonClient("mainnet", async (url) =>
     url.includes("/ledgers") ? jsonRes({ _embedded: { records: [
       { sequence: 100, closed_at: new Date().toISOString(), base_reserve_in_stroops: -5000000 }] } })
     : url.includes("/fee_stats") ? jsonRes({ fee_charged: { mode: "100", p90: "100" } })
     : jsonRes(acct()));
-  const r = await preflightOne(pay(), horizon); // recipient-only: still RISKY
+  const r = await gatecheckOne(pay(), horizon); // recipient-only: still RISKY
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("provider_data_malformed"));
   assert.equal(await horizon.getBaseReserveStroops(), null);
 });
 
-test("v08 malformed preflight: negative fee stats, feeEstimate not attached", async () => {
+test("v08 malformed gatecheck: negative fee stats, feeEstimate not attached", async () => {
   const horizon = new HorizonClient("mainnet", async (url) =>
     url.includes("/ledgers") ? jsonRes({ _embedded: { records: [
       { sequence: 100, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } })
     : url.includes("/fee_stats") ? jsonRes({ fee_charged: { mode: "-100", p90: "-100" } })
     : jsonRes(acct()));
-  const r = await preflightOne(pay(), horizon);
+  const r = await gatecheckOne(pay(), horizon);
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("provider_data_malformed"));
   assert.equal(r.feeEstimate, undefined);
   const fee = await horizon.getFeeEstimate();
   assert.equal(fee.malformed, true);
   // Custom provider returning a negative fee object: same gate.
-  const r2 = await preflightOne(pay({ source: SRC }),
+  const r2 = await gatecheckOne(pay({ source: SRC }),
     mockProvider({ fee: { modeStroops: -1, p90Stroops: -1 } }));
   assert.equal(r2.status, "RISKY");
   assert.ok(codes(r2).includes("provider_data_malformed"));
 });
 
-test("v08 malformed preflight: account without balances is RISKY, not ERROR", async () => {
+test("v08 malformed gatecheck: account without balances is RISKY, not ERROR", async () => {
   const broken = acct(); delete broken.balances;
   const horizon = new HorizonClient("mainnet", async (url) =>
     url.includes("/ledgers") ? jsonRes({ _embedded: { records: [
       { sequence: 100, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } })
     : url.includes("/fee_stats") ? jsonRes({ fee_charged: { mode: "100", p90: "100" } })
     : jsonRes(broken));
-  const r = await preflightOne(pay(), horizon);
+  const r = await gatecheckOne(pay(), horizon);
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("provider_data_malformed"));
 });
@@ -340,7 +340,7 @@ test("v08 malformed: legacy negative baseReserve is flagged, not consumed", asyn
     account: async () => acct(), baseReserve: async () => -0.5,
     feeEstimate: async () => ({ modeStroops: 100, p90Stroops: 100 }),
     latestLedger: async () => ledger(100, 0, { baseReserveInStroops: undefined }) };
-  const r = await preflightOne(pay(), legacy);
+  const r = await gatecheckOne(pay(), legacy);
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("provider_data_malformed"));
 });
@@ -370,7 +370,7 @@ test("v08 malformed RPC: garbage closeTime/reserve/fee do not crash or GO", asyn
   assert.equal((await rpc.getFeeEstimate()).malformed, true);
   const account = await rpc.getAccount(DEST, { asset: { code: "USDC", issuer: USDC } });
   assert.equal(account.memo_required_unavailable, true); // "yes" is not "0"
-  const r = await preflightOne(pay(), rpc);
+  const r = await gatecheckOne(pay(), rpc);
   assert.equal(r.status, "RISKY");
 });
 
@@ -380,7 +380,7 @@ test("v08 batch: 250 rows chunked at 100, total span >2 does not kill GO", async
   // 104-105. Whole-batch span is 5, each chunk span is 1.
   const provider = mockProvider({ ledgers: (call) => ledger(100 + call) });
   const rows = Array.from({ length: 250 }, (_, i) => pay({ amount: "1", memo: `m${i}` }));
-  const results = await preflightBatch(rows, provider);
+  const results = await gatecheckBatch(rows, provider);
   assert.ok(results.every((r) => r.status === "GO"));
   assert.equal(results[0].provenance.ledgerSequence, 100);
   assert.equal(results[100].provenance.ledgerSequence, 102);
@@ -395,7 +395,7 @@ test("v08 batch: 250 rows chunked at 100, total span >2 does not kill GO", async
 test("v08 batch: wide chunk span downgrades only that chunk's rows", async () => {
   const provider = mockProvider({ ledgers: (call) => ledger(100 + call * 10) });
   const rows = [pay({ memo: "a" }), pay({ memo: "b" }), pay({ memo: "c" }), pay({ memo: "d" })];
-  const results = await preflightBatch(rows, provider, { snapshotChunkSize: 2 });
+  const results = await gatecheckBatch(rows, provider, { snapshotChunkSize: 2 });
   assert.ok(results.every((r) => r.status === "RISKY" &&
     codes(r).includes("snapshot_inconsistent")));
 });
@@ -404,7 +404,7 @@ test("v08 batch: closing failure downgrades its chunk, earlier chunk stays GO", 
   const provider = mockProvider({ ledgers: [
     ledger(100), ledger(101), ledger(102), new Error("closing down")] });
   const rows = [pay({ memo: "a" }), pay({ memo: "b" }), pay({ memo: "c" }), pay({ memo: "d" })];
-  const results = await preflightBatch(rows, provider, { snapshotChunkSize: 2 });
+  const results = await gatecheckBatch(rows, provider, { snapshotChunkSize: 2 });
   assert.deepEqual(results.map((r) => r.status), ["GO", "GO", "RISKY", "RISKY"]);
   assert.ok(codes(results[2]).includes("ledger_unavailable"));
   assert.equal(results[2].provenance.snapshot.ledgerAfter, null);
@@ -413,13 +413,13 @@ test("v08 batch: closing failure downgrades its chunk, earlier chunk stays GO", 
 });
 
 test("v08 batch: duplicate + aggregate checks still span chunks", async () => {
-  const dup = await preflightBatch(
+  const dup = await gatecheckBatch(
     [pay({ memo: "x" }), pay({ memo: "y" }), pay({ memo: "x" })],
     mockProvider({}), { snapshotChunkSize: 1 });
   assert.deepEqual(dup.map((r) => r.status), ["GO", "GO", "RISKY"]);
   assert.ok(codes(dup[2]).includes("duplicate_payment"));
   const capped = acct({ balances: [native(), tl({ balance: "0.0000000", limit: "100.0000000" })] });
-  const agg = await preflightBatch(
+  const agg = await gatecheckBatch(
     [pay({ amount: "60", memo: "a" }), pay({ amount: "60", memo: "b" })],
     mockProvider({ account: capped }), { snapshotChunkSize: 1 });
   assert.equal(agg[0].status, "GO");
@@ -433,7 +433,7 @@ test("v08 secret: verdict.input carries no secret/password/privateKey/seed field
   const input = pay({ secret: secretValue, password: "hunter2-password",
     privateKey: "priv-key-value", seedPhrase: "alpha bravo charlie",
     nested: { seed: "nested-seed-value", note: "keep-me" } });
-  const r = await preflightOne(input, mockProvider({}));
+  const r = await gatecheckOne(input, mockProvider({}));
   assert.equal(r.status, "GO");
   for (const key of ["secret", "password", "privateKey", "seedPhrase"])
     assert.ok(!(key in r.input), key);
@@ -447,13 +447,13 @@ test("v08 secret: verdict.input carries no secret/password/privateKey/seed field
 
 test("v08 secret: secret pasted as destination/memo is redacted everywhere", async () => {
   const secretValue = "S" + "B".repeat(55);
-  const r = await preflightOne(
+  const r = await gatecheckOne(
     { destination: secretValue, amount: "5", assetCode: "XLM", memo: secretValue },
     mockProvider({}));
   assert.equal(r.status, "WILL_FAIL");
   assert.ok(!JSON.stringify(r).includes(secretValue));
   assert.equal(r.input.destination, "[REDACTED]");
-  const batch = await preflightBatch([pay({ secret: secretValue, memo: "z" })],
+  const batch = await gatecheckBatch([pay({ secret: secretValue, memo: "z" })],
     mockProvider({}));
   assert.ok(!JSON.stringify(batch).includes(secretValue));
   assert.ok(!("secret" in batch[0].input));

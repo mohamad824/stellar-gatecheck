@@ -4,9 +4,9 @@
 // P2 hardening: stable route schema (GET /v1/schema), argument validation,
 // per-IP rate limit, body-size cap, additive error codes. Success bodies
 // keep their pre-P2 shape for compatibility; schema version is also sent
-// as the X-Preflight-Schema header.
+// as the X-Gatecheck-Schema header.
 //
-// P3 LedgerProvider injection (schema stays stellar-preflight/rest@1;
+// P3 LedgerProvider injection (schema stays stellar-gatecheck/rest@1;
 // everything below is additive within rest@1):
 // - createRestServer({ provider })         one injected LedgerProvider
 //   (or legacy client) used for every ledger route.
@@ -47,7 +47,7 @@
 //   the host, never from a request body.
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
-import { HorizonClient, preflightOne, preflightBatch, summarize } from "./core.js";
+import { HorizonClient, gatecheckOne, gatecheckBatch, summarize } from "./core.js";
 import { RpcProvider, PROVIDER_CAPABILITIES, ProviderError } from "./provider.js";
 import { buildRepairPlan, buildBatchRepairPlan } from "./repair.js";
 import { analyzeBatch } from "./intelligence.js";
@@ -60,7 +60,7 @@ import { validateUnsignedXdr, verifyReceipt, validateToolArguments,
 import { sanitizeCorrelationId, generateCorrelationId }
   from "./observability.js";
 
-export const REST_SCHEMA = "stellar-preflight/rest@1";
+export const REST_SCHEMA = "stellar-gatecheck/rest@1";
 // Loopback hosts need no auth token; anything else is fail-closed
 // (see createRestServer): a non-loopback bind without opts.authToken
 // throws unless the operator explicitly passes
@@ -187,7 +187,7 @@ export function createRestServer(opts = {}) {
   const authToken = typeof opts.authToken === "string" && opts.authToken
     ? opts.authToken : null;
   if (!isLoopbackHost(host) && !authToken && !opts.allowUnauthenticatedNonLoopback)
-    throw new Error(`refusing non-loopback bind "${host}" without an auth token: pass opts.authToken (or PREFLIGHT_AUTH_TOKEN) or explicitly allowUnauthenticatedNonLoopback: true`);
+    throw new Error(`refusing non-loopback bind "${host}" without an auth token: pass opts.authToken (or GATECHECK_AUTH_TOKEN) or explicitly allowUnauthenticatedNonLoopback: true`);
   // Providers constructed by this server are shared across requests
   // (per kind+network) so their TTL/ledger-tagged cache and circuit
   // breaker actually persist; previously every request built a cold
@@ -261,7 +261,7 @@ export function createRestServer(opts = {}) {
     const isHealth = req.method === "GET" && pathname === "/health";
     if (!isHealth && inFlight >= maxConcurrent) {
       res.writeHead(503, { "content-type": "application/json",
-        "x-preflight-schema": REST_SCHEMA, "retry-after": "1" });
+        "x-gatecheck-schema": REST_SCHEMA, "retry-after": "1" });
       res.end(JSON.stringify({ error: `too many concurrent requests (cap ${maxConcurrent}); retry later`,
         code: "too_many_concurrent_requests", schema: REST_SCHEMA }));
       return;
@@ -280,7 +280,7 @@ export function createRestServer(opts = {}) {
     const send = (code, obj, headers = {}) => {
       if (res.writableEnded || res.headersSent) return;
       res.writeHead(code, { "content-type": "application/json",
-        "x-preflight-schema": REST_SCHEMA,
+        "x-gatecheck-schema": REST_SCHEMA,
         "x-correlation-id": correlationId, ...headers });
       res.end(JSON.stringify(obj));
       if (obs && !observed) {
@@ -355,7 +355,7 @@ export function createRestServer(opts = {}) {
             };
           } catch { observability = { status: "degraded" }; }
         }
-        return send(200, { ok: true, service: "stellar-preflight",
+        return send(200, { ok: true, service: "stellar-gatecheck",
           version, schema: REST_SCHEMA, host,
           provider: providerKindOf(injected, defaultKind),
           providers: REST_PROVIDER_KINDS,
@@ -416,8 +416,8 @@ export function createRestServer(opts = {}) {
         return fail(400, "invalid_network", "network must be mainnet or testnet");
       if (a.provider !== undefined && !REST_PROVIDER_KINDS.includes(a.provider))
         return fail(400, "invalid_provider", "provider must be horizon or rpc");
-      const toolForRoute = { "/v1/check": "preflight_check", "/v1/repair": "preflight_repair",
-        "/v1/batch": "preflight_batch", "/v1/batch-optimize": "batch_optimize",
+      const toolForRoute = { "/v1/check": "gatecheck_check", "/v1/repair": "gatecheck_repair",
+        "/v1/batch": "gatecheck_batch", "/v1/batch-optimize": "batch_optimize",
         "/v1/asset": "asset_verify", "/v1/failure-classify": "failure_risk",
         "/v1/validate-xdr": "validate_xdr", "/v1/verify-receipt": "verify_receipt" };
       // `provider` is a REST-level selector validated above, not a tool
@@ -454,15 +454,15 @@ export function createRestServer(opts = {}) {
       const needsProvider = url.pathname in ROUTE_CAPABILITIES;
       const client = needsProvider ? await resolveProvider(a, url.pathname) : null;
       if (url.pathname === "/v1/check") {
-        return send(200, await preflightOne(a, client));
+        return send(200, await gatecheckOne(a, client));
       }
       if (url.pathname === "/v1/repair") {
-        const result = await preflightOne(a, client, { includeContext: true });
+        const result = await gatecheckOne(a, client, { includeContext: true });
         const { context, ...pub } = result;
         return send(200, { result: pub, plan: buildRepairPlan(result, a) });
       }
       if (url.pathname === "/v1/batch" || url.pathname === "/v1/batch-optimize") {
-        const results = await preflightBatch(a.payments, client,
+        const results = await gatecheckBatch(a.payments, client,
           { includeContext: true, signal: deadline.signal });
         const batch = buildBatchRepairPlan(results, a);
         if (url.pathname === "/v1/batch-optimize")
@@ -532,19 +532,19 @@ export function createRestServer(opts = {}) {
   };
   server.requestTimeout = requestTimeoutMs;
   server.headersTimeout = headersTimeoutMs;
-  server.preflightMaxConcurrent = maxConcurrent;
-  server.preflightDeadlineMs = deadlineMs;
-  server.preflightHost = host;
-  server.preflightVersion = version;
-  server.preflightObservability = obs;
+  server.gatecheckMaxConcurrent = maxConcurrent;
+  server.gatecheckDeadlineMs = deadlineMs;
+  server.gatecheckHost = host;
+  server.gatecheckVersion = version;
+  server.gatecheckObservability = obs;
   return server;
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.argv[2] || 8787);
   const host = process.env.HOST || REST_DEFAULT_HOST;
   try {
-    createRestServer({ host, authToken: process.env.PREFLIGHT_AUTH_TOKEN || null })
+    createRestServer({ host, authToken: process.env.GATECHECK_AUTH_TOKEN || null })
       .listen(port, host,
-        () => console.log(`stellar-preflight REST on ${host}:${port}`));
+        () => console.log(`stellar-gatecheck REST on ${host}:${port}`));
   } catch (e) { console.error(String(e.message || e)); process.exit(1); }
 }

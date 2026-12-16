@@ -7,9 +7,9 @@ const pkg = JSON.parse(read("package.json"));
 const lock = JSON.parse(read("package-lock.json"));
 
 test("npm scoped: name, publishConfig, bin, lock in sync", () => {
-  assert.equal(pkg.name, "@mohamad824/stellar-preflight");
+  assert.equal(pkg.name, "@mohamad824/stellar-gatecheck");
   assert.deepEqual(pkg.publishConfig, { access: "public" });
-  assert.equal(pkg.bin["stellar-preflight"], "cli.mjs");
+  assert.equal(pkg.bin["stellar-gatecheck"], "cli.mjs");
   assert.equal(lock.name, pkg.name);
   assert.equal(lock.packages[""].name, pkg.name);
   assert.equal(lock.version, pkg.version);

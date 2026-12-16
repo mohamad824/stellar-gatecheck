@@ -1,4 +1,4 @@
-# Wild-account measurement — Stellar Pre-Flight
+# Wild-account measurement — Stellar Gatecheck
 
 Read-only measurement on **real mainnet accounts**, kept strictly
 separate from seeded testnet ground truth and from the benchmark
@@ -6,7 +6,7 @@ tiers. Reproduce: `npm run wild-accounts` (default cap 500 rows,
 max 1000; `--cap/--pages/--chunk/--per-source/--out` options, a bare
 positional number is still accepted as the cap). Raw output:
 `data/wild-accounts.json` (schema
-`stellar-preflight/wild-accounts@1`, additive fields). No keys, no
+`stellar-gatecheck/wild-accounts@1`, additive fields). No keys, no
 signing, no submission — public Horizon reads only.
 
 ## Methodology
@@ -26,7 +26,7 @@ signing, no submission — public Horizon reads only.
 2. **Re-check**: each sampled source/destination/asset/amount is
    re-checked against **current** mainnet state, memo-less (the
    payments endpoint does not carry the transaction memo), as an
-   **independent payment**: `preflightBatch` with
+   **independent payment**: `gatecheckBatch` with
    `aggregateCapacity: false`, so no sequential capacity pools or
    duplicate flagging are applied across the sample — the sampled
    payments were never one batch, and cross-row findings would be

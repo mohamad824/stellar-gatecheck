@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as SDK from "@stellar/stellar-sdk";
 import { toStroops, fmtStroops, validateAddress, canonicalJson,
-  evaluatePayment, preflightOne, KNOWN_ISSUERS } from "../src/core.js";
+  evaluatePayment, gatecheckOne, KNOWN_ISSUERS } from "../src/core.js";
 import { HorizonProvider, RpcProvider, assessFreshness } from "../src/provider.js";
 import { sanitizeFailureRecord } from "../src/failure-intelligence.js";
 import { confusionMetrics, latencyMetrics, benchmarkMetrics } from "../src/metrics.js";
@@ -94,9 +94,9 @@ test("P3 metrics: confusion/latency bounds + recorded-data recomputation", () =>
   const metrics = benchmarkMetrics(bench, read("repair-validation.json"),
     read("claimable-validation.json"));
   // Recomputed from rows must match the published summary (real data).
-  assert.equal(metrics.overall.confusion.accuracy, bench.summary.preflight.accuracy);
+  assert.equal(metrics.overall.confusion.accuracy, bench.summary.gatecheck.accuracy);
   assert.equal(metrics.overall.confusion.falsePositiveRate,
-    bench.summary.preflight.falsePositiveRate);
+    bench.summary.gatecheck.falsePositiveRate);
   assert.equal(metrics.repairCorrectness.passed, 12);
   assert.equal(metrics.requestCount.total, null); // not recorded: not invented
   assert.match(metrics.rpcPreflightPayment.note, /17\.5\.0/);
@@ -135,8 +135,8 @@ test("P3 provider consistency: Horizon vs RPC agree on same fixture", async () =
     { destination: DEST, amount: "5", assetCode: "USDC", assetIssuer: USDC },
     { destination: DEST, amount: "9999", assetCode: "USDC", assetIssuer: USDC },
     { destination: DEST, amount: "5", assetCode: "XLM", source: DEST }]) {
-    const h = await preflightOne(input, horizon);
-    const r = await preflightOne(input, rpc);
+    const h = await gatecheckOne(input, horizon);
+    const r = await gatecheckOne(input, rpc);
     assert.equal(r.status, h.status, JSON.stringify(input));
     const failCodes = (x) => x.findings.filter((f) => f.severity === "fail")
       .map((f) => f.code).sort();

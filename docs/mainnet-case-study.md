@@ -13,7 +13,7 @@ Pada 16 Desember 2026 pukul 03:13:11 UTC, sebuah pembayaran nyata sebesar
 `paymentUnderfunded` karena dikirim **satu ledger (±5 detik) sebelum** dana
 yang akan membiayainya tiba di akun pengirim; fee tetap terpotong, dana tidak
 bergerak — persis kelas kegagalan "cek saldo pengirim sebelum kirim" yang
-diperiksa Stellar Pre-Flight.
+diperiksa Stellar Gatecheck.
 
 ## 1. Kejadian nyata di ledger
 
@@ -61,7 +61,7 @@ diajukan ±5 detik terlalu dini, sebelum pendanaannya mendarat. Tujuan
 sebenarnya siap (trustline USDC ada, terotorisasi, kapasitas tersisa sangat
 besar) — yang belum siap adalah saldo pengirim.
 
-## 2. Vonis Pre-Flight atas pembayaran yang sama (read-only, sesudah kejadian)
+## 2. Vonis Gatecheck atas pembayaran yang sama (read-only, sesudah kejadian)
 
 Perintah yang dijalankan dari repo ini (v1.0.0-rc.6), tanpa kunci/signing:
 
@@ -90,7 +90,7 @@ tiba): **RISKY** — bukan GO bersih.
 ### Pembuktian kontrafaktualnya
 
 Keadaan ledger sebelum kredit tiba tidak bisa "diputar ulang" lewat Horizon
-publik, jadi dokumen ini tidak mengklaim telah menjalankan Pre-Flight pada
+publik, jadi dokumen ini tidak mengklaim telah menjalankan Gatecheck pada
 detik kegagalan itu. Yang dapat dibuktikan:
 
 1. **Saldo pengirim saat kegagalan = 0 USDC**, dari rantai effects di atas
@@ -105,7 +105,7 @@ detik kegagalan itu. Yang dapat dibuktikan:
    receipt `sha256:2c3577145fc71bfb9bcd2f92f9fe5d6b72757be9b50263b4c3d891a957a561e7`,
    exit code 1). Dengan saldo 0 seperti pada 03:13:11Z, pemeriksaan yang sama
    atas 2.674,81 akan menghasilkan temuan `op_underfunded` yang sama —
-   itulah gunanya menjalankan pre-flight **segera sebelum** signing/kirim,
+   itulah gunanya menjalankan gatecheck **segera sebelum** signing/kirim,
    bukan mengandalkan jadwal.
 
 ### Apa yang terjadi bila dikirim (dan sudah terjadi)
@@ -123,8 +123,8 @@ selain fee dan keterlambatan tersebut; itu tidak terlihat dari ledger.
 ### Tentang proyek ini sendiri: tidak ada (pilot nol)
 
 Dinyatakan eksplisit: **belum ada umpan balik eksternal atas Stellar
-Pre-Flight itu sendiri.** Per 16 Desember 2026 repo publik
-<https://github.com/mohamad824/stellar-preflight> memiliki 0 stars, 0 forks,
+Gatecheck itu sendiri.** Per 16 Desember 2026 repo publik
+<https://github.com/mohamad824/stellar-gatecheck> memiliki 0 stars, 0 forks,
 0 open issues (GitHub API), dan program pilot di `docs/pilot-validation.md`
 masih berstatus desain program dengan hitungan jujur **zero pilots**.
 Tidak ada testimoni pengguna proyek ini, dan dokumen ini tidak mengarangnya.
@@ -138,7 +138,7 @@ dan kebutuhan memeriksanya sebelum kirim):
 1. **Dokumentasi troubleshooting resmi Stellar Disbursement Platform (SDP)**
    — <https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/troubleshooting>
    (diperbarui 2026-11-11). Tabel referensi cepatnya memuat persis tiga
-   kegagalan yang diperiksa Pre-Flight: `op_no_trust` (penerima belum punya
+   kegagalan yang diperiksa Gatecheck: `op_no_trust` (penerima belum punya
    trustline), `op_underfunded` (akun distribusi kekurangan dana — kelas
    kegagalan kasus mainnet di atas), dan `op_no_destination` (akun penerima
    belum ada), lengkap dengan contoh error Horizon mentah
@@ -169,7 +169,7 @@ dan kebutuhan memeriksanya sebelum kirim):
    menangani penerima yang belum siap dan "preventing failed transactions",
    serta memperingatkan bahwa trustline yang ada pun masih bisa gagal bila
    pembayaran melampaui limit-nya (`op_line_full`) — pemeriksaan kapasitas
-   yang juga dilakukan Pre-Flight (`trustline_ok` melaporkan kapasitas
+   yang juga dilakukan Gatecheck (`trustline_ok` melaporkan kapasitas
    tersisa).
 
 4. **Halaman kode hasil Payment resmi** —
@@ -177,14 +177,14 @@ dan kebutuhan memeriksanya sebelum kirim):
    Menyatakan operasi Payment "often fails because the receiving account
    does not trust the issuer of the asset being sent" dan mendefinisikan
    `PAYMENT_UNDERFUNDED`, `PAYMENT_NO_TRUST`, `PAYMENT_LINE_FULL`, dll. —
-   kosakata kegagalan yang dipetakan Pre-Flight menjadi vonis pra-kirim.
+   kosakata kegagalan yang dipetakan Gatecheck menjadi vonis pra-kirim.
 
 Catatan kejujuran: keempat sumber di atas adalah dokumentasi/PR resmi
-ekosistem Stellar, bukan testimoni pengguna Pre-Flight dan bukan keluhan
+ekosistem Stellar, bukan testimoni pengguna Gatecheck dan bukan keluhan
 operator independen yang dikutip kata-per-kata. Yang mereka buktikan adalah
 masalahnya nyata, berulang, dan cukup penting sampai platform disbursement
 resmi membangun validasi pra-kirimnya sendiri; yang belum terbukti adalah
-bahwa operator akan memakai Pre-Flight untuk itu.
+bahwa operator akan memakai Gatecheck untuk itu.
 
 ## 4. Jalur meminta umpan balik (draf siap kirim, belum dikirim)
 
@@ -193,7 +193,7 @@ pemilik proyek**, ke kanal yang memang dirujuk dokumentasi SDP (Discord
 Stellar `#bulk-disbursements`) atau issue/discussion repo SDP. Belum ada yang
 dikirim.
 
-> Hi all — I built Stellar Pre-Flight, a small open-source pre-send checker
+> Hi all — I built Stellar Gatecheck, a small open-source pre-send checker
 > for Stellar payments (read-only, no keys/signing): given a destination,
 > amount, asset, and optional sender, it returns GO / RISKY / WILL_FAIL with
 > the specific blocker (missing trustline, underfunded sender, line-full,
@@ -206,13 +206,13 @@ dikirim.
 > cover this well enough? (2) Would a pre-send batch check fit your
 > workflow, or is it redundant? (3) What's missing?
 >
-> Repo + live demo: https://github.com/mohamad824/stellar-preflight
+> Repo + live demo: https://github.com/mohamad824/stellar-gatecheck
 > No pilot data is collected without consent; a 15-minute call or a reply
 > here is plenty. Thanks!
 
 Versi singkat untuk operator/komunitas berbahasa Indonesia:
 
-> Halo — saya membuat Stellar Pre-Flight, pemeriksa pra-kirim pembayaran
+> Halo — saya membuat Stellar Gatecheck, pemeriksa pra-kirim pembayaran
 > Stellar yang open-source dan read-only (tanpa kunci/signing): dari tujuan,
 > jumlah, aset, dan pengirim opsional, hasilnya GO / RISKY / WILL_FAIL
 > beserta penghambat spesifiknya (trustline belum ada, saldo pengirim
@@ -220,7 +220,7 @@ Versi singkat untuk operator/komunitas berbahasa Indonesia:
 > batch CSV dan gerbang SDP. Saya mencari umpan balik jujur, terutama yang
 > negatif: apakah kegagalan seperti `op_no_trust`/`op_underfunded` benar
 > menghabiskan waktu Anda, dan apakah cek pra-kirim seperti ini berguna atau
-> mubazir? Repo: https://github.com/mohamad824/stellar-preflight — terima
+> mubazir? Repo: https://github.com/mohamad824/stellar-gatecheck — terima
 > kasih!
 
 Target pengiriman yang masuk akal (belum dihubungi): kanal Discord
@@ -235,7 +235,7 @@ masuk hanya boleh dikutip dengan izin penulisnya, sesuai aturan pelaporan di
 - Satu kasus mainnet membuktikan kelas kegagalannya terjadi di dunia nyata
   dengan uang nyata; ia tidak membuktikan frekuensi, biaya rata-rata, atau
   bahwa pengirim kasus ini akan memakai alat pra-kirim.
-- Vonis Pre-Flight di bagian 2 dijalankan sesudah pendanaan tiba; keadaan
+- Vonis Gatecheck di bagian 2 dijalankan sesudah pendanaan tiba; keadaan
   sebelum kredit direkonstruksi dari effects + kode hasil, bukan dari
   menjalankan ulang alat pada ledger historis.
 - Saldo/kapasitas akun tujuan berubah terus; angka kapasitas pada vonis

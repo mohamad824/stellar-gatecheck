@@ -25,14 +25,14 @@ const GO = { status: "GO", findings: [], checkedAt: new Date().toISOString(),
   provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } };
 
 // --- (1) docs snippets / author / canonical REST / evidence ---
-test("rc2-1: no bare stellar-preflight imports in docs/examples; HorizonProvider in examples", () => {
+test("rc2-1: no bare stellar-gatecheck imports in docs/examples; HorizonProvider in examples", () => {
   for (const f of ["README.md", "docs/api.md", "docs/integration-guide.md",
     "docs/agent-risk-policies.md", "docs/observability.md", "examples/README.md",
-    "examples/typescript/preflight.ts", "examples/js-sdk.mjs"])
-    assert.ok(!read(f).includes('from "stellar-preflight'), f);
+    "examples/typescript/gatecheck.ts", "examples/js-sdk.mjs"])
+    assert.ok(!read(f).includes('from "stellar-gatecheck'), f);
   for (const f of ["examples/js-sdk.mjs", "examples/payment-gateway.mjs",
     "examples/wallet-handoff.mjs", "examples/sdp-gate.mjs",
-    "examples/sdp-workflow-demo.mjs", "examples/typescript/preflight.ts"])
+    "examples/sdp-workflow-demo.mjs", "examples/typescript/gatecheck.ts"])
     assert.ok(!read(f).includes("HorizonClient"), f);
   const pkg = JSON.parse(read("package.json"));
   assert.ok(pkg.author && pkg.author.length > 3, "author filled");
@@ -109,7 +109,7 @@ test("rc2-3: handoff validates unbound XDR, rejects signed/wrong-dest/over-amoun
   const fresh = { status: "GO", paymentDigest: p.paymentDigest,
     checkedAt: new Date().toISOString() };
   const run = (xdr, over = {}) => signingHandoff(p, a, { network: "testnet",
-    freshPreflight: fresh, sdk: SDK,
+    freshGatecheck: fresh, sdk: SDK,
     unsignedSteps: [{ step: "s1", kind: "payment", signer: DEST, unsignedXdr: xdr }],
     consumeReplay: false, ...over });
   assert.equal((await run(payXdr())).ok, true, "valid unbound XDR passes");
@@ -120,7 +120,7 @@ test("rc2-3: handoff validates unbound XDR, rejects signed/wrong-dest/over-amoun
   assert.equal((await run("AAAAAgAAAABgarbagegarbage")).ok, false, "garbage XDR refused");
   assert.equal((await run(payXdr(), { sdk: undefined })).ok, false, "no sdk fails closed");
   const noDigest = await signingHandoff(p, a, { network: "testnet", sdk: SDK,
-    freshPreflight: { status: "GO", checkedAt: new Date().toISOString() },
+    freshGatecheck: { status: "GO", checkedAt: new Date().toISOString() },
     unsignedSteps: [{ step: "s1", kind: "payment", unsignedXdr: null }],
     consumeReplay: false });
   assert.equal(noDigest.ok, false);

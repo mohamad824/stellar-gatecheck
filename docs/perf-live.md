@@ -1,10 +1,10 @@
-# Live Horizon throughput — Stellar Pre-Flight
+# Live Horizon throughput — Stellar Gatecheck
 
 Read-only measurement against **public mainnet Horizon**
 (`https://horizon.stellar.org`), run 2026-12-16T03:52:42.057Z by
 `node scripts/perf-live.mjs` (package 1.0.0-rc.7,
 Node v24.22.1). Raw output: [`data/perf-live.json`](../data/perf-live.json)
-(schema `stellar-preflight/perf-live@1`). No keys, no signing, no submission, no
+(schema `stellar-gatecheck/perf-live@1`). No keys, no signing, no submission, no
 payment attempted — public Horizon reads only.
 
 **One run, from this machine's network, under self-imposed politeness

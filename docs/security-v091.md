@@ -1,4 +1,4 @@
-# Stellar Pre-Flight v0.9.1 — Independent Security Hardening Report
+# Stellar Gatecheck v0.9.1 — Independent Security Hardening Report
 
 Audit date: 2026-12-16. Baseline audited: **v0.9.0** (commit `0b1ab6a`,
 tag `v0.9.0` preserved; the brief's stated v0.8.1 baseline was already
@@ -26,7 +26,7 @@ the adversarial checks already in the suite plus the new regressions.
 | F3 | Medium | Memo-guard baseline definition differed between `data/benchmark.json` (sdkBuild OR memo guard, 46.15%) and benchmark v2 (memo guard only, 34.62%) under the same label | `src/benchmark-v2.js` |
 | F4 | Medium-Low | "Median" latency was the upper order statistic, not the median (testnet 1,023.9 ms published vs true 664.7 ms) | `src/benchmark-v2.js`, `src/metrics.js`, `scripts/benchmark.mjs` |
 | F5 | Low | Provider query parameters unencoded (`sponsor`/`claimant`/tx hash interpolated raw; query/path injection for SDK consumers), claimable limit unclamped | `src/provider.js` |
-| F6 | Low | Mainnet observational section lost provenance (dates, ledger range, denominator) and `preflightDetectableSharePct` was null from a wrong field path (true value 39.6%) | `src/benchmark-v2.js` |
+| F6 | Low | Mainnet observational section lost provenance (dates, ledger range, denominator) and `gatecheckDetectableSharePct` was null from a wrong field path (true value 39.6%) | `src/benchmark-v2.js` |
 | F7 | Medium-Low | `engines.node >=20` contradicted SDK requirement `>=22.12.0` | `package.json` |
 | F8 | Low | `.gitignore` missed `.env.*`, `*.pem`, `*.key`, nonce-store files | `.gitignore` |
 
@@ -72,7 +72,7 @@ No new XDR finding confirmed this audit.
 ## 6. Guardian and approval report
 
 Approval lifecycle: digest+network+payment+steps+exact-XDR+nonce
-binding, TTL ≤30 min, approval age ≤5 min at handoff, fresh preflight
+binding, TTL ≤30 min, approval age ≤5 min at handoff, fresh gatecheck
 ≤120 s, persistent nonce store fail-closed, signature verifier
 (Ed25519/ECDSA, key stays with host). F1 was the one bypass-class bug:
 non-affirmative verifier results now reject. MCP: 16 tools, read-only

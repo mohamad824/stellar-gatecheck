@@ -270,7 +270,7 @@ const LIMITATIONS = [
   "Assesses one account's threshold for one operation category. Operations with a different source account, and the transaction fee payer, need their own readiness check.",
   "Signer availability is operator-asserted; this module reads public ledger state only and never verifies key possession or sees secret keys.",
   "Readiness describes the account state as read; signers/thresholds can change before submission — re-read immediately before signing.",
-  "A ready verdict is about authorization weight only. It says nothing about balances, trustlines, sequence, or fee (the pre-flight verdict covers those).",
+  "A ready verdict is about authorization weight only. It says nothing about balances, trustlines, sequence, or fee (the gatecheck verdict covers those).",
 ];
 
 // Provider convenience: read the account through the provider layer

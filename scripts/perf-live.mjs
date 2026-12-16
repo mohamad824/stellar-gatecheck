@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Live Horizon throughput measurement (read-only, mainnet): how long
-// does a real disbursement-shaped batch pre-flight take against the
+// does a real disbursement-shaped batch gatecheck take against the
 // public Horizon instance, at batch sizes 50/100/500?
 //
 // Shape measured: ONE sampled source account paying 1 USDC (Circle
@@ -35,10 +35,10 @@
 //          [--out data/perf-live.json] [--doc-out docs/perf-live.md]
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { HorizonProvider, KNOWN_ISSUERS, preflightBatch, summarize }
+import { HorizonProvider, KNOWN_ISSUERS, gatecheckBatch, summarize }
   from "../src/core.js";
 
-export const PERF_LIVE_SCHEMA = "stellar-preflight/perf-live@1";
+export const PERF_LIVE_SCHEMA = "stellar-gatecheck/perf-live@1";
 export const PERF_LIVE_LIMITATIONS = [
   "Single run: each batch size was measured once, in ascending order, at one time of day. No repeat, no confidence interval, and no SLA is claimed or implied.",
   "Network-bound: numbers describe this machine's network path (VM egress) to the public SDF Horizon instance (horizon.stellar.org, no API key, shared with every other public client) at that moment. A different region, a private Horizon, or a busier hour will differ.",
@@ -331,7 +331,7 @@ function renderDoc(report) {
     `${run.ledgerRange ? `${run.ledgerRange.min}–${run.ledgerRange.max}` : "n/a"} | ` +
     `${run.verdicts.GO}/${run.verdicts.RISKY}/${run.verdicts.WILL_FAIL}/${run.verdicts.ERROR} |`)
     .join("\n");
-  return `# Live Horizon throughput — Stellar Pre-Flight
+  return `# Live Horizon throughput — Stellar Gatecheck
 
 Read-only measurement against **public mainnet Horizon**
 (\`${r.config.horizonBase}\`), run ${r.generatedAt} by
@@ -457,7 +457,7 @@ async function main() {
     const recordMark = records.length;
     const completionsMs = [];
     const t0 = performance.now();
-    const results = await preflightBatch(rows, provider, {
+    const results = await gatecheckBatch(rows, provider, {
       concurrency: opts.concurrency,
       onProgress: () => completionsMs.push(performance.now() - t0),
     });

@@ -1,5 +1,5 @@
 {
-  "schema": "stellar-preflight/heldout-benchmark@1",
+  "schema": "stellar-gatecheck/heldout-benchmark@1",
   "generatedAt": "2026-12-16T03:15:33.055Z",
   "reproducibility": {
     "packageVersion": "1.0.0-rc.6",
@@ -11,10 +11,10 @@
     "note": "Expected verdicts locked by hash before the first run; no verdict rule was changed for this dataset."
   },
   "methodology": {
-    "evidenceTier": "mock Horizon-shaped fixtures through preflightOne/preflightBatch; ground truth = designed protocol outcome in the locked dataset, not a live attempt",
+    "evidenceTier": "mock Horizon-shaped fixtures through gatecheckOne/gatecheckBatch; ground truth = designed protocol outcome in the locked dataset, not a live attempt",
     "separation": "Scenario names/mechanisms were checked against docs/benchmark.md and data/benchmark-v2.json (128 mock + 26 preserved testnet rows) to avoid re-using benchmark scenarios. Held-out here means: not in that benchmark and never used to tune verdict rules. It does not claim the author was blind to product documentation (AGENTS.md / docs/benchmark.md were read), nor that no unit test anywhere touches a related mechanism.",
     "positiveClass": "expected RISKY or WILL_FAIL; negative = expected GO; predicted positive = verdict != GO (same convention as docs/benchmark.md)",
-    "batchSemantics": "rows in a group are one preflightBatch call; expected values assume sequential submission in row order, as in the public benchmark",
+    "batchSemantics": "rows in a group are one gatecheckBatch call; expected values assume sequential submission in row order, as in the public benchmark",
     "check": {
       "scenarios": 78,
       "rows": 93,

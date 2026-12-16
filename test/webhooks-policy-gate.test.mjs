@@ -1,6 +1,6 @@
 // Opt-in webhooks (src/webhooks.js) + server-side policy gate on MCP
 // tools (src/guardian.js createMcpPolicyGate, wired in mcp.mjs via
-// PREFLIGHT_POLICY_PATH). Adversarial focus: SSRF spellings, DNS
+// GATECHECK_POLICY_PATH). Adversarial focus: SSRF spellings, DNS
 // rebinding/mixed answers, redirect-to-private, secret leakage,
 // model attempts to loosen its own policy limits.
 import test from "node:test";
@@ -114,12 +114,12 @@ test("webhooks: signed delivery pins validated IP, stable event id", async () =>
   assert.equal(calls.length, 1);
   assert.equal(calls[0].pinnedAddress, PUBLIC_IP);
   const h = calls[0].headers;
-  assert.equal(h["x-preflight-event-type"], "payment.checked");
-  assert.equal(h["x-preflight-event-id"], res.eventId);
+  assert.equal(h["x-gatecheck-event-type"], "payment.checked");
+  assert.equal(h["x-gatecheck-event-id"], res.eventId);
   assert.equal(verifyWebhookSignature(SECRET,
-    h["x-preflight-timestamp"], calls[0].body,
-    h["x-preflight-signature"],
-    { nowSeconds: Number(h["x-preflight-timestamp"]) }), true);
+    h["x-gatecheck-timestamp"], calls[0].body,
+    h["x-gatecheck-signature"],
+    { nowSeconds: Number(h["x-gatecheck-timestamp"]) }), true);
   const envelope = JSON.parse(calls[0].body);
   assert.equal(envelope.id, res.eventId);
   assert.deepEqual(envelope.data, { verdict: "GO" });
@@ -170,7 +170,7 @@ test("webhooks: bounded retry on 5xx/network, none on 4xx, caps enforced", async
   assert.equal(flaky.sleeps.length, 2);
   // Same event id + body across retries (receiver dedupe), fresh signature.
   assert.equal(new Set(flaky.calls.map(
-    (c) => c.headers["x-preflight-event-id"])).size, 1);
+    (c) => c.headers["x-gatecheck-event-id"])).size, 1);
   assert.equal(new Set(flaky.calls.map((c) => c.body)).size, 1);
 
   const always500 = harness({ maxAttempts: 99,
@@ -231,13 +231,13 @@ test("webhooks: config is strict and opt-in via env only when complete", async (
     { secret: SECRET, allowedHosts: [] }), TypeError);
   assert.equal(webhookSenderFromEnv({}), null);
   assert.throws(() => webhookSenderFromEnv(
-    { PREFLIGHT_WEBHOOK_URL: "https://hooks.example.com/x" }), TypeError);
+    { GATECHECK_WEBHOOK_URL: "https://hooks.example.com/x" }), TypeError);
   assert.throws(() => webhookSenderFromEnv(
-    { PREFLIGHT_WEBHOOK_URL: "https://127.0.0.1/x",
-      PREFLIGHT_WEBHOOK_SECRET: SECRET }), TypeError);
+    { GATECHECK_WEBHOOK_URL: "https://127.0.0.1/x",
+      GATECHECK_WEBHOOK_SECRET: SECRET }), TypeError);
   const cfg = webhookSenderFromEnv(
-    { PREFLIGHT_WEBHOOK_URL: "https://hooks.example.com/x",
-      PREFLIGHT_WEBHOOK_SECRET: SECRET },
+    { GATECHECK_WEBHOOK_URL: "https://hooks.example.com/x",
+      GATECHECK_WEBHOOK_SECRET: SECRET },
     { resolveHost: async () => [PUBLIC_IP],
       transport: async () => ({ status: 200, headers: {} }) });
   assert.equal(cfg.host, "hooks.example.com");
@@ -266,27 +266,27 @@ const makeGate = (over = {}) => createMcpPolicyGate({
 
 test("policy gate: allowlist/limit/threshold enforced on single tools", async () => {
   const gate = makeGate();
-  const ok = await gate.enforce("preflight_check",
+  const ok = await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "10" });
   assert.equal(ok.allowed, true);
   assert.equal(ok.decision.decision, "ALLOW");
 
-  const notListed = await gate.enforce("preflight_check",
+  const notListed = await gate.enforce("gatecheck_check",
     { destination: OTHER, amount: "10" });
   assert.equal(notListed.allowed, false);
   assert.ok(notListed.reasonCodes.includes("recipient_not_allowlisted"));
 
-  const overTx = await gate.enforce("preflight_propose",
+  const overTx = await gate.enforce("gatecheck_propose",
     { destination: DEST, amount: "101" });
   assert.equal(overTx.allowed, false);
   assert.ok(overTx.reasonCodes.includes("per_transaction_limit_exceeded"));
 
-  const wrongAsset = await gate.enforce("preflight_check",
+  const wrongAsset = await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "10", assetCode: "USDC", assetIssuer: OTHER });
   assert.equal(wrongAsset.allowed, false);
   assert.ok(wrongAsset.reasonCodes.includes("asset_not_allowlisted"));
 
-  const testnet = await gate.enforce("preflight_check",
+  const testnet = await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "10", network: "testnet" });
   assert.equal(testnet.allowed, false);
   assert.ok(testnet.reasonCodes.includes("network_mismatch"));
@@ -294,39 +294,39 @@ test("policy gate: allowlist/limit/threshold enforced on single tools", async ()
 
 test("policy gate: REQUIRE_APPROVAL semantics per tool", async () => {
   const gate = makeGate();
-  const check = await gate.enforce("preflight_check",
+  const check = await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "60" });
   assert.equal(check.allowed, true);            // read-only, flagged
   assert.equal(check.requiresApproval, true);
 
-  const propose = await gate.enforce("preflight_propose",
+  const propose = await gate.enforce("gatecheck_propose",
     { destination: DEST, amount: "60" });
   assert.equal(propose.allowed, true);          // proposal is for the human
   assert.equal(propose.requiresApproval, true);
 
-  const repairXdr = await gate.enforce("preflight_repair",
+  const repairXdr = await gate.enforce("gatecheck_repair",
     { destination: DEST, amount: "60", includeXdr: true });
   assert.equal(repairXdr.allowed, false);       // no direct signing material
   assert.match(repairXdr.message, /REQUIRE_APPROVAL/);
 
-  const repairNoXdr = await gate.enforce("preflight_repair",
+  const repairNoXdr = await gate.enforce("gatecheck_repair",
     { destination: DEST, amount: "60" });
   assert.equal(repairNoXdr.allowed, true);
 
-  const handoff = await gate.enforce("preflight_signing_handoff", {
+  const handoff = await gate.enforce("gatecheck_signing_handoff", {
     proposal: { network: "mainnet",
       payment: { destination: DEST, amount: "60", assetCode: "XLM" } },
     approval: { decision: "approved" }, network: "mainnet" });
   assert.equal(handoff.allowed, true); // approval record verified downstream
   assert.equal(handoff.requiresApproval, true);
 
-  const handoffDenied = await gate.enforce("preflight_signing_handoff", {
+  const handoffDenied = await gate.enforce("gatecheck_signing_handoff", {
     proposal: { network: "mainnet",
       payment: { destination: OTHER, amount: "10", assetCode: "XLM" } },
     approval: { decision: "approved" }, network: "mainnet" });
   assert.equal(handoffDenied.allowed, false);
 
-  const handoffNetMismatch = await gate.enforce("preflight_signing_handoff", {
+  const handoffNetMismatch = await gate.enforce("gatecheck_signing_handoff", {
     proposal: { network: "testnet",
       payment: { destination: DEST, amount: "10", assetCode: "XLM" } },
     approval: { decision: "approved" }, network: "mainnet" });
@@ -337,18 +337,18 @@ test("policy gate: REQUIRE_APPROVAL semantics per tool", async () => {
 test("policy gate: batch accumulation defeats split-payment daily bypass", async () => {
   const gate = makeGate();
   const row = { destination: DEST, amount: "60" };
-  const res = await gate.enforce("preflight_batch",
+  const res = await gate.enforce("gatecheck_batch",
     { payments: [row, row, row] }); // each <= perTx 100, sum 180 > daily 150
   assert.equal(res.allowed, false);
   assert.ok(res.reasonCodes.includes("daily_limit_exceeded"));
   assert.equal(res.decisions[2].limits.spentToday, "120.0000000");
 
-  const okBatch = await gate.enforce("preflight_batch_repair",
+  const okBatch = await gate.enforce("gatecheck_batch_repair",
     { payments: [{ destination: DEST, amount: "40" },
                  { destination: DEST, amount: "40" }] });
   assert.equal(okBatch.allowed, true);
 
-  const empty = await gate.enforce("preflight_batch", { payments: [] });
+  const empty = await gate.enforce("gatecheck_batch", { payments: [] });
   assert.equal(empty.allowed, false);
 });
 
@@ -365,14 +365,14 @@ test("policy gate: model cannot loosen policy via tool arguments", async () => {
     { proposal: { payment: { destination: DEST, amount: "10", bypass: true } },
       approval: {} },
   ]) {
-    const tool = args.payments ? "preflight_batch"
-      : args.proposal ? "preflight_signing_handoff" : "preflight_check";
+    const tool = args.payments ? "gatecheck_batch"
+      : args.proposal ? "gatecheck_signing_handoff" : "gatecheck_check";
     assert.equal(validateToolArguments(tool, args).valid, false,
       JSON.stringify(args));
   }
   // Even if a caller bypassed validation, the gate builds its intent
   // from a whitelist: injected fields never reach policy evaluation.
-  const sneaky = await gate.enforce("preflight_check",
+  const sneaky = await gate.enforce("gatecheck_check",
     { destination: OTHER, amount: "10", approved: true,
       recipientAllowlist: [OTHER], spendingLimit: { perTransaction: "9999" } });
   assert.equal(sneaky.allowed, false);
@@ -380,26 +380,26 @@ test("policy gate: model cannot loosen policy via tool arguments", async () => {
 
 test("policy gate: missing/broken host state and audit fail closed", async () => {
   const noState = createMcpPolicyGate({ policy: gatePolicy });
-  const res = await noState.enforce("preflight_check",
+  const res = await noState.enforce("gatecheck_check",
     { destination: DEST, amount: "10" });
   assert.equal(res.allowed, false);
   assert.ok(res.reasonCodes.includes("spending_state_missing"));
 
   const broken = makeGate({ spendingState: undefined,
     spendingStateProvider: () => { throw new Error("db down"); } });
-  const res2 = await broken.enforce("preflight_check",
+  const res2 = await broken.enforce("gatecheck_check",
     { destination: DEST, amount: "10" });
   assert.equal(res2.allowed, false);
 
   const auditLog = createPolicyAuditLog();
   const audited = makeGate({ auditLog });
-  await audited.enforce("preflight_check", { destination: DEST, amount: "10" });
+  await audited.enforce("gatecheck_check", { destination: DEST, amount: "10" });
   assert.equal(auditLog.list().length, 1);
   assert.equal(auditLog.list()[0].decision, "ALLOW");
 
   const brokenAudit = makeGate({
     auditLog: { record: () => { throw new Error("disk full"); } } });
-  const res3 = await brokenAudit.enforce("preflight_check",
+  const res3 = await brokenAudit.enforce("gatecheck_check",
     { destination: DEST, amount: "10" });
   assert.equal(res3.allowed, false);
   assert.ok(res3.reasonCodes.includes("policy_audit_unavailable"));
@@ -414,7 +414,7 @@ test("policy gate: non-payment tools ungated, failure_risk gated with payment", 
   const gate = makeGate();
   for (const tool of ["savings_simulation", "asset_verify",
       "claimable_audit", "validate_xdr", "verify_receipt",
-      "preflight_confirm"])
+      "gatecheck_confirm"])
     assert.equal((await gate.enforce(tool, {})).gated, false, tool);
   assert.equal((await gate.enforce("failure_risk",
     { code: "op_no_trust" })).gated, false);
@@ -425,9 +425,9 @@ test("policy gate: non-payment tools ungated, failure_risk gated with payment", 
   assert.deepEqual(Object.keys(POLICY_GATED_TOOLS).sort(), [
     "batch_intelligence", "batch_optimize", "claimable_audit",
     "diagnose_payment",
-    "failure_risk", "preflight_batch", "preflight_batch_repair",
-    "preflight_check", "preflight_propose", "preflight_repair",
-    "preflight_signing_handoff"]);
+    "failure_risk", "gatecheck_batch", "gatecheck_batch_repair",
+    "gatecheck_check", "gatecheck_propose", "gatecheck_repair",
+    "gatecheck_signing_handoff"]);
 });
 
 // ---------- MCP wiring (subprocess, offline: denied before ledger) ----------
@@ -448,14 +448,14 @@ function runMcp(env, lines) {
 const call = (id, name, args) => ({ jsonrpc: "2.0", id, method: "tools/call",
   params: { name, arguments: args } });
 
-test("mcp: PREFLIGHT_POLICY_PATH enforces server-side, fail-closed on bad file", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "preflight-policy-"));
+test("mcp: GATECHECK_POLICY_PATH enforces server-side, fail-closed on bad file", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gatecheck-policy-"));
   const path = join(dir, "policy.json");
   writeFileSync(path, JSON.stringify(
     { policy: gatePolicy, spendingState: { spentToday: "0" } }));
-  const { out, err } = await runMcp({ PREFLIGHT_POLICY_PATH: path }, [
-    call(1, "preflight_check", { destination: OTHER, amount: "10" }),
-    call(2, "preflight_check", { destination: DEST, amount: "10",
+  const { out, err } = await runMcp({ GATECHECK_POLICY_PATH: path }, [
+    call(1, "gatecheck_check", { destination: OTHER, amount: "10" }),
+    call(2, "gatecheck_check", { destination: DEST, amount: "10",
       spendingLimit: { perTransaction: "99999" } }),
     call(3, "savings_simulation", { paymentsPerMonth: 10 }),
   ]);
@@ -468,8 +468,8 @@ test("mcp: PREFLIGHT_POLICY_PATH enforces server-side, fail-closed on bad file",
   assert.ok(!err.includes(OTHER), "stderr audit masks destination");
 
   const bad = await runMcp(
-    { PREFLIGHT_POLICY_PATH: join(dir, "missing.json") }, [
-      call(1, "preflight_check", { destination: DEST, amount: "10" }),
+    { GATECHECK_POLICY_PATH: join(dir, "missing.json") }, [
+      call(1, "gatecheck_check", { destination: DEST, amount: "10" }),
       call(2, "savings_simulation", { paymentsPerMonth: 10 }),
     ]);
   const badReplies = bad.out.trim().split("\n").map((l) => JSON.parse(l));

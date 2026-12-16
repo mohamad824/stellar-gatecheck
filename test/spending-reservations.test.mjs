@@ -29,7 +29,7 @@ const policy = {
 const makeGate = (over = {}) => createMcpPolicyGate({
   policy, spendingState: { spentToday: "0", window: WINDOW },
   reservationStore: createMemorySpendingReservationStore(), ...over });
-const propose = (gate, amount) => gate.enforce("preflight_propose",
+const propose = (gate, amount) => gate.enforce("gatecheck_propose",
   { destination: DEST, amount });
 const handoffArgs = (digest, amount = "100") => ({
   proposal: { network: "mainnet", proposalDigest: digest,
@@ -101,7 +101,7 @@ test("reservation store: commit counts, release/expire free, transitions guarded
 });
 
 test("reservation store: file persistence, 0600, corrupt fails closed", () => {
-  const dir = mkdtempSync(join(tmpdir(), "preflight-reserve-"));
+  const dir = mkdtempSync(join(tmpdir(), "gatecheck-reserve-"));
   const path = join(dir, "reservations.json");
   const base = { policyId: "p", window: WINDOW, assetKey: "XLM",
     dailyLimit: "150", baseSpent: "0", destination: DEST,
@@ -140,15 +140,15 @@ test("gate: two propose calls splitting over daily limit are denied", async () =
   assert.equal(second.reservation, null);
   // Read-only checks see the reduced headroom too; exactly the
   // remaining 50 still fits, and checks themselves reserve nothing.
-  assert.equal((await gate.enforce("preflight_check",
+  assert.equal((await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "50" })).allowed, true);
-  assert.equal((await gate.enforce("preflight_check",
+  assert.equal((await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "51" })).allowed, false);
   const status = await gate.policyStatus();
   assert.equal(status.assets[0].reserved, "100.0000000");
   assert.equal(status.assets[0].remainingToday, "50.0000000");
   // Batch accumulation stacks on top of active reservations.
-  const batch = await gate.enforce("preflight_batch", { payments: [
+  const batch = await gate.enforce("gatecheck_batch", { payments: [
     { destination: DEST, amount: "30" },
     { destination: DEST, amount: "30" }] });
   assert.equal(batch.allowed, false);
@@ -175,7 +175,7 @@ test("gate: handoff commits bound reservation, own amount not double-counted", a
   // 100 reserved + 100 at handoff would double-count to 200 > 150;
   // the bound reservation is the same spend, so handoff is allowed
   // and commits.
-  const h = await gate.enforce("preflight_signing_handoff",
+  const h = await gate.enforce("gatecheck_signing_handoff",
     handoffArgs("digest-a"));
   assert.equal(h.allowed, true, h.message);
   assert.equal(h.reservation.state, "committed");
@@ -186,7 +186,7 @@ test("gate: handoff commits bound reservation, own amount not double-counted", a
   const status = await gate.policyStatus();
   assert.equal(status.assets[0].committed, "100.0000000");
   // Replay of the same handoff is denied.
-  const replay = await gate.enforce("preflight_signing_handoff",
+  const replay = await gate.enforce("gatecheck_signing_handoff",
     handoffArgs("digest-a"));
   assert.equal(replay.allowed, false);
   assert.ok(replay.reasonCodes.includes("reservation_already_committed"));
@@ -194,19 +194,19 @@ test("gate: handoff commits bound reservation, own amount not double-counted", a
 
 test("gate: handoff without/mismatched/expired reservation fails closed", async () => {
   const gate = makeGate();
-  const noReserve = await gate.enforce("preflight_signing_handoff",
+  const noReserve = await gate.enforce("gatecheck_signing_handoff",
     handoffArgs("never-proposed"));
   assert.equal(noReserve.allowed, false);
   assert.ok(noReserve.reasonCodes.includes("reservation_missing"));
 
   const p = await propose(gate, "60");
   await gate.bindReservation(p.reservation.id, "digest-b");
-  const mismatch = await gate.enforce("preflight_signing_handoff",
+  const mismatch = await gate.enforce("gatecheck_signing_handoff",
     handoffArgs("digest-b", "61"));
   assert.equal(mismatch.allowed, false);
   assert.ok(mismatch.reasonCodes.includes("reservation_mismatch"));
   // The reservation survives the refused handoff for a correct retry.
-  assert.equal((await gate.enforce("preflight_signing_handoff",
+  assert.equal((await gate.enforce("gatecheck_signing_handoff",
     handoffArgs("digest-b", "60"))).allowed, true);
 
   // Expiry: reservation TTL lapses before handoff.
@@ -218,7 +218,7 @@ test("gate: handoff without/mismatched/expired reservation fails closed", async 
   const p2 = await propose(gate2, "60");
   await gate2.bindReservation(p2.reservation.id, "digest-c");
   now += 61000;
-  const expired = await gate2.enforce("preflight_signing_handoff",
+  const expired = await gate2.enforce("gatecheck_signing_handoff",
     handoffArgs("digest-c", "60"));
   assert.equal(expired.allowed, false);
   assert.ok(expired.reasonCodes.includes("reservation_expired"));
@@ -228,7 +228,7 @@ test("gate: handoff without/mismatched/expired reservation fails closed", async 
 
 test("gate: direct repair XDR reserves+commits; approval threshold still refuses first", async () => {
   const gate = makeGate();
-  const repair = await gate.enforce("preflight_repair",
+  const repair = await gate.enforce("gatecheck_repair",
     { destination: DEST, amount: "100", includeXdr: true });
   assert.equal(repair.allowed, true, repair.message);
   assert.equal(repair.reservation.state, "committed");
@@ -237,7 +237,7 @@ test("gate: direct repair XDR reserves+commits; approval threshold still refuses
   // REQUIRE_APPROVAL repair XDR is refused before any reservation.
   const gate2 = makeGate({ policy: { ...policy,
     approvalThresholds: [{ asset: { code: "XLM" }, amount: "50" }] } });
-  const refused = await gate2.enforce("preflight_repair",
+  const refused = await gate2.enforce("gatecheck_repair",
     { destination: DEST, amount: "60", includeXdr: true });
   assert.equal(refused.allowed, false);
   assert.equal(refused.reservation, null);
@@ -288,7 +288,7 @@ test("gate: no daily limit -> no reservation needed; no store -> legacy behaviou
   const p = await propose(noDaily, "100");
   assert.equal(p.allowed, true);
   assert.equal(p.reservation, null);
-  assert.equal((await noDaily.enforce("preflight_signing_handoff",
+  assert.equal((await noDaily.enforce("gatecheck_signing_handoff",
     handoffArgs("anything"))).allowed, true);
   // Without a store the gate behaves as before (host state only).
   const legacy = createMcpPolicyGate({ policy,
@@ -344,9 +344,9 @@ test("policy tools: model cannot loosen limits or touch reservations via args", 
       spentToday: "0", approved: true }],
     ["policy_reserve_preview", { destination: DEST, amount: "1",
       reservationStore: {} }],
-    ["preflight_propose", { destination: DEST, amount: "1",
+    ["gatecheck_propose", { destination: DEST, amount: "1",
       reservation: { id: "x", state: "released" } }],
-    ["preflight_signing_handoff", { proposal: { payment:
+    ["gatecheck_signing_handoff", { proposal: { payment:
       { destination: DEST, amount: "1", reservationId: "x" } },
       approval: {} }],
   ]) assert.equal(validateToolArguments(tool, args).valid, false,
@@ -378,19 +378,19 @@ const call = (id, name, args) => ({ jsonrpc: "2.0", id,
 const parseTool = (reply) => JSON.parse(reply.result.content[0].text);
 
 test("mcp: policy tools + persistent reservation store wiring", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "preflight-mcp-reserve-"));
+  const dir = mkdtempSync(join(tmpdir(), "gatecheck-mcp-reserve-"));
   const policyPath = join(dir, "policy.json");
   const reservePath = join(dir, "reservations.json");
   writeFileSync(policyPath, JSON.stringify({ policy,
     spendingState: { spentToday: "0", window: WINDOW } }));
-  const env = { PREFLIGHT_POLICY_PATH: policyPath,
-    PREFLIGHT_SPENDING_RESERVATION_PATH: reservePath };
+  const env = { GATECHECK_POLICY_PATH: policyPath,
+    GATECHECK_SPENDING_RESERVATION_PATH: reservePath };
   const { out, err } = await runMcp(env, [
     { jsonrpc: "2.0", id: 0, method: "tools/list" },
     call(1, "policy_status", {}),
     call(2, "policy_reserve_preview", { destination: DEST, amount: "100" }),
     call(3, "policy_status", { spendingLimit: { daily: "99999" } }),
-    call(4, "preflight_check", { destination: DEST, amount: "100",
+    call(4, "gatecheck_check", { destination: DEST, amount: "100",
       reservationId: "forged" }),
     call(5, "policy_release", {}),
   ]);
@@ -417,7 +417,7 @@ test("mcp: policy tools + persistent reservation store wiring", async () => {
   // reports unavailable, non-payment tools keep working.
   writeFileSync(reservePath, "{corrupt");
   const bad = await runMcp(env, [
-    call(1, "preflight_check", { destination: DEST, amount: "10" }),
+    call(1, "gatecheck_check", { destination: DEST, amount: "10" }),
     call(2, "policy_status", {}),
     call(3, "savings_simulation", { paymentsPerMonth: 10 }),
   ]);

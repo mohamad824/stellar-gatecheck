@@ -1,4 +1,4 @@
-# Stellar Pre-Flight — public benchmark
+# Stellar Gatecheck — public benchmark
 
 Mock rows re-run 2026-12-16T02:16:38.618Z by `node scripts/benchmark.mjs --mock-only --preserve-testnet`.
 Testnet rows were NOT re-run: they are preserved verbatim from the
@@ -15,7 +15,7 @@ file without testnet rows), or `node scripts/benchmark.mjs --mock-only
 
 ## What is compared
 
-**Stellar Pre-Flight** — this repo's verdict (GO / RISKY / WILL_FAIL) computed
+**Stellar Gatecheck** — this repo's verdict (GO / RISKY / WILL_FAIL) computed
 before any submission, from Horizon account state (or a mock fixture).
 
 **Native Stellar SDK baseline** — defined honestly. Classic payments have no
@@ -27,7 +27,7 @@ simulate classic payment operations (probed live in the preserved testnet run: `
 > classic-payment check against current ledger state. It is **not**
 > exported by `@stellar/stellar-sdk` 17.5.0 (installed/latest on npm at
 > audit time, verified directly), so it could not be part of this
-> baseline. Any statement that the SDK has no classic-payment preflight
+> baseline. Any statement that the SDK has no classic-payment gatecheck
 > is withdrawn; the next benchmark must include it when available.
 > See `docs/p0-audit.md` P0-9.
 
@@ -43,7 +43,7 @@ What the SDK (`@stellar/stellar-sdk` 17.5.0) can check before submit is:
    testnet rows only (it needs a real Horizon); it adds exactly one check:
    memo-required destination without memo/muxed id.
 
-Submitting to see the result code is **not** a preflight: a failed classic
+Submitting to see the result code is **not** a gatecheck: a failed classic
 transaction still consumes fee and sequence. In this benchmark submission is
 the ground-truth attempt, made only after both detectors have spoken.
 
@@ -57,7 +57,7 @@ the ground-truth attempt, made only after both detectors have spoken.
   A detector predicts positive when it flags the row before submit.
   FPR = FP/(FP+TN), FNR = FN/(FN+TP), detection rate = recall = TP/(TP+FN).
 - **Mock rows (128)**: designed fixtures shaped like Horizon account
-  JSON, run through the real `preflightOne`/`preflightBatch` code path with
+  JSON, run through the real `gatecheckOne`/`gatecheckBatch` code path with
   an in-memory client (mock fee estimate 100 stroops unless a row states
   otherwise, base reserve 0.5 XLM). Ground truth is the designed protocol
   outcome. No live attempt is made or claimed for these rows.
@@ -69,8 +69,8 @@ the ground-truth attempt, made only after both detectors have spoken.
   (`groundTruthConfirmed`). A verdict recorded then does not reflect
   detector changes made since — see the L21.2 duplicate note below.
 - Latency is wall-clock per row on the machine that ran this benchmark:
-  mock Pre-Flight latency is local compute over fixtures (no network);
-  testnet Pre-Flight latency includes Horizon reads; sdkBuild is local
+  mock Gatecheck latency is local compute over fixtures (no network);
+  testnet Gatecheck latency includes Horizon reads; sdkBuild is local
   construction; the memo guard includes its Horizon account read. Batch rows
   share the group time divided by row count. These are single-run figures,
   not a latency guarantee.
@@ -79,11 +79,11 @@ the ground-truth attempt, made only after both detectors have spoken.
 
 | detector | rows | TP | FP | TN | FN | accuracy | detection (recall) | FPR | FNR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Pre-Flight (mock rows) | 128 | 67 | 4 | 56 | 1 | 96.1% | 98.5% | 6.7% | 1.5% |
-| Pre-Flight (testnet rows, preserved) | 26 | 17 | 0 | 8 | 1 | 96.2% | 94.4% | 0.0% | 5.6% |
+| Gatecheck (mock rows) | 128 | 67 | 4 | 56 | 1 | 96.1% | 98.5% | 6.7% | 1.5% |
+| Gatecheck (testnet rows, preserved) | 26 | 17 | 0 | 8 | 1 | 96.2% | 94.4% | 0.0% | 5.6% |
 | SDK build-only (testnet rows) | 26 | 3 | 0 | 8 | 15 | 42.3% | 16.7% | 0.0% | 83.3% |
 | SDK build + memo guard (testnet rows only) | 26 | 4 | 0 | 8 | 14 | 46.2% | 22.2% | 0.0% | 77.8% |
-| Pre-Flight (all rows combined — do not headline; mixes tiers/dates) | 154 | 84 | 4 | 64 | 2 | 96.1% | 97.7% | 5.9% | 2.3% |
+| Gatecheck (all rows combined — do not headline; mixes tiers/dates) | 154 | 84 | 4 | 64 | 2 | 96.1% | 97.7% | 5.9% | 2.3% |
 | SDK build-only (all rows combined — do not headline) | 154 | 16 | 1 | 67 | 70 | 53.9% | 18.6% | 1.5% | 81.4% |
 
 Per-tier figures above are the headline. Combined rows mix mock and
@@ -92,16 +92,16 @@ a single accuracy figure.
 Expected mix: GO 68, WILL_FAIL 68, RISKY 18.
 Testnet ground truth confirmed by the real attempt on 26/26 rows (preserved 2026-12-15T21:58:54.866Z run).
 
-Latency (median / p95, ms): Pre-Flight mock
+Latency (median / p95, ms): Gatecheck mock
 0.635 / 1.726,
-Pre-Flight testnet
+Gatecheck testnet
 664.684 / 2784.72,
 SDK build all rows 0.401 / 0.906, SDK memo guard (testnet) 125.063 / 168.352.
 Full latency distributions are in the JSON summary.
 
 ### By category
 
-| category | rows | Pre-Flight accuracy | SDK build detection |
+| category | rows | Gatecheck accuracy | SDK build detection |
 |---|---:|---:|---:|
 | trustline | 18 | 100.0% (18/18) | 0.0% |
 | insufficient-balance | 17 | 100.0% (17/17) | 0.0% |
@@ -113,7 +113,7 @@ Full latency distributions are in the JSON summary.
 | duplicate | 19 | 94.7% (18/19) | 0.0% |
 | input-format | 15 | 93.3% (14/15) | 100.0% |
 
-### Pre-Flight misses (fresh mock rows + preserved testnet rows, published, not hidden)
+### Gatecheck misses (fresh mock rows + preserved testnet rows, published, not hidden)
 
 | id | evidence | category | scenario | expected | verdict | type |
 |---|---|---|---|---|---|---|
@@ -188,7 +188,7 @@ fresh mock rows above, not re-run on testnet.
   as good as that registry (benchmark rows use a seeded registry entry).
 - Verdicts describe ledger state at check time. Balances, trustlines,
   authorization and fees can change before submission; GO is not a
-  guarantee. Re-run pre-flight immediately before signing.
+  guarantee. Re-run gatecheck immediately before signing.
 - Mixed run dates: mock rows are from 2026-12-16T02:16:38.618Z, testnet rows from
   2026-12-15T21:58:54.866Z. Combined metrics average the two; testnet verdicts
   predate detector changes made after that run and were not recomputed.

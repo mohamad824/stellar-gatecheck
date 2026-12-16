@@ -2,7 +2,7 @@
 // SDP integration PROTOTYPE demo (independent adapter, NOT an official
 // Stellar Disbursement Platform plugin, no production SDP access).
 // Reproducible operator workflow:
-//   CSV upload -> preflight -> HOLD/READY decision -> repair plan ->
+//   CSV upload -> gatecheck -> HOLD/READY decision -> repair plan ->
 //   operator review -> fresh revalidation -> approval handoff decision.
 //   node examples/sdp-workflow-demo.mjs [file.csv] [CODE:ISSUER]
 //     [--source G...] [--policy strict|balanced|warn_only]
@@ -10,7 +10,7 @@
 // Without --review-approved the workflow stops at HOLD_AWAITING_REVIEW:
 // approval is a human/operator decision, never automatic here.
 import { readFileSync, writeFileSync } from "node:fs";
-import { HorizonProvider, preflightBatch } from "../src/core.js";
+import { HorizonProvider, gatecheckBatch } from "../src/core.js";
 import { parseSdpCsv, runSdpWorkflow, SDP_POLICIES } from "../src/sdp.js";
 import { buildBatchRepairPlan } from "../src/repair.js";
 const args = process.argv.slice(2);
@@ -38,7 +38,7 @@ const client = new HorizonProvider(network);
 const out = await runSdpWorkflow({
   rows, asset: { assetCode, assetIssuer: assetIssuer || "", source: opt("--source"), network },
   policyName,
-  preflightFn: (payments) => preflightBatch(payments, client, { includeContext: true }),
+  gatecheckFn: (payments) => gatecheckBatch(payments, client, { includeContext: true }),
   buildRepairFn: (results) => buildBatchRepairPlan(results, {}),
   reviewFn: async (state) => args.includes("--review-approved")
     ? { approved: true, reviewer: "operator-cli-flag",

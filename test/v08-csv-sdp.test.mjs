@@ -161,10 +161,10 @@ test("sdp policy: typo throws fail-closed, empty gate never calls READY", async 
     assert.equal(d.total, 0);
   }
   await assert.rejects(
-    runSdpWorkflow({ rows: [], policyName: "balancd", preflightFn: async () => [] }),
+    runSdpWorkflow({ rows: [], policyName: "balancd", gatecheckFn: async () => [] }),
     /Unknown SDP policy/);
   const emptyRun = await runSdpWorkflow({ rows: [], asset: { assetCode: "XLM" },
-    preflightFn: async () => [], reviewFn: async () => ({ approved: true, reviewer: "op" }) });
+    gatecheckFn: async () => [], reviewFn: async () => ({ approved: true, reviewer: "op" }) });
   assert.equal(emptyRun.finalDecision, "HOLD_DO_NOT_CALL_READY");
 });
 

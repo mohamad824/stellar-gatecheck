@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as SDK from "@stellar/stellar-sdk";
-import { HorizonClient, preflightOne, evaluatePayment, KNOWN_ISSUERS } from "../src/core.js";
+import { HorizonClient, gatecheckOne, evaluatePayment, KNOWN_ISSUERS } from "../src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh } from "../src/repair.js";
 import { buildStepXdr, decodeXdrSummary, wrapFeeBump } from "../src/xdr.js";
 import { claimantReadiness, auditClaimable } from "../src/claimable.js";
@@ -30,7 +30,7 @@ function client(over = {}) {
 }
 
 test("P0-2: baseReserve/ledger unreadable -> RISKY, never GO (native + source)", async () => {
-  const r = await preflightOne({ destination: DEST, amount: "5", assetCode: "XLM", source: SRC },
+  const r = await gatecheckOne({ destination: DEST, amount: "5", assetCode: "XLM", source: SRC },
     client({ ledgers: () => { throw new Error("down"); } }));
   assert.equal(r.status, "RISKY");
   assert.ok(r.findings.some((f) => f.code === "base_reserve_unavailable" && f.uncertainty === "INSUFFICIENT_DATA"));
@@ -39,7 +39,7 @@ test("P0-2: baseReserve/ledger unreadable -> RISKY, never GO (native + source)",
 });
 
 test("P0-2: fee estimate unreadable with source -> RISKY, no assumed 100 stroops", async () => {
-  const r = await preflightOne(pay({ source: SRC }), client({ fee: () => { throw new Error("down"); } }));
+  const r = await gatecheckOne(pay({ source: SRC }), client({ fee: () => { throw new Error("down"); } }));
   assert.equal(r.status, "RISKY");
   assert.ok(r.findings.some((f) => f.code === "fee_estimate_unavailable"));
   assert.equal(r.feeEstimate, undefined);
@@ -47,7 +47,7 @@ test("P0-2: fee estimate unreadable with source -> RISKY, no assumed 100 stroops
 
 test("P0-2: stale ledger -> RISKY stale_ledger_data", async () => {
   const old = new Date(Date.now() - 3600_000).toISOString();
-  const r = await preflightOne(pay(), client({
+  const r = await gatecheckOne(pay(), client({
     ledgers: () => jsonRes(200, { _embedded: { records: [{ sequence: 100, closed_at: old, base_reserve_in_stroops: 5000000 }] } }) }));
   assert.equal(r.status, "RISKY");
   assert.ok(r.findings.some((f) => f.code === "stale_ledger_data" && f.uncertainty === "STALE"));
@@ -58,11 +58,11 @@ test("P0-3: snapshot span across ledgers is recorded; wide span downgrades GO", 
   let seq = 100;
   const wide = client({ ledgers: () => jsonRes(200, { _embedded: { records: [
     { sequence: seq += 10, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } }) });
-  const r = await preflightOne(pay(), wide);
+  const r = await gatecheckOne(pay(), wide);
   assert.equal(r.status, "RISKY");
   assert.ok(r.findings.some((f) => f.code === "snapshot_inconsistent"));
   assert.ok(r.provenance.snapshot.spanLedgers > 2);
-  const ok = await preflightOne(pay(), client());
+  const ok = await gatecheckOne(pay(), client());
   assert.equal(ok.status, "GO");
   assert.equal(ok.provenance.snapshot.consistent, true);
   assert.equal(ok.provenance.freshness.state, "FRESH");

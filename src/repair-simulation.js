@@ -15,7 +15,7 @@ export function explainPlan(result, plan) {
 // Apply the state changes a plan promises (trustline opened/raised,
 // authorization granted, account created) to a cloned context and re-run
 // the verdict. This is a local simulation, labelled as such: the real
-// recheck is preflightOne after steps confirm on-chain.
+// recheck is gatecheckOne after steps confirm on-chain.
 export function simulateRepair(result, plan) {
   if (!result.context) return { simulated: false, reason: "no verdict context; re-run with includeContext" };
   const ctx = structuredClone({ ...result.context, account: result.context.account,
@@ -50,7 +50,7 @@ export function simulateRepair(result, plan) {
     freshness: ctx.freshness || { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60, reason: "local simulation of promised repair effects" } });
   return { simulated: true, beforeStatus: result.status, afterStatus: after.status,
     afterCodes: after.findings.map((f) => f.code),
-    note: "Local state simulation of promised repair effects; not on-chain proof. Re-pre-flight after steps confirm." };
+    note: "Local state simulation of promised repair effects; not on-chain proof. Re-check after steps confirm." };
 }
 export function validatePlanXdr(plan, SDK, network) {
   return plan.steps.map((s) => ({ step: s.id, kind: s.kind,

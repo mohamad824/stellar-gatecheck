@@ -1,4 +1,4 @@
-# Stellar Pre-Flight v1.0.0-rc.6 (prerelease)
+# Stellar Gatecheck v1.0.0-rc.6 (prerelease)
 
 Pre-transaction security and intelligence layer for Stellar payments
 and AI agents. Release candidate — not production-ready as a hosted
@@ -24,8 +24,8 @@ service; conditionally ready as a self-hosted library/prototype.
 
 ## Known limitations
 Pilot: none. npm: not published (unscoped name belongs to another
-project; scoped `@mohamad824/stellar-preflight` prepared, publish
+project; scoped `@mohamad824/stellar-gatecheck` prepared, publish
 not authorized). CI workflow not tracked. SEP-41 on-chain not
 verified. Approval human-identity proof remains the host's job.
 
-Demo: https://mohamad824.github.io/stellar-preflight/
+Demo: https://mohamad824.github.io/stellar-gatecheck/

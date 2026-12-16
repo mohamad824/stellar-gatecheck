@@ -1,4 +1,4 @@
-// Stellar Pre-Flight core: pure verdict logic over normalized ledger
+// Stellar Gatecheck core: pure verdict logic over normalized ledger
 // records. All network access goes through src/provider.js
 // (LedgerProvider: Horizon or Stellar RPC); this module never builds a
 // Horizon path or RPC call. Works in Node 20+ and the browser.
@@ -483,12 +483,12 @@ export function evaluatePayment(input, ctx = {}) {
   const v = validateAddress(dest);
 
   if (!v.ok && isContractAddress(dest)) add("fail", "contract_destination_not_classic_payment",
-    `Destination "${dest}" is a Soroban contract (C...) address, not a classic account: a classic payment operation cannot pay it, and SEP-41/SAC transfer readiness is not verified by this preflight.`,
+    `Destination "${dest}" is a Soroban contract (C...) address, not a classic account: a classic payment operation cannot pay it, and SEP-41/SAC transfer readiness is not verified by this gatecheck.`,
     "Use a Soroban SEP-41 transfer invocation for contract destinations (simulate first), or pay a G/M account address.",
     "local StrKey validation (contract version byte)");
   else if (!v.ok && parseFederationAddress(dest)) add("fail", "federation_destination_unresolved",
-    `Destination "${dest}" is a federation address (SEP-2), not an account address; it must be resolved before preflight so the account and any required memo are checked.`,
-    "Resolve it first (resolveFederationAddress), then preflight the resolved account with the federation memo if one is returned.",
+    `Destination "${dest}" is a federation address (SEP-2), not an account address; it must be resolved before gatecheck so the account and any required memo are checked.`,
+    "Resolve it first (resolveFederationAddress), then gatecheck the resolved account with the federation memo if one is returned.",
     "local SEP-2 address parse (no network read)");
   else if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
   if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${strField(input.amount)}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent or thousands separators (a leading + and a trailing decimal point are accepted and canonicalized).", "local validation");
@@ -507,7 +507,7 @@ export function evaluatePayment(input, ctx = {}) {
   if (acct === null || acct === undefined) {
     // Only an explicit null (provider 404) proves non-existence. An
     // absent account in ctx is the same legacy shape, kept for API
-    // compatibility; preflightOne always passes null-or-record.
+    // compatibility; gatecheckOne always passes null-or-record.
     add("fail", "op_no_destination", "Destination account does not exist on-chain; a payment operation to it fails with op_no_destination.", native ? "Fund/create the account first (minimum 1 XLM), or send a claimable balance." : "Ask the receiver to create and fund the account and open a trustline, or send a claimable balance.", `${providerLabel} ${ctx.network} account ${v.kind === "muxed" ? muxedBaseAccount(dest) : dest} -> not found`);
     return verdict(findings, input, checkedAt);
   }
@@ -556,7 +556,7 @@ export function evaluatePayment(input, ctx = {}) {
   if (!freshnessState && !ctx.ledgerUnavailable) {
     findings.push({ severity: "risk", code: "ledger_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
       message: "No ledger freshness evidence was supplied with this evaluation, so the verdict cannot claim fresh ledger state.",
-      fix: "Evaluate through preflightOne (which reads opening/closing ledgers) or supply ctx.freshness from a fresh ledger read.",
+      fix: "Evaluate through gatecheckOne (which reads opening/closing ledgers) or supply ctx.freshness from a fresh ledger read.",
       source: "evaluation context", checkedAt });
   }
   if (ctx.ledgerUnavailable || freshnessState === UNCERTAINTY.INSUFFICIENT_DATA ||
@@ -575,19 +575,19 @@ export function evaluatePayment(input, ctx = {}) {
   if (ctx.ledgerRegression) {
     findings.push({ severity: "risk", code: "ledger_sequence_regression", uncertainty: UNCERTAINTY.STALE,
       message: `Ledger sequence regressed from ${ctx.ledgerRegression.from} to ${ctx.ledgerRegression.to} between the opening and closing reads; the provider is serving inconsistent replicas.`,
-      fix: "Re-run pre-flight; if it persists, switch provider — do not trust this verdict for GO.",
+      fix: "Re-run gatecheck; if it persists, switch provider — do not trust this verdict for GO.",
       source: `${providerLabel} ${ctx.network} read window`, checkedAt });
   }
   if (ctx.staleAccountCache) {
     findings.push({ severity: "risk", code: "stale_account_cache", uncertainty: UNCERTAINTY.STALE,
       message: `Account state was read at ledger ${ctx.staleAccountCache.cachedAtLedger} but the verdict ledger is ${ctx.staleAccountCache.ledgerSequence}; cached account state must not be served under fresh provenance.`,
-      fix: "Re-run pre-flight so accounts are refetched at the current ledger.",
+      fix: "Re-run gatecheck so accounts are refetched at the current ledger.",
       source: `${providerLabel} ${ctx.network} account cache`, checkedAt });
   }
   if (ctx.snapshotInconsistent) {
     findings.push({ severity: "risk", code: "snapshot_inconsistent", uncertainty: UNCERTAINTY.STALE,
       message: `Reads for this verdict spanned ledgers ${ctx.snapshotInconsistent.from}..${ctx.snapshotInconsistent.to}; the accounts were not read at one ledger state.`,
-      fix: "Re-run pre-flight; if it persists the provider is too slow/lagging to trust for GO.",
+      fix: "Re-run gatecheck; if it persists the provider is too slow/lagging to trust for GO.",
       source: `${providerLabel} ${ctx.network} read window`, checkedAt });
   }
 
@@ -719,7 +719,7 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
   if (!("sourceAccount" in ctx) || ctx.sourceAccount === undefined) {
     findings.push({ severity: "risk", code: "source_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
       message: "Sender was named but no sender account record was supplied, so sender readiness is unverified.",
-      fix: "Evaluate through preflightOne or supply ctx.sourceAccount from a fresh read.",
+      fix: "Evaluate through gatecheckOne or supply ctx.sourceAccount from a fresh read.",
       source: "evaluation context", checkedAt });
     return;
   }
@@ -839,7 +839,7 @@ const LOCAL_FAIL = new Set(["invalid_destination", "contract_destination_not_cla
 // was read at, when, from where, and how long the verdict may be relied on.
 // GO is a statement about ledger state at check time, never a guarantee:
 // balances, trustlines, limits and flags can change before submission.
-export const GO_NOT_A_GUARANTEE = "GO is not a guarantee of success: it describes ledger state at the checked ledger sequence. Balances, trustlines, limits, authorization and fees can change before the transaction is submitted; re-run pre-flight immediately before signing/sending.";
+export const GO_NOT_A_GUARANTEE = "GO is not a guarantee of success: it describes ledger state at the checked ledger sequence. Balances, trustlines, limits, authorization and fees can change before the transaction is submitted; re-run gatecheck immediately before signing/sending.";
 export function buildProvenance({ network, horizonBase, ledger, checkedAt, source, provider, freshness, snapshot, uncertainty, failover }) {
   const fresh = freshness || assessFreshness(ledger, checkedAt);
   // Provenance never claims a ledger that was not validly read:
@@ -928,7 +928,7 @@ function failoverProvenance(provider, before) {
     note: "Reads for this verdict were served through a failover chain; lastServed names the member that served the most recent successful read. servedDuringVerdict counts are provider-wide deltas over this verdict's window (concurrent verdicts share the provider), so they bound rather than exactly attribute this verdict's reads." };
 }
 
-export async function preflightOne(input, client, opts = {}) {
+export async function gatecheckOne(input, client, opts = {}) {
   const provider = asProvider(client);
   // A failover chain must not label findings with the primary's kind:
   // after a failover the data came from another member.
@@ -1279,7 +1279,7 @@ function dedupeProviderForChunk(provider) {
       () => provider.getFeeEstimate(o)) };
 }
 
-export async function preflightBatch(inputs, client, opts = {}) {
+export async function gatecheckBatch(inputs, client, opts = {}) {
   const provider = asProvider(client);
   // Concurrency is clamped, never trusted raw: 0/NaN previously
   // spawned zero workers (holes in results) and a huge value would
@@ -1334,7 +1334,7 @@ export async function preflightBatch(inputs, client, opts = {}) {
       while (next < chunk.length) {
         if (aborted()) return;
         const i = next++;
-        try { results[start + i] = await preflightOne(chunk[i], chunkProvider, { ...opts, includeContext: true,
+        try { results[start + i] = await gatecheckOne(chunk[i], chunkProvider, { ...opts, includeContext: true,
           _snapshotWindow: { before: windowBefore, after: undefined } }); }
         catch (e) {
           const checkedAt = new Date().toISOString();
@@ -1387,7 +1387,7 @@ export async function preflightBatch(inputs, client, opts = {}) {
 // same sender+asset share one spendable balance. Individually-GO rows
 // can jointly fail (4+4 into remaining 5).
 // Consumption rule: a row that WILL_FAIL — whether it already failed
-// pre-flight or fails this aggregation — is assumed NOT submitted and
+// gatecheck or fails this aggregation — is assumed NOT submitted and
 // consumes ZERO from both pools, so a later smaller row can still
 // fit. (Charging failed rows once turned one bad row into a cascade
 // of false aggregate failures for every later row.) GO/RISKY rows

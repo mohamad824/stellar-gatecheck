@@ -1,5 +1,5 @@
 {
-  "schema": "stellar-preflight/heldout2-benchmark@1",
+  "schema": "stellar-gatecheck/heldout2-benchmark@1",
   "generatedAt": "2026-12-16T03:53:00.082Z",
   "reproducibility": {
     "packageVersion": "1.0.0-rc.7",
@@ -11,10 +11,10 @@
     "note": "Expected verdicts locked by hash before the first run; no verdict rule was changed for this dataset."
   },
   "methodology": {
-    "evidenceTier": "mock Horizon-shaped fixtures through preflightOne/preflightBatch; ground truth = designed protocol outcome in the locked dataset, not a live attempt",
+    "evidenceTier": "mock Horizon-shaped fixtures through gatecheckOne/gatecheckBatch; ground truth = designed protocol outcome in the locked dataset, not a live attempt",
     "separation": "Scenario names checked against data/benchmark.json (128 mock + 26 preserved testnet rows) and data/heldout-scenarios.json (93 rows): zero name overlap. Held-out means: not in those suites and never used to tune verdict rules.",
     "positiveClass": "expected RISKY or WILL_FAIL; negative = expected GO; predicted positive = verdict != GO (same convention as docs/benchmark.md and held-out #1)",
-    "batchSemantics": "rows in a group are one preflightBatch call; expected values assume sequential submission in row order, as in the public benchmark",
+    "batchSemantics": "rows in a group are one gatecheckBatch call; expected values assume sequential submission in row order, as in the public benchmark",
     "check": {
       "scenarios": 168,
       "rows": 198,

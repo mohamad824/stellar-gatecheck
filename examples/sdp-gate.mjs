@@ -1,9 +1,9 @@
 // SDP operator gate example (adapter, NOT an official SDF plugin; no
-// production SDP access): pre-flight an SDP disbursement CSV before the
+// production SDP access): gatecheck an SDP disbursement CSV before the
 // operator approves/starts it in SDP.
 //   node examples/sdp-gate.mjs examples/sdp-disbursement-sample.csv USDC:GA5Z... --source <distribution G...> [--manifest out.csv]
 import { readFileSync, writeFileSync } from "node:fs";
-import { HorizonProvider, preflightBatch } from "../src/core.js";
+import { HorizonProvider, gatecheckBatch } from "../src/core.js";
 import { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv, sdpMiddlewareDecision, SDP_POLICIES, SDP_DEFAULT_POLICY } from "../src/sdp.js";
 import { buildBatchRepairPlan } from "../src/repair.js";
 const [file, asset] = process.argv.slice(2);
@@ -14,7 +14,7 @@ const network = process.argv.includes("--testnet") ? "testnet" : "mainnet";
 const entries = sdpRowsToPayments(rows, { assetCode, assetIssuer: assetIssuer || "", source: opt("--source"), network });
 const client = new HorizonProvider(network);
 const payable = entries.filter(e => e.payment);
-const results = await preflightBatch(payable.map(e => e.payment), client, { includeContext: true });
+const results = await gatecheckBatch(payable.map(e => e.payment), client, { includeContext: true });
 let i = 0; const aligned = entries.map(e => e.payment ? results[i++] : null);
 // Same default policy as the CLI/workflow entrypoints: balanced.
 const gate = sdpGate(entries, aligned, { ...SDP_POLICIES[SDP_DEFAULT_POLICY], network,

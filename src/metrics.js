@@ -37,7 +37,7 @@ export function benchmarkMetrics(benchmark, repairValidation, claimableValidatio
   for (const ev of [...new Set(rows.map((r) => r.evidence))]) {
     const sub = rows.filter((r) => r.evidence === ev);
     byEvidence[ev] = { rows: sub.length, confusion: confusionMetrics(sub),
-      latency: latencyMetrics(sub.map((r) => r.preflightLatencyMs)) };
+      latency: latencyMetrics(sub.map((r) => r.gatecheckLatencyMs)) };
   }
   const repair = repairValidation ? { passed: repairValidation.passed,
     total: repairValidation.total,
@@ -46,7 +46,7 @@ export function benchmarkMetrics(benchmark, repairValidation, claimableValidatio
     ranAt: repairValidation.ranAt, network: repairValidation.network } : null;
   const claimable = claimableValidation ? { passed: claimableValidation.passed,
     total: claimableValidation.total, ranAt: claimableValidation.ranAt } : null;
-  return { schema: "stellar-preflight/metrics@1",
+  return { schema: "stellar-gatecheck/metrics@1",
     generatedAt: new Date().toISOString(),
     source: { benchmarkGeneratedAt: benchmark?.generatedAt || null,
       mockRunAt: benchmark?.mockRunAt || null,
@@ -54,7 +54,7 @@ export function benchmarkMetrics(benchmark, repairValidation, claimableValidatio
       testnetPreserved: benchmark?.testnetPreserved ?? null,
       sdkVersion: benchmark?.sdkVersion || null },
     overall: { rows: rows.length, confusion: confusionMetrics(rows),
-      latency: latencyMetrics(rows.map((r) => r.preflightLatencyMs)) },
+      latency: latencyMetrics(rows.map((r) => r.gatecheckLatencyMs)) },
     byEvidence,
     requestCount: { recorded: rows.some((r) => r.requestCount != null),
       total: rows.some((r) => r.requestCount != null)
@@ -62,7 +62,7 @@ export function benchmarkMetrics(benchmark, repairValidation, claimableValidatio
       note: "Per-row provider request counts were not recorded in this benchmark run; HorizonProvider.statsSnapshot() now records requests/cacheHits/retries/errors for future runs. No count is invented here." },
     repairCorrectness: repair, claimableCorrectness: claimable,
     rpcPreflightPayment: {
-      note: "Official SDK docs document rpc.preflightPayment(server, request), an advisory classic-payment check. It is NOT exported by @stellar/stellar-sdk 17.5.0 (installed version at audit), so it is not yet a benchmark baseline. Do not claim the SDK has no classic-payment preflight.",
+      note: "Official SDK docs document rpc.preflightPayment(server, request), an advisory classic-payment check. It is NOT exported by @stellar/stellar-sdk 17.5.0 (installed version at audit), so it is not yet a benchmark baseline. Do not claim the SDK has no classic-payment gatecheck.",
       inBaseline: false },
     limitations: ["Mock rows are designed fixtures; testnet rows preserved from their run date (see source).",
       "Latency is single-run wall clock on the benchmark machine, not a guarantee.",

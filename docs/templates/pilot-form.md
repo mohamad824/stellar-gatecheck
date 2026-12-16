@@ -1,4 +1,4 @@
-# Pilot intake form — Stellar Pre-Flight
+# Pilot intake form — Stellar Gatecheck
 
 Copy this file, fill it in, and send it through the channel agreed with
 the maintainers (e.g. a GitHub issue with private details removed, or
@@ -26,7 +26,7 @@ email). **Never include secret keys** — a pilot never needs them.
 - Surface you want to try (web / CLI / SDK / gateway gate / SDP gate /
   CI gate / MCP):
 - Mode (testnet / mainnet read-only shadow / mainnet pre-send gate):
-- Batch you would pre-flight (size band is fine; do not attach real
+- Batch you would gatecheck (size band is fine; do not attach real
   recipient data unless we agree a handling method first):
 - What success would look like for you:
 - What would make you stop using it:

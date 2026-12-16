@@ -1,1 +1,1 @@
-{"mcpServers":{"stellar-preflight":{"args":["mcp.mjs"],"command":"node","cwd":"/path/to/stellar-preflight"}}}
+{"mcpServers":{"stellar-gatecheck":{"args":["mcp.mjs"],"command":"node","cwd":"/path/to/stellar-gatecheck"}}}

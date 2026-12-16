@@ -1,4 +1,4 @@
-# Audit P0 — Stellar Pre-Flight (16 Desember 2026)
+# Audit P0 — Stellar Gatecheck (16 Desember 2026)
 
 Laporan audit keamanan/kebenaran P0 dan perbaikannya. Baseline sebelum
 P0: **74/74 tes lulus**. Setiap temuan di bawah: severity, file,
@@ -69,7 +69,7 @@ di `provenance.freshness`, `provenance.uncertainty`, dan field
   pada ledger berbeda tanpa dicatat.
 - **Perbaikan:** cache provider ber-TTL (default 15 dtk,
   `cacheTtlMs` dapat diatur, `0` menonaktifkan; `fresh:true` bypass;
-  `clearCache()`). `preflightOne` membaca ledger sebelum+sesudah
+  `clearCache()`). `gatecheckOne` membaca ledger sebelum+sesudah
   (fresh) dan mencatat `provenance.snapshot`
   `{ledgerBefore, ledgerAfter, spanLedgers, consistent}`; span >2
   ledger → risk `snapshot_inconsistent`. Batch memakai satu jendela
@@ -87,9 +87,9 @@ di `provenance.freshness`, `provenance.uncertainty`, dan field
   `allowStaleVerdict` untuk perencanaan offline eksplisit) dengan
   blocker yang jelas; verdict `ERROR` tidak menghasilkan rencana.
   `buildRepairPlanFresh(resultOrInput, provider, opts)` menjalankan
-  ulang pre-flight tepat sebelum merencanakan dan mencatat
+  ulang gatecheck tepat sebelum merencanakan dan mencatat
   `plan.revalidation` (status lama vs segar, ledger, freshness).
-  CLI `check --repair` dan MCP `preflight_repair` memakainya.
+  CLI `check --repair` dan MCP `gatecheck_repair` memakainya.
 - **Tes:** verdict basi ditolak; revalidasi yang kini GO menghasilkan
   rencana GO tanpa langkah.
 
@@ -150,7 +150,7 @@ di `provenance.freshness`, `provenance.uncertainty`, dan field
 - **Perbaikan:** `src/provider.d.ts`, `src/repair.d.ts`,
   `src/claimable.d.ts`, `src/tracking.d.ts`, `src/xdr.d.ts`; core.d.ts
   diperluas (provenance freshness/snapshot/uncertainty, konteks
-  evaluasi, opsi preflight); `exports` paket memakai kondisi `types`.
+  evaluasi, opsi gatecheck); `exports` paket memakai kondisi `types`.
   Diverifikasi `tsc` 5.7 `--noEmit` bersih atas contoh pemakaian
   core+subpath (sekali pakai via npx, bukan dependensi baru).
 
@@ -165,15 +165,15 @@ di `provenance.freshness`, `provenance.uncertainty`, dan field
   `getLatestLedger` untuk XLM), hasil advisory, tanpa fee transaksi.
   Namun `@stellar/stellar-sdk` **17.5.0** yang terpasang/terbaru di npm
   saat audit **belum** mengekspornya (diverifikasi langsung dari modul
-  terpasang). Jadi klaim lama "SDK tidak punya preflight pembayaran
+  terpasang). Jadi klaim lama "SDK tidak punya gatecheck pembayaran
   klasik" salah sebagai pernyataan umum dan kini dikoreksi di semua
   dokumen: benchmark yang diterbitkan membandingkan terhadap baseline
   build-only + memo-guard dan **belum** mencakup `preflightPayment`;
   benchmark berikutnya wajib memasukkannya sebagai baseline. Nilai
-  tambah Pre-Flight yang tersisa harus dinyatakan sempit: batch +
+  tambah Gatecheck yang tersisa harus dinyatakan sempit: batch +
   agregasi kapasitas/duplikat, verdict RISKY look-alike/clawback,
   repair plan + XDR, claimable audit, provenance/receipt, MCP/REST —
-  bukan "satu-satunya preflight".
+  bukan "satu-satunya gatecheck".
   `RpcProvider.preflightPayment()` tersedia sebagai cross-check
   advisory bila SDK terinjeksi menyediakannya.
 

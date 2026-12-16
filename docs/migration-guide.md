@@ -10,9 +10,9 @@ declarations now also for `./sep41`). MCP grows 18 → 19 tools
 optional `anchorInfo` on signing handoff, never automatic anchoring).
 CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
 UNKNOWN, never a repair step or execution guarantee). Package name is
-now scoped `@mohamad824/stellar-preflight` in `package.json` but **not
+now scoped `@mohamad824/stellar-gatecheck` in `package.json` but **not
 published** — install from source; do not `npm install
-stellar-preflight` (different project). Evidence added, not behaviour:
+stellar-gatecheck` (nothing published under that name yet; registry 404, checked 2026-12-16). Evidence added, not behaviour:
 held-out benchmarks #1 (93 rows, 90.3%) and #2 (198 rows, 89.9%),
 wild-account mainnet measurement (500 rows, not accuracy), live
 Horizon throughput run, SEP-41 transfer/admin testnet ground truth
@@ -26,7 +26,7 @@ unaffected.
 
 Additive/opt-in: new `./webhooks`, `./anomaly`, `./fee-advice`, and
 `./signer-readiness` subpaths; optional MCP server-side policy gate via
-`PREFLIGHT_POLICY_PATH` (unset = unchanged behaviour; set-but-broken
+`GATECHECK_POLICY_PATH` (unset = unchanged behaviour; set-but-broken
 fails closed for gated tools); provider list reads now report
 pagination truncation explicitly and cached 404s carry provenance
 (additive fields); Horizon/RPC errors share one `ProviderError`
@@ -61,7 +61,7 @@ tag. Actions by surface:
   custom store will be refused; fix the store, do not bypass.
 - New subpath exports: `./nonce-store`. All previous exports keep
   their shapes.
-- Batch: `preflightBatch` gained per-chunk dedupe, concurrency
+- Batch: `gatecheckBatch` gained per-chunk dedupe, concurrency
   clamping (1..32, default 16), and `opts.signal` cancellation
   (unstarted rows return ERROR/`cancelled`). Callers passing
   out-of-range concurrency get the clamped value instead of
@@ -69,12 +69,12 @@ tag. Actions by surface:
 
 ### MCP hosts
 
-- Set `PREFLIGHT_NONCE_STORE_PATH=/path/to/nonces.jsonl` for replay
+- Set `GATECHECK_NONCE_STORE_PATH=/path/to/nonces.jsonl` for replay
   protection across restarts. If the file is corrupt, handoffs are
   refused (fail-closed) and the error is logged to stderr; read-only
   tools keep working. One MCP process per store file.
 - Batch tools are charged per row against an upstream budget
-  (default 2000 rows/min, `PREFLIGHT_MCP_UPSTREAM_PER_MINUTE`) in
+  (default 2000 rows/min, `GATECHECK_MCP_UPSTREAM_PER_MINUTE`) in
   addition to the 120 calls/min limit. Split very large batches or
   raise the budget explicitly.
 - Tool arguments are validated more strictly: secret-shaped keys or
@@ -85,11 +85,11 @@ tag. Actions by surface:
 
 ### REST operators
 
-- Schema stays `stellar-preflight/rest@1`. Requests carrying
+- Schema stays `stellar-gatecheck/rest@1`. Requests carrying
   host-only parameters now get `400 invalid_arguments` (previously
   ignored). The `provider` selector works as before.
 - Non-loopback binds require a bearer token
-  (`PREFLIGHT_AUTH_TOKEN`) unless explicitly opted out; batch routes
+  (`GATECHECK_AUTH_TOKEN`) unless explicitly opted out; batch routes
   are charged per row (default 2000/min/IP). Both landed after the
   `v0.8.1` tag — check your deployment env when upgrading from the
   tag.

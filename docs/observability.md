@@ -1,7 +1,7 @@
 # Observability
 
 Structured logging, metrics counters, health checks and an audit
-trail for hosts running Stellar Pre-Flight (`src/observability.js`,
+trail for hosts running Stellar Gatecheck (`src/observability.js`,
 export `src/observability.js`). Dependency-free, in-memory,
 Node + browser. Persistence/shipping/alerting stay with the host:
 pass a sink and forward lines to your log pipeline.
@@ -37,14 +37,14 @@ import { createObservability } from "../src/observability.js";
 
 const obs = createObservability({
   sink: (line) => process.stdout.write(line + "\n"), // JSON per line
-  service: "preflight-host", version: "1.2.3",
+  service: "gatecheck-host", version: "1.2.3",
   auditMaxEntries: 5000, auditRetentionMs: 7 * 24 * 3600 * 1000,
 });
 
 const log = obs.logger.child({ correlationId: obs.generateCorrelationId() });
 log.info("payment_checked", { status: "GO", destination: "G..." });
-// {"schema":"stellar-preflight/observability@1","timestamp":"…",
-//  "level":"info","event":"payment_checked","service":"preflight-host",
+// {"schema":"stellar-gatecheck/observability@1","timestamp":"…",
+//  "level":"info","event":"payment_checked","service":"gatecheck-host",
 //  "correlationId":"…","status":"GO","destination":"GABC...WXYZ"}
 ```
 

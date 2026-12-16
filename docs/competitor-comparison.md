@@ -1,4 +1,4 @@
-# Competitor Comparison — Stellar Pre-Flight
+# Competitor Comparison — Stellar Gatecheck
 
 *Researched 16 December 2026. [Verified fact] = sourced below;
 [Inference] = our assessment. This comparison is deliberately honest about
@@ -8,15 +8,15 @@ would reach for instead.*
 
 ## Summary table
 
-| Alternative | What it does | Batch pre-send check | Repair plan / unsigned XDR | Silent-failure checks (memo, look-alike) | Claimable audit | Agent/MCP surface | Where it beats Pre-Flight |
+| Alternative | What it does | Batch pre-send check | Repair plan / unsigned XDR | Silent-failure checks (memo, look-alike) | Claimable audit | Agent/MCP surface | Where it beats Gatecheck |
 |---|---|---|---|---|---|---|---|
-| **Stellar Pre-Flight (this repo)** | Executor-agnostic readiness verdicts + repair + claimable audit, no keys | Yes, with aggregate capacity | Yes, 8 repair kinds, signer-grouped manifest | Yes (SEP-29, known-issuer registry) | Yes, exact predicate evaluation | Yes, MCP + approval flow | — |
+| **Stellar Gatecheck (this repo)** | Executor-agnostic readiness verdicts + repair + claimable audit, no keys | Yes, with aggregate capacity | Yes, 8 repair kinds, signer-grouped manifest | Yes (SEP-29, known-issuer registry) | Yes, exact predicate evaluation | Yes, MCP + approval flow | — |
 | SDP validation + Retry | CSV format validation; post-send failure states + manual retry | No (format only) | No | No | No | No | It actually executes, registers recipients, is SDF-maintained production software |
 | Stellar Preflight (Instawards, Türkiye) | Payment pre-check incl. SAC/SEP-41, federation, archived state; batch + npm SDK in progress | Planned/adding (per Oct 2026 report) | Not reported | Not reported | Not reported | Not reported | Broader asset coverage (SAC/SEP-41), federation addresses, grant-funded, earlier start |
 | LOBSTR / Varial + Blockaid | In-wallet transaction/token scam screening | No | No | Partial (malicious token warnings) | No | No | Distribution: already in the signing path of real users; threat intel |
 | Explorers (Stellar Expert etc.) | Post-hoc account/asset/tx inspection | No | No | Partial (manual issuer inspection) | Manual only | No | Trusted, indexed history, directory labels |
 | Stellar Lab | Build/simulate/sign/submit single transactions, XDR tools | No | Manual construction | No | No | No | Official, simulation for Soroban, full tx lifecycle |
-| Anchor Platform | SEP-6/24/31 on/off-ramp server | N/A (interactive flows) | No | Memo handled in-flow | No | No | Production ramp infrastructure; Pre-Flight is not a ramp |
+| Anchor Platform | SEP-6/24/31 on/off-ramp server | N/A (interactive flows) | No | Memo handled in-flow | No | No | Production ramp infrastructure; Gatecheck is not a ramp |
 | In-house checks (Batch-Pay, Fystack, Kinlock, x402-doctor) | Each platform checks its own recipients | Within own product | Claimable conversion proposed (Batch-Pay) | Varies | No | x402-doctor: yes (paid API/MCP) | Zero integration cost for their own users; context-specific |
 
 ## 1. SDP validation + Retry — the incumbent workflow
@@ -33,12 +33,12 @@ would reach for instead.*
   [validators](https://pkg.go.dev/github.com/stellar/stellar-disbursement-platform-backend/internal/serve/validators)
 - **[Verified fact]** SDP is production software with reported volume
   ($4.5M / 13,484 payments in Q3 2026) and recipient registration flows
-  Pre-Flight does not attempt.
+  Gatecheck does not attempt.
   [Blockworks Q3 2026](https://app.blockworks.com/report/stellar-token-holder-report-q3-2026),
   [Admin overview](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/overview)
-- **[Inference]** Pre-Flight is complementary, not a replacement: a gate
+- **[Inference]** Gatecheck is complementary, not a replacement: a gate
   before SDP approve/start. The honest risk is absorption — SDF could add
-  readiness checks to SDP itself, at which point Pre-Flight's value narrows
+  readiness checks to SDP itself, at which point Gatecheck's value narrows
   to non-SDP executors, repair manifests, and the claimable audit. Our SDP
   adapter is an example, not an official plugin, and has no access to any
   production SDP instance (README).
@@ -47,7 +47,7 @@ would reach for instead.*
 
 - **[Verified fact]** A Türkiye Instawards project named "Stellar Preflight"
   was in its second month in October 2026 ($5,000/month Instawards):
-  "Preflight checks whether a payment will succeed before it's sent. It
+  "Gatecheck checks whether a payment will succeed before it's sent. It
   supports XLM, classic assets, SAC, and SEP-41 tokens, and by the end of
   the first month it was validated across 21 live testnet scenarios. In the
   second month, it adds sender-side checks (post-reserve balance, trustline
@@ -66,7 +66,7 @@ would reach for instead.*
   testnet scenarios in month one (different scenario sets — not a
   like-for-like accuracy claim). **[Inference]** The category is validated
   by their funding; the name collision is real and differentiation must be
-  on repair/audit/agent surface, not on the word "preflight".
+  on repair/audit/agent surface, not on the word "gatecheck".
 - **[Inference]** If they ship batch + npm SDK as reported, "batch
   recipient check" alone stops being a differentiator within this
   hackathon's judging window.
@@ -80,9 +80,9 @@ would reach for instead.*
   [Varial guide](https://whalehub.io/blog/freighter-wallet-guide)
 - **[Inference]** This is the strongest substitute for a *single* payment
   by a *wallet user*: it is already in the signing path and has threat
-  intelligence Pre-Flight does not. It does not address an operator's
+  intelligence Gatecheck does not. It does not address an operator's
   500-row CSV, aggregate capacity, repair coordination across signers, or
-  claimable predicates. Pre-Flight's RISKY look-alike flag is narrower
+  claimable predicates. Gatecheck's RISKY look-alike flag is narrower
   (known-issuer registry, 19 codes) than Blockaid's screening and should
   not be marketed as anti-scam protection.
 
@@ -96,7 +96,7 @@ would reach for instead.*
   [StellarScan](https://stellarscan.org/),
   [trustlines guide](https://stellarscan.org/guides/trustlines-and-assets),
   [USDC guide](https://stellarscan.org/guides/usdc-on-stellar)
-- **[Inference]** An expert can answer any single Pre-Flight question with
+- **[Inference]** An expert can answer any single Gatecheck question with
   an explorer + arithmetic. The product gap is batch automation, exact
   stroop capacity math, and a verdict/repair artifact — not data access.
 
@@ -108,8 +108,8 @@ would reach for instead.*
   [Lab docs](https://developers.stellar.org/docs/tools/lab),
   [Lab reference](https://lab.stellar.org/llms.txt)
 - **[Inference]** Lab is where a developer manually constructs the repair
-  transaction Pre-Flight generates, and its Soroban simulation covers
-  contract calls Pre-Flight does not check. Lab has no batch CSV verdicts,
+  transaction Gatecheck generates, and its Soroban simulation covers
+  contract calls Gatecheck does not check. Lab has no batch CSV verdicts,
   no recipient-readiness semantics, and no repair planning; it is a
   complement (our unsigned XDR can be inspected/signed there).
 
@@ -123,20 +123,20 @@ would reach for instead.*
   [Anchors](https://developers.stellar.org/docs/learn/fundamentals/anchors)
 - **[Inference]** Not a competitor for readiness checking; it solves ramp
   compliance/flows. Overlap is only at the payout edge (anchor treasury →
-  user wallet), where Pre-Flight could sit in front of the anchor's own
+  user wallet), where Gatecheck could sit in front of the anchor's own
   disbursement account.
 
 ## 7. In-house and adjacent checks (the absorption risk)
 
 - **[Verified fact]** Batch-Pay issue #283 (Apr 2026): batch system assumed
   trustlines exist, causing per-operation failures; requested Horizon
-  pre-flight, highlighted rows, skip-or-claimable conversion.
+  gatecheck, highlighted rows, skip-or-claimable conversion.
   [Issue](https://github.com/jahrulezfrancis/stellar-batch-pay/issues/283)
 - **[Verified fact]** Fystack's SCF submission: native batch payouts
   "pre-checks each recipient's USDC trustline (one bad recipient fails the
   batch) and retries failures."
   [SCF submission](https://communityfund.stellar.org/submissions/recnhuk2Ta1QzQKVq)
-- **[Verified fact]** Kinlock's architecture specifies shared preflight
+- **[Verified fact]** Kinlock's architecture specifies shared gatecheck
   checks (sender balance, payee payout account exists with authorized USDC
   trustline and sufficient limit).
   [Architecture doc](https://github.com/kinlock-org/kinlock-contracts/blob/HEAD/docs/ARCHITECTURE.md)
@@ -145,7 +145,7 @@ would reach for instead.*
   payout account) via API/MCP.
   [Repo](https://github.com/Fizzl13/x402-doctor)
 - **[Inference]** These prove demand and simultaneously cap the standalone
-  market: platforms embed the check where the money already is. Pre-Flight
+  market: platforms embed the check where the money already is. Gatecheck
   wins, if at all, as (a) the shared library they embed instead of
   re-implementing, (b) the repair/audit depth none of them report, and
   (c) the no-account public tool for operators whose executor has no check.
@@ -165,10 +165,10 @@ would reach for instead.*
 - **Honest limitation:** the DoraHacks BUIDL list was not verified in this
   research and submissions were still open; other readiness/agent-payment
   entries may exist or arrive before 29 Dec. No claim of being the only
-  pre-flight entry is made. The Instawards namesake (§2) is the closest
+  gatecheck entry is made. The Instawards namesake (§2) is the closest
   known product whether or not it enters Full Orbit.
 
-## 9. Where Pre-Flight is weaker (stated plainly)
+## 9. Where Gatecheck is weaker (stated plainly)
 
 - SAC/SEP-41 coverage is minimal and opt-in (interface verification +
   transfer/admin testnet ground truth 23/23, not wired into core

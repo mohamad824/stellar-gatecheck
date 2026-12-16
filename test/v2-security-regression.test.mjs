@@ -60,7 +60,7 @@ const freshFor = (p, over = {}) => ({
 });
 const unsignedFor = (p) => p.steps.map((s) => ({ step: s.id, kind: s.kind }));
 const handoffOpts = (p, over = {}) => ({
-  now: T0, network: p.network, freshPreflight: freshFor(p),
+  now: T0, network: p.network, freshGatecheck: freshFor(p),
   unsignedSteps: unsignedFor(p), ...over,
 });
 const makeProposal = (over = {}) => createProposal(
@@ -107,7 +107,7 @@ test("digest tamper: any proposal field mutated without reforge is rejected", as
     ["createdAt", (b) => { b.createdAt = iso(T0 - 60_000); }],
     ["expiresAt extended", (b) => { b.expiresAt = iso(T0 + 86_400_000); }],
     ["status", (b) => { b.status = "APPROVED"; }],
-    ["kind", (b) => { b.kind = "preflight_receipt"; }],
+    ["kind", (b) => { b.kind = "gatecheck_receipt"; }],
     ["verdictStatus downgraded", (b) => { b.verdictStatus = "WILL_FAIL"; }],
     ["payment amount", (b) => { b.payment.amount = "500"; }],
     ["payment destination", (b) => { b.payment.destination = OTHER; }],
@@ -173,9 +173,9 @@ test("payment tamper: every bound payment field is digest-bound", async () => {
     const forged = await reforge(p, (b) => { b.payment = { ...b.payment, ...over }; });
     // Approval issued for the original payment must not transfer.
     await rejects(forged, { ...a, proposalDigest: forged.proposalDigest });
-    // And the fresh-preflight binding must not transfer either.
+    // And the fresh-gatecheck binding must not transfer either.
     const h = await signingHandoff(forged, approvalFor(forged),
-      handoffOpts(forged, { freshPreflight: freshFor(p) }));
+      handoffOpts(forged, { freshGatecheck: freshFor(p) }));
     assert.equal(h.ok, false, JSON.stringify(over));
   }
   // Canonical amount spellings are the SAME payment (not a bypass):
@@ -313,7 +313,7 @@ test("network tamper: proposal/approval/handoff/fresh must agree exactly", async
   await rejects(forgedMainnet, { ...a, proposalDigest: forgedMainnet.proposalDigest });
   for (const over of [{ network: "mainnet" }, { network: "TESTNET" },
     { network: undefined }, { network: "" },
-    { freshPreflight: freshFor(p, { network: "mainnet" }) }]) {
+    { freshGatecheck: freshFor(p, { network: "mainnet" }) }]) {
     const h = await signingHandoff(p, a, handoffOpts(p, over));
     assert.equal(h.ok, false, JSON.stringify(over));
   }
@@ -360,14 +360,14 @@ test("nonce & replay: wrong/missing nonce, seenDigests, nonceStore fail-closed",
 });
 
 // ---------------------------------------------------------------------
-test("expiry & timing: proposal TTL, approval age, fresh-preflight window", async () => {
+test("expiry & timing: proposal TTL, approval age, fresh-gatecheck window", async () => {
   const p = await makeProposal();
   const a = approvalFor(p);
   // Proposal expired at verify/handoff time.
   const afterExpiry = Date.parse(p.expiresAt) + 1000;
   await rejects(p, a, { now: afterExpiry });
   assert.equal((await signingHandoff(p, a, handoffOpts(p, { now: afterExpiry,
-    freshPreflight: freshFor(p, { checkedAt: iso(afterExpiry) }) }))).ok, false);
+    freshGatecheck: freshFor(p, { checkedAt: iso(afterExpiry) }) }))).ok, false);
   // Forged over-long TTL (digests recomputed) is still refused.
   const longLived = await reforge(p, (b) => {
     b.expiresAt = iso(T0 + (MAX_PROPOSAL_TTL_SECONDS + 3600) * 1000); });
@@ -394,14 +394,14 @@ test("expiry & timing: proposal TTL, approval age, fresh-preflight window", asyn
   // exactly 5m is the boundary and still passes.
   const staleAt = T0 + 301_000;
   assert.equal((await signingHandoff(p, a, handoffOpts(p, { now: staleAt,
-    freshPreflight: freshFor(p, { checkedAt: iso(staleAt) }) }))).ok, false);
+    freshGatecheck: freshFor(p, { checkedAt: iso(staleAt) }) }))).ok, false);
   const boundaryAt = T0 + 300_000;
   assert.equal((await signingHandoff(p, a, handoffOpts(p, { now: boundaryAt,
-    freshPreflight: freshFor(p, { checkedAt: iso(boundaryAt) }) }))).ok, true);
-  // Fresh preflight: stale / future / worse / unbound / missing.
+    freshGatecheck: freshFor(p, { checkedAt: iso(boundaryAt) }) }))).ok, true);
+  // Fresh gatecheck: stale / future / worse / unbound / missing.
   const risky = await makeProposal({ result: result("RISKY") });
   const ra = approvalFor(risky);
-  const riskyOpts = (fresh) => handoffOpts(risky, { freshPreflight: fresh });
+  const riskyOpts = (fresh) => handoffOpts(risky, { freshGatecheck: fresh });
   assert.equal((await signingHandoff(risky, ra,
     riskyOpts(freshFor(risky, { status: "RISKY" })))).ok, true);
   for (const fresh of [
@@ -559,7 +559,7 @@ test("structural type confusion fails closed (never throws, never hands off)", a
     assert.equal(v.ok, false, name);
     const h = await signingHandoff(forged, approval, {
       now: T0, network: forged.network,
-      freshPreflight: freshFor(forged), unsignedSteps: [] });
+      freshGatecheck: freshFor(forged), unsignedSteps: [] });
     assert.equal(h.ok, false, name);
     assert.equal(h.status, "BLOCKED_NO_VALID_APPROVAL", name);
   }
@@ -582,7 +582,7 @@ test("reserved params: host-only knobs refused at any depth, exemption is narrow
   const p = await makeProposal();
   const reserved = ["now", "clockSkewSeconds", "allowedOpSources",
     "networkPassphrase", "trustedVerifier", "seenDigests", "nonceStore",
-    "consumeReplay", "freshPreflight", "unsignedSteps", "provider", "sdk",
+    "consumeReplay", "freshGatecheck", "unsignedSteps", "provider", "sdk",
     "authToken", "humanApproval", "policy", "spendingState",
     "recipientAllowlist", "approvalThreshold", "reservationStore",
     "approved", "bypass", "override", "force", "webhookUrl",
@@ -593,30 +593,30 @@ test("reserved params: host-only knobs refused at any depth, exemption is narrow
       { receipt: { nested: { [key]: 1 } } });
     assert.equal(v.valid, false, `receipt.${key}`);
     // Top level: unknown/reserved keys are refused, never ignored.
-    assert.equal(validateToolArguments("preflight_check",
+    assert.equal(validateToolArguments("gatecheck_check",
       { destination: DEST, amount: "5", [key]: 1 }).valid, false, `args.${key}`);
   }
   // Inside payments rows, proposal, approval and attestation bodies.
-  assert.equal(validateToolArguments("preflight_batch",
+  assert.equal(validateToolArguments("gatecheck_batch",
     { payments: [{ destination: DEST, amount: "5", trustedVerifier: 1 }] }).valid, false);
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: { ...p, trustedVerifier: 1 }, approval: approvalFor(p) }).valid, false);
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: p, approval: { ...approvalFor(p), bypass: true } }).valid, false);
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: p, approval: approvalFor(p, {
       hostAttestation: { ...att(), now: 0 } }) }).valid, false);
   // The one rc.5 exemption: provenance.provider = horizon|rpc at the
   // exact digest-bound path. Any other value/path is still refused.
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: p, approval: approvalFor(p) }).valid, true);
   const evilProvenance = structuredClone(p);
   evilProvenance.provenance = { provider: "evil" };
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: evilProvenance, approval: approvalFor(p) }).valid, false);
   const deepProvider = structuredClone(p);
   deepProvider.provenance = { nested: { provider: "horizon" } };
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: deepProvider, approval: approvalFor(p) }).valid, false);
   // Secret-shaped keys and seed-shaped strings at any depth.
   const seed = SDK.Keypair.random().secret();
@@ -631,9 +631,9 @@ test("reserved params: host-only knobs refused at any depth, exemption is narrow
     get() { throw new Error("getter"); } });
   assert.equal(validateToolArguments("verify_receipt", { receipt: hostile }).valid, false);
   // Boolean type confusion: "false" must not enable XDR output.
-  assert.equal(validateToolArguments("preflight_repair",
+  assert.equal(validateToolArguments("gatecheck_repair",
     { destination: DEST, amount: "5", includeXdr: "false" }).valid, false);
-  assert.equal(validateToolArguments("preflight_repair",
+  assert.equal(validateToolArguments("gatecheck_repair",
     { destination: DEST, amount: "5", includeXdr: false }).valid, true);
 });
 
@@ -796,7 +796,7 @@ test("webhook SSRF: URL spellings, DNS answers, redirects, payload secrets", asy
       sleep: async () => {}, now: () => T0, random: () => 0 });
     return { sender, calls };
   };
-  const event = { url: "https://hooks.example.com/cb", type: "preflight.done",
+  const event = { url: "https://hooks.example.com/cb", type: "gatecheck.done",
     data: { status: "GO" } };
   // Public DNS answer: delivered, pinned to the validated address,
   // signed, and the secret itself is nowhere in the request.
@@ -809,8 +809,8 @@ test("webhook SSRF: URL spellings, DNS answers, redirects, payload secrets", asy
     assert.ok(!JSON.stringify(calls[0].headers).includes(secret));
     assert.ok(!calls[0].body.includes(secret));
     assert.equal(verifyWebhookSignature(secret,
-      calls[0].headers["x-preflight-timestamp"], calls[0].body,
-      calls[0].headers["x-preflight-signature"],
+      calls[0].headers["x-gatecheck-timestamp"], calls[0].body,
+      calls[0].headers["x-gatecheck-signature"],
       { nowSeconds: Math.floor(T0 / 1000) }), true);
   }
   // Private / mixed DNS answers: refused before any connection.

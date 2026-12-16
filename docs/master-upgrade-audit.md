@@ -58,13 +58,13 @@ benchmarks (mock + live-labelled), metrics from recorded data only.
 
 | # | Risk | State after this phase |
 |---|------|------------------------|
-| S1 | REST bound non-loopback without auth (HOST env) → open amplification proxy | **Fixed**: fail-closed. Non-loopback bind throws without `opts.authToken`/`PREFLIGHT_AUTH_TOKEN`, incl. explicit `listen(port, host)`; token enforced as Bearer (timing-safe compare) on all routes except `GET /health`; explicit `allowUnauthenticatedNonLoopback` opt-out for proxied deployments |
+| S1 | REST bound non-loopback without auth (HOST env) → open amplification proxy | **Fixed**: fail-closed. Non-loopback bind throws without `opts.authToken`/`GATECHECK_AUTH_TOKEN`, incl. explicit `listen(port, host)`; token enforced as Bearer (timing-safe compare) on all routes except `GET /health`; explicit `allowUnauthenticatedNonLoopback` opt-out for proxied deployments |
 | S2 | REST amplification: 500-row batch cost the same rate budget as one check; cold provider per request defeated cache | **Fixed**: per-row upstream budget (default 2000 charged rows/min/IP, 429 `upstream_budget_exceeded`); providers shared per kind+network across requests so TTL/ledger-tagged cache + breaker persist |
 | S3 | Provider retry: fixed delays, no jitter, Retry-After ignored → thundering herd against a rate-limiting Horizon | **Fixed**: exponential backoff + full jitter, Retry-After (seconds/HTTP-date) as floor capped at 30s, `maxRetries` clamped 0..5 |
 | S4 | No circuit breaker: a down provider was hammered by every batch row | **Fixed**: 5 consecutive final failures → 30s open, fail-fast `PROVIDER_UNAVAILABLE`, single half-open probe; Horizon + RPC |
 | S5 | Unbounded provider cache in long-lived REST/MCP processes | **Fixed**: LRU-bounded (default 2048 entries), in-flight dedupe for identical concurrent reads |
 | S6 | Batch concurrency unvalidated (0/NaN → zero workers/holes; huge → unbounded burst) | **Fixed**: clamped 1..32, default 16 |
-| S7 | MCP head-of-line blocking: one slow batch stalled every later tool call; new provider per call | **Fixed**: bounded tool queue (default 4, `PREFLIGHT_MCP_CONCURRENCY`), replies correlated by JSON-RPC id (may arrive out of order), signing handoff serialized on a mutex (anti-replay), shared client per network, drain on stdin close |
+| S7 | MCP head-of-line blocking: one slow batch stalled every later tool call; new provider per call | **Fixed**: bounded tool queue (default 4, `GATECHECK_MCP_CONCURRENCY`), replies correlated by JSON-RPC id (may arrive out of order), signing handoff serialized on a mutex (anti-replay), shared client per network, drain on stdin close |
 | S8 | Secrets in inputs echoed in verdicts/receipts | Already mitigated pre-phase: sanitization + scrubbing, secret-shaped tool args refused |
 | S9 | False GO from stale/malformed provider data | Already mitigated pre-phase: freshness/uncertainty gate, snapshot span, malformed ≠ default; unchanged this phase |
 | S10 | Dependency vulnerabilities | **Unverified** (audit endpoint blocked here); single runtime dep; re-run `npm audit` in CI |
@@ -119,7 +119,7 @@ signal beyond the mock + dedupe counts).
   fail-closed non-loopback (above), schema exposes limits/auth.
 - MCP: bounded concurrent tool calls + handoff mutex + shared
   clients (above).
-- CLI `rest`: honours `HOST`/`PREFLIGHT_AUTH_TOKEN` with the same
+- CLI `rest`: honours `HOST`/`GATECHECK_AUTH_TOKEN` with the same
   fail-closed rule. Reproduce perf: `npm run perf:batch`.
 
 ## Plan / remaining

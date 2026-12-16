@@ -1,11 +1,11 @@
-# Market Research — Stellar Pre-Flight
+# Market Research — Stellar Gatecheck
 
 *Researched 16 December 2026. Sources are official Stellar/SDF
 documentation, public GitHub, and named ecosystem reports. Every claim below
 is labelled **[Verified fact]** (sourced), **[Measured here]** (this repo's
 own reproducible measurement), or **[Inference]** (our reasoning, not
 evidence). No customers, adoption figures, market sizes, or testimonials are
-claimed for Stellar Pre-Flight: none exist yet that we can verify.*
+claimed for Stellar Gatecheck: none exist yet that we can verify.*
 
 ## Executive summary
 
@@ -23,7 +23,7 @@ claimed for Stellar Pre-Flight: none exist yet that we can verify.*
   [SDP troubleshooting](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/troubleshooting),
   [Retry Payments API](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/api-reference/retry-payments)
 - **[Verified fact]** Demand for pre-send checking is documented in public,
-  independent of this project: a batch-pay tool filed "Pre-flight Trustline
+  independent of this project: a batch-pay tool filed "Gatecheck Trustline
   Verification" because missing trustlines cause per-operation failures in a
   batch, asking for Horizon checks, highlighted rows, skip-or-claimable
   options ([issue](https://github.com/jahrulezfrancis/stellar-batch-pay/issues/283));
@@ -98,7 +98,7 @@ Sources: [payment result codes](https://developers.stellar.org/docs/data/apis/ho
 [claimable balances](http://stellardevelopmentfoundation-preview.mintlify.app/docs/build/guides/transactions/claimable-balances).
 The last three rows are the ones no executor retry can fix, because the
 transaction either succeeded or the window closed. **[Inference]** That is
-where a pre-flight layer adds value that retry logic structurally cannot.
+where a gatecheck layer adds value that retry logic structurally cannot.
 
 ## 2. Ecosystem map
 
@@ -119,7 +119,7 @@ where a pre-flight layer adds value that retry logic structurally cannot.
   lifetime disbursements passed $10M in late 2025, split roughly $4.8M cash
   assistance / $5.9M payroll
   ([State of Stellar Q4 2025](https://app.blockworks.com/report-pdf/047f95e2094b6b451b46f720569bb00ccf477d8c.pdf)).
-  These are SDP's numbers, cited as ecosystem context — not Pre-Flight's
+  These are SDP's numbers, cited as ecosystem context — not Gatecheck's
   market size, and no TAM is derived from them here.
 - **[Verified fact]** SDP's documented failure handling is reactive:
   `FAILED` payments "can be retried"; troubleshooting walks the operator
@@ -132,7 +132,7 @@ where a pre-flight layer adds value that retry logic structurally cannot.
 - **[Inference]** SDP operators are the clearest beachhead: they already run
   recurring batches to recipients who may be first-time wallet users, and
   every failed row is manual operator work plus a delayed beneficiary.
-  Pre-Flight's SDP gate example (`examples/sdp-gate.mjs`) is an adapter
+  Gatecheck's SDP gate example (`examples/sdp-gate.mjs`) is an adapter
   sketch, explicitly not an official SDF plugin.
 
 ### 2.2 Payment infrastructure & gateways
@@ -185,7 +185,7 @@ where a pre-flight layer adds value that retry logic structurally cannot.
   scam-oriented. It does not check a 500-row CSV before a disbursement run,
   does not aggregate trustline capacity across rows to one destination, and
   does not produce a repair manifest grouped by signer. Wallets are a
-  distribution/integration channel for Pre-Flight verdicts (SEP-7 handoff),
+  distribution/integration channel for Gatecheck verdicts (SEP-7 handoff),
   not the primary buyer.
 
 ### 2.5 Enterprise disbursement, payroll, NGOs
@@ -200,7 +200,7 @@ where a pre-flight layer adds value that retry logic structurally cannot.
   recurring batches (the same recipients monthly), recipients with low
   wallet literacy or churned accounts, and audit obligations (a verdict
   receipt digest is evidence of what was checked before funds moved).
-  Recurrence is what makes pre-flight compound: a recipient fixed once
+  Recurrence is what makes gatecheck compound: a recipient fixed once
   stays fixed for later runs, and a check that runs every cycle catches
   drift (closed trustlines, lowered limits, frozen authorization).
 
@@ -216,7 +216,7 @@ where a pre-flight layer adds value that retry logic structurally cannot.
   [SCF Q4 2026 results](https://lumenloop.com/news/scf-q4-2026-public-goods-award-results)
 - **[Inference]** The ecosystem funds public-goods tooling that nobody
   sells. **[Inference]** That makes grant/public-goods funding a more
-  credible near-term sustainability path for Pre-Flight than SaaS fees,
+  credible near-term sustainability path for Gatecheck than SaaS fees,
   until a platform integrator pays for embedding. This is a funding
   hypothesis, not a commitment from any funder.
 
@@ -239,7 +239,7 @@ where a pre-flight layer adds value that retry logic structurally cannot.
 - **[Inference]** Agents amplify both sides of the problem: they pay at
   machine speed without a human reading result codes, and they need a
   machine-readable GO/NO-GO plus a human-approval gate before signing.
-  Pre-Flight's MCP tools and propose→approve→handoff flow target exactly
+  Gatecheck's MCP tools and propose→approve→handoff flow target exactly
   that seam. Agent-payment volume on Stellar is **not** quantified here;
   no figure was verified.
 
@@ -273,10 +273,10 @@ where a pre-flight layer adds value that retry logic structurally cannot.
 
 ## 4. What this research does not establish
 
-- No willingness-to-pay evidence for a standalone Pre-Flight product.
+- No willingness-to-pay evidence for a standalone Gatecheck product.
 - No market-size (TAM/SAM/SOM) estimate: SDP volumes are cited as context,
   and extrapolating a serviceable market from them would be invention.
-- No claim that Pre-Flight has users, integrators, or revenue.
+- No claim that Gatecheck has users, integrators, or revenue.
 - Full Orbit competitor field is incomplete: submissions were still open
   (14–29 Dec 2026) when this was written; see competitor-comparison.md.
 

@@ -1,6 +1,6 @@
-# Pemecahan Masalah — Stellar Pre-Flight
+# Pemecahan Masalah — Stellar Gatecheck
 
-> Berlaku untuk repo versi **2.0.3**. Aturan pertama: verdict `ERROR`
+> Berlaku untuk repo versi **2.1.0**. Aturan pertama: verdict `ERROR`
 > berarti pemeriksaan tidak selesai — **jangan mengirim pembayaran
 > berdasarkan hasil itu**. `RISKY` berarti berhenti dan tinjau, bukan
 > lanjut diam-diam. Kode finding dan kode error dirinci di
@@ -10,8 +10,8 @@
 
 | Gejala | Penyebab yang mungkin | Tindakan |
 |---|---|---|
-| `npm install stellar-preflight` menghasilkan paket yang tidak dikenal | Nama tak ber-scope di npm milik proyek lain; proyek ini belum diterbitkan ke npm. | Hapus paket itu. Instal dari clone: `git clone https://github.com/mohamad824/stellar-preflight && cd stellar-preflight && npm install`. Lihat `docs/npm-publishing.md`. |
-| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (495 tes di master = tag v2.0.3). |
+| `npm install stellar-gatecheck` menghasilkan paket yang tidak dikenal | Nama tak ber-scope di npm milik proyek lain; proyek ini belum diterbitkan ke npm. | Hapus paket itu. Instal dari clone: `git clone https://github.com/mohamad824/stellar-gatecheck && cd stellar-gatecheck && npm install`. Lihat `docs/npm-publishing.md`. |
+| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (495 tes di master = tag v2.1.0). |
 | `npm run demo` keluar dengan kode 1 | Secara desain: demo memuat baris look-alike `WILL_FAIL`. | Bukan kegagalan instalasi. Periksa output verdict-nya; exit 1 adalah perilaku CI-gate yang benar. |
 | `node cli.mjs` tanpa perintah mencetak bantuan, perintah salah keluar 2 | Kesalahan penggunaan (usage). | Ikuti format di bantuan/`README.md`. Exit 2 = argumen salah; exit 1 = ada `WILL_FAIL`/`ERROR` atau pemeriksaan gagal. |
 | Web: verdict jalan tetapi tombol XDR gagal | SDK browser dimuat dari CDN jsDelivr; CDN terblokir/gagal. | Gunakan link SEP-7, atau bangun XDR lewat CLI (`--repair --xdr`). Periksa konsol browser untuk error muat modul. |
@@ -49,7 +49,7 @@
 |---|---|
 | `XDR unavailable: ...` pada CLI `--xdr` | SDK tidak dapat membangun langkah (mis. akun sumber/sequence tidak terbaca). Baca pesan penyebabnya, periksa ulang verdict segar, lalu bangun ulang. Langkah `top_up_sender` memang tidak menghasilkan XDR di CLI. |
 | Transaksi repair ditolak `tx_bad_seq` | XDR basi: sequence sumber bergerak sejak XDR dibangun. Bangun ulang repair dari keadaan terbaru sebelum menandatangani. Ini perilaku yang terbukti di ground truth, bukan bug. |
-| Status repair `BLOCKED_ON_RECIPIENT`/`BLOCKED_ON_ISSUER` | Langkah penentu ada di pihak lain (trustline/limit penerima, otorisasi issuer). Itu bukan `GO`; selesaikan langkah pihak tersebut, konfirmasi on-chain, lalu pre-flight ulang. |
+| Status repair `BLOCKED_ON_RECIPIENT`/`BLOCKED_ON_ISSUER` | Langkah penentu ada di pihak lain (trustline/limit penerima, otorisasi issuer). Itu bukan `GO`; selesaikan langkah pihak tersebut, konfirmasi on-chain, lalu gatecheck ulang. |
 | Claimable fallback mengunci XLM | Secara desain: reserve terkunci sampai diklaim/direklaim; jendela predicate adalah trade-off eksplisit. Baca peringatan langkah sebelum menandatangani. |
 | Audit claimable mengembalikan banyak `UNKNOWN` | Outcome bergantung pada data yang tidak lagi diekspos Horizon atau predicate malformed/tak dikenal. `UNKNOWN` tidak pernah berarti terdampar dan tidak masuk rencana reclaim. Gunakan Horizon (RPC tidak dapat me-list claimable per sponsor/claimant). |
 | `audit-claimable` keluar 1 | Ada baris `PROVABLY_DEAD`. Itu temuan audit, bukan kegagalan alat. Periksa ringkasan kelas dan reserve terkunci. |
@@ -60,7 +60,7 @@
 |---|---|
 | 429 dari Horizon / verdict `ERROR` beruntun | Anda menabrak batas laju upstream. Provider sudah melakukan backoff+jitter+`Retry-After` dan circuit breaker (5 kegagalan → 30 dtk fail-fast). Kurangi laju/ukuran batch; tunggu breaker pulih; pertimbangkan provider Horizon/RPC sendiri. |
 | REST 401 `unauthorized` | Token diatur tetapi header `Authorization: Bearer <token>` hilang/salah. Semua route kecuali `GET /health` memerlukannya. |
-| REST menolak start: non-loopback tanpa token | Secara desain fail-closed. Atur `PREFLIGHT_AUTH_TOKEN` (dan TLS di proxy), atau bind loopback. Jangan gunakan opt-out tanpa autentikasi di jaringan tak tepercaya. |
+| REST menolak start: non-loopback tanpa token | Secara desain fail-closed. Atur `GATECHECK_AUTH_TOKEN` (dan TLS di proxy), atau bind loopback. Jangan gunakan opt-out tanpa autentikasi di jaringan tak tepercaya. |
 | REST 413 `body_too_large` | Body melewati cap (default 1 MB, dihitung dalam byte — karakter multibyte tidak bisa menyelundup). Pecah batch (maks. 500 baris) atau naikkan cap secara sadar di opsi server. |
 | REST 503 `too_many_concurrent_requests` | Cap konkurensi request kerja jenuh. `GET /health` tetap menjawab (di luar cap) — bila health juga gagal, prosesnya yang mati. | Hormati `Retry-After: 1`; kurangi konkurensi klien atau naikkan `maxConcurrentRequests` secara sadar. |
 | REST 504 `deadline_exceeded` | Deadline per-request (default 30 dtk) tercapai; kerja batch kooperatif diabort. | Pecah batch, periksa kesehatan upstream, atau naikkan `deadlineMs` secara sadar. `correlationId` di body adalah kunci join ke log server. |
@@ -70,7 +70,7 @@
 | REST 400 `provider_network_mismatch` | Provider yang diinjeksikan terikat network lain dari yang diminta body. Samakan network; server menolak menjawab untuk network yang salah. |
 | REST 400 `invalid_arguments` dengan `problems[]` | Validasi Guardian menolak argumen (termasuk parameter reserved host-only dan argumen berbentuk secret). Perbaiki argumen sesuai `problems[]`; jangan kirim secret key ke tool mana pun. |
 | MCP: tool tidak dikenal / error JSON-RPC `-32601`, `-32700`, `-32000` | Periksa nama tool (19 tool, `docs/mcp.md`), JSON per baris di stdio, dan pesan error tool. Handoff yang diblokir adalah hasil tool normal `ok: false`, bukan error transport. |
-| MCP lambat saat batch besar | Antrean tool terbatas (default 4) dan budget upstream per-baris berlaku; handoff diserialkan. Naikkan `PREFLIGHT_MCP_CONCURRENCY` hanya bila upstream sanggup. |
+| MCP lambat saat batch besar | Antrean tool terbatas (default 4) dan budget upstream per-baris berlaku; handoff diserialkan. Naikkan `GATECHECK_MCP_CONCURRENCY` hanya bila upstream sanggup. |
 | RPC verdict tidak pernah `GO` untuk aset non-native (versi lama) | Bug liabilities RPC diperbaiki di v0.9.2 (`ext.v1`). Perbarui ke 0.9.3 dan jalankan `npm test`. |
 
 ## 6. Persetujuan agen (proposal → handoff)
@@ -86,7 +86,7 @@ dengan `errors[]` yang dapat dibaca manusia; bercabanglah pada
 | Proposal kedaluwarsa (TTL maks. 30 menit) atau persetujuan berumur >5 menit saat handoff | Minta persetujuan segar atas proposal yang masih berlaku. |
 | Replay terdeteksi | Persetujuan sudah dikonsumsi. Jangan gunakan ulang; buat proposal/persetujuan baru. |
 | Nonce store korup/tidak terbaca | Handoff ditolak fail-closed secara desain. Perbaiki/pulihkan file store dari cadangan; jangan hapus store untuk "memperbaiki" — itu menghapus perlindungan replay. Tool read-only tetap bekerja. |
-| Pre-flight segar memburuk dari verdict proposal | Keadaan ledger berubah. Tinjau verdict baru bersama manusia; buat proposal baru. |
+| Gatecheck segar memburuk dari verdict proposal | Keadaan ledger berubah. Tinjau verdict baru bersama manusia; buat proposal baru. |
 | `trustedVerifier` mengembalikan nilai non-afirmatif | Verifier host wajib mengembalikan nilai benar secara eksplisit; `undefined` ditolak (perbaikan v0.9.1). |
 
 Ingat batas identitas host: modul tidak dapat membuktikan manusia

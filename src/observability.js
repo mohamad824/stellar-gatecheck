@@ -1,4 +1,4 @@
-// Observability for Stellar Pre-Flight hosts: structured JSON logging
+// Observability for Stellar Gatecheck hosts: structured JSON logging
 // with non-disableable secret redaction, correlation IDs, in-memory
 // metrics counters, health checks, and a privacy-conscious audit trail.
 //
@@ -24,7 +24,7 @@
 import { REDACTED, isSecretFieldName, isMemoFieldName,
   redactSecretString } from "./redact.js";
 export { REDACTED };
-export const OBSERVABILITY_SCHEMA = "stellar-preflight/observability@1";
+export const OBSERVABILITY_SCHEMA = "stellar-gatecheck/observability@1";
 
 const STELLAR_ADDRESS_RE = /\b(?:M[A-Z2-7]{68}|G[A-Z2-7]{55})\b/g;
 const normKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -188,7 +188,7 @@ export function createLogger(opts = {}) {
   const minLevel = LOG_LEVELS[opts.level] ?? LOG_LEVELS.info;
   const now = typeof opts.now === "function" ? opts.now : () => Date.now();
   const service = typeof opts.service === "string" && opts.service
-    ? opts.service.slice(0, 64) : "stellar-preflight";
+    ? opts.service.slice(0, 64) : "stellar-gatecheck";
   const version = typeof opts.version === "string" ? opts.version.slice(0, 32) : null;
   const redactOpts = { includeFullAddresses: opts.includeFullAddresses === true,
     maxStringLength: opts.maxStringLength };
@@ -358,7 +358,7 @@ export function createHealthChecker(opts = {}) {
   const now = typeof opts.now === "function" ? opts.now : () => Date.now();
   const startedAt = Number.isFinite(opts.startedAt) ? opts.startedAt : now();
   const service = typeof opts.service === "string" && opts.service
-    ? opts.service.slice(0, 64) : "stellar-preflight";
+    ? opts.service.slice(0, 64) : "stellar-gatecheck";
   const version = typeof opts.version === "string" ? opts.version.slice(0, 32) : null;
 
   async function runOne(name, def) {

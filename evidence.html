@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stellar Pre-Flight — Evidence</title>
-<meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Pre-Flight.">
+<title>Stellar Gatecheck — Evidence</title>
+<meta name="description" content="Public evidence: seeded testnet ground-truth validation, sender-side validation, and mainnet stress results for Stellar Gatecheck.">
 <link rel="stylesheet" href="styles.css?v=20261216v200">
 </head>
 <body>
 <header class="topbar">
   <div class="wrap topbar-in">
-    <a class="brand" href="index.html">← Stellar <strong>Pre-Flight</strong></a>
+    <a class="brand" href="index.html">← Stellar <strong>Gatecheck</strong></a>
     <nav class="topnav" aria-label="Primary">
       <a href="index.html#checker">Checker</a>
-      <a class="nav-cta" href="https://github.com/mohamad824/stellar-preflight" rel="noopener">GitHub</a>
+      <a class="nav-cta" href="https://github.com/mohamad824/stellar-gatecheck" rel="noopener">GitHub</a>
     </nav>
   </div>
 </header>
@@ -50,7 +50,7 @@
 
   <section id="benchmark"><h2>Benchmark</h2><p class="sub" id="benchmarkBody">Benchmark per tier (never combined): mock 128 rows accuracy 96.1%, recall 98.5%, FPR 6.7%; testnet ground truth 26 rows accuracy 96.2%, recall 94.4%, FPR 0.0% (small n). Misses are published in docs/benchmark.md.</p>
   <p class="sub">Benchmark v2 (<code>npm run benchmark:v2</code> → <a href="data/benchmark-v2.json">data/benchmark-v2.json</a>,
-  schema <code>stellar-preflight/benchmark@2</code>, package 1.0.0-rc.4): sections keep their original run
+  schema <code>stellar-gatecheck/benchmark@2</code>, package 1.0.0-rc.4): sections keep their original run
   dates and are not combined across dates — 128 designed mock rows (re-run 2026-12-16) accuracy 96.1%,
   recall 98.5%; 26 testnet ground-truth rows (run 2026-12-15, preserved) accuracy 96.2%, recall 94.4%.
   Misses are published in the JSON, not hidden.</p>
@@ -74,7 +74,7 @@
   receipt digests; Repair Plan Engine (8 repair kinds, unsigned XDR per signer, batch dedupe/manifest,
   execution tracking); claimable-balance stranded audit with reclaim XDR; honest cost-saving simulation;
   agent approval flow over MCP (19 tools, optional server-side policy gate via
-  <code>PREFLIGHT_POLICY_PATH</code>); SDP gate adapter example; opt-in host-only signed webhooks
+  <code>GATECHECK_POLICY_PATH</code>); SDP gate adapter example; opt-in host-only signed webhooks
   (anti-SSRF, no MCP/REST trigger); anomaly heuristic scan (labelled assumptions, no calibrated
   probability); fee advisory (wallet owns the final fee); signer/multisig readiness (fail-closed,
   testnet 2-of-2 ground truth 3/3 in <a href="data/signer-validation.json">signer-validation.json</a>,
@@ -107,8 +107,7 @@
   <code>any</code> by design, checked by <code>npm run typecheck</code>). Networks: Stellar mainnet +
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
-  degraded). Not published to npm yet: the unscoped npm name <code>stellar-preflight</code> is a
-  different project — clone the repo. Package version 2.0.3 (final; pin a commit or tag).</p></section>
+  degraded). Not published to npm yet (registry 404 for both names, checked 2026-12-16) — clone the repo. Package version 2.1.0 (final; pin a commit or tag).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -116,7 +115,7 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (495 unit tests, offline, all passing on master and at the tagged v2.0.3 release) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (495 unit tests, offline, all passing on master and at the tagged v2.1.0 release) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
@@ -228,7 +227,7 @@ fetch("data/benchmark.json").then(async (r) => {
   const el = document.getElementById("benchmarkBody");
   if (!r.ok) { el.textContent = "No benchmark published yet (data/benchmark.json not present). This slot will render measured batch timings only when a reproducible benchmark file is committed — no figures are estimated here. Current measured timing on record: the mainnet stress batch above (data/stress.json)."; return; }
   const b = await r.json();
-  const s=b.summary||{}, be=s.byEvidence||{}, m=(be.mock||{}).preflight||{}, tn=(be.testnet||{}).preflight||{};
+  const s=b.summary||{}, be=s.byEvidence||{}, m=(be.mock||{}).gatecheck||{}, tn=(be.testnet||{}).gatecheck||{};
   const pc=(x)=>((x||0)*100).toFixed(1)+"%";
   el.textContent = `Benchmark per tier (never combined across provenance/dates): mock 128 rows accuracy ${pc(m.accuracy)}, recall ${pc(m.detectionRateRecall)}, FPR ${pc(m.falsePositiveRate)}; testnet ground truth 26 rows accuracy ${pc(tn.accuracy)}, recall ${pc(tn.detectionRateRecall)}, FPR ${pc(tn.falsePositiveRate)} (small n). Misses are published in docs/benchmark.md.`;
 }).catch(() => { document.getElementById("benchmarkBody").textContent = "Benchmark data unavailable."; });

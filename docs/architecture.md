@@ -1,6 +1,6 @@
-# Arsitektur — Stellar Pre-Flight
+# Arsitektur — Stellar Gatecheck
 
-> Konsolidasi dokumentasi V4, disinkronkan terhadap repo versi **2.0.3**. Lapisan A–F di
+> Konsolidasi dokumentasi V4, disinkronkan terhadap repo versi **2.1.0**. Lapisan A–F di
 > bawah adalah pengelompokan dokumentasi atas modul yang ada, bukan lapisan
 > kode baru: tidak ada modul yang dipindah atau diubah oleh dokumen ini.
 > Prinsip yang tidak berubah: mesin verdict murni, satu-satunya pembicara
@@ -35,9 +35,9 @@ validasi B untuk argumen tak tepercaya.
 |---|---|---|
 | Web statis | `index.html`, `app.js`, `styles.css`, `evidence.html`, `src/web-ux.js` | Browser memanggil Horizon langsung; SDK XDR dari CDN jsDelivr 17.5.0 tanpa SRI. `src/web-ux.js` khusus web: tidak diekspor `package.json` dan tidak masuk allowlist `files`. Render dibatasi 100 kartu, pill freshness basi >60 dtk. |
 | CLI | `cli.mjs` | `check`, `path-quote`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, `--version`/`--help`. Exit 1 untuk `WILL_FAIL`/`ERROR`, 2 untuk kesalahan penggunaan. |
-| MCP | `mcp.mjs` | Stdio JSON-RPC 2.0, protokol `2024-11-05`, 19 tool. Antrean terbatas, handoff diserialkan, klien provider bersama per network, policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`, fail-closed). |
-| REST | `src/rest.js` | Skema `stellar-preflight/rest@1`, 10 route. Bind loopback default, token Bearer untuk non-loopback, limit per-IP + budget upstream per-baris, 501 untuk kapabilitas provider yang tidak ada. |
-| SDK | `package.json` `exports` | Root + 34 subpath. Diimpor dari clone; nama scoped `@mohamad824/stellar-preflight` terintegrasi belum diterbitkan ke npm. Seluruh 35 ekspor (root + 34 subpath) ber-`.d.ts`; `npm run typecheck` (typescript 5.9.3 ter-pin) memeriksa consumer project di CI. |
+| MCP | `mcp.mjs` | Stdio JSON-RPC 2.0, protokol `2024-11-05`, 19 tool. Antrean terbatas, handoff diserialkan, klien provider bersama per network, policy gate server-side opt-in (`GATECHECK_POLICY_PATH`, fail-closed). |
+| REST | `src/rest.js` | Skema `stellar-gatecheck/rest@1`, 10 route. Bind loopback default, token Bearer untuk non-loopback, limit per-IP + budget upstream per-baris, 501 untuk kapabilitas provider yang tidak ada. |
+| SDK | `package.json` `exports` | Root + 34 subpath. Diimpor dari clone; nama scoped `@mohamad824/stellar-gatecheck` terintegrasi belum diterbitkan ke npm. Seluruh 35 ekspor (root + 34 subpath) ber-`.d.ts`; `npm run typecheck` (typescript 5.9.3 ter-pin) memeriksa consumer project di CI. |
 | Contoh | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Bukan jalur produk dan bukan plugin SDP resmi. |
 
 ## Lapisan B — Guardian & persetujuan
@@ -52,7 +52,7 @@ validasi B untuk argumen tak tepercaya.
 - `src/approval.js` — proposal berdigest (TTL maks. 30 menit), verifikasi
   persetujuan (atestasi host atau `trustedVerifier` fail-closed, ikatan
   digest proposal/pembayaran/langkah/XDR persis/network/nonce, umur
-  persetujuan maks. 5 menit, pre-flight segar ≤120 dtk tidak memburuk),
+  persetujuan maks. 5 menit, gatecheck segar ≤120 dtk tidak memburuk),
   signing handoff (SEP-7 + XDR unsigned), konfirmasi transaksi
   terverifikasi operasi, verifier tanda tangan host Ed25519/ECDSA.
   Batas identitas host dinyatakan eksplisit: modul tidak membuktikan
@@ -161,7 +161,7 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan F — Operasional
 
-- `src/version.js` — sumber versi tunggal 2.0.3 untuk package, REST
+- `src/version.js` — sumber versi tunggal 2.1.0 untuk package, REST
   `/health`, MCP `serverInfo`, CLI `--version`; dijaga tes konsistensi.
 - `package.json`/`package-lock.json` — Node `>=22.12.0`, satu dependensi
   runtime `@stellar/stellar-sdk ^17.5.0`, override axios 1.22.0, allowlist

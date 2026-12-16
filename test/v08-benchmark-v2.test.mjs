@@ -14,8 +14,8 @@ test("benchmark v2 separates provenance and never mixes dates silently", () => {
   assert.match(out.rpcPreflightBaseline.note, /NOT exported/);
   assert.ok(out.mainnetObservational.sampleSize > 0);
   for (const s of [out.mockFixtures, out.testnetGroundTruth]) {
-    assert.ok(s.preflight.precision !== null && s.preflight.recall !== null);
-    assert.ok(s.preflight.latency.medianMs !== null && s.preflight.latency.p95Ms !== null);
+    assert.ok(s.gatecheck.precision !== null && s.gatecheck.recall !== null);
+    assert.ok(s.gatecheck.latency.medianMs !== null && s.gatecheck.latency.p95Ms !== null);
   }
 });
 test("confusion + latency math", () => {

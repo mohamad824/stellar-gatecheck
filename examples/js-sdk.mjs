@@ -1,11 +1,11 @@
-// Plain-JS SDK example: embed pre-flight in your own service instead of
+// Plain-JS SDK example: embed gatecheck in your own service instead of
 // writing recipient validation yourself.
 //   node examples/js-sdk.mjs <destination> <amount> [CODE:ISSUER] [--from G...] [--testnet]
-// Not published to npm yet, and the unscoped npm name "stellar-preflight"
-// is a different project — do not install it, and do not use bare
-// "stellar-preflight" import specifiers. Imports are relative clone
+// Not published to npm yet (registry 404 for both names, checked
+// 2026-12-16) — do not use bare "stellar-gatecheck" import specifiers.
+// Imports are relative clone
 // paths until a scoped package is published.
-import { HorizonProvider, preflightOne, preflightBatch, summarize } from "../src/core.js";
+import { HorizonProvider, gatecheckOne, gatecheckBatch, summarize } from "../src/core.js";
 import { buildRepairPlan } from "../src/repair.js";
 import { simulateSavings } from "../src/savings.js";
 
@@ -21,7 +21,7 @@ const client = new HorizonProvider(process.argv.includes("--testnet") ? "testnet
 
 // 1) Single payment: verdict + provenance + receipt. GO is not a guarantee;
 //    re-check immediately before signing.
-const result = await preflightOne(
+const result = await gatecheckOne(
   { destination, amount, assetCode, assetIssuer: assetIssuer || "", source: from },
   client, { includeContext: true });
 console.log(JSON.stringify({
@@ -39,7 +39,7 @@ if (result.status !== "GO") {
 }
 
 // 3) Batch: dedupe + cache + shared-capacity aggregation across rows.
-const batch = await preflightBatch(
+const batch = await gatecheckBatch(
   [{ destination, amount, assetCode, assetIssuer: assetIssuer || "", source: from }],
   client, { onProgress: (done, total) => console.error(`checked ${done}/${total}`) });
 console.log("batch summary:", summarize(batch));

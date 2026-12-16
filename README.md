@@ -1,10 +1,10 @@
-# Stellar Pre-Flight
+# Stellar Gatecheck
 
-[![CI](https://github.com/mohamad824/stellar-preflight/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-preflight/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-preflight)](https://github.com/mohamad824/stellar-preflight/releases/tag/v2.0.3)
+[![CI](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 495](https://img.shields.io/badge/tests-495%2F495-brightgreen.svg)](https://mohamad824.github.io/stellar-preflight/evidence.html)
+[![Tests 495](https://img.shields.io/badge/tests-495%2F495-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -13,13 +13,13 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.0.3** (not yet published to npm —
+no execution. Current version: **v2.1.0** (not yet published to npm —
 see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
-Live demo: https://mohamad824.github.io/stellar-preflight/ ·
-Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html ·
-Release: https://github.com/mohamad824/stellar-preflight/releases/tag/v2.0.3
+Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
+Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
+Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.0
 (final, with tarball asset)
 
 ## The problem (30 seconds)
@@ -32,7 +32,7 @@ account requires a memo (SEP-29) so funds arrive uncredited, or a
 look-alike asset — anyone can issue "USDC" (Horizon listed **584 issuers
 using the code USDC** on 15 Dec 2026; the payment succeeds with the
 wrong asset). Batch executors validate CSV format, not recipients.
-Pre-Flight is the missing layer: batch recipient + sender pre-flight
+Gatecheck is the missing layer: batch recipient + sender gatecheck
 with ordered repair plans, independent of any wallet or executor, and
 it never touches keys.
 
@@ -41,8 +41,8 @@ it never touches keys.
 Requires Node.js **>= 22.12.0** (`engines` in `package.json`).
 
 ```bash
-git clone https://github.com/mohamad824/stellar-preflight
-cd stellar-preflight
+git clone https://github.com/mohamad824/stellar-gatecheck
+cd stellar-gatecheck
 npm install
 npm run demo   # live mainnet read-only demo rows; exits 1 by design (demo includes a WILL_FAIL look-alike row)
 DEST=GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH  # sample holder; replace with your destination
@@ -54,28 +54,28 @@ npm test
 ```
 
 That is the main flow: check → verdict → repair plan → sign the unsigned
-XDR in your own wallet → re-run pre-flight immediately before sending
+XDR in your own wallet → re-run gatecheck immediately before sending
 (**GO is not a guarantee**; it describes ledger state at the checked
 ledger, and every verdict carries provenance: ledger sequence, close
 time, checked-at, source, 60 s re-check validity, SHA-256 receipt).
 
 Other surfaces, same engines: web UI (static `index.html` + `app.js`,
 browser talks to Horizon directly, batch cap 500 rows / 1 MB per run),
-MCP server for agents (`npm run mcp`, 19 tools: `preflight_check`,
-`preflight_batch`, `preflight_repair`, `preflight_batch_repair`,
-`preflight_propose`, `preflight_signing_handoff`, `preflight_confirm`,
+MCP server for agents (`npm run mcp`, 19 tools: `gatecheck_check`,
+`gatecheck_batch`, `gatecheck_repair`, `gatecheck_batch_repair`,
+`gatecheck_propose`, `gatecheck_signing_handoff`, `gatecheck_confirm`,
 `savings_simulation`, `claimable_audit`, `asset_verify`, `failure_risk`,
 `batch_intelligence`, `validate_xdr`, `verify_receipt`,
 `batch_optimize`, `diagnose_payment`, `policy_status`,
 `policy_reserve_preview`, `receipt_anchor_status`), REST (`node cli.mjs rest`,
-`stellar-preflight/rest@1`, loopback by default), and SDK subpath
+`stellar-gatecheck/rest@1`, loopback by default), and SDK subpath
 imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 `src/claimable.js`, …; full list in [docs/api.md](docs/api.md)).
 
-**Do not `npm install stellar-preflight`**: the unscoped name on npm
-belongs to a different project, not this one. This project is not
-published to npm yet. The scoped name
-`@mohamad824/stellar-preflight` is integrated in `package.json` and
+This project is not published to npm yet (checked 2026-12-16: both
+`stellar-gatecheck` and `@mohamad824/stellar-gatecheck` return 404 on
+the npm registry). The scoped name
+`@mohamad824/stellar-gatecheck` is integrated in `package.json` and
 ready to publish, but publishing waits for the maintainer's npm
 account/scope verification and explicit go-ahead
 ([docs/npm-publishing.md](docs/npm-publishing.md)) — until then install
@@ -120,7 +120,7 @@ Two advisory layers sit beside the verdict, never inside it: dynamic
 issuer verification (SEP-1 `stellar.toml` two-way binding, fail-closed
 UNKNOWN, identity is never a safety label) and a path-payment quote
 option in repair plans (Horizon `/paths`, exact slippage bound, 30 s
-TTL, advisory only — re-quote and re-preflight before signing).
+TTL, advisory only — re-quote and re-gatecheck before signing).
 Receipt digests can be anchored on testnet in the Receipt Anchor
 Soroban contract
 `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`
@@ -140,12 +140,12 @@ ledger, not that the verdict was correct;
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
   mock-tested only). 495/495 unit tests pass (`npm test`) on master and at the tagged
-  v2.0.3 release (master = tag v2.0.3; the v2.0.1 tag was the
-  479-test state, v2.0.2 the 494-test evaluation fixes — approval
-  total-outflow + exclusive alternatives, SDP verdict
-  binding/freshness/filtered payable, REST deadline slot lifetime,
-  complete MIT LICENSE, TypeScript typecheck in CI; v2.0.3 fixes CLI
-  `--xdr --json` dropping the unsigned XDR).
+  v2.1.0 release (master = tag v2.1.0; v2.1.0 is the rename release —
+  product, repo, package, MCP tools, and env vars renamed to Stellar
+  Gatecheck to avoid a namesake collision with a separately funded
+  Instawards project; the v2.0.3 tag was the 495-test CLI `--xdr --json`
+  fix, v2.0.2 the 494-test evaluation fixes, v2.0.1 the 479-test
+  state).
 - **Benchmark, per tier** ([docs/benchmark.md](docs/benchmark.md)):
   mock 128 rows accuracy 96.1%, recall 98.5%, FPR 6.7% (re-run
   2026-12-16); preserved testnet 26 rows accuracy 96.2%, recall 94.4%,
@@ -216,7 +216,7 @@ simulation, not proven savings; measure your own failure rate first.
   [SEP-41/SAC verification](docs/sep41-sac-verification.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
+  [release notes v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·
   [benchmark reproducibility](docs/benchmark-reproducibility.md) ·

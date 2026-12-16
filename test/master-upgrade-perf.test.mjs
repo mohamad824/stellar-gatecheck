@@ -4,7 +4,7 @@
 // budget + auth fail-closed + shared provider, MCP queue/mutex.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { preflightBatch, KNOWN_ISSUERS } from "../src/core.js";
+import { gatecheckBatch, KNOWN_ISSUERS } from "../src/core.js";
 import { HorizonProvider, RpcProvider, parseRetryAfterMs,
   computeRetryDelayMs, createCircuitBreaker } from "../src/provider.js";
 import { createRestServer, isLoopbackHost } from "../src/rest.js";
@@ -44,7 +44,7 @@ const row = (dest = DEST) => ({ destination: dest, amount: "1",
 
 test("batch dedupe: shared source/issuer/fee read once per chunk, custom provider", async () => {
   const p = countingProvider();
-  const results = await preflightBatch(Array.from({ length: 50 }, () => row()), p);
+  const results = await gatecheckBatch(Array.from({ length: 50 }, () => row()), p);
   assert.equal(results.length, 50);
   assert.equal(p.calls.account.get(SRC), 1);
   assert.equal(p.calls.account.get(ISSUER), 1);
@@ -56,14 +56,14 @@ test("batch dedupe: shared source/issuer/fee read once per chunk, custom provide
 test("batch concurrency: invalid values clamped, no holes, partial failure isolated", async () => {
   for (const concurrency of [0, -5, NaN, 100000]) {
     const p = countingProvider();
-    const results = await preflightBatch([row(), row(), row()], p, { concurrency });
+    const results = await gatecheckBatch([row(), row(), row()], p, { concurrency });
     assert.equal(results.length, 3);
     assert.ok(results.every((r) => r && r.status), `concurrency=${concurrency}`);
   }
   // One destination's provider failure is one ERROR row, others pass.
   const p = countingProvider({ async getAccount(id) {
     if (id === DEST) throw new Error("boom"); return acct(id); } });
-  const results = await preflightBatch([row(), row(SRC)], p);
+  const results = await gatecheckBatch([row(), row(SRC)], p);
   assert.equal(results[0].status, "ERROR");
   assert.notEqual(results[1].status, "ERROR");
 });
@@ -72,7 +72,7 @@ test("batch cancellation: pre-aborted and mid-flight, explicit ERROR rows, progr
   const p = countingProvider();
   const ctrl = new AbortController(); ctrl.abort();
   let progress = 0;
-  const results = await preflightBatch([row(), row(), row()], p,
+  const results = await gatecheckBatch([row(), row(), row()], p,
     { signal: ctrl.signal, onProgress: (d) => { progress = d; } });
   assert.ok(results.every((r) => r.status === "ERROR"
     && r.findings.some((f) => f.code === "cancelled") && r.receipt));
@@ -85,7 +85,7 @@ test("batch cancellation: pre-aborted and mid-flight, explicit ERROR rows, progr
   // snapshotChunkSize 1: per-chunk dedupe resets each row, so every
   // row pays the 20 ms read again (identical rows in one chunk now
   // finish from the dedupe memo before the abort lands).
-  const pending = preflightBatch(Array.from({ length: 10 }, () => row()), slow,
+  const pending = gatecheckBatch(Array.from({ length: 10 }, () => row()), slow,
     { signal: ctrl2.signal, concurrency: 1, snapshotChunkSize: 1 });
   setTimeout(() => ctrl2.abort(), 30);
   const partial = await pending;

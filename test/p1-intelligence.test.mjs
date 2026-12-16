@@ -84,7 +84,7 @@ test("P1 optimizer: duplicates, aggregates, fees, signer groups, exports", () =>
       idempotencyKey: "k1", title: "Open trustline",
       params: { assetCode: "USDC", assetIssuer: KNOWN_ISSUERS.USDC.issuer, limit: "100" } }] }];
   const opt = optimizeBatch(results, plans);
-  assert.equal(opt.schema, "stellar-preflight/batch-optimizer@1");
+  assert.equal(opt.schema, "stellar-gatecheck/batch-optimizer@1");
   assert.equal(opt.duplicates.length, 1);
   assert.deepEqual(opt.duplicates[0].rows, [1, 2, 3]);
   const destAgg = opt.aggregates.byDestinationAsset[0];
@@ -100,7 +100,7 @@ test("P1 optimizer: duplicates, aggregates, fees, signer groups, exports", () =>
   const csv = batchOptimizerCsv(opt);
   assert.match(csv, /^row,status/); assert.equal(csv.trim().split("\n").length, 4);
   const manifest = batchManifest(opt);
-  assert.equal(manifest.schema, "stellar-preflight/batch-manifest@1");
+  assert.equal(manifest.schema, "stellar-gatecheck/batch-manifest@1");
   assert.equal(manifest.rows[0].ledgerSequence, 42);
   assert.deepEqual(duplicateGroups([row("GO", "1")]), []);
 });

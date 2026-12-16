@@ -68,9 +68,9 @@ test("v08 REST: defaults loopback bind, version = src/version.js, rest@1 schema 
     const health = await (await fetch(base + "/health")).json();
     assert.equal(health.version, VERSION); assert.equal(health.schema, REST_SCHEMA);
     const schemaRes = await fetch(base + "/v1/schema");
-    assert.equal(schemaRes.headers.get("x-preflight-schema"), REST_SCHEMA);
+    assert.equal(schemaRes.headers.get("x-gatecheck-schema"), REST_SCHEMA);
     const schema = await schemaRes.json();
-    assert.equal(schema.schema, "stellar-preflight/rest@1");
+    assert.equal(schema.schema, "stellar-gatecheck/rest@1");
     assert.deepEqual(schema.routes.map((r) => r.path),
       ["/health", "/v1/schema", "/v1/check", "/v1/repair", "/v1/batch",
        "/v1/batch-optimize", "/v1/asset", "/v1/failure-classify",
@@ -188,7 +188,7 @@ test("v08 REST: batch-optimize carries sequential simulation", async () => {
     const payments = ["a", "b", "c"].map((memo) => ({ ...CHECK, memo }));
     const r = await post(base, "/v1/batch-optimize", { payments });
     assert.equal(r.status, 200);
-    assert.equal(r.json.schema, "stellar-preflight/batch-optimizer@1");
+    assert.equal(r.json.schema, "stellar-gatecheck/batch-optimizer@1");
     assert.deepEqual(r.json.simulation.rows.map((x) => x.outcome),
       ["expected_success", "expected_success", "will_fail"]); // trustline cap 12
     assert.match(r.json.simulation.ordering.statement, /does not change aggregate/);
@@ -397,7 +397,7 @@ test("v08 optimizer: simulation integrated into report, manifest, CSV", () => {
   rows.forEach((r) => { r.provenance = { ledgerSequence: 42,
     checkedAt: "2026-12-16T00:00:00Z" }; });
   const opt = optimizeBatch(rows, rows.map(() => ({ steps: [] })));
-  assert.equal(opt.schema, "stellar-preflight/batch-optimizer@1");
+  assert.equal(opt.schema, "stellar-gatecheck/batch-optimizer@1");
   assert.deepEqual(opt.rows.map((r) => r.batchSimulation.outcome),
     ["expected_success", "expected_success", "will_fail"]);
   assert.equal(opt.simulation.summary.will_fail, 1);

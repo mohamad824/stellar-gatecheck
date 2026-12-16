@@ -18,5 +18,5 @@ provenance. Attachment points: pre-upload gate; DRAFT-hold before READY;
 approval evidence package for the Approver; re-check when registration
 yields a walletAddress; repair-before-retry for FAILED payments; synchronous
 wrapper before direct payments (which bypass workflow); webhook-triggered
-reconciliation. SDP does not store Pre-Flight receipts or execute repair
+reconciliation. SDP does not store Gatecheck receipts or execute repair
 XDR; that remains operator-side. Sources: developers.stellar.org SDP docs.

@@ -8,109 +8,109 @@
     "skipLibCheck": false,
     "baseUrl": ".",
     "paths": {
-      "@mohamad824/stellar-preflight": [
+      "@mohamad824/stellar-gatecheck": [
         "../../src/core.d.ts"
       ],
-      "@mohamad824/stellar-preflight/provider": [
+      "@mohamad824/stellar-gatecheck/provider": [
         "../../src/provider.d.ts"
       ],
-      "@mohamad824/stellar-preflight/repair": [
+      "@mohamad824/stellar-gatecheck/repair": [
         "../../src/repair.d.ts"
       ],
-      "@mohamad824/stellar-preflight/claimable": [
+      "@mohamad824/stellar-gatecheck/claimable": [
         "../../src/claimable.d.ts"
       ],
-      "@mohamad824/stellar-preflight/savings": [
+      "@mohamad824/stellar-gatecheck/savings": [
         "../../src/savings.d.ts"
       ],
-      "@mohamad824/stellar-preflight/approval": [
+      "@mohamad824/stellar-gatecheck/approval": [
         "../../src/approval.d.ts"
       ],
-      "@mohamad824/stellar-preflight/sdp": [
+      "@mohamad824/stellar-gatecheck/sdp": [
         "../../src/sdp.d.ts"
       ],
-      "@mohamad824/stellar-preflight/tracking": [
+      "@mohamad824/stellar-gatecheck/tracking": [
         "../../src/tracking.d.ts"
       ],
-      "@mohamad824/stellar-preflight/xdr": [
+      "@mohamad824/stellar-gatecheck/xdr": [
         "../../src/xdr.d.ts"
       ],
-      "@mohamad824/stellar-preflight/intelligence": [
+      "@mohamad824/stellar-gatecheck/intelligence": [
         "../../src/intelligence.d.ts"
       ],
-      "@mohamad824/stellar-preflight/asset": [
+      "@mohamad824/stellar-gatecheck/asset": [
         "../../src/asset.d.ts"
       ],
-      "@mohamad824/stellar-preflight/issuer-verification": [
+      "@mohamad824/stellar-gatecheck/issuer-verification": [
         "../../src/issuer-verification.d.ts"
       ],
-      "@mohamad824/stellar-preflight/failure-intelligence": [
+      "@mohamad824/stellar-gatecheck/failure-intelligence": [
         "../../src/failure-intelligence.d.ts"
       ],
-      "@mohamad824/stellar-preflight/guardian": [
+      "@mohamad824/stellar-gatecheck/guardian": [
         "../../src/guardian.d.ts"
       ],
-      "@mohamad824/stellar-preflight/repair-simulation": [
+      "@mohamad824/stellar-gatecheck/repair-simulation": [
         "../../src/repair-simulation.d.ts"
       ],
-      "@mohamad824/stellar-preflight/rest": [
+      "@mohamad824/stellar-gatecheck/rest": [
         "../../src/rest.d.ts"
       ],
-      "@mohamad824/stellar-preflight/batch-optimizer": [
+      "@mohamad824/stellar-gatecheck/batch-optimizer": [
         "../../src/batch-optimizer.d.ts"
       ],
-      "@mohamad824/stellar-preflight/metrics": [
+      "@mohamad824/stellar-gatecheck/metrics": [
         "../../src/metrics.d.ts"
       ],
-      "@mohamad824/stellar-preflight/csv": [
+      "@mohamad824/stellar-gatecheck/csv": [
         "../../src/csv.d.ts"
       ],
-      "@mohamad824/stellar-preflight/benchmark-v2": [
+      "@mohamad824/stellar-gatecheck/benchmark-v2": [
         "../../src/benchmark-v2.d.ts"
       ],
-      "@mohamad824/stellar-preflight/version": [
+      "@mohamad824/stellar-gatecheck/version": [
         "../../src/version.d.ts"
       ],
-      "@mohamad824/stellar-preflight/concurrency": [
+      "@mohamad824/stellar-gatecheck/concurrency": [
         "../../src/concurrency.d.ts"
       ],
-      "@mohamad824/stellar-preflight/nonce-store": [
+      "@mohamad824/stellar-gatecheck/nonce-store": [
         "../../src/nonce-store.d.ts"
       ],
-      "@mohamad824/stellar-preflight/policy": [
+      "@mohamad824/stellar-gatecheck/policy": [
         "../../src/policy.d.ts"
       ],
-      "@mohamad824/stellar-preflight/spending-reservations": [
+      "@mohamad824/stellar-gatecheck/spending-reservations": [
         "../../src/spending-reservations.d.ts"
       ],
-      "@mohamad824/stellar-preflight/observability": [
+      "@mohamad824/stellar-gatecheck/observability": [
         "../../src/observability.d.ts"
       ],
-      "@mohamad824/stellar-preflight/webhooks": [
+      "@mohamad824/stellar-gatecheck/webhooks": [
         "../../src/webhooks.d.ts"
       ],
-      "@mohamad824/stellar-preflight/anomaly": [
+      "@mohamad824/stellar-gatecheck/anomaly": [
         "../../src/anomaly.d.ts"
       ],
-      "@mohamad824/stellar-preflight/fee-advice": [
+      "@mohamad824/stellar-gatecheck/fee-advice": [
         "../../src/fee-advice.d.ts"
       ],
-      "@mohamad824/stellar-preflight/signer-readiness": [
+      "@mohamad824/stellar-gatecheck/signer-readiness": [
         "../../src/signer-readiness.d.ts"
       ],
-      "@mohamad824/stellar-preflight/ssrf": [
+      "@mohamad824/stellar-gatecheck/ssrf": [
         "../../src/ssrf.d.ts"
       ],
-      "@mohamad824/stellar-preflight/redact": [
+      "@mohamad824/stellar-gatecheck/redact": [
         "../../src/redact.d.ts"
       ],
-      "@mohamad824/stellar-preflight/sep41": [
+      "@mohamad824/stellar-gatecheck/sep41": [
         "../../src/sep41.d.ts"
       ],
-      "@mohamad824/stellar-preflight/anchor": [
+      "@mohamad824/stellar-gatecheck/anchor": [
         "../../src/anchor.d.ts"
       ],
-      "@mohamad824/stellar-preflight/path-quote": [
+      "@mohamad824/stellar-gatecheck/path-quote": [
         "../../src/path-quote.d.ts"
       ]
     }

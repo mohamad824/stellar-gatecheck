@@ -38,7 +38,7 @@ test("mock run: labelled rows, measured metrics, closed gaps stay closed", async
   const rows = await runMock();
   assert.ok(rows.length >= 100);
   assert.ok(rows.every((r) => r.evidence === "mock" && r.attempt === null));
-  assert.ok(rows.every((r) => r.preflightLatencyMs >= 0 && r.sdkBuildLatencyMs >= 0));
+  assert.ok(rows.every((r) => r.gatecheckLatencyMs >= 0 && r.sdkBuildLatencyMs >= 0));
   const pf = confusion(rows, (r) => r.verdict !== "GO");
   const sdk = confusion(rows, (r) => r.sdkBuildDetected);
   assert.ok(pf.detectionRateRecall > sdk.detectionRateRecall);

@@ -305,7 +305,7 @@ test("policy adversarial: invalid/forged policy fails closed, never throws", () 
   }), /duplicate/);
   for (const forged of [
     null, "policy", [],
-    { schema: "stellar-preflight/agent-risk-policy@1", id: "x",
+    { schema: "stellar-gatecheck/agent-risk-policy@1", id: "x",
       recipientAllowlist: DEST }, // string, not array
     { id: "x", spendingLimits: [{ asset: USDC_ASSET, daily: 500 }] },
     { id: "x", allowedAssets: [{ code: "USDC" }] }, // issuer-less entry
@@ -355,7 +355,7 @@ test("policy audit log: masked entries, retention cap", () => {
 test("guardian refuses policy knobs in tool arguments", () => {
   for (const key of ["policy", "riskPolicy", "spendingState", "spentToday",
       "recipientAllowlist", "spendingLimits", "approvalThreshold"]) {
-    const v = validateToolArguments("preflight_check",
+    const v = validateToolArguments("gatecheck_check",
       { destination: DEST, amount: "1", [key]: {} });
     assert.equal(v.valid, false, key);
     assert.ok(v.problems.some((p) => p.includes("host-only")), key);

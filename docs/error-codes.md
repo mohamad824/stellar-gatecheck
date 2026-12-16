@@ -1,4 +1,4 @@
-# Error code reference (through 2.0.3)
+# Error code reference (through 2.1.0)
 
 Stable machine-readable codes across web, CLI, SDK, MCP, and REST.
 Finding `code` values and verdict statuses are additive within a
@@ -55,7 +55,7 @@ Uncertainty states on risk findings: `FRESH`, `STALE`,
 `INSUFFICIENT_DATA`, `PROVIDER_UNAVAILABLE` (internal classification,
 additive).
 
-## REST error codes (`stellar-preflight/rest@1`)
+## REST error codes (`stellar-gatecheck/rest@1`)
 
 Error body: `{error, code, schema}` (+ fields noted). Success bodies
 are stable within `rest@1`; additive fields may appear.
@@ -98,7 +98,7 @@ after restart with a persistent store), nonce-store failure
 (fail-closed), approval timing (future, before creation, after
 expiry, >5 min old at handoff), host attestation missing/inconsistent
 (`approvedBy` alone never suffices), `trustedVerifier` rejection,
-fresh pre-flight missing/stale/worse than proposal verdict,
+fresh gatecheck missing/stale/worse than proposal verdict,
 unsigned-steps mismatch, exact-XDR mismatch.
 
 ## Claimable audit classes
@@ -130,9 +130,9 @@ See `docs/agent-risk-policies.md`.
 
 Destination-shape findings: `contract_destination_not_classic_payment`
 (`C...` Soroban contract destination; SEP-41/SAC readiness not verified
-by this preflight) and `federation_destination_unresolved`
+by this gatecheck) and `federation_destination_unresolved`
 (`name*domain` SEP-2 address must be resolved first, then the resolved
-account + federation memo preflighted). Provider failures share one
+account + federation memo gatechecked). Provider failures share one
 taxonomy across Horizon/RPC: `PROVIDER_UNAVAILABLE`,
 `CAPABILITY_UNAVAILABLE`, `INVALID_NETWORK` (deterministic Horizon 4xx
 carries `status` + `retryable: false`). Webhook delivery codes
@@ -143,7 +143,7 @@ carries `status` + `retryable: false`). Webhook delivery codes
 and fail-closed `unknown`. Fee advice `status: "unavailable"` means no
 recommendation was invented from unreadable fee data.
 
-## rc.6–2.0.3 additions
+## rc.6–2.1.0 additions
 
 Dynamic issuer verification (SEP-1, opt-in): `IDENTITY_VERIFIED` /
 `IDENTITY_MISMATCH` / `UNKNOWN` with `safetyLabel: null` — identity is

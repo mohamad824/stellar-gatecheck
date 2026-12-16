@@ -28,7 +28,7 @@ export const HOST_IDENTITY_BOUNDARY =
   "authenticated human and must not let an agent create attestation records.";
 
 const FUTURE_SKEW_MS = 5 * 60 * 1000; // approvedAt/attestedAt future tolerance
-const FRESH_PREFLIGHT_MAX_AGE_MS = 120 * 1000;
+const FRESH_GATECHECK_MAX_AGE_MS = 120 * 1000;
 export const MAX_PROPOSAL_TTL_SECONDS = 30 * 60; // proposal TTL cap
 export const MAX_APPROVAL_AGE_MS = 5 * 60 * 1000; // approval age cap at handoff
 const STATUS_RANK = { GO: 0, RISKY: 1, WILL_FAIL: 2 };
@@ -90,7 +90,7 @@ export async function xdrBytesDigest(xdr) {
 // another proposal, network, payment, step set, XDR set or expiry.
 export function approvalCanonicalPayload(proposal, approval) {
   return canonicalJson({
-    kind: "preflight_approval", v: 1,
+    kind: "gatecheck_approval", v: 1,
     proposalDigest: proposal?.proposalDigest ?? null,
     network: proposal?.network ?? null,
     paymentDigest: proposal?.paymentDigest ?? null,
@@ -114,7 +114,7 @@ const b64ToBytes = (s) => {
 // Host-verifiable cryptographic approval: returns an opts.trustedVerifier
 // that checks approval.hostAttestation.signature (base64) over
 // approvalCanonicalPayload with a host-held public key. The private key
-// never enters Pre-Flight. algorithm: "Ed25519" (default) or
+// never enters Gatecheck. algorithm: "Ed25519" (default) or
 // {name:"ECDSA", hash:"SHA-256"}. publicKey: CryptoKey or base64 SPKI DER.
 // This proves the holder of that key signed this exact approval; whether
 // that key belongs to an authenticated human is the host's responsibility.
@@ -202,7 +202,7 @@ export async function createProposal(result, plan, network, opts = {}) {
     throw new Error("opts.approvedTotalAmount must be a positive Stellar amount");
   const payment = result ? result.input : null;
   const body = {
-    v: 2, kind: "preflight_proposal", network, createdAt, expiresAt,
+    v: 2, kind: "gatecheck_proposal", network, createdAt, expiresAt,
     status: "PENDING_HUMAN_APPROVAL",
     // Single-use nonce: the approval must echo it, and hosts pass a
     // seenDigests Set to verifyApproval/signingHandoff for replay checks.
@@ -238,8 +238,8 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
     // proposal with recomputed digests but a malformed body — steps
     // not an array of step records, payment not a record, wrong
     // kind/status/verdict — is not a proposal createProposal issued.
-    if (proposal.kind !== "preflight_proposal")
-      errors.push("proposal.kind must be preflight_proposal");
+    if (proposal.kind !== "gatecheck_proposal")
+      errors.push("proposal.kind must be gatecheck_proposal");
     if (proposal.status !== "PENDING_HUMAN_APPROVAL")
       errors.push("proposal.status must be PENDING_HUMAN_APPROVAL");
     if (proposal.verdictStatus !== undefined && proposal.verdictStatus !== null &&
@@ -286,7 +286,7 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
       errors.push("proposal expiresAt must be after createdAt");
     if (!Number.isNaN(created) && !Number.isNaN(expires) &&
         expires - created > MAX_PROPOSAL_TTL_SECONDS * 1000)
-      errors.push(`proposal TTL exceeds ${MAX_PROPOSAL_TTL_SECONDS / 60} minutes: re-run pre-flight and create a fresh proposal`);
+      errors.push(`proposal TTL exceeds ${MAX_PROPOSAL_TTL_SECONDS / 60} minutes: re-run gatecheck and create a fresh proposal`);
     if (proposal.v === 2) {
       if (!nonBlank(proposal.nonce)) errors.push("proposal v2 missing nonce");
       try {
@@ -300,7 +300,7 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
       } catch { errors.push("proposal payment/steps are not canonicalizable (circular or unreadable)"); }
     }
     if (!Number.isNaN(expires) && expires < now.getTime())
-      errors.push("proposal expired: re-run pre-flight and create a fresh proposal");
+      errors.push("proposal expired: re-run gatecheck and create a fresh proposal");
   }
   if (!isRecord(approval)) errors.push("human approval record missing");
   else {
@@ -420,7 +420,7 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
 }
 
 // Only after a verified approval: hand the human's wallet what to sign.
-// Required opts: network (must equal proposal.network), freshPreflight
+// Required opts: network (must equal proposal.network), freshGatecheck
 // {status, checkedAt, paymentDigest} no older than 120s, no worse than
 // the proposal verdict, paymentDigest bound to the proposal payment;
 // unsignedSteps matching proposal step id/kind in order; opts.sdk
@@ -444,31 +444,31 @@ export async function signingHandoff(proposal, approval, opts = {}) {
   if (!nonBlank(opts.network)) errors.push("opts.network required for signing handoff");
   else if (proposal && opts.network !== proposal.network)
     errors.push(`opts.network ${opts.network} does not match proposal network ${proposal.network}`);
-  const fresh = opts.freshPreflight;
-  if (!fresh || typeof fresh !== "object") errors.push("opts.freshPreflight {status, checkedAt} required: re-run pre-flight before signing");
+  const fresh = opts.freshGatecheck;
+  if (!fresh || typeof fresh !== "object") errors.push("opts.freshGatecheck {status, checkedAt} required: re-run gatecheck before signing");
   else {
-    if (!(fresh.status in STATUS_RANK)) errors.push(`freshPreflight.status must be GO|RISKY|WILL_FAIL, got ${fresh.status}`);
+    if (!(fresh.status in STATUS_RANK)) errors.push(`freshGatecheck.status must be GO|RISKY|WILL_FAIL, got ${fresh.status}`);
     else if (proposal && proposal.verdictStatus in STATUS_RANK &&
              STATUS_RANK[fresh.status] > STATUS_RANK[proposal.verdictStatus])
-      errors.push(`fresh pre-flight status ${fresh.status} is worse than proposal verdict ${proposal.verdictStatus}: re-propose and re-approve`);
+      errors.push(`fresh gatecheck status ${fresh.status} is worse than proposal verdict ${proposal.verdictStatus}: re-propose and re-approve`);
     const checkedAt = parseTime(fresh.checkedAt);
-    if (Number.isNaN(checkedAt)) errors.push("freshPreflight.checkedAt must be an ISO timestamp");
+    if (Number.isNaN(checkedAt)) errors.push("freshGatecheck.checkedAt must be an ISO timestamp");
     else {
       const age = now.getTime() - checkedAt;
-      if (age > FRESH_PREFLIGHT_MAX_AGE_MS)
-        errors.push(`fresh pre-flight is stale (${Math.round(age / 1000)}s old, max 120s): re-run pre-flight`);
-      if (age < -30 * 1000) errors.push("freshPreflight.checkedAt is in the future");
+      if (age > FRESH_GATECHECK_MAX_AGE_MS)
+        errors.push(`fresh gatecheck is stale (${Math.round(age / 1000)}s old, max 120s): re-run gatecheck`);
+      if (age < -30 * 1000) errors.push("freshGatecheck.checkedAt is in the future");
     }
     if (fresh.network !== undefined && proposal && fresh.network !== proposal.network)
-      errors.push("freshPreflight.network does not match proposal network");
+      errors.push("freshGatecheck.network does not match proposal network");
     // The fresh re-check must provably be about THIS payment: its
     // paymentDigest is required and must match the proposal's.
     const expectedDigest = proposal?.paymentDigest
       ?? (proposal ? await paymentDigestFor(proposal.network, proposal.payment) : null);
     if (!nonBlank(fresh.paymentDigest))
-      errors.push("freshPreflight.paymentDigest required: the fresh pre-flight must be bound to the proposal payment (paymentDigestFor(network, payment))");
+      errors.push("freshGatecheck.paymentDigest required: the fresh gatecheck must be bound to the proposal payment (paymentDigestFor(network, payment))");
     else if (expectedDigest && fresh.paymentDigest !== expectedDigest)
-      errors.push("freshPreflight.paymentDigest does not match proposal payment");
+      errors.push("freshGatecheck.paymentDigest does not match proposal payment");
   }
   const proposalSteps = Array.isArray(proposal?.steps) ? proposal.steps : [];
   const unsignedSteps = opts.unsignedSteps ?? [];
@@ -750,9 +750,9 @@ export async function signingHandoff(proposal, approval, opts = {}) {
       ? { anchorInfo: sanitizeAnchorInfo(opts.anchorInfo) } : {}),
     unsignedSteps,
     instructions: [
-      "Sign in your own wallet (SEP-7 link or unsigned XDR per step, in order). Pre-Flight never holds keys and never signs or submits.",
+      "Sign in your own wallet (SEP-7 link or unsigned XDR per step, in order). Gatecheck never holds keys and never signs or submits.",
       "Rebuild any XDR whose source sequence has moved (stale XDR fails tx_bad_seq).",
-      "After submitting, report the tx hash to preflight_confirm / confirmation check; re-run pre-flight after each confirmed repair step.",
+      "After submitting, report the tx hash to gatecheck_confirm / confirmation check; re-run gatecheck after each confirmed repair step.",
     ],
   };
 }

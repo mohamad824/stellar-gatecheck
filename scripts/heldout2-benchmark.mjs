@@ -16,7 +16,7 @@
 //      that change and a new set must be authored.
 //
 // Evidence tier: mock fixtures shaped like Horizon account JSON, run
-// through the real preflightOne/preflightBatch code path. Ground truth
+// through the real gatecheckOne/gatecheckBatch code path. Ground truth
 // is the designed protocol outcome recorded in the dataset, NOT a live
 // testnet/mainnet attempt. See docs/heldout-benchmark-2.md limitations.
 // Materialization and metric math are reused from
@@ -118,7 +118,7 @@ export async function runHeldout2() {
   const { dataset, sha256 } = loadDataset2();
   verifyLock2(sha256);
   const check = checkOnly2(dataset);
-  const { preflightOne, preflightBatch } = await import("../src/core.js");
+  const { gatecheckOne, gatecheckBatch } = await import("../src/core.js");
   const { materialize } = makeMaterializer(dataset);
   const rows = [];
   for (const sc of dataset.scenarios) {
@@ -126,8 +126,8 @@ export async function runHeldout2() {
     const client = mockClient(mat);
     const t0 = performance.now();
     const results = mat.inputs.length === 1
-      ? [await preflightOne(mat.inputs[0], client, { registry: mat.registry })]
-      : await preflightBatch(mat.inputs, client, { registry: mat.registry });
+      ? [await gatecheckOne(mat.inputs[0], client, { registry: mat.registry })]
+      : await gatecheckBatch(mat.inputs, client, { registry: mat.registry });
     const perRowMs = (performance.now() - t0) / mat.inputs.length;
     mat.inputs.forEach((input, i) => rows.push({
       id: mat.inputs.length === 1 ? sc.id : `${sc.id}.${i + 1}`,
@@ -153,7 +153,7 @@ export async function runHeldout2() {
     findingCodes: r.findingCodes }));
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   const out = {
-    schema: "stellar-preflight/heldout2-benchmark@1",
+    schema: "stellar-gatecheck/heldout2-benchmark@1",
     generatedAt: new Date().toISOString(),
     reproducibility: {
       packageVersion: pkg.version, nodeVersion: process.version,
@@ -163,10 +163,10 @@ export async function runHeldout2() {
       note: "Expected verdicts locked by hash before the first run; no verdict rule was changed for this dataset.",
     },
     methodology: {
-      evidenceTier: "mock Horizon-shaped fixtures through preflightOne/preflightBatch; ground truth = designed protocol outcome in the locked dataset, not a live attempt",
+      evidenceTier: "mock Horizon-shaped fixtures through gatecheckOne/gatecheckBatch; ground truth = designed protocol outcome in the locked dataset, not a live attempt",
       separation: dataset.separationNote,
       positiveClass: "expected RISKY or WILL_FAIL; negative = expected GO; predicted positive = verdict != GO (same convention as docs/benchmark.md and held-out #1)",
-      batchSemantics: "rows in a group are one preflightBatch call; expected values assume sequential submission in row order, as in the public benchmark",
+      batchSemantics: "rows in a group are one gatecheckBatch call; expected values assume sequential submission in row order, as in the public benchmark",
       check,
     },
     expectedCounts: rows.reduce((m, r) => ((m[r.expected] = (m[r.expected] || 0) + 1), m), {}),
@@ -190,7 +190,7 @@ const pct = (x) => x == null ? "n/a" : (x * 100).toFixed(1) + "%";
 function renderDoc(out) {
   const b = out.binary, m = out.multiclass;
   const lines = [
-    "# Stellar Pre-Flight — held-out benchmark #2",
+    "# Stellar Gatecheck — held-out benchmark #2",
     "",
     `Run ${out.generatedAt} by \`node scripts/heldout2-benchmark.mjs\` ` +
     `(package ${out.reproducibility.packageVersion}, Node ${out.reproducibility.nodeVersion}).`,
@@ -217,7 +217,7 @@ function renderDoc(out) {
     "",
     "## Methodology",
     "",
-    "- Unit: one payment row; batch groups share one `preflightBatch` call and",
+    "- Unit: one payment row; batch groups share one `gatecheckBatch` call and",
     "  expected values assume sequential submission in row order (public-benchmark",
     "  convention). Materialization and metric math are shared with held-out #1",
     "  (`scripts/heldout-benchmark.mjs`).",
@@ -225,7 +225,7 @@ function renderDoc(out) {
     "  Predicted positive: verdict != `GO`. Precision = TP/(TP+FP),",
     "  recall = TP/(TP+FN), F1 = harmonic mean.",
     "- Evidence tier: mock Horizon-shaped fixtures through the real",
-    "  `preflightOne`/`preflightBatch` path, seeded USDC/EURC registry like the",
+    "  `gatecheckOne`/`gatecheckBatch` path, seeded USDC/EURC registry like the",
     "  public benchmark. No live attempt is made or claimed.",
     `- Expected mix: GO ${out.expectedCounts.GO}, RISKY ${out.expectedCounts.RISKY}, ` +
     `WILL_FAIL ${out.expectedCounts.WILL_FAIL} (${b.n} rows).`,

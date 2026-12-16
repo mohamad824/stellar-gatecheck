@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stellar Pre-Flight — check a payment before you send it</title>
+<title>Stellar Gatecheck — check a payment before you send it</title>
 <meta name="description" content="Batch recipient-readiness checks for Stellar payments: trustline, limit, memo-required, look-alike issuers. No keys, no signing.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%237c9cff' stroke-width='3'/%3E%3Cpath d='M10 16.5l4 4 8-9' fill='none' stroke='%232fbf71' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <!-- Critical fallback: keeps layout sane even if the stylesheet is stale/cached -->
@@ -20,9 +20,9 @@
 
 <header class="topbar">
   <div class="wrap topbar-in">
-    <a class="brand" href="#" aria-label="Stellar Pre-Flight home">
+    <a class="brand" href="#" aria-label="Stellar Gatecheck home">
       <svg class="brand-mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M10 16.5l4 4 8-9" fill="none" stroke="#2fbf71" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Stellar <strong>Pre-Flight</strong></span>
+      <span>Stellar <strong>Gatecheck</strong></span>
     </a>
     <nav class="topnav" aria-label="Primary">
       <a href="#checker">Checker</a>
@@ -32,9 +32,9 @@
       <a href="#claimable">Claimable audit</a>
       <a href="#dashboard">Dashboard</a>
       <a href="evidence.html">Evidence</a>
-      <a href="https://github.com/mohamad824/stellar-preflight">GitHub</a>
-      <a href="https://github.com/mohamad824/stellar-preflight/releases/tag/v2.0.3">Release v2.0.3</a>
-      <a class="nav-cta" href="https://github.com/mohamad824/stellar-preflight" rel="noopener">GitHub</a>
+      <a href="https://github.com/mohamad824/stellar-gatecheck">GitHub</a>
+      <a href="https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.0">Release v2.1.0</a>
+      <a class="nav-cta" href="https://github.com/mohamad824/stellar-gatecheck" rel="noopener">GitHub</a>
     </nav>
   </div>
 </header>
@@ -44,10 +44,10 @@
     <p class="eyebrow">Recipient-readiness checks · Stellar mainnet &amp; testnet</p>
     <h1>The check a payment must pass <em>before</em> it is sent.</h1>
     <p class="lede">A Stellar payment can be perfectly formed and still fail at the recipient: no trustline, a full
-    limit, a missing memo, or a look-alike asset from the wrong issuer. Pre-Flight checks the recipient
+    limit, a missing memo, or a look-alike asset from the wrong issuer. Gatecheck checks the recipient
     <strong>before you sign</strong> — one payment or a whole disbursement batch — so failures are caught and
     fixed in advance, not discovered after the money should have moved.</p>
-    <ol class="flow-strip" aria-label="How Pre-Flight works in three steps">
+    <ol class="flow-strip" aria-label="How Gatecheck works in three steps">
       <li><strong>1 · Check</strong><span>Recipient, trustline, limit, memo, issuer — read-only, no keys</span></li>
       <li><strong>2 · Verdict</strong><span><span class="tag-go">GO</span> · <span class="tag-risk">RISKY</span> · <span class="tag-fail">WILL FAIL</span>, with the evidence</span></li>
       <li><strong>3 · Repair</strong><span>Ordered fix steps with unsigned XDR per signer</span></li>
@@ -115,7 +115,7 @@
         </details>
         <p class="form-error" id="singleError" role="alert" hidden></p>
         <div class="actions">
-          <button type="submit" class="btn btn-primary" id="singleBtn">Run pre-flight</button>
+          <button type="submit" class="btn btn-primary" id="singleBtn">Run gatecheck</button>
           <button type="button" id="demoBtn" class="btn btn-ghost">Live demo rows</button>
         </div>
       </form>
@@ -140,7 +140,7 @@
       <div id="batchPreview" class="batch-preview" aria-live="polite" hidden></div>
       <p class="form-error" id="batchError" role="alert" hidden></p>
       <div class="actions">
-        <button type="button" id="batchBtn" class="btn btn-primary">Run batch pre-flight</button>
+        <button type="button" id="batchBtn" class="btn btn-primary">Run batch gatecheck</button>
         <button type="button" id="batchCancelBtn" class="btn btn-ghost" hidden>Cancel batch</button>
         <a class="btn btn-ghost" href="sample-payments.csv" download>Sample CSV</a>
       </div>
@@ -245,7 +245,7 @@
     <ol class="steps">
       <li><strong>Check.</strong> Paste one destination or upload a CSV of hundreds. Nothing leaves your browser except read-only Horizon lookups — no wallet connect, no keys.</li>
       <li><strong>Verdict.</strong> We verify the recipient: account exists, trustline present, remaining limit covers the amount, issuer authorization, memo-required flag (SEP-29), look-alike issuer, freeze/clawback flags. You get <span class="tag-go">GO</span>, <span class="tag-risk">RISKY</span>, or <span class="tag-fail">WILL FAIL</span> per row, each finding with its source and timestamp.</li>
-      <li><strong>Repair.</strong> Non-GO rows get an ordered, signer-labelled Repair Plan (claimable fallback, trustline/limit, sponsored setup, issuer authorization, memo correction, look-alike replacement, split, fee-bump) with unsigned XDR per signer. GO rows include a SEP-7 link and an unsigned XDR your wallet can sign. Pre-Flight never signs or submits.</li>
+      <li><strong>Repair.</strong> Non-GO rows get an ordered, signer-labelled Repair Plan (claimable fallback, trustline/limit, sponsored setup, issuer authorization, memo correction, look-alike replacement, split, fee-bump) with unsigned XDR per signer. GO rows include a SEP-7 link and an unsigned XDR your wallet can sign. Gatecheck never signs or submits.</li>
     </ol>
     <p class="sub">Built for disbursement teams, payroll, NGOs, treasuries — and agents that pay: the same engine ships as a CLI and an MCP server in the repo.</p>
   </section>
@@ -254,7 +254,7 @@
     <h2 id="why-h">Why this exists</h2>
     <p>Failures surface only when money should move: <code>op_no_trust</code>, <code>op_line_full</code>,
     <code>op_no_destination</code>, missing memos at pooled accounts, and look-alike assets. Batch executors validate
-    format, not recipients. Pre-Flight is the missing public layer before signing.</p>
+    format, not recipients. Gatecheck is the missing public layer before signing.</p>
     <p class="sub">Honest limits: memo <em>content</em> correctness cannot be proven on-chain; a RISKY verdict flags
     evidence, it does not prove a destination wrong; large unique batches take minutes at public Horizon rates.</p>
   </section>
@@ -268,11 +268,11 @@
     (SDP, payroll, NGO/aid, gateway) or build wallets/agents that pay, the smallest useful step is one of:</p>
     <ol class="steps">
       <li><strong>30-minute interview</strong> — how you disburse today and which recipient failures actually cost you time.</li>
-      <li><strong>1-hour developer evaluation</strong> — run Pre-Flight on your own test data and return the feedback form, including “this would not work for us because…”.</li>
-      <li><strong>Shadow pilot batch</strong> — pre-flight one real batch read-only beside your existing process; compare predicted vs actual failures. Nothing changes what you sign or send.</li>
+      <li><strong>1-hour developer evaluation</strong> — run Gatecheck on your own test data and return the feedback form, including “this would not work for us because…”.</li>
+      <li><strong>Shadow pilot batch</strong> — gatecheck one real batch read-only beside your existing process; compare predicted vs actual failures. Nothing changes what you sign or send.</li>
     </ol>
     <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/mohamad824/stellar-preflight/issues/new/choose" rel="noopener">Request a pilot on GitHub</a>
+      <a class="btn btn-primary" href="https://github.com/mohamad824/stellar-gatecheck/issues/new/choose" rel="noopener">Request a pilot on GitHub</a>
       <a class="btn btn-ghost" href="docs/pilot-program.md">Read the pilot program</a>
     </div>
     <p class="sub">Consent-based, anonymity by default, aggregates only. Never send secret keys or recipient
@@ -289,7 +289,7 @@
 <option value="sdp_operator_illustrative">SDP operator illustrative 5%</option>
 <option value="new_recipient_batch">New-recipient batch illustrative 10%</option></select></label>
 <label>Custom failure rate % (optional; overrides scenario) <input id="savFailurePct" type="number" min="0" max="100" step="0.01" placeholder="your measured %"></label>
-<label>Prevention rate % (share pre-flight catches — assumption) <input id="savPrevention" type="number" min="0" max="100" value="90"></label>
+<label>Prevention rate % (share gatecheck catches — assumption) <input id="savPrevention" type="number" min="0" max="100" value="90"></label>
 <label>Cost per failed payment USD (optional; blank = derived from recovery time × operator cost) <input id="savCostPerFailure" type="number" min="0" step="0.01" placeholder="all-in cost"></label>
 <label>Recovery time minutes / failure <input id="savRetry" type="number" value="15"></label>
 <label>Operator cost USD/hour <input id="savCost" type="number" value="25"></label>
@@ -299,8 +299,8 @@
 
 <footer>
   <div class="wrap footer-in">
-    <span>Stellar Pre-Flight — open source, MIT</span>
-    <span>CLI + MCP server in the <a href="https://github.com/mohamad824/stellar-preflight" rel="noopener">repo</a> · testnet ground-truth validation in the README</span>
+    <span>Stellar Gatecheck — open source, MIT</span>
+    <span>CLI + MCP server in the <a href="https://github.com/mohamad824/stellar-gatecheck" rel="noopener">repo</a> · testnet ground-truth validation in the README</span>
   </div>
 </footer>
 

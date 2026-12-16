@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Repair Plan ground truth on Stellar testnet: verdict -> plan -> sign the
-// plan's unsigned XDR with in-memory test keys -> re-pre-flight -> payment.
+// plan's unsigned XDR with in-memory test keys -> re-check -> payment.
 // Writes data/repair-validation.json. Keys are ephemeral, testnet only.
 import { writeFileSync } from "node:fs";
 import * as SDK from "@stellar/stellar-sdk";
-import { HorizonClient, preflightOne, preflightBatch } from "../src/core.js";
+import { HorizonClient, gatecheckOne, gatecheckBatch } from "../src/core.js";
 import { buildRepairPlan } from "../src/repair.js";
 import { buildStepXdr, wrapFeeBump } from "../src/xdr.js";
 
@@ -47,7 +47,7 @@ function record(name, pass, detail) {
 }
 const freshClient = () => new HorizonClient("testnet");
 async function check(input, opts = {}) {
-  return preflightOne(input, freshClient(), { includeContext: true, ...opts });
+  return gatecheckOne(input, freshClient(), { includeContext: true, ...opts });
 }
 
 const issuer = SDK.Keypair.random();
@@ -236,7 +236,7 @@ const pay = (dest, amount, extra = {}) => ({ destination: dest, amount: String(a
   const r = await newRecipient(true, "10");
   await direct(sender, [SDK.Operation.payment({ destination: r.publicKey(), asset: TOK, amount: "5" })]);
   const rows = [pay(r.publicKey(), 4), pay(r.publicKey(), 4)];
-  const vs = await preflightBatch(rows, freshClient(), { includeContext: true });
+  const vs = await gatecheckBatch(rows, freshClient(), { includeContext: true });
   const plan = buildRepairPlan(vs[1], { aggregateExtraStroops: "40000000" });
   const raise = plan.steps.find((s) => s.kind === "raise_limit");
   const s1 = await submitXdr(await buildStepXdr(raise, rows[1], freshClient(), SDK), [r]);

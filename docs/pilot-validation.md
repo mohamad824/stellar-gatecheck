@@ -1,4 +1,4 @@
-# Pilot validation program — Stellar Pre-Flight
+# Pilot validation program — Stellar Gatecheck
 
 > **Status: program design, not results.** The targets below are goals for
 > an ethical validation program. Nothing here claims they have been
@@ -9,7 +9,7 @@
 
 ## Why
 
-Pre-Flight's verdicts are proven against seeded testnet scenarios
+Gatecheck's verdicts are proven against seeded testnet scenarios
 (54/54 ground truth) and read-only mainnet data. What that does **not**
 prove: that real disbursement operators hit these failures at a rate that
 matters, that the repair workflow fits their operations, or that savings
@@ -21,9 +21,9 @@ with consent, without hype, and with negative results reported too.
 | Stage | Target | What counts |
 |---|---|---|
 | Discovery interviews | **10** | 30-min conversations with people who run Stellar disbursements/payouts (SDP operators, payroll, NGOs, gateways, wallet teams), using the interview guide below. |
-| Developer evaluations | **5** | A developer integrates or runs Pre-Flight on their own data/code and returns the feedback form. |
-| Pilot batches | **3** | A real (or realistic, consented) disbursement batch pre-flighted before send, with outcomes compared to chain results. |
-| SDK integrations | **2** | Pre-Flight embedded in someone else's codebase (gateway, wallet, backend, CI gate), verified by their code/config, not by our say-so. |
+| Developer evaluations | **5** | A developer integrates or runs Gatecheck on their own data/code and returns the feedback form. |
+| Pilot batches | **3** | A real (or realistic, consented) disbursement batch gatechecked before send, with outcomes compared to chain results. |
+| SDK integrations | **2** | Gatecheck embedded in someone else's codebase (gateway, wallet, backend, CI gate), verified by their code/config, not by our say-so. |
 | Documented pilot | **1** | One pilot written up publicly (with the pilot's written consent): setup, batch size, failures caught, repairs used, time/cost measured by the pilot, and what did **not** work. |
 
 Targets are a funnel, not a quota to inflate: a stage counts only when its
@@ -31,16 +31,16 @@ evidence exists. Missing a target is reported as missing.
 
 ## Ethical workflow
 
-1. **Recruit honestly.** Say what Pre-Flight is (pre-send checks + repair
+1. **Recruit honestly.** Say what Gatecheck is (pre-send checks + repair
    plans, no custody), what a pilot involves, and that negative feedback
    is wanted. No payment for positive statements; any compensation for
    interview time is disclosed in reporting.
 2. **Consent before data.** No pilot data (CSVs, addresses, volumes,
    failure rates) is collected, stored, or quoted without explicit
    consent on the pilot form (`docs/templates/pilot-form.md`). Default:
-   participants run Pre-Flight on their own machine and share only
+   participants run Gatecheck on their own machine and share only
    aggregates they choose.
-3. **No keys, ever.** Pilots never share secret keys; Pre-Flight needs
+3. **No keys, ever.** Pilots never share secret keys; Gatecheck needs
    none. Anyone asking for keys in this program's name is an impostor.
 4. **Testnet / read-only first.** First pilot batch runs on testnet or as
    a read-only shadow check beside the operator's existing process.
@@ -50,7 +50,7 @@ evidence exists. Missing a target is reported as missing.
    pilot's measured failure rate, recovery time, and cost per failure —
    the simulation model (`src/savings.js`) is for planning, and its
    outputs are never quoted as pilot results.
-6. **Report negatives.** Failures Pre-Flight missed, false alarms,
+6. **Report negatives.** Failures Gatecheck missed, false alarms,
    workflow friction, and "not useful for us" outcomes are recorded and
    summarized alongside positives.
 7. **Anonymity by default.** Participants are named only with written
@@ -72,7 +72,7 @@ evidence exists. Missing a target is reported as missing.
 
 ## Pilot batch protocol
 
-1. Operator pre-flights the batch (shadow mode first) and records
+1. Operator gatechecks the batch (shadow mode first) and records
    verdict counts + repair plans offered.
 2. Operator sends through their normal process; chain outcomes recorded.
 3. Compare: failures predicted vs occurred, failures missed, false

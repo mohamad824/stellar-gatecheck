@@ -1,19 +1,19 @@
-# Kerangka Release Candidate v1.0.0-rc — Stellar Pre-Flight
+# Kerangka Release Candidate v1.0.0-rc — Stellar Gatecheck
 
 > Dokumen ini adalah **kerangka** menuju calon rilis `v1.0.0-rc`, bukan
-> pengumuman bahwa RC itu ada. Versi repo saat ini **2.0.3** (final; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
+> pengumuman bahwa RC itu ada. Versi repo saat ini **2.1.0** (final; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
 > `v1.0.0-rc.4`/`v1.0.0-rc.3`/`v1.0.0-rc.2`/`v1.0.0-rc.1`/`v0.9.3` (semua preserved); tidak ada
 > publikasi npm, pilot, atau klaim siap produksi yang dibuat oleh
 > dokumen ini. Penilaian gerbang ada di
 > `docs/quality-gates.md`.
 
-## 1. Penilaian kesiapan produksi (jujur, pada 2.0.3)
+## 1. Penilaian kesiapan produksi (jujur, pada 2.1.0)
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
-| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 495 tes lulus di master dan tag v2.0.3, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1/#2 dengan miss diterbitkan, verify:benchmarks 68 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
+| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 495 tes lulus di master dan tag v2.1.0, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1/#2 dengan miss diterbitkan, verify:benchmarks 68 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
-| Distribusi npm | **Not ready** | Belum diterbitkan; nama tak ber-scope milik proyek lain; nama ber-scope `@mohamad824/stellar-preflight` terintegrasi tetapi kepemilikan scope belum terverifikasi (`docs/npm-publishing.md`). |
+| Distribusi npm | **Not ready** | Belum diterbitkan; nama tak ber-scope milik proyek lain; nama ber-scope `@mohamad824/stellar-gatecheck` terintegrasi tetapi kepemilikan scope belum terverifikasi (`docs/npm-publishing.md`). |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
 | Agen yang membayar otonom tanpa manusia | **Not ready** | Alur dirancang berhenti pada persetujuan manusia; modul tidak dapat membuktikan identitas manusia (batas host). Handoff tanpa host yang membatasi atestasi tidak aman untuk diklaim otonom. |
 | Audit claimable sebagai alat analisis | **Conditionally ready** | Klasifikasi konservatif, fuzz dan ground truth 12/12 tercatat, scan mainnet ber-provenance. `UNKNOWN` tetap mungkin; nilai aset tidak dihargai. |
@@ -29,7 +29,7 @@ dengan bukti sebelum RC dinyatakan.
 pengujian akhir sebelum 1.0, dengan klaim yang eksplisit. Kerangka ini
 mengusulkan pembekuan berikut untuk diputuskan maintainer:
 
-- **Skema**: verdict/finding codes aditif, REST `stellar-preflight/rest@1`,
+- **Skema**: verdict/finding codes aditif, REST `stellar-gatecheck/rest@1`,
   MCP 19 tool protokol `2024-11-05`, format proposal v2, payload
   persetujuan v1, skema benchmark `@2`.
 - **Permukaan**: ekspor `package.json` (root + 34 subpath), perintah CLI,
@@ -44,12 +44,12 @@ mengusulkan pembekuan berikut untuk diputuskan maintainer:
 ## 3. Kriteria masuk RC (checklist)
 
 Semua item harus terbukti di repo pada pin RC, bukan sekadar direncanakan.
-Status saat ini terhadap 2.0.3 dinyatakan apa adanya.
+Status saat ini terhadap 2.1.0 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
 - [x] Tes penuh lulus pada pin dan hasilnya tercatat (495/495 pada
-  master dan tag rilis v2.0.3; ulangi pada pin berikutnya).
+  master dan tag rilis v2.1.0; ulangi pada pin berikutnya).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   + `npm run verify:benchmarks`
   pada Node yang dinyatakan `engines` (saat ini: workflow belum
@@ -57,7 +57,7 @@ Status saat ini terhadap 2.0.3 dinyatakan apa adanya.
 - [ ] `npm audit` dijalankan dari jaringan tak terbatas dan hasilnya
   tercatat, termasuk disposisi setiap advisory (saat ini: belum
   terverifikasi, 403 policy).
-- [x] Dokumen tertinggal diselaraskan ke v2.0.3 (versi/angka
+- [x] Dokumen tertinggal diselaraskan ke v2.1.0 (versi/angka
   benchmark/held-out/wild/tools/tes disapu 16 Des 2026; dokumen
   historis bertanggal mempertahankan angka zamannya). Sisa yang
   diketahui: penyajian gabungan 154 di `docs/metrics.md` berlabel
@@ -110,7 +110,7 @@ Status saat ini terhadap 2.0.3 dinyatakan apa adanya.
 3. **Benchmark**: per-tier mock/testnet terpisah; miss diterbitkan;
    angka gabungan tidak menjadi headline.
 4. **Smoke permukaan**: CLI `--version`/check/batch, MCP `tools/list` +
-   satu `preflight_check`, REST `/health` + `/v1/schema` + penolakan
+   satu `gatecheck_check`, REST `/health` + `/v1/schema` + penolakan
    401/501 yang diharapkan, web statis termuat (lihat
    `docs/deployment.md` §8).
 5. **Keamanan**: `npm audit` tercatat; pemindaian secret pada tree;

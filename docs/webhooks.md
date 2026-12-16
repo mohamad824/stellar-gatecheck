@@ -22,7 +22,7 @@ const sender = createWebhookSender({
 });
 
 const result = await sender.send({
-  url: "https://hooks.example.com/preflight",
+  url: "https://hooks.example.com/gatecheck",
   type: "proposal.created",
   data: { proposalDigest, verdictStatus }, // host-chosen, no secrets
 });
@@ -35,21 +35,21 @@ config throws instead of silently disabling the webhook):
 ```js
 import { webhookSenderFromEnv } from "../src/webhooks.js";
 const cfg = webhookSenderFromEnv(); // null when unset
-// PREFLIGHT_WEBHOOK_URL + PREFLIGHT_WEBHOOK_SECRET
-// (+ optional PREFLIGHT_WEBHOOK_ALLOWED_HOSTS, comma-separated)
+// GATECHECK_WEBHOOK_URL + GATECHECK_WEBHOOK_SECRET
+// (+ optional GATECHECK_WEBHOOK_ALLOWED_HOSTS, comma-separated)
 if (cfg) await cfg.sender.send({ url: cfg.url, type, data });
 ```
 
 ## Wire format
 
 POST `application/json`, envelope
-`{ schema: "stellar-preflight/webhook@1", id, type, createdAt, data }`
+`{ schema: "stellar-gatecheck/webhook@1", id, type, createdAt, data }`
 with headers:
 
-- `x-preflight-event-id` — stable across retries (dedupe on this)
-- `x-preflight-event-type`
-- `x-preflight-timestamp` — unix seconds, fresh per attempt
-- `x-preflight-signature` — `v1=<hex HMAC-SHA256(secret,
+- `x-gatecheck-event-id` — stable across retries (dedupe on this)
+- `x-gatecheck-event-type`
+- `x-gatecheck-timestamp` — unix seconds, fresh per attempt
+- `x-gatecheck-signature` — `v1=<hex HMAC-SHA256(secret,
   "<timestamp>.<body>")>`
 
 Receivers must verify the signature **and** reject stale timestamps
@@ -57,8 +57,8 @@ Receivers must verify the signature **and** reject stale timestamps
 
 ```js
 import { verifyWebhookSignature } from "../src/webhooks.js";
-const ok = verifyWebhookSignature(secret, req.headers["x-preflight-timestamp"],
-  rawBody, req.headers["x-preflight-signature"]); // 300s tolerance
+const ok = verifyWebhookSignature(secret, req.headers["x-gatecheck-timestamp"],
+  rawBody, req.headers["x-gatecheck-signature"]); // 300s tolerance
 ```
 
 ## SSRF defenses

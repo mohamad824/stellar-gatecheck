@@ -1,6 +1,6 @@
-# Developer onboarding — Stellar Pre-Flight
+# Developer onboarding — Stellar Gatecheck
 
-Pre-Flight checks whether a Stellar payment **can** succeed (recipient +
+Gatecheck checks whether a Stellar payment **can** succeed (recipient +
 optional sender readiness) before anything is signed, and produces a
 **Repair Plan** (ordered, signer-labelled, unsigned XDR) for rows that
 would fail. It never holds keys, never signs, never submits.
@@ -8,8 +8,8 @@ would fail. It never holds keys, never signs, never submits.
 ## 5-minute path
 
 ```bash
-git clone https://github.com/mohamad824/stellar-preflight
-cd stellar-preflight
+git clone https://github.com/mohamad824/stellar-gatecheck
+cd stellar-gatecheck
 npm install
 npm test            # unit tests (offline, mocked Horizon)
 npm run demo        # live mainnet read-only demo rows; exits 1 by design (includes a WILL_FAIL look-alike row)
@@ -28,7 +28,7 @@ node cli.mjs batch sample-payments.csv --json   # exit 1 if any row WILL FAIL
 
 | You are building… | Use | Start at |
 |---|---|---|
-| A JS/TS app or service | SDK (clone paths / package subpaths; not on npm yet — bare `stellar-preflight` is a different project) | [integration-guide.md](integration-guide.md#javascript--typescript-sdk) |
+| A JS/TS app or service | SDK (clone paths / package subpaths; not on npm yet — registry 404 for both names, checked 2026-12-16) | [integration-guide.md](integration-guide.md#javascript--typescript-sdk) |
 | A payment gateway / payout backend | Gateway gate example | `examples/payment-gateway.mjs` |
 | A wallet | SEP-7 link + unsigned-XDR handoff | `examples/wallet-handoff.mjs` |
 | An SDP disbursement flow | SDP gate adapter example | `examples/sdp-gate.mjs` |
@@ -49,7 +49,7 @@ node cli.mjs batch sample-payments.csv --json   # exit 1 if any row WILL FAIL
    built from the real source account + sequence. Conditional status:
    `GO AFTER REPAIR` / `BLOCKED ON RECIPIENT` / `BLOCKED ON ISSUER` /
    `WILL FAIL — NO REPAIR`. Blocked is not GO.
-3. **Signing stays yours.** Pre-Flight outputs unsigned XDR and SEP-7
+3. **Signing stays yours.** Gatecheck outputs unsigned XDR and SEP-7
    links. Your wallet / signer signs; your executor submits. Repair XDR
    goes stale when the source sequence moves — rebuild before signing.
 4. **Sender checks need `source`.** Without it, only the recipient is
@@ -62,10 +62,10 @@ node cli.mjs batch sample-payments.csv --json   # exit 1 if any row WILL FAIL
       (`--testnet` where supported / `new HorizonProvider("testnet")`).
 - [ ] Decide your policy for `RISKY` (block, warn, or allow with logging)
       and for `ERROR` (retry — never treat ERROR as GO).
-- [ ] Wire the gate **before** signing, and re-run pre-flight immediately
+- [ ] Wire the gate **before** signing, and re-run gatecheck immediately
       before submit if time passes between check and send.
 - [ ] Log the verdict receipt digest + provenance with your payment record.
-- [ ] If you batch: use `preflightBatch` (dedupe + cache + concurrency)
+- [ ] If you batch: use `gatecheckBatch` (dedupe + cache + concurrency)
       or the CLI CSV gate; aggregate capacity is handled across rows.
 - [ ] Measure your own failure rate before quoting any savings figure —
       see the honest simulation model in `src/savings.js`.
@@ -89,5 +89,5 @@ node cli.mjs batch sample-payments.csv --json   # exit 1 if any row WILL FAIL
 Open a GitHub issue with: network, the payment shape (destination may be
 redacted), verdict + finding codes, provenance ledger sequence, and what
 the chain actually did. Security issues: see [../SECURITY.md](../SECURITY.md)
-— do not post secrets; Pre-Flight never needs your secret key, and anyone
+— do not post secrets; Gatecheck never needs your secret key, and anyone
 asking for it is not us.

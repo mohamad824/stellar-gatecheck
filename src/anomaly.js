@@ -1,4 +1,4 @@
-// Heuristic anomaly scan over a batch of pre-flight verdicts.
+// Heuristic anomaly scan over a batch of gatecheck verdicts.
 //
 // EXPLICITLY HEURISTIC. This module compares observed batch patterns
 // against stated assumption thresholds and, when supplied, against the
@@ -19,7 +19,7 @@ import { analyzeFailures } from "./failure-intelligence.js";
 // consumers cannot mistake them for measured cut-offs.
 export const DEFAULT_ANOMALY_THRESHOLDS = Object.freeze({
   // Share of rows whose verdict is WILL_FAIL.
-  willFailShare: { value: 0.3, basis: "assumption: a healthy disbursement batch rarely fails pre-flight on a third of its rows; not fitted to labelled batches" },
+  willFailShare: { value: 0.3, basis: "assumption: a healthy disbursement batch rarely fails gatecheck on a third of its rows; not fitted to labelled batches" },
   // Share of rows pointing at the single most common destination.
   destinationConcentrationShare: { value: 0.5, basis: "assumption: half a batch to one destination deserves a second look (legitimate for e.g. treasury sweeps); not fitted" },
   // Amount / median-amount ratio within one asset group.
@@ -108,7 +108,7 @@ function historicalBasis(historical) {
   return analysis;
 }
 
-// results: preflight verdicts ({status, findings:[{code,severity}],
+// results: gatecheck verdicts ({status, findings:[{code,severity}],
 // input:{destination, amount, assetCode, assetIssuer, memo}}).
 // opts: { thresholds, historical, knownDestinations, now }
 export function scanBatchAnomalies(results, opts = {}) {
@@ -217,7 +217,7 @@ export function scanBatchAnomalies(results, opts = {}) {
     observed: { rows: lookalikeRows.length },
     threshold: { value: 1, basis: "deterministic verdict finding, not a statistical threshold", source: "verdict_finding" },
     rows: lookalikeRows,
-    explanation: `Rows ${lookalikeRows.join(", ")} carry look-alike issuer/native findings from pre-flight. One such row in a batch often means the whole asset column was pasted from an untrusted source.` });
+    explanation: `Rows ${lookalikeRows.join(", ")} carry look-alike issuer/native findings from gatecheck. One such row in a batch often means the whole asset column was pasted from an untrusted source.` });
 
   // 6. Unknown destinations vs an operator-supplied known list.
   if (Array.isArray(opts.knownDestinations)) {

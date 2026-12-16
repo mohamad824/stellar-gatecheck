@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Wild-account measurement (read-only, mainnet): sample REAL recent
-// public payments from Horizon, then re-run pre-flight NOW for the
+// public payments from Horizon, then re-run gatecheck NOW for the
 // same source/destination/asset/amount shape. Writes
 // data/wild-accounts.json.
 //
@@ -19,7 +19,7 @@
 // separately below, never merged into these numbers.
 //
 // Rows are re-checked as INDEPENDENT payments
-// (preflightBatch aggregateCapacity:false): the sampled payments
+// (gatecheckBatch aggregateCapacity:false): the sampled payments
 // were never one batch, so sequential capacity pools and duplicate
 // flagging across the sample would be artefacts of the sampling,
 // not properties of the payments. Snapshot windows still chunk
@@ -32,10 +32,10 @@
 //        (a bare positional number is still accepted as the cap)
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { HorizonClient, preflightBatch, summarize, KNOWN_ISSUERS }
+import { HorizonClient, gatecheckBatch, summarize, KNOWN_ISSUERS }
   from "../src/core.js";
 
-export const WILD_SCHEMA = "stellar-preflight/wild-accounts@1";
+export const WILD_SCHEMA = "stellar-gatecheck/wild-accounts@1";
 export const WILD_LIMITATIONS = [
   "Not ground truth and not an accuracy measurement: no payment is attempted and no outcome is observed.",
   "Survivorship bias: the sampling frame is successful public payment operations; failed payments never appear.",
@@ -178,7 +178,7 @@ export function summarizeWild(rows, results, sampling, elapsedMs) {
     kind: "wild_account_measurement_not_ground_truth",
     methodology: {
       samplingFrame: "Most recent successful classic payment operations from public Horizon GET /payments (order=desc), paged sequentially until the unique-row cap or page cap; at most the stated rows per source account so one dust bot cannot dominate; exact duplicate shapes deduped.",
-      recheck: "Each sampled source/destination/asset/amount is re-checked against current mainnet state, memo-less (memo not exposed by the payments endpoint), as an independent payment: preflightBatch with aggregateCapacity:false (no cross-row capacity pools or duplicate flagging — the sample was never one batch) and snapshot windows of the stated chunk size.",
+      recheck: "Each sampled source/destination/asset/amount is re-checked against current mainnet state, memo-less (memo not exposed by the payments endpoint), as an independent payment: gatecheckBatch with aggregateCapacity:false (no cross-row capacity pools or duplicate flagging — the sample was never one batch) and snapshot windows of the stated chunk size.",
       measures: "Verdict mix (overall and by asset class), finding mix, unique accounts/assets, source/destination concentration, sampled time span, re-check ledger range, and wall-clock/provider load on real accounts.",
       doesNotMeasure: "Accuracy, failure prediction, or the correctness of the original payments. No population rate is inferred from this convenience sample.",
     },
@@ -294,7 +294,7 @@ async function main() {
   };
   const client = new HorizonClient("mainnet");
   const t0 = Date.now();
-  const results = await preflightBatch(rows, client, {
+  const results = await gatecheckBatch(rows, client, {
     snapshotChunkSize: opts.chunk,
     aggregateCapacity: false,
     onProgress: (done, total) => {

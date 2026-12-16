@@ -10,7 +10,7 @@ import { HorizonProvider, RpcProvider, FailoverProvider, ProviderError,
   PROVIDER_ERROR_CODES, normalizeProviderError, isContractAddress,
   deriveSacContractId, resolveFederationAddress, parseFederationAddress,
   asProvider } from "../src/provider.js";
-import { KNOWN_ISSUERS, lookupKnownIssuer, evaluatePayment, preflightOne } from "../src/core.js";
+import { KNOWN_ISSUERS, lookupKnownIssuer, evaluatePayment, gatecheckOne } from "../src/core.js";
 import { assetIntelligence } from "../src/asset.js";
 import { createTracker, markSubmitted, refreshTracker } from "../src/tracking.js";
 
@@ -156,14 +156,14 @@ test("C2: RPC cached not-found has the same provenance; verdict labels cached 40
   assert.equal(cached.cached, true);
   assert.equal(cached.cacheAgeMs, 1000);
   assert.match(cached.source, /Stellar RPC/);
-  // End-to-end: second preflight of a missing destination is labelled.
+  // End-to-end: second gatecheck of a missing destination is labelled.
   const hp = new HorizonProvider("mainnet", async (url) => {
     if (url.includes("/ledgers")) return jsonRes(200, ledgerBody);
     if (url.includes("/fee_stats")) return jsonRes(200, { fee_charged: { mode: "100", p90: "200" } });
     return jsonRes(404, {});
   });
-  await preflightOne({ destination: MISSING, amount: "5", assetCode: "XLM" }, hp);
-  const verdict = await preflightOne({ destination: MISSING, amount: "5", assetCode: "XLM" }, hp);
+  await gatecheckOne({ destination: MISSING, amount: "5", assetCode: "XLM" }, hp);
+  const verdict = await gatecheckOne({ destination: MISSING, amount: "5", assetCode: "XLM" }, hp);
   assert.equal(verdict.status, "WILL_FAIL");
   assert.equal(verdict.provenance.notFoundReads[0].role, "destination");
   assert.equal(verdict.provenance.notFoundReads[0].cached, true);

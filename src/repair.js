@@ -2,7 +2,7 @@
 // signer-labelled repair plan. No keys, no signing, no execution — every
 // step is an unsigned-XDR specification (built in src/xdr.js) or an
 // explicit instruction when no transaction can fix it.
-import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, parseInputAmountStroops, canonicalInputAmount, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex, preflightOne } from "./core.js";
+import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, parseInputAmountStroops, canonicalInputAmount, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex, gatecheckOne } from "./core.js";
 import { csvEscape } from "./csv.js";
 import { pathQuoteAdvisoryOption } from "./path-quote.js";
 
@@ -92,15 +92,15 @@ export function buildRepairPlan(result, opts = {}) {
   const declaredStale = result.provenance && result.provenance.freshness &&
     result.provenance.freshness.state !== "FRESH" && result.status !== "ERROR";
   if (!opts.allowStaleVerdict && result.provenance && (declaredStale || (verdictAgeSeconds !== null && verdictAgeSeconds > maxAge))) {
-    blockers.push(`Verdict is stale or insufficient (freshness ${result.provenance.freshness ? result.provenance.freshness.state : "unknown"}, age ${verdictAgeSeconds === null ? "unknown" : Math.round(verdictAgeSeconds) + "s"} > ${maxAge}s limit): re-run pre-flight (buildRepairPlanFresh) before building a repair plan.`);
+    blockers.push(`Verdict is stale or insufficient (freshness ${result.provenance.freshness ? result.provenance.freshness.state : "unknown"}, age ${verdictAgeSeconds === null ? "unknown" : Math.round(verdictAgeSeconds) + "s"} > ${maxAge}s limit): re-run gatecheck (buildRepairPlanFresh) before building a repair plan.`);
     return done("WILL_FAIL_NO_REPAIR", "Stale verdict: revalidate before repair.");
   }
   if (result.status === "GO") {
     return done("GO", "Payment is ready; no repair needed.");
   }
   if (result.status === "ERROR") {
-    blockers.push("No verdict was reached (provider unavailable): retry pre-flight; there is nothing to repair yet.");
-    return done("WILL_FAIL_NO_REPAIR", "Provider unavailable: retry pre-flight.");
+    blockers.push("No verdict was reached (provider unavailable): retry gatecheck; there is nothing to repair yet.");
+    return done("WILL_FAIL_NO_REPAIR", "Provider unavailable: retry gatecheck.");
   }
   // Locally invalid input can never be repaired by a transaction.
   const localBad = ["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"].filter((c) => codes.has(c));
@@ -207,7 +207,7 @@ export function buildRepairPlan(result, opts = {}) {
     if (!known) blockers.push(`Look-alike flagged for ${code} but no known issuer is registered; confirm the issuer out-of-band.`);
     else {
     steps.push(step("replace_issuer", "sender", source, `Replace look-alike with known ${known.name} issuer`,
-      `Before: ${code}:${issuer} (not ${known.name}). After: ${known.code}:${known.issuer}. Requires sender to hold the known asset and recipient to trust it; re-pre-flight the corrected payment before signing.`,
+      `Before: ${code}:${issuer} (not ${known.name}). After: ${known.code}:${known.issuer}. Requires sender to hold the known asset and recipient to trust it; re-check the corrected payment before signing.`,
       { params: { destination: dest, amount: amountStr, assetCode: known.code, assetIssuer: known.issuer, beforeIssuer: issuer, afterIssuer: known.issuer, memo: input.memo || "" },
         warning: "If the look-alike was intentional, confirm the issuer out-of-band instead of replacing it.",
         idempotencyKey: idem(["replace-issuer", dest, known.code, known.issuer, amountStr]) }));
@@ -217,7 +217,7 @@ export function buildRepairPlan(result, opts = {}) {
   // --- Look-alike native: issued "XLM" -> native XLM (no issuer) ---
   if (codes.has("lookalike_native")) {
     steps.push(step("replace_issuer", "sender", source, "Replace issued XLM look-alike with native XLM",
-      `Before: ${code}:${issuer} (an issued asset, not native XLM). After: native XLM (no issuer, no trustline needed). Requires sender to hold native XLM above its reserve; re-pre-flight the corrected payment before signing.`,
+      `Before: ${code}:${issuer} (an issued asset, not native XLM). After: native XLM (no issuer, no trustline needed). Requires sender to hold native XLM above its reserve; re-check the corrected payment before signing.`,
       { params: { destination: dest, amount: amountStr, assetCode: "XLM", assetIssuer: "", beforeIssuer: issuer, afterIssuer: "", memo: input.memo || "" },
         warning: "If the issued asset was intentional, confirm it with the receiver out-of-band instead of replacing it.",
         idempotencyKey: idem(["replace-lookalike-native", dest, amountStr]) }));
@@ -236,9 +236,9 @@ export function buildRepairPlan(result, opts = {}) {
         idempotencyKey: idem(["fee-bump", source, dest, amountStr]) }));
   }
   if (codes.has("op_underfunded") || codes.has("op_src_no_trust") || codes.has("source_not_found")) {
-    blockers.push("Sender cannot fund this payment (balance/trustline). The engine cannot create funds: top up the sender with the exact asset (and XLM for fee/reserve), then re-pre-flight.");
+    blockers.push("Sender cannot fund this payment (balance/trustline). The engine cannot create funds: top up the sender with the exact asset (and XLM for fee/reserve), then re-check.");
     steps.push(step("top_up_sender", "sender", source, "Top up sender (instruction, no XDR)",
-      "Fund the sender account with the payment asset plus XLM headroom above its minimum reserve, then re-run pre-flight. No repair transaction is generated for funds that do not exist.",
+      "Fund the sender account with the payment asset plus XLM headroom above its minimum reserve, then re-run gatecheck. No repair transaction is generated for funds that do not exist.",
       { params: {} }));
   }
   if (codes.has("muxed_plus_memo")) {
@@ -253,8 +253,8 @@ export function buildRepairPlan(result, opts = {}) {
   else if (steps.length) status = "GO_AFTER_REPAIR";
   else status = blockers.length ? "WILL_FAIL_NO_REPAIR" : "GO";
   return done(status,
-    status === "GO_AFTER_REPAIR" ? "GO only after every repair step is confirmed on-chain and re-pre-flight passes."
-    : status.startsWith("BLOCKED") ? "Conditional: blocked on the named signer; not GO until their step confirms and re-pre-flight passes."
+    status === "GO_AFTER_REPAIR" ? "GO only after every repair step is confirmed on-chain and re-check passes."
+    : status.startsWith("BLOCKED") ? "Conditional: blocked on the named signer; not GO until their step confirms and re-check passes."
     : "See blockers.");
 }
 
@@ -262,7 +262,7 @@ function paymentStep(source, input, amount, title, exclusiveGroup = null) {
   return step("payment", "sender", source, title,
     `Pay ${amount} ${input.assetCode || "XLM"} to ${input.destination} after prerequisites confirm.`,
     { params: { destination: input.destination, amount: String(amount), assetCode: input.assetCode || "XLM", assetIssuer: input.assetIssuer || "", memo: input.memo || "" },
-      prerequisites: ["all prior repair steps confirmed on-chain", "re-pre-flight returns GO"],
+      prerequisites: ["all prior repair steps confirmed on-chain", "re-check returns GO"],
       exclusiveGroup,
       idempotencyKey: idem(["pay", source, input.destination, input.assetCode, input.assetIssuer, String(amount), input.memo || ""]) });
 }
@@ -370,7 +370,7 @@ export function repairManifestCsv(batch) {
   return lines.join("\n");
 }
 
-// Revalidating repair entry point (P0): re-runs pre-flight against the
+// Revalidating repair entry point (P0): re-runs gatecheck against the
 // provider immediately before planning, so the plan is built on fresh
 // ledger state, not on a verdict that may be minutes/hours old. The
 // returned plan records both verdicts; if the fresh verdict is GO the
@@ -378,7 +378,7 @@ export function repairManifestCsv(batch) {
 export async function buildRepairPlanFresh(resultOrInput, client, opts = {}) {
   const input = resultOrInput && resultOrInput.input ? resultOrInput.input : resultOrInput;
   const previousStatus = resultOrInput && resultOrInput.status ? resultOrInput.status : null;
-  const fresh = await preflightOne(input, client, { includeContext: true, registry: opts.registry });
+  const fresh = await gatecheckOne(input, client, { includeContext: true, registry: opts.registry });
   const plan = buildRepairPlan(fresh, opts);
   plan.revalidation = {
     revalidated: true,

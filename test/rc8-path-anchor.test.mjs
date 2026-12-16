@@ -317,14 +317,14 @@ test("rc8 anchor: default config matches data/anchor.json (testnet only)", () =>
   assert.equal(cfg.configured, true);
   assert.equal(cfg.network, "testnet");
   const mainnet = resolveAnchorConfig(
-    { PREFLIGHT_ANCHOR_NETWORK: "mainnet" });
+    { GATECHECK_ANCHOR_NETWORK: "mainnet" });
   assert.equal(mainnet.configured, false);
   assert.equal(mainnet.reason, "anchor_not_configured_for_network");
   for (const env of [
-    { PREFLIGHT_ANCHOR_NETWORK: "devnet" },
-    { PREFLIGHT_ANCHOR_CONTRACT_ID: "not-a-contract" },
-    { PREFLIGHT_ANCHOR_RPC_URL: "http://evil.example" },
-    { PREFLIGHT_ANCHOR_SOURCE_ACCOUNT: "nope" },
+    { GATECHECK_ANCHOR_NETWORK: "devnet" },
+    { GATECHECK_ANCHOR_CONTRACT_ID: "not-a-contract" },
+    { GATECHECK_ANCHOR_RPC_URL: "http://evil.example" },
+    { GATECHECK_ANCHOR_SOURCE_ACCOUNT: "nope" },
   ]) assert.equal(resolveAnchorConfig(env).configured, false,
     JSON.stringify(env));
 });
@@ -350,7 +350,7 @@ test("rc8 anchor: receiptAnchorStatus read-only, fail-closed", async () => {
   assert.equal(malformed.state, "UNKNOWN");
   assert.equal(malformed.reason, "malformed_anchor_result");
   const unconfigured = await receiptAnchorStatus(DIGEST,
-    { env: { PREFLIGHT_ANCHOR_NETWORK: "mainnet" },
+    { env: { GATECHECK_ANCHOR_NETWORK: "mainnet" },
       verifyFn: async () => { throw new Error("must not be called"); } });
   assert.equal(unconfigured.state, "UNKNOWN");
   assert.equal(unconfigured.configured, false);
@@ -371,17 +371,17 @@ test("rc8 guardian: anchor/path args validated, host-only params refused", () =>
     { digest: DIGEST, anchorInfo: { state: "ANCHORED" } },
   ]) assert.equal(validateToolArguments("receipt_anchor_status", args)
     .valid, false, JSON.stringify(args));
-  assert.equal(validateToolArguments("preflight_repair",
+  assert.equal(validateToolArguments("gatecheck_repair",
     { destination: DEST, amount: "25", includePathQuote: true,
       pathSourceAsset: "XLM", slippageBps: 50 }).valid, true);
-  assert.equal(validateToolArguments("preflight_repair",
+  assert.equal(validateToolArguments("gatecheck_repair",
     { destination: DEST, amount: "25", slippageBps: 50.5 }).valid, false);
-  assert.equal(validateToolArguments("preflight_repair",
+  assert.equal(validateToolArguments("gatecheck_repair",
     { destination: DEST, amount: "25", includePathQuote: "yes" })
     .valid, false);
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: {}, approval: {}, includeAnchorInfo: true }).valid, true);
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: {}, approval: {},
       anchorInfo: { state: "ANCHORED" } }).valid, false);
 });
@@ -403,7 +403,7 @@ test("rc8 handoff: anchorInfo optional, sanitized, never auto-signing", async ()
   const fresh = { status: "GO", checkedAt: now.toISOString(),
     paymentDigest: await paymentDigestFor("testnet", proposal.payment) };
   const withAnchor = await signingHandoff(proposal, approval,
-    { network: "testnet", freshPreflight: fresh, unsignedSteps: [],
+    { network: "testnet", freshGatecheck: fresh, unsignedSteps: [],
       now, anchorInfo: { state: "ANCHORED", digest: DIGEST,
         anchorer: SRC, verdict: "GO", ledger: 42,
         safetyLabel: "safe", secretSeed: "SXXX", evil: { nested: 1 } } });
@@ -414,12 +414,12 @@ test("rc8 handoff: anchorInfo optional, sanitized, never auto-signing", async ()
   assert.equal(withAnchor.anchorInfo.evil, undefined);
   assert.match(withAnchor.anchorInfo.signing, /no anchor transaction/);
   const malformed = await signingHandoff(proposal, approval,
-    { network: "testnet", freshPreflight: fresh, unsignedSteps: [],
+    { network: "testnet", freshGatecheck: fresh, unsignedSteps: [],
       now, anchorInfo: { state: "SURELY" } });
   assert.equal(malformed.ok, true);
   assert.equal(malformed.anchorInfo.state, "UNKNOWN");
   const plain = await signingHandoff(proposal, approval,
-    { network: "testnet", freshPreflight: fresh, unsignedSteps: [], now });
+    { network: "testnet", freshGatecheck: fresh, unsignedSteps: [], now });
   assert.equal(plain.ok, true);
   assert.equal("anchorInfo" in plain, false);
 });
@@ -429,7 +429,7 @@ test("rc8 handoff: anchorInfo optional, sanitized, never auto-signing", async ()
 test("rc8 MCP: 19 tools, anchor status + handoff anchorInfo, host-only refused", async () => {
   const child = spawn(process.execPath, ["mcp.mjs"], {
     cwd: new URL("..", import.meta.url).pathname,
-    env: { ...process.env, PREFLIGHT_ANCHOR_NETWORK: "mainnet" },
+    env: { ...process.env, GATECHECK_ANCHOR_NETWORK: "mainnet" },
     stdio: ["pipe", "pipe", "pipe"] });
   const pending = new Map();
   let buf = "";
@@ -469,7 +469,7 @@ test("rc8 MCP: 19 tools, anchor status + handoff anchorInfo, host-only refused",
     assert.match(forged.error.message, /host-only parameter/);
     // Handoff with anchor info: locally-invalid destination keeps
     // this offline (rc.5 pattern); anchor stays UNKNOWN unconfigured.
-    const proposed = await call("preflight_propose",
+    const proposed = await call("gatecheck_propose",
       { destination: "not-an-address", amount: "5", network: "testnet" });
     const { proposal } = JSON.parse(proposed.result.content[0].text);
     const approval = { decision: "approved", approvedBy: "Zul",
@@ -480,7 +480,7 @@ test("rc8 MCP: 19 tools, anchor status + handoff anchorInfo, host-only refused",
       nonce: proposal.nonce,
       hostAttestation: { method: "host_session", attestedBy: "Zul",
         attestedAt: new Date().toISOString() } };
-    const handed = await call("preflight_signing_handoff",
+    const handed = await call("gatecheck_signing_handoff",
       { proposal, approval, network: "testnet", includeAnchorInfo: true });
     assert.equal(handed.error, undefined, JSON.stringify(handed));
     const out = JSON.parse(handed.result.content[0].text);

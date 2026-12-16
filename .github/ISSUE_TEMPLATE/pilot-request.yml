@@ -1,5 +1,5 @@
 name: Pilot request
-description: Ask to join the Stellar Pre-Flight pilot validation program
+description: Ask to join the Stellar Gatecheck pilot validation program
 title: "[pilot] "
 labels: ["pilot"]
 body:

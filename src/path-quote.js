@@ -344,7 +344,7 @@ export async function quotePathPayment(client, request = {}, opts = {}) {
     prerequisites: [
       "destination account must already trust the destination asset (a path payment does not create a trustline)",
       "source account must hold the source asset (and XLM for fee/reserve) at signing time; the quote does not prove the balance",
-      "re-quote immediately before signing and re-run pre-flight on the path payment itself",
+      "re-quote immediately before signing and re-run gatecheck on the path payment itself",
     ],
     note: NOTE,
   };
@@ -364,7 +364,7 @@ export function pathQuoteAdvisoryOption(quote, payment = {}, opts = {}) {
     prerequisites: quote?.prerequisites ?? [],
     nextStep: "Re-quote immediately before signing; sign the path payment " +
       "with the stated slippage bound in the sender's own wallet. " +
-      "Pre-Flight does not sign or submit it." };
+      "Gatecheck does not sign or submit it." };
   const reject = (reason) => ({ ...option, rejectionReason: reason });
   if (!quote || quote.state !== "QUOTED")
     return reject(`quote is UNKNOWN (${quote?.reason || "missing"}); no advisory route is claimed`);

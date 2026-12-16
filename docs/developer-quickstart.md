@@ -1,29 +1,29 @@
-# Developer quickstart — Stellar Pre-Flight in 5 minutes
+# Developer quickstart — Stellar Gatecheck in 5 minutes
 
-Pre-Flight checks whether a Stellar payment **can** succeed
+Gatecheck checks whether a Stellar payment **can** succeed
 (recipient + optional sender readiness) before anything is signed,
 and produces a **Repair Plan** (ordered, signer-labelled, unsigned
 XDR) for rows that would fail. It never holds keys, never signs,
-never submits. Current version: **v2.0.3** (final packaging; not yet on npm).
+never submits. Current version: **v2.1.0** (final packaging; not yet on npm).
 
 > ⚠️ **Install from source — npm is not published yet.**
-> Do **not** run `npm install stellar-preflight`: the unscoped name
-> on npm belongs to a **different project**. The prepared scoped
-> candidate name is `@mohamad824/stellar-preflight`, but it is **not
+> Do **not** run `npm install stellar-gatecheck` yet: nothing is
+> published under that name (registry 404, checked 2026-12-16). The prepared scoped
+> candidate name is `@mohamad824/stellar-gatecheck`, but it is **not
 > published** (registry 404; scope ownership not yet verified — see
 > [npm-publishing.md](npm-publishing.md)), so
-> `npm install @mohamad824/stellar-preflight` will not work either.
+> `npm install @mohamad824/stellar-gatecheck` will not work either.
 > Until a scoped publish is announced, clone this repo and import
 > from clone paths, exactly as below. Do not use bare
-> `"stellar-preflight"` import specifiers.
+> `"stellar-gatecheck"` import specifiers.
 
 Prerequisite: Node.js **>= 22.12.0** (`engines` in `package.json`).
 
 ## Minute 0–1: clone and sanity-check
 
 ```bash
-git clone https://github.com/mohamad824/stellar-preflight
-cd stellar-preflight
+git clone https://github.com/mohamad824/stellar-gatecheck
+cd stellar-gatecheck
 npm install
 npm run demo   # live mainnet read-only demo rows
 ```
@@ -52,7 +52,7 @@ node cli.mjs batch sample-payments.csv --repair --manifest repair.csv  # sample 
 
 Verdicts are `GO` / `RISKY` / `WILL_FAIL` / `ERROR`. **GO is not a
 guarantee** — it describes ledger state at the checked ledger;
-re-run pre-flight immediately before signing. Never treat `ERROR`
+re-run gatecheck immediately before signing. Never treat `ERROR`
 or `BLOCKED ON RECIPIENT/ISSUER` as GO. Full CLI surface:
 `node cli.mjs --help`.
 
@@ -62,14 +62,14 @@ Imports are relative clone paths until the scoped package is
 published. Save this as `quickstart.mjs` in the clone root:
 
 ```js
-import { HorizonProvider, preflightOne, preflightBatch, summarize }
+import { HorizonProvider, gatecheckOne, gatecheckBatch, summarize }
   from "./src/core.js";
 import { buildRepairPlan } from "./src/repair.js";
 
 const client = new HorizonProvider("mainnet"); // or "testnet"
 
 // 1) Single payment: verdict + findings + provenance + receipt.
-const result = await preflightOne(
+const result = await gatecheckOne(
   {
     destination: "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH",
     amount: "25",
@@ -91,7 +91,7 @@ if (result.status !== "GO") {
 }
 
 // 3) Batch: dedupe + cache + shared-capacity aggregation across rows.
-const batch = await preflightBatch(
+const batch = await gatecheckBatch(
   [{ destination: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
      amount: "5", assetCode: "XLM", assetIssuer: "", source: "" }],
   client,
@@ -112,7 +112,7 @@ capability gaps). Subpath map and REST reference: [api.md](api.md).
 Runnable examples for gateway, wallet handoff, SDP gate, and CI:
 [../examples/README.md](../examples/README.md).
 
-## Minute 4–5: MCP — give your agent a guarded pre-flight
+## Minute 4–5: MCP — give your agent a guarded gatecheck
 
 ```bash
 npm run mcp   # stdio MCP server (mcp.mjs), 19 tools
@@ -122,12 +122,12 @@ Point your MCP client at the clone (use the absolute path to
 `mcp.mjs` on your machine):
 
 ```json
-{ "mcpServers": { "stellar-preflight": { "command": "node", "args": ["/absolute/path/to/stellar-preflight/mcp.mjs"] } } }
+{ "mcpServers": { "stellar-gatecheck": { "command": "node", "args": ["/absolute/path/to/stellar-gatecheck/mcp.mjs"] } } }
 ```
 
-Tools include `preflight_check`, `preflight_batch`,
-`preflight_repair`, `preflight_propose`,
-`preflight_signing_handoff`, `preflight_confirm`, `asset_verify`,
+Tools include `gatecheck_check`, `gatecheck_batch`,
+`gatecheck_repair`, `gatecheck_propose`,
+`gatecheck_signing_handoff`, `gatecheck_confirm`, `asset_verify`,
 `diagnose_payment`, `policy_status`, and
 `receipt_anchor_status` (full list in [mcp.md](mcp.md)). No tool
 signs, submits, or holds keys; secret-looking arguments are
@@ -136,7 +136,7 @@ rejected before any ledger read. The safe agent loop is
 must gate the approval step to an authenticated human, because the
 approval digest proves the approval matches the exact proposal, not
 who produced it. Optional host-side risk policy (allowlist, spending
-limits, cross-call reservations): set `PREFLIGHT_POLICY_PATH` as
+limits, cross-call reservations): set `GATECHECK_POLICY_PATH` as
 documented in [mcp.md](mcp.md) and
 [agent-risk-policies.md](agent-risk-policies.md).
 

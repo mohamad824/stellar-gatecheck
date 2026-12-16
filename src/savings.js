@@ -24,7 +24,7 @@ export function simulateSavings(opts = {}) {
   const monthlyVolumeOverride = opts.paymentsPerMonth !== undefined ? num(opts.paymentsPerMonth, 0) : null;
   const preset = SAVINGS_PRESETS[opts.preset] || null;
   const failureRate = clamp01(opts.failureRate !== undefined ? num(opts.failureRate, 0) : preset ? preset.failureRate : SAVINGS_PRESETS.measured_sample_floor.failureRate);
-  const preventionRate = clamp01(num(opts.preventionRate, 0.9)); // share of failures pre-flight catches/repairs before send (assumption)
+  const preventionRate = clamp01(num(opts.preventionRate, 0.9)); // share of failures gatecheck catches/repairs before send (assumption)
   const retryMinutesPerFailure = num(opts.retryMinutesPerFailure, 15); // manual retry/support handling (assumption)
   const operatorCostPerHourUsd = num(opts.operatorCostPerHourUsd, 25);
   const feePerFailedTxXlm = num(opts.feePerFailedTxXlm, 0.00001); // base fee 100 stroops; failed tx still pays fee
@@ -59,7 +59,7 @@ export function simulateSavings(opts = {}) {
     assumptionLabels: [
       "Monthly volume and batch size: caller assumption (replace with your disbursement volume).",
       "Failure rate: " + (opts.failureRate !== undefined ? "caller-supplied assumption — measure your own recipient-failure rate." : (preset || SAVINGS_PRESETS.measured_sample_floor).label),
-      "Prevention rate: assumption — share of recipient failures pre-flight catches/repairs before send; not measured in production.",
+      "Prevention rate: assumption — share of recipient failures gatecheck catches/repairs before send; not measured in production.",
       "Cost per failed payment: " + costPerFailureSource + ".",
       "Recovery time per failure: assumption — manual retry/support handling minutes.",
       "XLM price: " + (xlmPriceUsd ? "caller assumption; fees monetized at this price." : "not supplied; fees reported in XLM only, not monetized."),

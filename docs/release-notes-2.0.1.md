@@ -1,4 +1,4 @@
-# Stellar Pre-Flight v2.0.1 — version alignment
+# Stellar Gatecheck v2.0.1 — version alignment
 
 Security infrastructure for AI-powered Stellar payments: check → verdict
 (GO / RISKY / WILL FAIL) → repair plan with unsigned XDR per signer →
@@ -20,10 +20,10 @@ not an accuracy claim), Receipt Anchor Soroban contract on testnet
 `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`.
 
 Honest gates unchanged: A–E conditional, F Adoption **not ready**
-(pilot zero, scoped npm `@mohamad824/stellar-preflight` integrated but
+(pilot zero, scoped npm `@mohamad824/stellar-gatecheck` integrated but
 **not published**, CI workflow prepared but untracked — pushing it
 needs the maintainer's `workflow` scope). "Final" = release packaging
 complete, not a claim of adoption or hosted production readiness.
 
-Demo: https://mohamad824.github.io/stellar-preflight/
-Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
+Demo: https://mohamad824.github.io/stellar-gatecheck/
+Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html

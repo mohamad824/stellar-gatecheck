@@ -8,7 +8,7 @@
         "rootCause": "Path payment below destinationMin (slippage)",
         "responsibleParty": "unknown",
         "repairability": "market_dependent",
-        "preflightDetectable": false,
+        "gatecheckDetectable": false,
         "count": 495,
         "sharePct": 38.3
       },
@@ -18,7 +18,7 @@
         "rootCause": "Recipient has no trustline for the asset",
         "responsibleParty": "recipient",
         "repairability": "recipient_blocked",
-        "preflightDetectable": true,
+        "gatecheckDetectable": true,
         "count": 444,
         "sharePct": 34.4
       },
@@ -28,7 +28,7 @@
         "rootCause": "Referenced offer/entry not found (often stale DEX state)",
         "responsibleParty": "unknown",
         "repairability": "market_dependent",
-        "preflightDetectable": false,
+        "gatecheckDetectable": false,
         "count": 186,
         "sharePct": 14.4
       },
@@ -38,7 +38,7 @@
         "rootCause": "Path payment exceeded sendMax (slippage)",
         "responsibleParty": "unknown",
         "repairability": "market_dependent",
-        "preflightDetectable": false,
+        "gatecheckDetectable": false,
         "count": 98,
         "sharePct": 7.6
       },
@@ -48,7 +48,7 @@
         "rootCause": "Sender spendable balance below amount",
         "responsibleParty": "sender",
         "repairability": "sender_repairable",
-        "preflightDetectable": true,
+        "gatecheckDetectable": true,
         "count": 49,
         "sharePct": 3.8
       },
@@ -58,7 +58,7 @@
         "rootCause": "Recipient trustline capacity exhausted",
         "responsibleParty": "recipient",
         "repairability": "recipient_blocked",
-        "preflightDetectable": true,
+        "gatecheckDetectable": true,
         "count": 7,
         "sharePct": 0.5
       },
@@ -68,7 +68,7 @@
         "rootCause": "Trustline limit invalid (below balance or malformed)",
         "responsibleParty": "unknown",
         "repairability": "recipient_blocked",
-        "preflightDetectable": true,
+        "gatecheckDetectable": true,
         "count": 5,
         "sharePct": 0.4
       },
@@ -78,7 +78,7 @@
         "rootCause": "Recipient trustline not authorized by issuer",
         "responsibleParty": "issuer",
         "repairability": "issuer_blocked",
-        "preflightDetectable": true,
+        "gatecheckDetectable": true,
         "count": 5,
         "sharePct": 0.4
       },
@@ -88,7 +88,7 @@
         "rootCause": "Path payment found insufficient offers",
         "responsibleParty": "unknown",
         "repairability": "market_dependent",
-        "preflightDetectable": false,
+        "gatecheckDetectable": false,
         "count": 2,
         "sharePct": 0.2
       },
@@ -98,7 +98,7 @@
         "rootCause": "Seller has no trustline for the asset being sold",
         "responsibleParty": "unknown",
         "repairability": "sender_repairable",
-        "preflightDetectable": true,
+        "gatecheckDetectable": true,
         "count": 1,
         "sharePct": 0.1
       }
@@ -115,10 +115,10 @@
       "issuer_blocked": 5,
       "market_dependent": 781
     },
-    "preflightDetectable": {
+    "gatecheckDetectable": {
       "count": 511,
       "sharePct": 39.6,
-      "note": "Share of sampled failures whose class Pre-Flight checks before submission; not a prevention guarantee."
+      "note": "Share of sampled failures whose class Gatecheck checks before submission; not a prevention guarantee."
     },
     "byDay": {
       "2026-12-15": 1292

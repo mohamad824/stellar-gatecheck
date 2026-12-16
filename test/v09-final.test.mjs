@@ -27,12 +27,12 @@ const approvalFor = (p) => ({ decision: "approved", approvedBy: "Zul",
   hostAttestation: { method: "host_session", attestedBy: "Zul",
     attestedAt: new Date().toISOString() } });
 const handoffOpts = (store, p) => ({ network: "testnet",
-  freshPreflight: { status: "GO", paymentDigest: p?.paymentDigest, checkedAt: new Date().toISOString() },
+  freshGatecheck: { status: "GO", paymentDigest: p?.paymentDigest, checkedAt: new Date().toISOString() },
   unsignedSteps: [{ step: "s1", kind: "payment", signer: DEST, unsignedXdr: null }],
   nonceStore: store });
 
 test("v09 nonce store: replay refused after restart (new store instance, same file)", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "preflight-nonce-"));
+  const dir = mkdtempSync(join(tmpdir(), "gatecheck-nonce-"));
   const path = join(dir, "nested", "nonces.jsonl");
   const p = await createProposal(result(), plan, "testnet");
   const a = approvalFor(p);
@@ -52,7 +52,7 @@ test("v09 nonce store: replay refused after restart (new store instance, same fi
 });
 
 test("v09 nonce store: corrupt file and throwing host store fail closed", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "preflight-nonce-"));
+  const dir = mkdtempSync(join(tmpdir(), "gatecheck-nonce-"));
   const path = join(dir, "nonces.jsonl");
   writeFileSync(path, "not json\n");
   assert.throws(() => createFileNonceStore(path), /corrupt/);
@@ -81,42 +81,42 @@ test("v09 nonce store: corrupt file and throwing host store fail closed", async 
 test("v09 guardian: nested secrets, reserved params, typed flags refused", () => {
   const seed = "S" + "A".repeat(55);
   // Secret key nested in a batch row / proposal / extras.
-  assert.equal(validateToolArguments("preflight_batch",
+  assert.equal(validateToolArguments("gatecheck_batch",
     { payments: [{ destination: DEST, amount: "1", secretKey: "x" }] }).valid, false);
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: { payment: { memo: seed } }, approval: {} }).valid, false);
   assert.equal(validateToolArguments("failure_risk",
     { extras: { nested: { mnemonic: "words" } } }).valid, false);
   // Reserved host-only parameters on any tool.
   for (const k of ["now", "clockSkewSeconds", "allowedOpSources",
       "networkPassphrase", "trustedVerifier", "seenDigests", "nonceStore",
-      "consumeReplay", "freshPreflight", "unsignedSteps"])
+      "consumeReplay", "freshGatecheck", "unsignedSteps"])
     assert.equal(validateToolArguments("validate_xdr",
       { xdr: "AAAA", [k]: 1 }).valid, false, k);
   // Truthy-string boolean must not enable XDR output.
-  assert.equal(validateToolArguments("preflight_repair",
+  assert.equal(validateToolArguments("gatecheck_repair",
     { destination: DEST, amount: "1", includeXdr: "false" }).valid, false);
-  assert.equal(validateToolArguments("preflight_repair",
+  assert.equal(validateToolArguments("gatecheck_repair",
     { destination: DEST, amount: "1", includeXdr: true }).valid, true);
   // Numeric bounds: NaN / out-of-range savings + claimable window.
   assert.equal(validateToolArguments("savings_simulation",
     { failureRate: 2 }).valid, false);
   assert.equal(validateToolArguments("savings_simulation",
     { paymentsPerMonth: Number.NaN }).valid, false);
-  assert.equal(validateToolArguments("preflight_repair",
+  assert.equal(validateToolArguments("gatecheck_repair",
     { destination: DEST, amount: "1", claimableWindowDays: -1 }).valid, false);
   assert.equal(validateToolArguments("claimable_audit",
     { address: DEST, role: "admin" }).valid, false);
   // Legitimate shapes still pass (proposal/approval/receipt bodies).
-  assert.equal(validateToolArguments("preflight_signing_handoff",
+  assert.equal(validateToolArguments("gatecheck_signing_handoff",
     { proposal: { proposalDigest: "ab".repeat(32), payment: { destination: DEST } },
       approval: { approvedBy: "Zul", hostAttestation: { method: "host_session" } } }).valid, true);
   assert.equal(validateToolArguments("verify_receipt",
     { receipt: { digest: "cd".repeat(32), codes: ["known_issuer"] } }).valid, true);
   // authorizeTool: non-object approval is not an approval record.
-  assert.equal(authorizeTool("preflight_signing_handoff",
+  assert.equal(authorizeTool("gatecheck_signing_handoff",
     { humanApproval: "yes" }).allowed, false);
-  assert.equal(authorizeTool("preflight_signing_handoff",
+  assert.equal(authorizeTool("gatecheck_signing_handoff",
     { humanApproval: { decision: "approved" } }).allowed, true);
   assert.ok(KNOWN_ISSUERS.USDC.issuer);
 });
@@ -150,7 +150,7 @@ test("v09 web UX: freshness pill goes stale after 60s, render is capped", () => 
 
 test("v09 version consistency: all surfaces at current version, framing + adoption docs", async () => {
   const { VERSION } = await import("../src/version.js");
-  assert.equal(VERSION, "2.0.3");
+  assert.equal(VERSION, "2.1.0");
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   assert.equal(JSON.parse(read("package.json")).version, VERSION);
   const lock = JSON.parse(read("package-lock.json"));
@@ -164,13 +164,13 @@ test("v09 version consistency: all surfaces at current version, framing + adopti
   assert.match(read("README.md"), /CHANGELOG\.md/);
   assert.match(read("README.md"),
     /Security Infrastructure for AI-Powered Stellar Payments/);
-  assert.match(read("evidence.html"), /Package version 2\.0\.3/);
+  assert.match(read("evidence.html"), /Package version 2\.1\.0/);
   for (const doc of ["docs/error-codes.md", "docs/version-compatibility.md",
       "docs/migration-guide.md", "docs/npm-publishing.md",
       "docs/security-audit.md"])
     assert.match(read(doc), /0\.9\.0/, doc);
   assert.match(read("docs/npm-publishing.md"), /no publish performed/i);
-  assert.match(read("mcp.mjs"), /PREFLIGHT_NONCE_STORE_PATH/);
+  assert.match(read("mcp.mjs"), /GATECHECK_NONCE_STORE_PATH/);
   const { REST_DEFAULT_VERSION } = await import("../src/rest.js");
   assert.equal(REST_DEFAULT_VERSION, VERSION);
 });

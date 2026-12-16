@@ -1,4 +1,4 @@
-//! Receipt Anchor — binds a Stellar Pre-Flight verdict-receipt digest
+//! Receipt Anchor — binds a Stellar Gatecheck verdict-receipt digest
 //! (SHA-256 of the canonical receipt body) to a ledger timestamp.
 //!
 //! The contract stores ONLY the 32-byte digest, a verdict code, the

@@ -3,7 +3,7 @@
 // SDP disbursement instruction CSV columns are a subset of
 // [phone, email, id, amount, verification, paymentID, walletAddress]
 // (SDP API docs, Upload Disbursement Instructions). Rows without a
-// walletAddress cannot be pre-flighted: SDP invites the receiver to
+// walletAddress cannot be gatechecked: SDP invites the receiver to
 // register a wallet first. Rows with one are gated BEFORE approve/send.
 import { parseCsvRows, csvEscape } from "./csv.js";
 import { parseInputAmountStroops, canonicalInputAmount, fmtStroops, canonicalJson } from "./core.js";
@@ -72,7 +72,7 @@ export function sdpManifestHash(gate) {
   const rows = (gate && Array.isArray(gate.rows)) ? gate.rows : [];
   const b = (gate && gate.binding) || {};
   return sha256HexSync(canonicalJson({
-    kind: "stellar-preflight/sdp-manifest@1",
+    kind: "stellar-gatecheck/sdp-manifest@1",
     assetCode: b.assetCode ?? gate?.assetCode ?? null,
     assetIssuer: b.assetIssuer ?? gate?.assetIssuer ?? null,
     source: b.source ?? gate?.source ?? null,
@@ -146,7 +146,7 @@ export function sdpRowsToPayments(rows, asset = {}) {
         ...(asset.network ? { network: asset.network } : {}) } }
     : { sdp: r, network: asset.network || null, payment: null,
         gate: "NEEDS_REGISTRATION",
-        note: "No walletAddress yet: SDP must invite/register the receiver first; pre-flight runs once a wallet address exists." });
+        note: "No walletAddress yet: SDP must invite/register the receiver first; gatecheck runs once a wallet address exists." });
 }
 // Gate decision for the operator BEFORE approving/starting the disbursement.
 export const SDP_DEFAULT_POLICY = "balanced";
@@ -215,7 +215,7 @@ export function sdpGate(entries, results, opts = {}) {
     else if (checkedMs > nowMs + 30_000)
       stale.push(`verdict checkedAt ${checkedAt} is in the future`);
     else if (nowMs - checkedMs > maxAgeSeconds * 1000)
-      stale.push(`verdict is ${Math.round((nowMs - checkedMs) / 1000)}s old (max ${maxAgeSeconds}s); re-run pre-flight immediately before approving`);
+      stale.push(`verdict is ${Math.round((nowMs - checkedMs) / 1000)}s old (max ${maxAgeSeconds}s); re-run gatecheck immediately before approving`);
     return { problems, stale, checkedAt,
       network: verdictNetwork || expectedNetwork };
   };
@@ -271,7 +271,7 @@ export function sdpGate(entries, results, opts = {}) {
       : r.status === "GO" ? "READY"
       : r.status === "RISKY" ? (allowRisky ? "READY_WITH_RISK" : "HOLD_RISKY")
       : "HOLD_REPAIRABLE_OR_FIX_DATA");
-    const note = !r ? "No pre-flight verdict for this row; held until it is checked."
+    const note = !r ? "No gatecheck verdict for this row; held until it is checked."
       : binding.problems.length && gate === "HOLD_VERDICT_MISMATCH"
         ? `Verdict is not bound to this row (${binding.problems.join("; ")}); held fail-closed until this exact row is checked.`
       : binding.stale.length && gate === "HOLD_VERDICT_STALE"
@@ -279,7 +279,7 @@ export function sdpGate(entries, results, opts = {}) {
       : gate === "HOLD_UNKNOWN_VERDICT"
         ? `Unknown verdict status ${JSON.stringify(r.status ?? null)}; held fail-closed.`
         : gate === "HOLD_ERROR" && !hold
-          ? "Pre-flight reached no verdict (ERROR); held until a healthy provider re-checks."
+          ? "Gatecheck reached no verdict (ERROR); held until a healthy provider re-checks."
           : undefined;
     return { ...pick(e.sdp), ...rowBinding,
       network: binding.network || rowBinding.network,
@@ -371,7 +371,7 @@ export function sdpGate(entries, results, opts = {}) {
     generatedAt, expiresAt: new Date(expiresMs).toISOString(),
     operatorNote: empty
       ? "Empty batch: no disbursement rows were parsed, so there is nothing to approve. Check the file and its header, then re-run. Example adapter gate, not an official SDP plugin."
-      : "Example adapter gate, not an official SDP plugin. HOLD rows: fix data, run the repair grouping per signer, or let SDP registration complete, then re-run pre-flight immediately before approving (ledger state changes). When HOLD rows exist, a READY call may cover only the filtered payableRows in a separate disbursement — never the original batch containing held rows.",
+      : "Example adapter gate, not an official SDP plugin. HOLD rows: fix data, run the repair grouping per signer, or let SDP registration complete, then re-run gatecheck immediately before approving (ledger state changes). When HOLD rows exist, a READY call may cover only the filtered payableRows in a separate disbursement — never the original batch containing held rows.",
   };
   gateOut.manifestHash = sdpManifestHash(gateOut);
   return gateOut;
@@ -548,18 +548,18 @@ export function sdpMiddlewareDecision(gate, policyName = SDP_DEFAULT_POLICY, opt
     action: blocked ? "HOLD_DO_NOT_CALL_READY" : "ALLOW_READY_WITH_WARNINGS",
     nextSdpCall: blocked ? null
       : holdsPresent
-        ? "Create a SEPARATE disbursement containing only payableRows, then PATCH /disbursements/{filteredId}/status (operator wrapper, after re-pre-flight); do NOT call READY on the original batch containing HOLD rows"
-        : "PATCH /disbursements/{id}/status (operator wrapper, after re-pre-flight)",
+        ? "Create a SEPARATE disbursement containing only payableRows, then PATCH /disbursements/{filteredId}/status (operator wrapper, after re-check); do NOT call READY on the original batch containing HOLD rows"
+        : "PATCH /disbursements/{id}/status (operator wrapper, after re-check)",
     auditNote: (empty ? "Empty batch: no rows were gated; do not call READY. "
       : unknownGateRows.length ? `Unknown gate on row(s) ${unknownGateRows.join(", ")}; held fail-closed, do not call READY. `
       : errorGateRows.length ? `ERROR/unknown verdict on row(s) ${errorGateRows.join(", ")}: the row was never checked; held under every policy, do not call READY. `
       : noPayable ? "No payable (READY) rows: nothing can be paid yet; do not call READY. "
       : manifestHashMismatch ? "Manifest hash mismatch: gate rows/binding were edited after gating; re-run the gate. "
-      : manifestExpired ? "Gate manifest expired; re-run pre-flight and the gate immediately before approving. "
+      : manifestExpired ? "Gate manifest expired; re-run gatecheck and the gate immediately before approving. "
       : unfilteredHolds ? "HOLD rows present without a valid filtered payableRows list: calling READY on the original disbursement would pay held rows; held fail-closed. "
       : pidBlocked ? "paymentID integrity failure (duplicate or missing paymentID); fix the file and re-run. "
       : duplicateWalletAmountRows.length ? `Duplicate wallet+amount on payable row(s) ${duplicateWalletAmountRows.join(", ")}: confirm the repeat is intended before approving. ` : "") +
-      "Attach gate manifest + verdict receipts to the Approver review package; SDP does not store Pre-Flight receipts.",
+      "Attach gate manifest + verdict receipts to the Approver review package; SDP does not store Gatecheck receipts.",
     endorsement: "Independent example adapter; not an official SDF plugin, no production SDP access." };
 }
 // Reconcile predicted gate rows against observed SDP payment outcomes
@@ -585,7 +585,7 @@ export const SDP_WORKFLOW_STAGES = ["batch", "analysis", "repair", "review",
   "revalidation", "decision"];
 export function sdpWorkflowState(entries, gate, repairSummary, policyName = SDP_DEFAULT_POLICY) {
   const decision = sdpMiddlewareDecision(gate, policyName);
-  return { schema: "stellar-preflight/sdp-workflow@1",
+  return { schema: "stellar-gatecheck/sdp-workflow@1",
     stage: "review", stages: SDP_WORKFLOW_STAGES,
     rows: entries.length, gateSummary: gate.summary,
     repairGroupedBySigner: repairSummary || {},
@@ -598,17 +598,17 @@ export function sdpWorkflowState(entries, gate, repairSummary, policyName = SDP_
     nextStage: "revalidation",
     endorsement: "Independent example adapter; not an official SDF plugin, no production SDP access." };
 }
-// Full prototype run with injected preflight (keeps this module network-
-// free and testable): preflightFn(payments) -> results; buildRepairFn
+// Full prototype run with injected gatecheck (keeps this module network-
+// free and testable): gatecheckFn(payments) -> results; buildRepairFn
 // (results) -> {plans, groupedBySigner}; reviewFn(state) -> {approved,
 // reviewer} (human/operator decision, never auto-approved here).
 export async function runSdpWorkflow({ rows, asset, policyName = SDP_DEFAULT_POLICY,
-    preflightFn, buildRepairFn, reviewFn, now, maxVerdictAgeSeconds }) {
-  const policy = sdpPolicy(policyName); // typo throws before any preflight runs
+    gatecheckFn, buildRepairFn, reviewFn, now, maxVerdictAgeSeconds }) {
+  const policy = sdpPolicy(policyName); // typo throws before any gatecheck runs
   const entries = sdpRowsToPayments(rows, asset);
   const payable = entries.filter((e) => e.payment);
   const runGate = async () => {
-    const results = await preflightFn(payable.map((e) => e.payment));
+    const results = await gatecheckFn(payable.map((e) => e.payment));
     let i = 0;
     const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null),
       { ...policy, network: asset?.network, now, maxVerdictAgeSeconds });
@@ -631,7 +631,7 @@ export async function runSdpWorkflow({ rows, asset, policyName = SDP_DEFAULT_POL
         note: "reviewFn returned a non-object review: held for human review" };
   if (!review.approved) return { ...state, stage: "review", review,
     finalDecision: "HOLD_AWAITING_REVIEW", revalidated: false };
-  // Revalidation: fresh preflight immediately before the READY decision.
+  // Revalidation: fresh gatecheck immediately before the READY decision.
   const second = await runGate();
   const decision = sdpMiddlewareDecision(second.gate, policyName, { now });
   return { ...state, stage: "decision", review, revalidated: true,

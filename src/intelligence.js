@@ -1,5 +1,5 @@
 // Payment Intelligence Engine: batch-wide understanding on top of verdicts.
-// Pure functions over preflight results (+repair plans). No network, no keys.
+// Pure functions over gatecheck results (+repair plans). No network, no keys.
 import { parseInputAmountStroops, fmtStroops } from "./core.js";
 
 const RESPONSIBLE = {
@@ -111,7 +111,7 @@ export function orderingRecommendation(results, plans = []) {
     (rank[a.repairability] - rank[b.repairability]) ||
     (BigInt(b.amountStroops) > BigInt(a.amountStroops) ? 1 : -1) || (a.row - b.row));
   return { recommendedOrder: order.map((r) => r.row), rows: order,
-    rationale: "Ready rows first, then sender-repairable, then blocked-on-others, unrepairable last; larger amounts first within a class so capacity conflicts hit small rows. Re-run pre-flight after any repair confirms; ordering does not change aggregate capacity." };
+    rationale: "Ready rows first, then sender-repairable, then blocked-on-others, unrepairable last; larger amounts first within a class so capacity conflicts hit small rows. Re-run gatecheck after any repair confirms; ordering does not change aggregate capacity." };
 }
 
 export function analyzeBatch(results, plans = []) {

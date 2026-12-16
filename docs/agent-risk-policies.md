@@ -14,7 +14,7 @@ Policy evaluation is one gate in the host flow, not a replacement for
 the others:
 
 ```
-agent intent ─> evaluateAgentPolicy ─> pre-flight (GO/RISKY/WILL_FAIL)
+agent intent ─> evaluateAgentPolicy ─> gatecheck (GO/RISKY/WILL_FAIL)
              ─> human approval (approval.js, digest-bound)
              ─> wallet signing handoff ─> on-chain confirmation
 ```
@@ -151,7 +151,7 @@ Stable vocabulary (`POLICY_REASON_CODES`): `policy_invalid`,
 ## MCP server enforcement (opt-in)
 
 `mcp.mjs` enforces a host policy server-side when
-`PREFLIGHT_POLICY_PATH` points at a host-controlled JSON file
+`GATECHECK_POLICY_PATH` points at a host-controlled JSON file
 (`{ "policy": {...}, "spendingState": {...} }`, or a bare policy
 object). `createMcpPolicyGate` in `src/guardian.js` evaluates every
 payment-bearing tool before dispatch: `DENY` refuses the call,
@@ -168,7 +168,7 @@ own limits. Full details: [mcp.md](mcp.md).
 is the host-side reservation store; `createMcpPolicyGate` accepts
 it as `reservationStore` (the MCP server wires it automatically
 when a policy is configured — persistent file via
-`PREFLIGHT_SPENDING_RESERVATION_PATH`, else in-memory):
+`GATECHECK_SPENDING_RESERVATION_PATH`, else in-memory):
 
 ```js
 import { createFileSpendingReservationStore }
@@ -179,19 +179,19 @@ const gate = createMcpPolicyGate({ policy, spendingState,
   reservationTtlSeconds: 900 }); // default; 60..3600
 ```
 
-- `preflight_propose` **reserves** atomically: the store's
+- `gatecheck_propose` **reserves** atomically: the store's
   `tryReserve` checks `baseSpent + reserved + committed + amount
   ≤ daily` and inserts in one synchronous operation, so concurrent
   or sequential split calls cannot both take the same headroom.
   The host binds the reservation to the proposal digest
   (`gate.bindReservation`, automatic in MCP) and releases it if
   proposal creation fails.
-- `preflight_signing_handoff` **commits** the bound reservation
+- `gatecheck_signing_handoff` **commits** the bound reservation
   before signing material is produced; missing, expired, released,
   mismatched (amount/asset/destination/network/policy/window) or
   already-committed reservations deny fail-closed. The bound
   amount is excluded from the handoff evaluation (counted once).
-  Direct `preflight_repair` XDR reserves+commits identically.
+  Direct `gatecheck_repair` XDR reserves+commits identically.
 - **Expiry releases** a still-reserved record (lazy sweep);
   committed spend counts for the rest of the window even if the
   human never submits — commit means "handed off", not "confirmed

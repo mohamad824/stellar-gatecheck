@@ -28,16 +28,16 @@ const GO = { status: "GO", findings: [], checkedAt: new Date().toISOString(),
   input: { destination: DEST, amount: "10", assetCode: "XLM", assetIssuer: "", source: "" },
   provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } };
 
-test("audit8-1: npm name collision warning, no install instruction for other project", () => {
+test("audit8-1: npm not-published warning, no install instruction for unpublished name", () => {
   for (const f of ["README.md", "docs/integration-guide.md", "examples/README.md",
-    "examples/typescript/preflight.ts", "examples/ci-cd/preflight-gate.example.yml"]) {
+    "examples/typescript/gatecheck.ts", "examples/ci-cd/gatecheck-gate.example.yml"]) {
     const s = read(f);
-    assert.match(s, /different project/, f);
+    assert.match(s, /404/, f);
     assert.doesNotMatch(s, /once published/, f);
-    assert.doesNotMatch(s, /^\s*npm install stellar-preflight/m, f);
+    assert.doesNotMatch(s, /^\s*npm install stellar-gatecheck/m, f);
   }
-  assert.match(read("README.md"), /@mohamad824\/stellar-preflight` is integrated/);
-  assert.match(read("README.md"), /not yet\npublished to npm|not\npublished to npm yet/);
+  assert.match(read("README.md"), /@mohamad824\/stellar-gatecheck` is integrated/);
+  assert.match(read("README.md"), /not yet published to npm|not published to npm yet/);
 });
 
 function expiredXdr(secondsAgo) {
@@ -245,7 +245,7 @@ test("audit8-6: approval age >5m at handoff refused; attestation mismatch/signat
   const handoffAt = (mins) => signingHandoff(p, approvalFor(), {
     network: "mainnet", unsignedSteps: [],
     now: new Date(base.getTime() + mins * 60000),
-    freshPreflight: { status: "GO", paymentDigest: p.paymentDigest,
+    freshGatecheck: { status: "GO", paymentDigest: p.paymentDigest,
       checkedAt: new Date(base.getTime() + mins * 60000).toISOString() } });
   assert.equal((await handoffAt(4)).ok, true);
   const stale = await handoffAt(6);
@@ -283,7 +283,7 @@ test("audit8-6/7: docs claims aligned (self-approval, 19 tools, demo exit, evide
   assert.match(read("README.md"), /exits 1 by design/);
   const ev = read("evidence.html");
   for (const needle of ["benchmark-v2", "RpcProvider", "/provider", "19 tools",
-    "different project"])
+    "registry 404"])
     assert.ok(ev.includes(needle), needle);
 });
 

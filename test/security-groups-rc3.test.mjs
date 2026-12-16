@@ -207,9 +207,9 @@ test("webhook: byte secret forms refused in payload, key copied", async () => {
   const h = calls[0].headers;
   assert.equal(verifyWebhookSignature(
     Buffer.from("0123456789abcdef0123456789abcdef"),
-    h["x-preflight-timestamp"], calls[0].body,
-    h["x-preflight-signature"],
-    { nowSeconds: Number(h["x-preflight-timestamp"]) }), true);
+    h["x-gatecheck-timestamp"], calls[0].body,
+    h["x-gatecheck-signature"],
+    { nowSeconds: Number(h["x-gatecheck-timestamp"]) }), true);
 });
 
 test("webhook: total deadline binds DNS, transport and sleep", async () => {
@@ -461,25 +461,25 @@ test("mcp args: unknown keys refused at every structured level", () => {
   const bad = (tool, args) =>
     assert.equal(validateToolArguments(tool, args).valid, false,
       `${tool} ${JSON.stringify(args)}`);
-  bad("preflight_check", { destination: DEST, amount: "1", surprise: 1 });
-  bad("preflight_batch", { payments: [
+  bad("gatecheck_check", { destination: DEST, amount: "1", surprise: 1 });
+  bad("gatecheck_batch", { payments: [
     { destination: DEST, amount: "1", surprise: 1 }] });
-  bad("preflight_batch", { payments: [
+  bad("gatecheck_batch", { payments: [
     { destination: DEST, amount: "1", memo: "x".repeat(300) }] });
-  bad("preflight_signing_handoff", {
+  bad("gatecheck_signing_handoff", {
     proposal: { payment: { destination: DEST, surprise: 1 } },
     approval: {} });
-  bad("preflight_signing_handoff", {
+  bad("gatecheck_signing_handoff", {
     proposal: { steps: [{ id: "s1", surprise: 1 }] }, approval: {} });
-  bad("preflight_signing_handoff", {
+  bad("gatecheck_signing_handoff", {
     proposal: {}, approval: { approvedBy: "Zul", surprise: 1 } });
   bad("claimable_audit", { address: DEST, limit: 1.5 });
   // Reserved keys refused recursively, incl. receipt/extras nesting.
   bad("verify_receipt", { receipt: { digest: "ab", nested: { policy: {} } } });
   bad("failure_risk", { extras: { result_codes: { bypass: true } } });
-  bad("preflight_check", { destination: DEST, amount: "1",
+  bad("gatecheck_check", { destination: DEST, amount: "1",
     memo: "x".repeat(300) });
-  assert.equal(validateToolArguments("preflight_check",
+  assert.equal(validateToolArguments("gatecheck_check",
     { destination: DEST, amount: "1" }).valid, true);
   assert.equal(validateToolArguments("verify_receipt",
     { receipt: { digest: "cd".repeat(32), codes: ["known_issuer"] } }).valid,
@@ -515,18 +515,18 @@ test("policy: provider re-read per gated call, fail-closed", async () => {
     if (broken) throw new Error("policy file deleted");
     return snapshot;
   } });
-  const ok = await gate.enforce("preflight_check",
+  const ok = await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "10" });
   assert.equal(ok.allowed, true);
   // Tightened policy takes effect on the next call, no restart.
   snapshot = { policy: { ...gatePolicy, recipientAllowlist: [OTHER] },
     spendingState: { spentToday: "0" } };
-  const tightened = await gate.enforce("preflight_check",
+  const tightened = await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "10" });
   assert.equal(tightened.allowed, false);
   // Broken re-read denies gated, ungated tools still pass.
   broken = true;
-  const denied = await gate.enforce("preflight_check",
+  const denied = await gate.enforce("gatecheck_check",
     { destination: DEST, amount: "10" });
   assert.equal(denied.allowed, false);
   assert.ok(denied.reasonCodes.includes("policy_unavailable"));
@@ -539,7 +539,7 @@ test("mcp server: oversize line refused, later requests still served",
   async () => {
     const child = spawn(process.execPath, ["mcp.mjs"], {
       cwd: new URL("..", import.meta.url).pathname,
-      env: { ...process.env, PREFLIGHT_MCP_MAX_LINE_BYTES: "65536" },
+      env: { ...process.env, GATECHECK_MCP_MAX_LINE_BYTES: "65536" },
       stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
     child.stdout.on("data", (d) => { out += d; });

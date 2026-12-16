@@ -48,11 +48,11 @@ import { isIP } from "node:net";
 import { isPublicIp, validatePublicHttpsUrl } from "./ssrf.js";
 export { isPublicIp } from "./ssrf.js";
 
-export const WEBHOOK_SCHEMA = "stellar-preflight/webhook@1";
-export const WEBHOOK_SIGNATURE_HEADER = "x-preflight-signature";
-export const WEBHOOK_TIMESTAMP_HEADER = "x-preflight-timestamp";
-export const WEBHOOK_EVENT_ID_HEADER = "x-preflight-event-id";
-export const WEBHOOK_EVENT_TYPE_HEADER = "x-preflight-event-type";
+export const WEBHOOK_SCHEMA = "stellar-gatecheck/webhook@1";
+export const WEBHOOK_SIGNATURE_HEADER = "x-gatecheck-signature";
+export const WEBHOOK_TIMESTAMP_HEADER = "x-gatecheck-timestamp";
+export const WEBHOOK_EVENT_ID_HEADER = "x-gatecheck-event-id";
+export const WEBHOOK_EVENT_TYPE_HEADER = "x-gatecheck-event-type";
 
 const HARD_MAX_ATTEMPTS = 5;
 const HARD_MAX_PAYLOAD_BYTES = 256 * 1024;
@@ -264,7 +264,7 @@ export function createWebhookSender(config = {}) {
   const logger = typeof config.logger === "function" ? config.logger : null;
   const userAgent = typeof config.userAgent === "string" &&
     /^[\x20-\x7e]{1,80}$/.test(config.userAgent)
-    ? config.userAgent : "stellar-preflight-webhooks";
+    ? config.userAgent : "stellar-gatecheck-webhooks";
   // Log lines are built from scratch (never from the URL/error/body),
   // so the secret, path, query and payload cannot leak through them.
   const log = (fields) => { try { logger?.(Object.freeze({ ...fields })); } catch {} };
@@ -445,23 +445,23 @@ function parseRetryAfter(headers, now) {
 
 /**
  * Host env opt-in: returns a sender only when BOTH
- * PREFLIGHT_WEBHOOK_URL and PREFLIGHT_WEBHOOK_SECRET are set (plus
- * optional PREFLIGHT_WEBHOOK_ALLOWED_HOSTS, comma-separated; the URL
+ * GATECHECK_WEBHOOK_URL and GATECHECK_WEBHOOK_SECRET are set (plus
+ * optional GATECHECK_WEBHOOK_ALLOWED_HOSTS, comma-separated; the URL
  * host is always added). Partial config throws instead of silently
  * running without the webhook the operator asked for. The returned
  * `url` is the configured endpoint; nothing is sent until the host
  * calls sender.send({ url, type, data }).
  */
 export function webhookSenderFromEnv(env = process.env, overrides = {}) {
-  const url = env?.PREFLIGHT_WEBHOOK_URL;
-  const secret = env?.PREFLIGHT_WEBHOOK_SECRET;
+  const url = env?.GATECHECK_WEBHOOK_URL;
+  const secret = env?.GATECHECK_WEBHOOK_SECRET;
   if (!url && !secret) return null;
   if (!url || !secret)
-    throw new TypeError("PREFLIGHT_WEBHOOK_URL and PREFLIGHT_WEBHOOK_SECRET must be set together (partial webhook config refused)");
+    throw new TypeError("GATECHECK_WEBHOOK_URL and GATECHECK_WEBHOOK_SECRET must be set together (partial webhook config refused)");
   const check = validateWebhookUrl(url);
   if (!check.ok)
-    throw new TypeError(`PREFLIGHT_WEBHOOK_URL refused: ${check.problems.join("; ")}`);
-  const extra = String(env.PREFLIGHT_WEBHOOK_ALLOWED_HOSTS || "")
+    throw new TypeError(`GATECHECK_WEBHOOK_URL refused: ${check.problems.join("; ")}`);
+  const extra = String(env.GATECHECK_WEBHOOK_ALLOWED_HOSTS || "")
     .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   const sender = createWebhookSender({ ...overrides, secret,
     allowedHosts: [...new Set([check.host, ...extra])] });

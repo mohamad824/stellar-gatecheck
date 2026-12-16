@@ -12,7 +12,7 @@
 //     honest failover provenance per verdict.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluatePayment, preflightOne, aggregateBatchCapacity,
+import { evaluatePayment, gatecheckOne, aggregateBatchCapacity,
   flagDuplicatePayments, parseInputAmountStroops, canonicalInputAmount,
   toStroops, sep7PayLink, KNOWN_ISSUERS } from "../src/core.js";
 import { HorizonProvider, RpcProvider, FailoverProvider, ProviderError,
@@ -368,13 +368,13 @@ test("rc3-5: strict booleans — review approval and gate opts", async () => {
       async () => "approved",
       async () => null]) {
     const run = await runSdpWorkflow({ rows, asset: { assetCode: "XLM" },
-      preflightFn: async (payments) => payments.map((p) => goFor(p)), reviewFn });
+      gatecheckFn: async (payments) => payments.map((p) => goFor(p)), reviewFn });
     assert.equal(run.finalDecision, "HOLD_AWAITING_REVIEW");
     assert.equal(run.review.approved, false);
     assert.equal(run.revalidated, false);
   }
   const approved = await runSdpWorkflow({ rows, asset: { assetCode: "XLM" },
-    preflightFn: async (payments) => payments.map((p) => goFor(p)),
+    gatecheckFn: async (payments) => payments.map((p) => goFor(p)),
     reviewFn: async () => ({ approved: true, reviewer: "op" }) });
   assert.equal(approved.review.approved, true);
   assert.equal(approved.revalidated, true);
@@ -410,7 +410,7 @@ test("rc3-6: broken fee envelope is malformed (Horizon + RPC), RISKY recipient-o
           base_reserve_in_stroops: 5000000 }] } })
     : jsonRes(200, { ...dest, id: url.split("/accounts/")[1] }),
     { maxRetries: 0 });
-  const r = await preflightOne(pay({ source: "" }), horizon);
+  const r = await gatecheckOne(pay({ source: "" }), horizon);
   assert.equal(r.status, "RISKY");
   assert.ok(codes(r).includes("provider_data_malformed"));
   assert.equal(r.feeEstimate, undefined);
@@ -491,7 +491,7 @@ test("rc3-6: failover provenance names the serving member per verdict", async ()
       source: "mock rpc fee" }) };
   const failover = new FailoverProvider([down, good], { cooldownMs: 60000 });
   assert.equal(failover.kind, "horizon"); // primary before any read
-  const r = await preflightOne(pay({ source: "" }), failover);
+  const r = await gatecheckOne(pay({ source: "" }), failover);
   assert.equal(r.status, "GO");
   // Identity follows the member that actually served.
   assert.equal(failover.kind, "rpc");

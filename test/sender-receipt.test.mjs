@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluatePayment, parseCsv, canonicalJson, verdictReceipt, HorizonClient, preflightOne, KNOWN_ISSUERS } from "../src/core.js";
+import { evaluatePayment, parseCsv, canonicalJson, verdictReceipt, HorizonClient, gatecheckOne, KNOWN_ISSUERS } from "../src/core.js";
 
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
@@ -76,7 +76,7 @@ test("receipt: canonical, deterministic, tamper-evident", async () => {
   assert.notEqual(tampered.digest, r1.digest);
 });
 
-test("preflightOne attaches fee estimate + receipt (mock Horizon)", async () => {
+test("gatecheckOne attaches fee estimate + receipt (mock Horizon)", async () => {
   const fetchFn = async (url) => {
     const body = url.includes("/fee_stats")
       ? { fee_charged: { mode: "100", p90: "200" } }
@@ -85,7 +85,7 @@ test("preflightOne attaches fee estimate + receipt (mock Horizon)", async () => 
         : { ...destAcct(), id: url.split("/accounts/")[1], flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } };
     return { status: 200, ok: true, json: async () => body };
   };
-  const r = await preflightOne(pay(), new HorizonClient("mainnet", fetchFn));
+  const r = await gatecheckOne(pay(), new HorizonClient("mainnet", fetchFn));
   assert.equal(r.status, "GO");
   assert.equal(r.feeEstimate.p90Stroops, 200);
   assert.match(r.receipt.digest, /^[0-9a-f]{64}$/);

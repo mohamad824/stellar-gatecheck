@@ -1,4 +1,4 @@
-# Stellar Pre-Flight v2.0.2 — evaluation fixes
+# Stellar Gatecheck v2.0.2 — evaluation fixes
 
 Security infrastructure for AI-powered Stellar payments: check → verdict
 (GO / RISKY / WILL FAIL) → repair plan with unsigned XDR per signer →
@@ -55,12 +55,12 @@ contract on testnet
 `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`.
 
 Honest gates unchanged: A–E conditional, F Adoption **not ready**
-(pilot zero, scoped npm `@mohamad824/stellar-preflight` integrated but
+(pilot zero, scoped npm `@mohamad824/stellar-gatecheck` integrated but
 **not published**, demo video script only — not published, no external
 review). Self-approval remains a host boundary: the module binds
 approval to the exact proposal digest; it does not prove a human
 approved — the host must gate attestation to an authenticated human
 session/signature or supply a `trustedVerifier`.
 
-Demo: https://mohamad824.github.io/stellar-preflight/
-Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
+Demo: https://mohamad824.github.io/stellar-gatecheck/
+Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html

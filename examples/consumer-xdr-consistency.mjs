@@ -1,5 +1,5 @@
 // MCP vs CLI XDR consistency: the same payment through
-// `cli.mjs check --repair --xdr --json` and MCP `preflight_repair`
+// `cli.mjs check --repair --xdr --json` and MCP `gatecheck_repair`
 // (includeXdr) must yield the same repair steps carrying semantically
 // identical unsigned XDR. Byte equality is NOT required: sequence
 // numbers and timebounds are read fresh per surface, so the decoded
@@ -58,7 +58,7 @@ const mcpPlan = await new Promise((resolve, reject) => {
   proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1,
     method: "initialize", params: {} }) + "\n");
   proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2,
-    method: "tools/call", params: { name: "preflight_repair",
+    method: "tools/call", params: { name: "gatecheck_repair",
       arguments: { ...PAYMENT, includeXdr: true } } }) + "\n");
 });
 

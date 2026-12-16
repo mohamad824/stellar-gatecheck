@@ -6,14 +6,14 @@ arguments are rejected before any ledger read.
 
 | tool | policy |
 |---|---|
-| preflight_check, preflight_batch, preflight_repair, preflight_batch_repair | read_only |
+| gatecheck_check, gatecheck_batch, gatecheck_repair, gatecheck_batch_repair | read_only |
 | batch_intelligence, batch_optimize, diagnose_payment | read_only |
 | asset_verify, failure_risk, claimable_audit, savings_simulation | read_only |
-| validate_xdr, verify_receipt, preflight_confirm | read_only |
+| validate_xdr, verify_receipt, gatecheck_confirm | read_only |
 | policy_status, policy_reserve_preview | read_only (host policy aggregates / dry-run; cannot loosen limits or create/release reservations) |
 | receipt_anchor_status | read_only (host-configured Receipt Anchor contract/RPC/network/source; never tool arguments, never anchors or signs) |
-| preflight_propose | creates proposal; requires human approval next |
-| preflight_signing_handoff | requires human approval record; with `PREFLIGHT_APPROVAL_PUBLIC_KEY_B64` set, approval must carry a host Ed25519/ECDSA signature verified here (agent cannot mint approvals); without it the host must gate approval to an authenticated human (default stdio alone does not prevent agent self-approval) |
+| gatecheck_propose | creates proposal; requires human approval next |
+| gatecheck_signing_handoff | requires human approval record; with `GATECHECK_APPROVAL_PUBLIC_KEY_B64` set, approval must carry a host Ed25519/ECDSA signature verified here (agent cannot mint approvals); without it the host must gate approval to an authenticated human (default stdio alone does not prevent agent self-approval) |
 
 Guardian enforcement (`src/guardian.js`): tool authorization policy,
 argument validation (types, network enum, string/batch limits —
@@ -28,24 +28,24 @@ bounds), receipt digest verification.
 1. `diagnose_payment` — verdict + repair plan + local simulation +
    guardian summary. Produces no signing material.
 2. Human reviews findings and responsible parties.
-3. If repair is wanted: `preflight_propose` → human approval record →
-   `preflight_signing_handoff` (unsigned XDR/SEP-7 for the human's
+3. If repair is wanted: `gatecheck_propose` → human approval record →
+   `gatecheck_signing_handoff` (unsigned XDR/SEP-7 for the human's
    wallet) → human signs/submits in their own wallet.
-4. `preflight_confirm` — operation-verified confirmation of the
-   submitted hash; then re-pre-flight before paying.
+4. `gatecheck_confirm` — operation-verified confirmation of the
+   submitted hash; then re-check before paying.
 
 Batch flow: `batch_optimize` for duplicates/aggregates/signer groups/
 ordering, then the same propose→approve→handoff path per signer group.
 
 Concurrency: tool calls run in a bounded queue (default 4,
-`PREFLIGHT_MCP_CONCURRENCY`) instead of head-of-line blocking behind
+`GATECHECK_MCP_CONCURRENCY`) instead of head-of-line blocking behind
 one slow batch; replies are correlated by JSON-RPC id and may arrive
-out of order. `preflight_signing_handoff` stays serialized
+out of order. `gatecheck_signing_handoff` stays serialized
 (anti-replay), and provider clients are shared per network.
 
 ## Server-side agent risk policy (opt-in)
 
-Set `PREFLIGHT_POLICY_PATH` to a JSON file the **host** controls:
+Set `GATECHECK_POLICY_PATH` to a JSON file the **host** controls:
 
 ```json
 { "policy": { "id": "support-agent-1", "network": "mainnet",
@@ -65,11 +65,11 @@ restores gated tools without a restart. See
 [agent-risk-policies.md](agent-risk-policies.md) for the policy
 schema.
 
-When configured, every payment-bearing tool (`preflight_check`,
-`preflight_repair`, `preflight_propose`, `diagnose_payment`,
-`failure_risk` with a payment, `preflight_batch`,
-`preflight_batch_repair`, `batch_intelligence`, `batch_optimize`,
-`preflight_signing_handoff`, and `claimable_audit` with
+When configured, every payment-bearing tool (`gatecheck_check`,
+`gatecheck_repair`, `gatecheck_propose`, `diagnose_payment`,
+`failure_risk` with a payment, `gatecheck_batch`,
+`gatecheck_batch_repair`, `batch_intelligence`, `batch_optimize`,
+`gatecheck_signing_handoff`, and `claimable_audit` with
 `includeXdr` — reclaim XDR is signing material with no payment
 intent to evaluate, so it is refused under a configured policy;
 the audit alone stays ungated) is evaluated against the policy
@@ -81,23 +81,23 @@ the audit alone stays ungated) is evaluated against the policy
   `policyRequiresApproval` to the result and still allows read-only
   checks, proposal creation, and signing handoff (which
   independently verifies the human approval record). It refuses
-  `preflight_repair` with `includeXdr`: unsigned XDR is signing
+  `gatecheck_repair` with `includeXdr`: unsigned XDR is signing
   material and must go through propose → human approval → handoff.
 - Batch rows accumulate intra-batch spend, so splitting one payment
   into many rows cannot slip under the daily limit.
 - **Cross-call spending reservations** close the same bypass across
-  separate calls: `preflight_propose` atomically reserves the amount
+  separate calls: `gatecheck_propose` atomically reserves the amount
   against the daily limit (when one applies), the reservation is
-  bound to the proposal digest, `preflight_signing_handoff` requires
+  bound to the proposal digest, `gatecheck_signing_handoff` requires
   and commits it (missing/expired/released/mismatched/replayed
   reservations deny fail-closed), expiry releases it, and direct
-  `preflight_repair` XDR reserves+commits the same way. Every gated
+  `gatecheck_repair` XDR reserves+commits the same way. Every gated
   evaluation counts host `spentToday` **plus** active
   reserved+committed reservations — do not also add committed
   reservations into `spendingState` (double-count). Supply
   `spendingState.window` matching your daily reset (UTC date is the
   fallback bucket). Reservations persist across restarts when
-  `PREFLIGHT_SPENDING_RESERVATION_PATH` points at a host file
+  `GATECHECK_SPENDING_RESERVATION_PATH` points at a host file
   (atomic temp+rename+fsync, mode 0600, single-writer; a corrupt
   file fails gated tools closed); without it they are in-memory for
   the process, so a handoff bound to a pre-restart proposal must be
@@ -110,11 +110,11 @@ the audit alone stays ungated) is evaluated against the policy
   no budget) are the read-only policy tools. There is no tool to
   set policy, release/commit a reservation, or loosen a limit;
   reservation/policy knobs in arguments are refused as host-only.
-  Without `PREFLIGHT_POLICY_PATH` both report `configured: false`.
+  Without `GATECHECK_POLICY_PATH` both report `configured: false`.
 **Authenticated human approval (host key).** Set
-`PREFLIGHT_APPROVAL_PUBLIC_KEY_B64` to the host's base64 SPKI public
-key (Ed25519 default; `PREFLIGHT_APPROVAL_ALGORITHM=ECDSA` for
-ECDSA P-256/SHA-256) and `preflight_signing_handoff` requires
+`GATECHECK_APPROVAL_PUBLIC_KEY_B64` to the host's base64 SPKI public
+key (Ed25519 default; `GATECHECK_APPROVAL_ALGORITHM=ECDSA` for
+ECDSA P-256/SHA-256) and `gatecheck_signing_handoff` requires
 `approval.hostAttestation.signature` over `approvalCanonicalPayload`
 to verify against it — an agent without the host private key cannot
 mint approval records. The host signs only after its own
@@ -132,10 +132,10 @@ knobs in tool arguments (including nested in batch rows,
 as host-only parameters; unknown argument keys are refused rather
 than ignored, argument structures are depth/node capped, and each
 stdin request line is capped (default 2 MiB,
-`PREFLIGHT_MCP_MAX_LINE_BYTES`) with oversize lines refused without
+`GATECHECK_MCP_MAX_LINE_BYTES`) with oversize lines refused without
 killing the server. The
 intent evaluated is built from a whitelist of payment fields. A
 configured-but-unreadable or invalid policy file fails closed:
 gated tools are refused, non-payment tools keep working. Without
-`PREFLIGHT_POLICY_PATH` no policy is enforced and behaviour is
+`GATECHECK_POLICY_PATH` no policy is enforced and behaviour is
 unchanged.

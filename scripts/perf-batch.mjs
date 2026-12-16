@@ -9,7 +9,7 @@
 // this machine and the stated mock latency only — not live Horizon.
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { preflightBatch, KNOWN_ISSUERS } from "../src/core.js";
+import { gatecheckBatch, KNOWN_ISSUERS } from "../src/core.js";
 import { HorizonProvider } from "../src/provider.js";
 
 const args = process.argv.slice(2);
@@ -73,7 +73,7 @@ async function scenario(name, rows) {
   if (globalThis.gc) globalThis.gc();
   const memBefore = process.memoryUsage();
   const t0 = performance.now();
-  const results = await preflightBatch(rows, provider, { concurrency });
+  const results = await gatecheckBatch(rows, provider, { concurrency });
   const ms = performance.now() - t0;
   const memAfter = process.memoryUsage();
   const stats = provider.statsSnapshot();

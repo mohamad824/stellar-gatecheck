@@ -1,9 +1,9 @@
-# Stellar Pre-Flight 1.0.0-rc.3 (prerelease draft)
+# Stellar Gatecheck 1.0.0-rc.3 (prerelease draft)
 
 > Draft for the GitHub prerelease. Not published to npm; install from
 > source (`git clone` + `npm install`). The unscoped npm name
-> `stellar-preflight` belongs to a different project — do not install
-> it. A scoped publish (`@mohamad824/stellar-preflight`) is prepared
+> name at the time belonged to a different project — do not install
+> it. (Historical note; renamed in v2.1.0.) A scoped publish (`@mohamad824/stellar-gatecheck`) is prepared
 > in `docs/npm-publishing.md` but not performed.
 
 The check a Stellar payment should pass before it is sent: per-row
@@ -11,7 +11,7 @@ GO / RISKY / WILL FAIL verdicts with exact reasons, ordered Repair
 Plans with unsigned XDR per signer, batch aggregation, claimable
 stranded audit, and agent surfaces (MCP + approval flow, REST, SDK).
 No keys, no custody, no execution. GO describes ledger state at the
-checked ledger — re-run pre-flight immediately before signing.
+checked ledger — re-run gatecheck immediately before signing.
 
 ## Highlights since rc.2
 
@@ -19,7 +19,7 @@ checked ledger — re-run pre-flight immediately before signing.
   timestamp signing, anti-SSRF (https only, public-unicast DNS only,
   DNS pinning, no redirects), bounded retry (cap 5), secret never
   logged. No MCP/REST trigger; durability is the host's queue.
-- **MCP server-side policy gate** (`PREFLIGHT_POLICY_PATH`): host
+- **MCP server-side policy gate** (`GATECHECK_POLICY_PATH`): host
   policy enforced before any ledger read; `DENY` refuses,
   `REQUIRE_APPROVAL` refuses direct unsigned-XDR repair, batch spend
   accumulates against the daily limit, broken policy/state fails

@@ -1,13 +1,13 @@
-# Target Customers — Stellar Pre-Flight
+# Target Customers — Stellar Gatecheck
 
 *Researched 16 December 2026. Segments are defined by workflow, not by
 named companies: no customer, pilot, or testimonial is claimed for
-Stellar Pre-Flight. [Verified fact] = sourced; [Inference] = our reasoning.
+Stellar Gatecheck. [Verified fact] = sourced; [Inference] = our reasoning.
 Willingness to pay is labelled inference throughout and is unproven.*
 
 ## Beachhead logic
 
-**[Inference]** Pre-Flight is worth most where three conditions coincide:
+**[Inference]** Gatecheck is worth most where three conditions coincide:
 (1) payments are **bulk and recurring** (the same recipient list runs
 again), (2) recipients are **not controlled** by the sender (their
 trustlines/limits drift between runs), and (3) a failed row costs
@@ -33,7 +33,7 @@ competitor-comparison.md).
   [Blockworks Q3 2026](https://app.blockworks.com/report/stellar-token-holder-report-q3-2026)
 - **Existing solutions:** SDP Retry; recipient registration (prevents some
   first-payment failures, not drift between runs); support tickets.
-- **Pre-Flight need [Inference]:** gate the batch before approve/start —
+- **Gatecheck need [Inference]:** gate the batch before approve/start —
   per-row GO/RISKY/WILL FAIL against the distribution account + asset,
   `NEEDS_REGISTRATION` for rows without a wallet address, repair manifest
   grouped by signer, verdict receipt for audit. This repo's
@@ -66,7 +66,7 @@ competitor-comparison.md).
   one bad recipient can fail a multi-operation batch transaction.
 - **Existing solutions:** in-house pre-checks of varying depth; retry
   queues; manual explorer inspection.
-- **Pre-Flight need [Inference]:** embeddable SDK/API check at payout-
+- **Gatecheck need [Inference]:** embeddable SDK/API check at payout-
   creation time (not just run time), aggregate capacity across the run,
   repair instructions the platform can show the contractor ("add this
   trustline / raise limit to X") with unsigned XDR for their wallet.
@@ -94,7 +94,7 @@ competitor-comparison.md).
   [Claimable balances](http://stellardevelopmentfoundation-preview.mintlify.app/docs/build/guides/transactions/claimable-balances)
 - **Existing solutions:** manual explorer checks; including self as
   claimant (SDF-recommended) if remembered at creation time.
-- **Pre-Flight need [Inference]:** pre-send batch check to avoid
+- **Gatecheck need [Inference]:** pre-send batch check to avoid
   claimable fallback where direct payment works; claimable audit +
   reclaim XDR for existing entries; predicate design check before
   creating new ones (recovery predicate for the sender).
@@ -119,7 +119,7 @@ competitor-comparison.md).
   without memos to pooled accounts.
 - **Existing solutions:** SEP-29 flag + compliant wallets; in-flow
   validation; support recovery for memo-less deposits.
-- **Pre-Flight need [Inference]:** pre-send check for operational payout
+- **Gatecheck need [Inference]:** pre-send check for operational payout
   batches; memo-required verification as a sender-side SDK call.
 - **Integration complexity [Inference]:** medium — regulated operators
   require vendor/security review disproportionate to a small tool;
@@ -144,15 +144,15 @@ competitor-comparison.md).
   all, and humans need an approval artifact bound to the exact proposal.
 - **Existing solutions:** facilitator verify/settle; spend caps in agent
   frameworks; x402-doctor endpoint checks.
-- **Pre-Flight need [Inference]:** MCP `preflight_check`/`batch` before
+- **Gatecheck need [Inference]:** MCP `gatecheck_check`/`batch` before
   paying, propose→human-approval→signing-handoff with digest-bound
   receipts, repair plan instead of a bare failure code.
 - **Integration complexity [Inference]:** low for MCP-native agent stacks
   (stdio server, no keys); the approval gate must be enforced by the host
-  — Pre-Flight proves approval matches the proposal, not who approved.
+  — Gatecheck proves approval matches the proposal, not who approved.
 - **Willingness to pay [Inference — unproven]:** per-call micropayment
   pricing exists in this niche (x402-doctor charges per check), which
-  proves a pricing *mechanism*, not demand for Pre-Flight specifically.
+  proves a pricing *mechanism*, not demand for Gatecheck specifically.
 - **Acquisition [Inference]:** MCP registries, agent-framework examples,
   x402/MPP builder communities.
 

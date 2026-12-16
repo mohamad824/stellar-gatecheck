@@ -4,7 +4,7 @@
 // Writes data/sender-validation.json. Keys in memory only, never written.
 import { writeFileSync } from "node:fs";
 import * as SDK from "@stellar/stellar-sdk";
-import { HorizonClient, preflightOne } from "../src/core.js";
+import { HorizonClient, gatecheckOne } from "../src/core.js";
 
 const server = new SDK.Horizon.Server("https://horizon-testnet.stellar.org");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,7 +59,7 @@ const scenarios = [
 
 const results = [];
 for (const sc of scenarios) {
-  const verdict = await preflightOne(sc.input, new HorizonClient("testnet")); // fresh client, verdict BEFORE attempt
+  const verdict = await gatecheckOne(sc.input, new HorizonClient("testnet")); // fresh client, verdict BEFORE attempt
   const attempt = await submit(sc.from, [sc.op()]);
   const chainCodes = attempt.codes?.operations || [];
   const correct = verdict.status === sc.expect && (sc.expect === "GO" ? attempt.ok : !attempt.ok && chainCodes.includes(sc.code));

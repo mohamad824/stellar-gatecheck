@@ -1,8 +1,8 @@
-# Model Keamanan — Stellar Pre-Flight
+# Model Keamanan — Stellar Gatecheck
 
 > Pasangan `docs/threat-model.md` (ancaman) — dokumen ini menyatakan
 > prinsip, invarian, dan kontrol yang diimplementasikan repo pada versi
-> **2.0.3**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
+> **2.1.0**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
 > `SECURITY.md`; laporan audit self-audit ada di `docs/security-v091.md`
 > dan `docs/security-audit.md`. Tidak ada klaim audit eksternal atau
 > siap produksi hosted.
@@ -61,13 +61,13 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
   hasil yang tidak mencapai verdict.
 - **MCP**: 19 tool dengan kebijakan `TOOL_POLICY` — 17 `read_only`, 1
   membuat proposal, 1 mensyaratkan record persetujuan manusia. Antrean
-  tool terbatas (default 4, `PREFLIGHT_MCP_CONCURRENCY`), handoff
+  tool terbatas (default 4, `GATECHECK_MCP_CONCURRENCY`), handoff
   diserialkan mutex, budget upstream per-baris (default 2.000
-  baris/menit, `PREFLIGHT_MCP_UPSTREAM_PER_MINUTE`) di samping limit
+  baris/menit, `GATECHECK_MCP_UPSTREAM_PER_MINUTE`) di samping limit
   120 panggilan/menit per-proses.
 - **REST** (`rest@1`): bind default 127.0.0.1; non-loopback tanpa token
   ditolak saat konstruksi maupun `listen()` eksplisit; Bearer token
-  (`PREFLIGHT_AUTH_TOKEN`) wajib untuk semua route kecuali `GET /health`;
+  (`GATECHECK_AUTH_TOKEN`) wajib untuk semua route kecuali `GET /health`;
   limit 120 request/menit/IP, budget upstream 2.000 baris/menit/IP,
   body maks. 1 MB default dihitung dalam **byte**, cap konkurensi 32
   request kerja (`GET /health` di luar cap agar liveness tetap
@@ -94,7 +94,7 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
   Stellar di kedalaman mana pun; parameter host-only (`now`,
   `clockSkewSeconds`, `allowedOpSources`, `networkPassphrase`,
   `trustedVerifier`, `seenDigests`, `nonceStore`, `consumeReplay`,
-  `freshPreflight`, `unsignedSteps`, `provider`, `providerFactory`,
+  `freshGatecheck`, `unsignedSteps`, `provider`, `providerFactory`,
   `authToken`, `humanApproval`) ditolak dari pemanggil tak tepercaya.
   REST membuang pemilih `provider`-nya sendiri sebelum validasi.
 - **Redaksi**: `redactSecrets` mengganti field secret dan string berbentuk
@@ -104,13 +104,13 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
   TTL maks. 30 menit → persetujuan manusia (atestasi host
   `host_session`/`host_signature` dengan `attestedBy`/`attestedAt`, atau
   `trustedVerifier` host yang wajib mengembalikan nilai afirmatif) →
-  handoff hanya bila umur persetujuan ≤5 menit, pre-flight segar ≤120 dtk
+  handoff hanya bila umur persetujuan ≤5 menit, gatecheck segar ≤120 dtk
   tidak memburuk dari verdict proposal, XDR persis cocok digest, dan
   belum pernah dikonsumsi (anti-replay) → konfirmasi transaksi yang
   memeriksa operasi cocok dengan langkah, bukan sekadar hash ada.
   `createSignatureApprovalVerifier` memverifikasi tanda tangan
   Ed25519/ECDSA host/wallet atas payload persetujuan kanonik via WebCrypto;
-  kunci privat tidak pernah masuk Pre-Flight.
+  kunci privat tidak pernah masuk Gatecheck.
 - **Anti-replay persisten** (`src/nonce-store.js`): file JSONL mode 0600,
   tulis via temp+rename+fsync, entri kedaluwarsa dipangkas, file korup
   menolak (fail-closed) alih-alih mereset. Satu penulis per file;
@@ -169,7 +169,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (2.0.3), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (2.1.0), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios
@@ -189,7 +189,7 @@ record yang diterbitkan host.
 1. Batasi persetujuan agen ke manusia terautentikasi; jangan biarkan agen
    membuat atestasi. Pertimbangkan `trustedVerifier` bertanda tangan.
 2. Aktifkan nonce store persisten untuk MCP yang melayani handoff
-   (`PREFLIGHT_NONCE_STORE_PATH`), satu proses per file, dan cadangkan
+   (`GATECHECK_NONCE_STORE_PATH`), satu proses per file, dan cadangkan
    file-nya seperti data keamanan.
 3. Jangan ekspos REST di luar loopback tanpa token + TLS + pembatasan
    terdistribusi di proxy; jangan gunakan
@@ -218,7 +218,7 @@ Webhook keluar opt-in host-only: tidak ada pemicu MCP/REST, agen tidak
 pernah memasok URL/secret/kebijakan retry; https + alamat publik saja,
 DNS-pinning, tanpa redirect, HMAC+timestamp, retry terbatas, secret tak
 dilog, tanpa outbox persisten (antrean durabel = host). Policy gate MCP
-server-side (`PREFLIGHT_POLICY_PATH`) menegakkan policy host sebelum
+server-side (`GATECHECK_POLICY_PATH`) menegakkan policy host sebelum
 ledger read: `DENY` menolak, `REQUIRE_APPROVAL` menolak repair XDR
 langsung, akumulasi batch harian, file/state rusak fail-closed, knob
 policy di argumen tool ditolak. Anomaly scan adalah heuristik berlabel

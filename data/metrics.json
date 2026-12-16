@@ -1,5 +1,5 @@
 {
-  "schema": "stellar-preflight/metrics@1",
+  "schema": "stellar-gatecheck/metrics@1",
   "generatedAt": "2026-12-16T02:17:02.650Z",
   "source": {
     "benchmarkGeneratedAt": "2026-12-16T02:16:38.618Z",
@@ -103,7 +103,7 @@
     "ranAt": "2026-12-15T21:36:25.120Z"
   },
   "rpcPreflightPayment": {
-    "note": "Official SDK docs document rpc.preflightPayment(server, request), an advisory classic-payment check. It is NOT exported by @stellar/stellar-sdk 17.5.0 (installed version at audit), so it is not yet a benchmark baseline. Do not claim the SDK has no classic-payment preflight.",
+    "note": "Official SDK docs document rpc.preflightPayment(server, request), an advisory classic-payment check. It is NOT exported by @stellar/stellar-sdk 17.5.0 (installed version at audit), so it is not yet a benchmark baseline. Do not claim the SDK has no classic-payment gatecheck.",
     "inBaseline": false
   },
   "limitations": [

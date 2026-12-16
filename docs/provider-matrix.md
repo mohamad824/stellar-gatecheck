@@ -31,7 +31,7 @@ false = throws typed CAPABILITY_UNAVAILABLE, never partial data.
   @stellar/stellar-sdk 17.5.0. RpcProvider.preflightPayment()
   cross-checks when an injected SDK exposes it, else throws
   CAPABILITY_UNAVAILABLE. Do not claim the SDK has no classic-payment
-  preflight.
+  gatecheck.
 - Both providers: 15s cache TTL, freshness assessment, request stats
   via statsSnapshot() (requests/cacheHits/retries/errors).
 - Pagination is explicit, never silent: list reads report

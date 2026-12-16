@@ -1,17 +1,17 @@
-# Ringkasan Produk — Stellar Pre-Flight
+# Ringkasan Produk — Stellar Gatecheck
 
-> Status dokumen: disinkronkan terhadap repo pada versi **2.0.3**
+> Status dokumen: disinkronkan terhadap repo pada versi **2.1.0**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
-> dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight
-> v2.0.3 adalah final packaging: belum diterbitkan ke npm (nama scoped
-> `@mohamad824/stellar-preflight` terintegrasi, publish menunggu
+> dapat ditelusur ke kode, tes, atau data di repo. Stellar Gatecheck
+> v2.1.0 adalah final packaging: belum diterbitkan ke npm (nama scoped
+> `@mohamad824/stellar-gatecheck` terintegrasi, publish menunggu
 > verifikasi akun/scope + persetujuan eksplisit), belum mempunyai pilot
 > yang terdokumentasi, dan tidak diklaim siap produksi sebagai layanan
 > hosted.
 
 ## 1. Apa produk ini
 
-Stellar Pre-Flight adalah lapisan pemeriksaan **sebelum pembayaran Stellar
+Stellar Gatecheck adalah lapisan pemeriksaan **sebelum pembayaran Stellar
 ditandatangani**. Pengguna memasukkan satu pembayaran atau batch CSV, lalu
 menerima verdict per baris:
 
@@ -74,9 +74,9 @@ ke arah mana pun); tanpa `source`, pengirim tidak diperiksa.
 |---|---|---|
 | Web statis | `index.html`, `app.js`, `styles.css`, modul `src/` | Browser memanggil Horizon langsung (keyless, CORS). XDR dibangun dengan SDK yang dimuat dari CDN jsDelivr versi 17.5.0 di `app.js`; tidak ada proxy/API key. Repo menyatakan demo di GitHub Pages; audit ini tidak memverifikasi ketersediaan live-nya. |
 | CLI | `cli.mjs` | Perintah: `check`, `path-quote`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, plus `--version`/`--help`. Exit code 1 bila ada `WILL_FAIL`/`ERROR` pada batch; `demo` keluar 1 secara desain. |
-| SDK/library | `package.json` `exports` (root + 34 subpath) | Diimpor dari clone repo. **Belum diterbitkan ke npm**; nama tak ber-scope `stellar-preflight` di npm milik proyek lain — jangan diinstal mengharapkan proyek ini (lihat `docs/npm-publishing.md`). |
-| MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 19 tool; policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`); read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
-| REST | `src/rest.js`, skema `stellar-preflight/rest@1` | 10 route (`GET /health`, `GET /v1/schema`, 8 route `POST /v1/...`). Bind default loopback; bind non-loopback tanpa token ditolak. Ini server yang dijalankan operator sendiri, bukan layanan hosted yang disediakan proyek. |
+| SDK/library | `package.json` `exports` (root + 34 subpath) | Diimpor dari clone repo. **Belum diterbitkan ke npm**; nama tak ber-scope `stellar-gatecheck` di npm milik proyek lain — jangan diinstal mengharapkan proyek ini (lihat `docs/npm-publishing.md`). |
+| MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 19 tool; policy gate server-side opt-in (`GATECHECK_POLICY_PATH`); read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
+| REST | `src/rest.js`, skema `stellar-gatecheck/rest@1` | 10 route (`GET /health`, `GET /v1/schema`, 8 route `POST /v1/...`). Bind default loopback; bind non-loopback tanpa token ditolak. Ini server yang dijalankan operator sendiri, bukan layanan hosted yang disediakan proyek. |
 | Contoh integrasi | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Contoh SDP **bukan plugin resmi SDF** dan tidak mempunyai akses ke instans SDP produksi. |
 
 ## 4. Kemampuan per modul
@@ -109,7 +109,7 @@ lintas provenance/tanggal.
 
 | Bukti | Hasil tercatat |
 |---|---|
-| Tes otomatis | **495 tes**, lulus pada master dan tag rilis v2.0.3 (selaras) (`npm test`, `node --test`). |
+| Tes otomatis | **495 tes**, lulus pada master dan tag rilis v2.1.0 (selaras) (`npm test`, `node --test`). |
 | Signer readiness | Ground truth testnet 2-of-2 **3/3** (`data/signer-validation.json`), terpisah dari 54/54. |
 | Benchmark sebelum/sesudah rc.4 | Tier mock di-run ulang 16 Des 2026 pada kode rc.4: FPR 11,67%→6,67% (perbaikan akar sah), recall tetap 98,53%; testnet preserved verbatim, tidak di-run ulang. Verifikasi offline: `npm run verify:benchmarks` 68 checks, 0 gagal. |
 | Ground truth testnet | **54/54**: 25 skenario penerima + 5 pengirim + 12 repair + 12 claimable (`data/validation.json`, `data/sender-validation.json`, `data/repair-validation.json`, `data/claimable-validation.json`, dijalankan 15 Des 2026). Skenario seeded, bukan akurasi akun liar. |
@@ -121,7 +121,7 @@ lintas provenance/tanggal.
 | Benchmark testnet | 26 baris percobaan nyata (run 15 Des 2026, dipertahankan verbatim): akurasi 96,15%, recall 94,44%, FPR 0/8 (n kecil, interval kepercayaan lebar); median 664,684 ms, p95 2.784,72 ms termasuk pembacaan Horizon. |
 | Baseline SDK | `sdkBuild` (konstruksi lokal saja) detection 19,12% mock / 16,67% testnet; `sdkMemoGuard` 22,22% pada baris testnet saja. `rpc.preflightPayment` terdokumentasi di SDK resmi tetapi tidak diekspor SDK 17.5.0, jadi belum menjadi baseline. |
 | Scan claimable mainnet | 5.000 entri tertua: 2.780 (55,6%) `PROVABLY_DEAD`, mengunci 1.889,5 XLM reserve sponsor; didominasi token airdrop lama bernilai kecil. 1.000 entri terbaru: 837 claimable now, 96 recoverable by sponsor, 0 provably dead (`data/claimable-scan.json`). |
-| Sampel kegagalan mainnet | 1.292 kegagalan operasi terklasifikasi dari 3.000 transaksi terpindai (702 gagal); 39,6% berkode yang dapat dideteksi pre-flight menurut klasifikasi repo. Observasional sesudah kejadian, bukan benchmark deteksi dan bukan bukti pencegahan. |
+| Sampel kegagalan mainnet | 1.292 kegagalan operasi terklasifikasi dari 3.000 transaksi terpindai (702 gagal); 39,6% berkode yang dapat dideteksi gatecheck menurut klasifikasi repo. Observasional sesudah kejadian, bukan benchmark deteksi dan bukan bukti pencegahan. |
 | Perf batch (mock) | Provider mock deterministik: 500 baris unik 145,6 ms / 513 upstream request (rc.5: 199,1 ms); 1.000 baris 287,1 ms / 1.023 request (rc.5: 385,1 ms); 500 baris duplikat atas 50 tujuan 101,1 ms / 63 request (rc.5: 193,9 ms) (`data/perf-batch.json`). Waktu absolut bervariasi antar-sesi; bukan jaminan latensi. |
 
 Miss benchmark diterbitkan, bukan disembunyikan: lihat
@@ -133,7 +133,7 @@ Sasaran yang didukung bukti repo adalah tim disbursement/payroll, operator
 batch, gateway/wallet yang menyematkan pemeriksaan, dan agen yang membayar
 dengan persetujuan manusia. Riset pasar di repo (`docs/market-research.md`,
 `docs/market-validation-report.md`) menyatakan permintaan terbukti untuk
-kapabilitas pre-flight di dalam alur payout, **belum** untuk produk mandiri
+kapabilitas gatecheck di dalam alur payout, **belum** untuk produk mandiri
 berbayar. Jumlah pilot hari ini **nol** (`docs/pilot-validation.md` adalah
 desain program, bukan hasil).
 
@@ -157,11 +157,11 @@ SDK). Satu-satunya dependensi runtime adalah `@stellar/stellar-sdk`
 `^17.5.0`, dengan `overrides` axios 1.22.0.
 
 ```bash
-git clone https://github.com/mohamad824/stellar-preflight
-cd stellar-preflight
+git clone https://github.com/mohamad824/stellar-gatecheck
+cd stellar-gatecheck
 npm install
 npm test
-node cli.mjs --version   # 2.0.3
+node cli.mjs --version   # 2.1.0
 npm run demo             # read-only mainnet; keluar 1 secara desain
 ```
 

@@ -11,7 +11,7 @@
 //   breakdowns/limitations explicit and never an accuracy claim.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { preflightBatch, preflightOne, verdictReceipt, canonicalJson,
+import { gatecheckBatch, gatecheckOne, verdictReceipt, canonicalJson,
   KNOWN_ISSUERS, aggregateBatchCapacity } from "../src/core.js";
 import { redactSecretString, secretSubstrings, isMnemonicPhrase,
   isSecretFieldName, isMemoFieldName } from "../src/redact.js";
@@ -123,7 +123,7 @@ test("parallel reads: destination/issuer/source start together", async () => {
       new Promise((r) => setTimeout(r, 2000))]);
     return acct(id);
   } });
-  const result = await preflightOne(row(), p);
+  const result = await gatecheckOne(row(), p);
   assert.equal(result.status, "GO");
   assert.deepEqual(new Set(started), new Set([DEST, ISSUER, SRC]),
     "all three account reads were in flight together");
@@ -135,7 +135,7 @@ test("parallel reads: destination failure still ERROR, no unhandled sibling", as
     await new Promise((r) => setTimeout(r, 10));
     return acct(id);
   } });
-  const result = await preflightOne(row(), p);
+  const result = await gatecheckOne(row(), p);
   assert.equal(result.status, "ERROR");
   assert.ok(result.findings.some((f) => f.code === "horizon_error"));
   // Let sibling reads settle; an unhandled rejection would fail here.
@@ -149,20 +149,20 @@ test("not-found provenance order is destination/issuer/source", async () => {
     if (id === DEST) await new Promise((r) => setTimeout(r, 30));
     return null;
   } });
-  const result = await preflightOne(row(), p);
+  const result = await gatecheckOne(row(), p);
   assert.deepEqual(result.provenance.notFoundReads.map((r) => r.role),
     ["destination", "issuer", "source"]);
 });
 
 test("aggregateCapacity:false judges independent rows; default unchanged", async () => {
   const rows = [row(), row(), row()];
-  const independent = await preflightBatch(rows, provider(),
+  const independent = await gatecheckBatch(rows, provider(),
     { aggregateCapacity: false });
   assert.deepEqual(independent.map((r) => r.status),
     ["GO", "GO", "GO"], "no duplicate flagging across independent rows");
   assert.ok(!independent.some((r) => r.findings
     .some((f) => f.code === "duplicate_payment")));
-  const batch = await preflightBatch(rows, provider());
+  const batch = await gatecheckBatch(rows, provider());
   assert.equal(batch[0].status, "GO");
   assert.equal(batch[1].status, "RISKY");
   assert.ok(batch[1].findings.some((f) => f.code === "duplicate_payment"));
@@ -171,7 +171,7 @@ test("aggregateCapacity:false judges independent rows; default unchanged", async
 test("receipt fast path digest equals exported verdictReceipt", async () => {
   const secretRow = row(DEST, { memo: "hi",
     apiKey: "supersecretvalue123", note: "password=hunter2" });
-  const [result] = await preflightBatch([secretRow], provider());
+  const [result] = await gatecheckBatch([secretRow], provider());
   const exported = await verdictReceipt(result, "mainnet");
   assert.equal(result.receipt.digest, exported.digest);
   assert.ok(!JSON.stringify(result).includes("supersecretvalue123"));

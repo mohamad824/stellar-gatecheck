@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Seed fresh testnet ground-truth scenarios, run pre-flight verdicts BEFORE
+// Seed fresh testnet ground-truth scenarios, run gatecheck verdicts BEFORE
 // attempting each payment, then attempt the payment and compare.
 // Writes data/validation.json (public keys + tx hashes only; secret keys are
 // generated in memory and never written anywhere).
 import { writeFileSync } from "node:fs";
 import * as SDK from "@stellar/stellar-sdk";
-import { HorizonClient, preflightOne, preflightBatch, parseCsv } from "../src/core.js";
+import { HorizonClient, gatecheckOne, gatecheckBatch, parseCsv } from "../src/core.js";
 
 const server = new SDK.Horizon.Server("https://horizon-testnet.stellar.org");
 const client = new HorizonClient("testnet");
@@ -131,7 +131,7 @@ const scenarios = [
 const rows = [];
 for (const s of scenarios) {
   client.cache.clear();
-  const verdict = await preflightOne(s.input, client, { registry });
+  const verdict = await gatecheckOne(s.input, client, { registry });
   let attempt = null, actual;
   if (s.expectAttempt === "local") {
     // Prove the payment cannot even be built/submitted as specified.
@@ -167,7 +167,7 @@ for (const [name, setup, expected, expectAttempt] of [
   await setup();
   const input = inp(authRecv.publicKey(), "10", "AUTH", authIssuer.publicKey());
   client.cache.clear();
-  const verdict = await preflightOne(input, client, { registry });
+  const verdict = await gatecheckOne(input, client, { registry });
   const attempt = await submit(sender, [pay(input.destination, AUTH, input.amount)]);
   const actual = attempt.ok ? "payment succeeded" : `payment failed: ${JSON.stringify(attempt.codes)}`;
   const correct = verdict.status === expected && attempt.ok === (expectAttempt === "success");
@@ -188,7 +188,7 @@ for (const [name, setup, expected, expectAttempt] of [
   ];
   const expected = ["GO", "WILL_FAIL", "RISKY", "WILL_FAIL", "WILL_FAIL"];
   client.cache.clear();
-  const results = await preflightBatch(batchInputs, client, { registry });
+  const results = await gatecheckBatch(batchInputs, client, { registry });
   const got = results.map((r) => r.status);
   const correct = JSON.stringify(got) === JSON.stringify(expected);
   rows.push({ name: "batch mixed GO/WILL_FAIL/RISKY", destination: "(batch)", amount: "", asset: "USDC",

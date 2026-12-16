@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Stellar Pre-Flight CLI. One command judges can run:
+// Stellar Gatecheck CLI. One command judges can run:
 //   node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet]
 //   node cli.mjs batch payments.csv [--testnet] [--json]
 //   node cli.mjs audit-claimable <G...> [--role sponsor|claimant] [--limit N] [--xdr] [--json] [--testnet]
 //   node cli.mjs demo
 import { readFileSync } from "node:fs";
-import { HorizonClient, preflightOne, preflightBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js";
+import { HorizonClient, gatecheckOne, gatecheckBatch, parseCsv, summarize, sep7PayLink, KNOWN_ISSUERS } from "./src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairManifestCsv, repairReceipt } from "./src/repair.js";
 import { attachUnsignedXdr } from "./src/xdr.js";
 import { VERSION } from "./src/version.js";
@@ -67,7 +67,7 @@ if (cmd === "check") {
   const memoIdx = args.indexOf("--memo"); const fromIdx = args.indexOf("--from");
   const [assetCode, assetIssuer] = asset ? asset.split(":") : ["XLM", ""];
   try {
-    const results = [await preflightOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "", source: fromIdx >= 0 ? args[fromIdx + 1] || "" : "" }, client, { includeContext: true })];
+    const results = [await gatecheckOne({ destination, amount, assetCode, assetIssuer: assetIssuer || "", memo: memoIdx >= 0 ? args[memoIdx + 1] || "" : "", source: fromIdx >= 0 ? args[fromIdx + 1] || "" : "" }, client, { includeContext: true })];
     const { context, ...pub } = results[0];
     // --xdr asks for signing material, which only exists on a repair
     // plan; it implies --repair instead of being silently dropped.
@@ -103,7 +103,7 @@ if (cmd === "check") {
   try { inputs = parseCsv(readFileSync(args[1], "utf8")); }
   catch (e) { console.error(`ERROR: cannot read ${args[1]}: ${e.message}`); process.exit(2); }
   if (!inputs.length) { console.error("ERROR: no payment rows parsed from CSV."); process.exit(2); }
-  const results = await preflightBatch(inputs, client, { includeContext: true, onProgress: (d, t) => process.stderr.write(`\rchecked ${d}/${t}`) });
+  const results = await gatecheckBatch(inputs, client, { includeContext: true, onProgress: (d, t) => process.stderr.write(`\rchecked ${d}/${t}`) });
   process.stderr.write("\n");
   if (args.includes("--repair") || args.includes("--xdr")) {
     const batch = buildBatchRepairPlan(results, repairOpts());
@@ -146,7 +146,7 @@ if (cmd === "check") {
     { destination: "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH", amount: "25", assetCode: "USDC", assetIssuer: "GAVU7F5JQFKGWNJXAEML466TBS6J6APVWRWOVN5KWOTPBPMRFJF2NX5Y", memo: "" },
     { destination: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "5", assetCode: "XLM", assetIssuer: "", memo: "" },
   ];
-  const demoResults = await preflightBatch(rows, new HorizonClient("mainnet"));
+  const demoResults = await gatecheckBatch(rows, new HorizonClient("mainnet"));
   print(demoResults);
   process.exitCode = demoResults.some((r) => r.status === "WILL_FAIL" || r.status === "ERROR") ? 1 : 0;
 } else if (cmd === "path-quote") {
@@ -209,7 +209,7 @@ if (cmd === "check") {
   if (!sdpRows.length) { console.error("ERROR: empty disbursement CSV; failing closed (HOLD_EMPTY_BATCH)."); process.exit(2); }
   const entries = sdpRowsToPayments(sdpRows, { assetCode, assetIssuer: assetIssuer || "", source: opt("--source"), network: testnet ? "testnet" : "mainnet" });
   const payable = entries.filter((e) => e.payment);
-  const results = await preflightBatch(payable.map((e) => e.payment), client, { includeContext: true });
+  const results = await gatecheckBatch(payable.map((e) => e.payment), client, { includeContext: true });
   let i = 0; const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null), { ...SDP_POLICIES[policyName], network: testnet ? "testnet" : "mainnet", holdOnNeedsRegistration: args.includes("--hold-unregistered") || SDP_POLICIES[policyName].holdOnNeedsRegistration });
   const repair = buildBatchRepairPlan(results, repairOpts());
   if (opt("--manifest")) { const { writeFileSync } = await import("node:fs"); writeFileSync(opt("--manifest"), sdpManifestCsv(gate)); console.error(`manifest written: ${opt("--manifest")}`); }
@@ -240,7 +240,7 @@ if (cmd === "check") {
   const { analyzeBatch } = await import("./src/intelligence.js");
   if (!args[1]) { console.error("usage: node cli.mjs intelligence payments.csv [--testnet]"); process.exit(2); }
   const inputs = parseCsv(readFileSync(args[1], "utf8"));
-  const results = await preflightBatch(inputs, client, { includeContext: true });
+  const results = await gatecheckBatch(inputs, client, { includeContext: true });
   const batch = buildBatchRepairPlan(results, repairOpts());
   console.log(JSON.stringify({ summary: summarize(results), intelligence: analyzeBatch(results, batch.plans), repairCounts: batch.counts }, null, 2));
   process.exitCode = results.some((r) => r.status === "WILL_FAIL") ? 1 : 0;
@@ -249,7 +249,7 @@ if (cmd === "check") {
   if (!args[1]) { console.error("usage: node cli.mjs optimize payments.csv [--testnet] [--export-json out.json] [--export-csv out.csv] [--manifest out.json]"); process.exit(2); }
   const inputs = parseCsv(readFileSync(args[1], "utf8"));
   if (!inputs.length) { console.error("ERROR: no payment rows parsed from CSV."); process.exit(2); }
-  const results = await preflightBatch(inputs, client, { includeContext: true });
+  const results = await gatecheckBatch(inputs, client, { includeContext: true });
   const batch = buildBatchRepairPlan(results, repairOpts());
   const optResult = optimizeBatch(results, batch.plans);
   const { writeFileSync } = await import("node:fs");
@@ -266,11 +266,11 @@ if (cmd === "check") {
   const port = Number(args[1] || 8787);
   const host = process.env.HOST || "127.0.0.1";
   try {
-    createRestServer({ host, authToken: process.env.PREFLIGHT_AUTH_TOKEN || null })
-      .listen(port, host, () => console.log(`stellar-preflight REST on ${host}:${port} (POST /v1/check|repair|batch|asset|failure-classify|validate-xdr|verify-receipt)`));
+    createRestServer({ host, authToken: process.env.GATECHECK_AUTH_TOKEN || null })
+      .listen(port, host, () => console.log(`stellar-gatecheck REST on ${host}:${port} (POST /v1/check|repair|batch|asset|failure-classify|validate-xdr|verify-receipt)`));
   } catch (e) { console.error(String(e.message || e)); process.exitCode = 1; }
 } else {
-  console.log(`Stellar Pre-Flight — check a payment before you send it.
+  console.log(`Stellar Gatecheck — check a payment before you send it.
 
   node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet] [--repair] [--xdr] [--sponsor G...] [--corrected-memo TEXT] [--muxed M...] [--claimable] [--claimable-days N] [--max-limit] [--path-from-asset XLM|CODE:ISSUER] [--slippage-bps N]
   node cli.mjs path-quote --from-asset XLM|CODE:ISSUER --to-asset CODE:ISSUER --amount N [--mode strict-receive|strict-send] [--source G...] [--destination G...] [--slippage-bps 50] [--ttl-seconds 30] [--testnet] [--json]

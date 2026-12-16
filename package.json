@@ -1,7 +1,7 @@
 {
-  "name": "@mohamad824/stellar-preflight",
-  "version": "2.0.3",
-  "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
+  "name": "@mohamad824/stellar-gatecheck",
+  "version": "2.1.0",
+  "description": "Stellar payment gatecheck + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
     "test": "test"
@@ -39,7 +39,7 @@
     "stellar",
     "soroban",
     "payments",
-    "preflight",
+    "gatecheck",
     "trustline",
     "mcp",
     "agent-payments",
@@ -192,7 +192,7 @@
     }
   },
   "bin": {
-    "stellar-preflight": "cli.mjs"
+    "stellar-gatecheck": "cli.mjs"
   },
   "files": [
     "src/core.js",
@@ -285,10 +285,10 @@
   "engines": {
     "node": ">=22.12.0"
   },
-  "homepage": "https://mohamad824.github.io/stellar-preflight/",
+  "homepage": "https://mohamad824.github.io/stellar-gatecheck/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mohamad824/stellar-preflight.git"
+    "url": "git+https://github.com/mohamad824/stellar-gatecheck.git"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"

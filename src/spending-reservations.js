@@ -51,7 +51,7 @@ import { randomUUID } from "node:crypto";
 import { parseInputAmountStroops, fmtStroops, validateAddress }
   from "./core.js";
 
-export const RESERVATION_SCHEMA = "stellar-preflight/spending-reservation@1";
+export const RESERVATION_SCHEMA = "stellar-gatecheck/spending-reservation@1";
 const MAX_RECORDS = 10000;
 const RETENTION_MS = 30 * 24 * 3600 * 1000;
 const ASSET_KEY_RE = /^[A-Za-z0-9]{1,12}(:G[A-Z2-7]{55})?$/;

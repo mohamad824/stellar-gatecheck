@@ -1,4 +1,4 @@
-# Stellar Pre-Flight — publication metrics
+# Stellar Gatecheck — publication metrics
 
 Recomputed 2026-12-16T02:17:02.650Z by `node scripts/metrics.mjs` from recorded
 data only (`data/benchmark.json`, `data/repair-validation.json`,
@@ -10,7 +10,7 @@ Mock run 2026-12-16T02:16:38.618Z; testnet rows preserved from
 > `rpc.preflightPayment(server, request)`, an advisory classic-payment
 > check. It is **not** exported by `@stellar/stellar-sdk` 17.5.0, so it is
 > not yet a benchmark baseline. Any claim that the SDK has no
-> classic-payment preflight would be wrong; the next benchmark must add it
+> classic-payment gatecheck would be wrong; the next benchmark must add it
 > as a baseline when an SDK exporting it is available.
 
 ## Detector quality (positive = WILL_FAIL/RISKY hazard)

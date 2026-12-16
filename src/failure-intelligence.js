@@ -3,39 +3,39 @@
 import { responsibleParty } from "./intelligence.js";
 
 export const FAILURE_TAXONOMY = {
-  op_no_trust: { rootCause: "Recipient has no trustline for the asset", repairability: "recipient_blocked", preflightDetectable: true },
-  op_line_full: { rootCause: "Recipient trustline capacity exhausted", repairability: "recipient_blocked", preflightDetectable: true },
-  op_no_destination: { rootCause: "Destination account does not exist", repairability: "sender_repairable", preflightDetectable: true },
-  op_underfunded: { rootCause: "Sender spendable balance below amount", repairability: "sender_repairable", preflightDetectable: true },
-  op_src_no_trust: { rootCause: "Sender holds no trustline for the asset", repairability: "sender_repairable", preflightDetectable: true },
-  op_not_authorized: { rootCause: "Recipient trustline not authorized by issuer", repairability: "issuer_blocked", preflightDetectable: true },
-  op_src_not_authorized: { rootCause: "Sender trustline not authorized by issuer", repairability: "issuer_blocked", preflightDetectable: true },
-  op_low_reserve: { rootCause: "Account would fall below minimum reserve", repairability: "sender_repairable", preflightDetectable: true },
-  op_too_few_offers: { rootCause: "Path payment found insufficient offers", repairability: "market_dependent", preflightDetectable: false },
-  op_over_sendmax: { rootCause: "Path payment exceeded sendMax (slippage)", repairability: "market_dependent", preflightDetectable: false },
-  op_under_dest_min: { rootCause: "Path payment below destinationMin (slippage)", repairability: "market_dependent", preflightDetectable: false },
-  op_cannot_claim: { rootCause: "Claimable predicate not satisfied at claim time", repairability: "time_dependent", preflightDetectable: true },
-  op_claimable_balance_does_not_exist: { rootCause: "Claimable balance already claimed or never existed", repairability: "unrepairable", preflightDetectable: true },
-  tx_bad_seq: { rootCause: "Stale sequence number (XDR built against old state)", repairability: "sender_repairable", preflightDetectable: true },
-  tx_insufficient_fee: { rootCause: "Fee below network requirement at inclusion", repairability: "sender_repairable", preflightDetectable: true },
-  tx_insufficient_balance: { rootCause: "Fee payer cannot cover fee above reserve", repairability: "sender_repairable", preflightDetectable: true },
-  tx_too_late: { rootCause: "Transaction timebounds expired before inclusion", repairability: "sender_repairable", preflightDetectable: true },
-  tx_too_early: { rootCause: "Transaction submitted before its timebounds", repairability: "sender_repairable", preflightDetectable: true },
-  tx_bad_auth: { rootCause: "Missing/invalid signatures for thresholds", repairability: "signer_blocked", preflightDetectable: true },
-  op_bad_auth: { rootCause: "Operation source signer weight below the operation threshold (e.g. multisig payment signed by too few signers)", repairability: "signer_blocked", preflightDetectable: true },
-  op_under_destmin: { rootCause: "Path payment below destinationMin (slippage)", repairability: "market_dependent", preflightDetectable: false },
-  op_not_found: { rootCause: "Referenced offer/entry not found (often stale DEX state)", repairability: "market_dependent", preflightDetectable: false },
-  op_cross_self: { rootCause: "Offer would cross the same account's own offer", repairability: "operator_fixable", preflightDetectable: false },
-  op_invalid_limit: { rootCause: "Trustline limit invalid (below balance or malformed)", repairability: "recipient_blocked", preflightDetectable: true },
-  op_sell_no_trust: { rootCause: "Seller has no trustline for the asset being sold", repairability: "sender_repairable", preflightDetectable: true },
-  op_malformed: { rootCause: "Operation parameters invalid for protocol", repairability: "operator_fixable", preflightDetectable: true },
+  op_no_trust: { rootCause: "Recipient has no trustline for the asset", repairability: "recipient_blocked", gatecheckDetectable: true },
+  op_line_full: { rootCause: "Recipient trustline capacity exhausted", repairability: "recipient_blocked", gatecheckDetectable: true },
+  op_no_destination: { rootCause: "Destination account does not exist", repairability: "sender_repairable", gatecheckDetectable: true },
+  op_underfunded: { rootCause: "Sender spendable balance below amount", repairability: "sender_repairable", gatecheckDetectable: true },
+  op_src_no_trust: { rootCause: "Sender holds no trustline for the asset", repairability: "sender_repairable", gatecheckDetectable: true },
+  op_not_authorized: { rootCause: "Recipient trustline not authorized by issuer", repairability: "issuer_blocked", gatecheckDetectable: true },
+  op_src_not_authorized: { rootCause: "Sender trustline not authorized by issuer", repairability: "issuer_blocked", gatecheckDetectable: true },
+  op_low_reserve: { rootCause: "Account would fall below minimum reserve", repairability: "sender_repairable", gatecheckDetectable: true },
+  op_too_few_offers: { rootCause: "Path payment found insufficient offers", repairability: "market_dependent", gatecheckDetectable: false },
+  op_over_sendmax: { rootCause: "Path payment exceeded sendMax (slippage)", repairability: "market_dependent", gatecheckDetectable: false },
+  op_under_dest_min: { rootCause: "Path payment below destinationMin (slippage)", repairability: "market_dependent", gatecheckDetectable: false },
+  op_cannot_claim: { rootCause: "Claimable predicate not satisfied at claim time", repairability: "time_dependent", gatecheckDetectable: true },
+  op_claimable_balance_does_not_exist: { rootCause: "Claimable balance already claimed or never existed", repairability: "unrepairable", gatecheckDetectable: true },
+  tx_bad_seq: { rootCause: "Stale sequence number (XDR built against old state)", repairability: "sender_repairable", gatecheckDetectable: true },
+  tx_insufficient_fee: { rootCause: "Fee below network requirement at inclusion", repairability: "sender_repairable", gatecheckDetectable: true },
+  tx_insufficient_balance: { rootCause: "Fee payer cannot cover fee above reserve", repairability: "sender_repairable", gatecheckDetectable: true },
+  tx_too_late: { rootCause: "Transaction timebounds expired before inclusion", repairability: "sender_repairable", gatecheckDetectable: true },
+  tx_too_early: { rootCause: "Transaction submitted before its timebounds", repairability: "sender_repairable", gatecheckDetectable: true },
+  tx_bad_auth: { rootCause: "Missing/invalid signatures for thresholds", repairability: "signer_blocked", gatecheckDetectable: true },
+  op_bad_auth: { rootCause: "Operation source signer weight below the operation threshold (e.g. multisig payment signed by too few signers)", repairability: "signer_blocked", gatecheckDetectable: true },
+  op_under_destmin: { rootCause: "Path payment below destinationMin (slippage)", repairability: "market_dependent", gatecheckDetectable: false },
+  op_not_found: { rootCause: "Referenced offer/entry not found (often stale DEX state)", repairability: "market_dependent", gatecheckDetectable: false },
+  op_cross_self: { rootCause: "Offer would cross the same account's own offer", repairability: "operator_fixable", gatecheckDetectable: false },
+  op_invalid_limit: { rootCause: "Trustline limit invalid (below balance or malformed)", repairability: "recipient_blocked", gatecheckDetectable: true },
+  op_sell_no_trust: { rootCause: "Seller has no trustline for the asset being sold", repairability: "sender_repairable", gatecheckDetectable: true },
+  op_malformed: { rootCause: "Operation parameters invalid for protocol", repairability: "operator_fixable", gatecheckDetectable: true },
 };
 export function classifyFailure(code) {
   const t = FAILURE_TAXONOMY[code];
   return { code, known: !!t, rootCause: t?.rootCause || "Unclassified; inspect operation result codes",
     responsibleParty: responsibleParty(code.replace(/^aggregate_/, "")),
     repairability: t?.repairability || "unknown",
-    preflightDetectable: t ? t.preflightDetectable : null };
+    gatecheckDetectable: t ? t.gatecheckDetectable : null };
 }
 
 // records: [{code, createdAt, operationType?}] classified failure observations.
@@ -47,7 +47,7 @@ export function analyzeFailures(records, provenance = {}) {
     byCode[r.code] = (byCode[r.code] || 0) + 1;
     byParty[c.responsibleParty] = (byParty[c.responsibleParty] || 0) + 1;
     byRepairability[c.repairability] = (byRepairability[c.repairability] || 0) + 1;
-    if (c.preflightDetectable) detectable++;
+    if (c.gatecheckDetectable) detectable++;
     const day = String(r.createdAt || "").slice(0, 10);
     if (day) byDay[day] = (byDay[day] || 0) + 1;
   }
@@ -58,8 +58,8 @@ export function analyzeFailures(records, provenance = {}) {
     byCode: Object.entries(byCode).sort((a, b) => b[1] - a[1])
       .map(([code, count]) => ({ ...classifyFailure(code), count, sharePct: share(count) })),
     byResponsibleParty: byParty, byRepairability,
-    preflightDetectable: { count: detectable, sharePct: share(detectable),
-      note: "Share of sampled failures whose class Pre-Flight checks before submission; not a prevention guarantee." },
+    gatecheckDetectable: { count: detectable, sharePct: share(detectable),
+      note: "Share of sampled failures whose class Gatecheck checks before submission; not a prevention guarantee." },
     byDay,
     provenance,
     observedVsPrediction: { observed: "counts/shares above describe the sampled records only",
@@ -93,7 +93,7 @@ export function historicalRiskSignal(result, analysis) {
 // keys, signatures, emails/phones and free text are dropped; account
 // addresses are dropped too (aggregate statistics do not need them).
 export const FAILURE_RECORD_FIELDS = ["code", "txCode", "operationType", "network",
-  "createdAt", "ledgerSequence", "preflightVerdict", "repairAttempted",
+  "createdAt", "ledgerSequence", "gatecheckVerdict", "repairAttempted",
   "repairSucceeded", "repairKind", "source"];
 const SENSITIVE_KEYS = /secret|seed|private|signature|memo|email|phone|password|token/i;
 export function sanitizeFailureRecord(raw = {}) {
@@ -141,7 +141,7 @@ export function failurePatterns(records, opts = {}) {
   const byOpType = {}, coOccur = {}, byVerdict = {};
   for (const r of clean) {
     if (r.operationType) byOpType[r.operationType] = (byOpType[r.operationType] || 0) + 1;
-    if (r.preflightVerdict) byVerdict[r.preflightVerdict] = (byVerdict[r.preflightVerdict] || 0) + 1;
+    if (r.gatecheckVerdict) byVerdict[r.gatecheckVerdict] = (byVerdict[r.gatecheckVerdict] || 0) + 1;
   }
   // Co-occurrence: same ledgerSequence carrying >1 distinct code.
   const byLedger = new Map();
@@ -157,7 +157,7 @@ export function failurePatterns(records, opts = {}) {
   const denom = Number(opts.totalOperationsObserved) || null;
   return {
     observed: { sampleSize: clean.length, byOperationType: byOpType,
-      byPreflightVerdict: byVerdict, codeCoOccurrence: coOccur,
+      byGatecheckVerdict: byVerdict, codeCoOccurrence: coOccur,
       failureRate: denom ? { denominator: denom, ...wilson(clean.length, denom),
         note: "Observed failures / observed operations in the stated window." }
         : { denominator: null, rate: null,

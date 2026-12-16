@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluatePayment, parseCsv, validateAddress, toStroops, HorizonClient, preflightOne, preflightBatch, KNOWN_ISSUERS, lookupKnownIssuer } from "../src/core.js";
+import { evaluatePayment, parseCsv, validateAddress, toStroops, HorizonClient, gatecheckOne, gatecheckBatch, KNOWN_ISSUERS, lookupKnownIssuer } from "../src/core.js";
 
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
@@ -79,7 +79,7 @@ test("resilience: slow Horizon times out instead of hanging", async () => {
 
 test("resilience: batch rows become ERROR, never crash or silent GO", async () => {
   const client = new HorizonClient("mainnet", async () => { throw new Error("network down"); });
-  const results = await preflightBatch([pay(), pay({ amount: "-1" })], client);
+  const results = await gatecheckBatch([pay(), pay({ amount: "-1" })], client);
   assert.equal(results[0].status, "ERROR");
   assert.equal(results[1].status, "WILL_FAIL"); // local format error needs no network
 });
@@ -90,7 +90,7 @@ test("resilience: issuer fetch failure yields RISKY; baseReserve failure still v
     if (url.includes(USDC)) throw new Error("down");
     return jsonRes(200, accountBody);
   });
-  const r = await preflightOne(pay(), client);
+  const r = await gatecheckOne(pay(), client);
   assert.equal(r.status, "RISKY");
 });
 
@@ -101,12 +101,12 @@ test("resilience: single check persistent Horizon failure is ERROR verdict, neve
     async () => { throw new Error("network down"); },
     async () => ({ status: 200, ok: true, json: async () => { throw new Error("bad json"); } }),
   ]) {
-    const r = await preflightOne(pay(), new HorizonClient("mainnet", fetchFn));
+    const r = await gatecheckOne(pay(), new HorizonClient("mainnet", fetchFn));
     assert.equal(r.status, "ERROR");
     assert.equal(r.findings[0].code, "horizon_error");
   }
   // Local format error still WILL_FAIL without network, even when Horizon is down.
-  const r = await preflightOne(pay({ amount: "-1" }), new HorizonClient("mainnet", async () => { throw new Error("down"); }));
+  const r = await gatecheckOne(pay({ amount: "-1" }), new HorizonClient("mainnet", async () => { throw new Error("down"); }));
   assert.equal(r.status, "WILL_FAIL");
 });
 
@@ -120,7 +120,7 @@ const batchClient = () => new HorizonClient("mainnet", async (url) =>
 const batchRow = (over = {}) => pay({ amount: "5", memo: "invoice-42", source: DEST, ...over });
 
 test("regression: exact duplicate batch rows are RISKY duplicate_payment, first row unchanged", async () => {
-  const rows = await preflightBatch([batchRow(), batchRow(), batchRow({ amount: "5.0" })], batchClient());
+  const rows = await gatecheckBatch([batchRow(), batchRow(), batchRow({ amount: "5.0" })], batchClient());
   assert.deepEqual(rows.map((r) => r.status), ["GO", "RISKY", "RISKY"]);
   assert.ok(!rows[0].findings.some((f) => f.code === "duplicate_payment"));
   for (const r of rows.slice(1)) {
@@ -134,12 +134,12 @@ test("regression: exact duplicate batch rows are RISKY duplicate_payment, first 
     url.includes("/ledgers") ? jsonRes(200, ledgerBody())
     : url.includes("/fee_stats") ? jsonRes(200, { fee_charged: { mode: "100", p90: "100" } })
     : jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }])));
-  const natRows = await preflightBatch([nat, { ...nat }], natClient);
+  const natRows = await gatecheckBatch([nat, { ...nat }], natClient);
   assert.deepEqual(natRows.map((r) => r.status), ["GO", "RISKY"]);
 });
 
 test("regression: near-duplicates are not duplicates (memo, amount, source, destination)", async () => {
-  const rows = await preflightBatch([
+  const rows = await gatecheckBatch([
     batchRow(), batchRow({ memo: "invoice-43" }), batchRow({ amount: "6" }),
     batchRow({ source: USDC }), batchRow({ destination: USDC }),
   ], batchClient());
@@ -148,7 +148,7 @@ test("regression: near-duplicates are not duplicates (memo, amount, source, dest
 });
 
 test("regression: duplicate of a failing row stays WILL_FAIL, finding still added", async () => {
-  const rows = await preflightBatch([batchRow({ amount: "2000" }), batchRow({ amount: "2000" })], batchClient());
+  const rows = await gatecheckBatch([batchRow({ amount: "2000" }), batchRow({ amount: "2000" })], batchClient());
   assert.deepEqual(rows.map((r) => r.status), ["WILL_FAIL", "WILL_FAIL"]);
   assert.ok(rows[1].findings.some((f) => f.code === "duplicate_payment"));
   assert.ok(!rows[0].findings.some((f) => f.code === "duplicate_payment"));

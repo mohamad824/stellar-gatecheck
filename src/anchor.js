@@ -38,40 +38,40 @@ const ANCHOR_NETWORKS = {
 // simulation source come from the HOST environment, never from tool
 // arguments (the guardian refuses those keys): a caller who could
 // point verification at their own contract/RPC could fabricate an
-// ANCHORED answer. Env: PREFLIGHT_ANCHOR_NETWORK (testnet|mainnet),
-// PREFLIGHT_ANCHOR_CONTRACT_ID, PREFLIGHT_ANCHOR_RPC_URL,
-// PREFLIGHT_ANCHOR_SOURCE_ACCOUNT. Any invalid host value fails
+// ANCHORED answer. Env: GATECHECK_ANCHOR_NETWORK (testnet|mainnet),
+// GATECHECK_ANCHOR_CONTRACT_ID, GATECHECK_ANCHOR_RPC_URL,
+// GATECHECK_ANCHOR_SOURCE_ACCOUNT. Any invalid host value fails
 // closed (configured:false with a reason) instead of falling back.
 export function resolveAnchorConfig(env = {}) {
-  const network = String(env.PREFLIGHT_ANCHOR_NETWORK ||
+  const network = String(env.GATECHECK_ANCHOR_NETWORK ||
     DEFAULT_ANCHOR.network).trim();
   if (!ANCHOR_NETWORKS[network])
     return { configured: false, network,
       reason: "anchor_network_invalid",
-      detail: `PREFLIGHT_ANCHOR_NETWORK must be testnet|mainnet, got "${network}"` };
-  const contractId = String(env.PREFLIGHT_ANCHOR_CONTRACT_ID ||
+      detail: `GATECHECK_ANCHOR_NETWORK must be testnet|mainnet, got "${network}"` };
+  const contractId = String(env.GATECHECK_ANCHOR_CONTRACT_ID ||
     (network === "testnet" ? DEFAULT_ANCHOR.contractId : "")).trim();
   if (!contractId)
     return { configured: false, network,
       reason: "anchor_not_configured_for_network",
-      detail: `no Receipt Anchor contract is configured for ${network} (testnet deployment only; set PREFLIGHT_ANCHOR_CONTRACT_ID host-side for another deployment)` };
+      detail: `no Receipt Anchor contract is configured for ${network} (testnet deployment only; set GATECHECK_ANCHOR_CONTRACT_ID host-side for another deployment)` };
   if (!/^C[A-Z2-7]{55}$/.test(contractId))
     return { configured: false, network,
       reason: "anchor_contract_id_invalid",
-      detail: "PREFLIGHT_ANCHOR_CONTRACT_ID is not a valid C... contract id" };
-  const rpcUrl = String(env.PREFLIGHT_ANCHOR_RPC_URL ||
+      detail: "GATECHECK_ANCHOR_CONTRACT_ID is not a valid C... contract id" };
+  const rpcUrl = String(env.GATECHECK_ANCHOR_RPC_URL ||
     ANCHOR_NETWORKS[network].rpcUrl).trim();
   if (!/^https:\/\//.test(rpcUrl) &&
       !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(rpcUrl))
     return { configured: false, network,
       reason: "anchor_rpc_url_invalid",
-      detail: "PREFLIGHT_ANCHOR_RPC_URL must be https (http only for loopback)" };
-  const sourceAccount = String(env.PREFLIGHT_ANCHOR_SOURCE_ACCOUNT ||
+      detail: "GATECHECK_ANCHOR_RPC_URL must be https (http only for loopback)" };
+  const sourceAccount = String(env.GATECHECK_ANCHOR_SOURCE_ACCOUNT ||
     (network === "testnet" ? DEFAULT_ANCHOR.sourceAccount : "")).trim();
   if (sourceAccount && !/^G[A-Z2-7]{55}$/.test(sourceAccount))
     return { configured: false, network,
       reason: "anchor_source_account_invalid",
-      detail: "PREFLIGHT_ANCHOR_SOURCE_ACCOUNT is not a valid G... account" };
+      detail: "GATECHECK_ANCHOR_SOURCE_ACCOUNT is not a valid G... account" };
   return { configured: true, network, contractId, rpcUrl,
     sourceAccount: sourceAccount || null,
     networkPassphrase: ANCHOR_NETWORKS[network].networkPassphrase };

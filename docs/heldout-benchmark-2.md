@@ -1,4 +1,4 @@
-# Stellar Pre-Flight — held-out benchmark #2
+# Stellar Gatecheck — held-out benchmark #2
 
 Run 2026-12-16T03:53:00.082Z by `node scripts/heldout2-benchmark.mjs` (package 1.0.0-rc.7, Node v24.22.1).
 Dataset: [`data/heldout2-scenarios.json`](../data/heldout2-scenarios.json), sha256 `4c2b88de82580ee72c02c9d2acc8c8cc94b5b9d8945582db841b82dcbe4a1712`, locked 2026-12-16T03:52:35Z before the first run; the runner refuses to run if the hash differs.
@@ -22,7 +22,7 @@ being held-out for that change.
 
 ## Methodology
 
-- Unit: one payment row; batch groups share one `preflightBatch` call and
+- Unit: one payment row; batch groups share one `gatecheckBatch` call and
   expected values assume sequential submission in row order (public-benchmark
   convention). Materialization and metric math are shared with held-out #1
   (`scripts/heldout-benchmark.mjs`).
@@ -30,7 +30,7 @@ being held-out for that change.
   Predicted positive: verdict != `GO`. Precision = TP/(TP+FP),
   recall = TP/(TP+FN), F1 = harmonic mean.
 - Evidence tier: mock Horizon-shaped fixtures through the real
-  `preflightOne`/`preflightBatch` path, seeded USDC/EURC registry like the
+  `gatecheckOne`/`gatecheckBatch` path, seeded USDC/EURC registry like the
   public benchmark. No live attempt is made or claimed.
 - Expected mix: GO 101, RISKY 37, WILL_FAIL 60 (198 rows).
 

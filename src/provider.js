@@ -318,7 +318,7 @@ export function deriveSacContractId(sdk, asset, networkPassphrase) {
 // Resolves `name*domain` via the domain's stellar.toml
 // FEDERATION_SERVER, then GET ?q=<address>&type=name. Read-only: no
 // signing, no payment. The resolved account/memo are claims by that
-// domain's server, not on-chain proof — callers must still preflight
+// domain's server, not on-chain proof — callers must still gatecheck
 // the account.
 //
 // Anti-SSRF (the domain and the FEDERATION_SERVER URL are both
@@ -599,7 +599,7 @@ export async function resolveFederationAddress(address, opts = {}) {
   const { memoType, memo } = validateFederationMemo(body, server);
   return { found: true, ...parsed, accountId, memoType, memo,
     federationServer: server, tomlUrl,
-    note: "Account/memo are claims by the domain's federation server, not on-chain proof; preflight the account before paying.",
+    note: "Account/memo are claims by the domain's federation server, not on-chain proof; gatecheck the account before paying.",
     source: `SEP-2 lookup via ${server}` };
 }
 
@@ -1574,7 +1574,7 @@ export class RpcProvider {
     throw new ProviderError("CAPABILITY_UNAVAILABLE",
       "Stellar RPC has no path-finding endpoint; use HorizonProvider for path payment quotes");
   }
-  // Official SDK payment preflight, when the injected SDK provides it
+  // Official SDK payment gatecheck, when the injected SDK provides it
   // (rpc.preflightPayment in current SDK docs; absent in 17.5.0).
   // Advisory cross-check only — never a substitute for our verdict.
   async preflightPayment(request) {

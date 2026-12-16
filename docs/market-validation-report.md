@@ -1,4 +1,4 @@
-# Market Validation Improvement Report — Stellar Pre-Flight
+# Market Validation Improvement Report — Stellar Gatecheck
 
 Date: 16 December 2026. Baseline assessment given by the project owner: **5/10**.
 This report separates what is now **implemented and verified** from what is
@@ -12,7 +12,7 @@ have happened yet.
    anchors, wallets, gateways, payroll/NGO disbursement, developer ecosystem,
    AI-agent payments, from official SDF documentation and public GitHub.
    Every claim labelled verified fact / measured here / inference.
-   Key finding: demand is proven for pre-flight capability *inside* payout
+   Key finding: demand is proven for gatecheck capability *inside* payout
    workflows (SDP's manual Retry loop, Batch-Pay issue #283, Fystack and
    Kinlock building pre-checks in-house, a paid x402 trustline check) — not
    yet for a standalone paid product. Willingness to pay is unproven in every

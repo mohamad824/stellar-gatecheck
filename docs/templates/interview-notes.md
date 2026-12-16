@@ -1,4 +1,4 @@
-# Discovery interview notes — Stellar Pre-Flight pilot program
+# Discovery interview notes — Stellar Gatecheck pilot program
 
 - Date:
 - Interviewer:
@@ -19,7 +19,7 @@ Time/support/re-issue cost per failure; who retries; elapsed time:
 Where a pre-send check would have to live; blockers; trust requirements:
 
 ## Evidence bar
-What they would need before relying on Pre-Flight in production:
+What they would need before relying on Gatecheck in production:
 
 ## Verbatim (only with quote consent)
 >

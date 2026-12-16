@@ -1,4 +1,4 @@
-// Batch Payment Optimizer (P1): pure analysis over preflight results +
+// Batch Payment Optimizer (P1): pure analysis over gatecheck results +
 // repair plans. No network, no keys, never signs. Reuses analyzeBatch
 // ordering/dependencies and simulateRepair; adds duplicate groups,
 // aggregate sender/destination totals vs capacity, fee + reserve totals,
@@ -100,7 +100,7 @@ export function aggregateTotals(results) {
 
 
 // ---------------------------------------------------------------------
-// P4 sequential batch simulation. Pure analysis over preflight results
+// P4 sequential batch simulation. Pure analysis over gatecheck results
 // (+ optional repair plans for the reserve model); no network, no keys.
 //
 // Semantics, stated explicitly because they decide the answer:
@@ -371,13 +371,13 @@ export function simulateBatch(results, plans = [], opts = {}) {
         `idempotencyKey already used by row ${first.row} for a DIFFERENT payment; execution/dedupe behaviour is uncertain.`);
     }
     if (r.status === "WILL_FAIL") fail("original_will_fail",
-      `Pre-flight verdict WILL_FAIL (${(r.findings || []).filter((f) => f.severity === "fail").map((f) => f.code).join(", ") || "see findings"}); assumed not submitted, consumes nothing.`);
+      `Gatecheck verdict WILL_FAIL (${(r.findings || []).filter((f) => f.severity === "fail").map((f) => f.code).join(", ") || "see findings"}); assumed not submitted, consumes nothing.`);
     else if (r.status === "RISKY") uncertain("original_risky",
-      "Pre-flight verdict RISKY: a flagged hazard may or may not fail this row, so its consumption is uncertain.");
+      "Gatecheck verdict RISKY: a flagged hazard may or may not fail this row, so its consumption is uncertain.");
     else if (r.status === "ERROR") uncertain("original_error",
-      "Pre-flight verdict ERROR: no verdict was reached, so execution outcome is uncertain.");
+      "Gatecheck verdict ERROR: no verdict was reached, so execution outcome is uncertain.");
     else if (r.status !== "GO") uncertain("unknown_status",
-      `Pre-flight status ${JSON.stringify(r.status ?? null)} is not GO/RISKY/WILL_FAIL/ERROR; outcome uncertain.`);
+      `Gatecheck status ${JSON.stringify(r.status ?? null)} is not GO/RISKY/WILL_FAIL/ERROR; outcome uncertain.`);
     if (amount === null || amount <= 0n) fail("invalid_amount",
       `Amount ${JSON.stringify(i.amount ?? null)} is not a positive decimal; the row cannot execute.`);
     const selfTransfer = Boolean(source && dest && source === dest);
@@ -465,7 +465,7 @@ export function simulateBatch(results, plans = [], opts = {}) {
   const counts = { expected_success: 0, will_fail: 0, uncertain: 0 };
   for (const r of outRows) counts[r.outcome]++;
   return {
-    schema: "stellar-preflight/batch-simulation@1",
+    schema: "stellar-gatecheck/batch-simulation@1",
     generatedAt: new Date().toISOString(),
     executionOrder: order,
     ordering: { appliedOrder: order,
@@ -554,7 +554,7 @@ export function optimizeBatch(results, plans = [], opts = {}) {
         checkedAt: r.provenance.checkedAt, freshness: r.provenance.freshness || null } : null };
   });
   return {
-    schema: "stellar-preflight/batch-optimizer@1",
+    schema: "stellar-gatecheck/batch-optimizer@1",
     generatedAt: new Date().toISOString(),
     summary: summarize(results),
     duplicates: duplicateGroups(results),
@@ -575,7 +575,7 @@ export function optimizeBatch(results, plans = [], opts = {}) {
     valueAtRisk: analysis.valueAtRisk,
     rows,
     limitations: ["Simulation applies promised repair effects locally; it is not on-chain proof.",
-      "Ordering does not change aggregate capacity or row semantics; it only changes which row reaches an exhausted shared pool first. Simulation runs in input order; re-run it in the actual submission order, and re-pre-flight after repairs confirm and immediately before signing."],
+      "Ordering does not change aggregate capacity or row semantics; it only changes which row reaches an exhausted shared pool first. Simulation runs in input order; re-run it in the actual submission order, and re-check after repairs confirm and immediately before signing."],
   };
 }
 
@@ -593,7 +593,7 @@ export function batchOptimizerCsv(opt) {
   return lines.join("\n") + "\n";
 }
 export function batchManifest(opt) {
-  return { schema: "stellar-preflight/batch-manifest@1", generatedAt: opt.generatedAt,
+  return { schema: "stellar-gatecheck/batch-manifest@1", generatedAt: opt.generatedAt,
     summary: opt.summary, ordering: opt.ordering.recommendedOrder,
     duplicates: opt.duplicates, fees: opt.fees, reserves: opt.reserves,
     signerGroups: opt.signerGroups.map(({ steps, ...g }) => g),

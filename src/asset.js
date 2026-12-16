@@ -202,7 +202,7 @@ export function classifyAssetRegistry({ assetCode, assetIssuer, registry, observ
     method = "no registry entry and no observation supplied";
     evidence.push("registry lookup returned no entry"); }
   return { status, assetCode: code, assetIssuer: issuer || null,
-    source: native ? "Stellar protocol" : known ? `stellar-preflight known-issuer registry (verified vs Horizon mainnet /assets${known.verifiedAt ? `, ${known.verifiedAt}` : ""})`
+    source: native ? "Stellar protocol" : known ? `stellar-gatecheck known-issuer registry (verified vs Horizon mainnet /assets${known.verifiedAt ? `, ${known.verifiedAt}` : ""})`
       : observed?.source || "none",
     timestamp: observed?.timestamp || new Date().toISOString(),
     method, confidence, evidence,
