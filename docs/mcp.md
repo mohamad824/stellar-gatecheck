@@ -13,7 +13,7 @@ arguments are rejected before any ledger read.
 | policy_status, policy_reserve_preview | read_only (host policy aggregates / dry-run; cannot loosen limits or create/release reservations) |
 | receipt_anchor_status | read_only (host-configured Receipt Anchor contract/RPC/network/source; never tool arguments, never anchors or signs) |
 | preflight_propose | creates proposal; requires human approval next |
-| preflight_signing_handoff | requires human approval record; host must gate approval to an authenticated human (default stdio alone does not prevent agent self-approval) |
+| preflight_signing_handoff | requires human approval record; with `PREFLIGHT_APPROVAL_PUBLIC_KEY_B64` set, approval must carry a host Ed25519/ECDSA signature verified here (agent cannot mint approvals); without it the host must gate approval to an authenticated human (default stdio alone does not prevent agent self-approval) |
 
 Guardian enforcement (`src/guardian.js`): tool authorization policy,
 argument validation (types, network enum, string/batch limits —
@@ -111,6 +111,18 @@ the audit alone stays ungated) is evaluated against the policy
   set policy, release/commit a reservation, or loosen a limit;
   reservation/policy knobs in arguments are refused as host-only.
   Without `PREFLIGHT_POLICY_PATH` both report `configured: false`.
+**Authenticated human approval (host key).** Set
+`PREFLIGHT_APPROVAL_PUBLIC_KEY_B64` to the host's base64 SPKI public
+key (Ed25519 default; `PREFLIGHT_APPROVAL_ALGORITHM=ECDSA` for
+ECDSA P-256/SHA-256) and `preflight_signing_handoff` requires
+`approval.hostAttestation.signature` over `approvalCanonicalPayload`
+to verify against it — an agent without the host private key cannot
+mint approval records. The host signs only after its own
+authenticated-human check; see `examples/host-approval.mjs`. A
+malformed key/algorithm fails handoffs closed. Without the env var,
+attestation is host-asserted and gating approval to a real human is
+entirely the host's job.
+
 - Decisions are logged to stderr as masked `policyDecision` audit
   events (no full addresses, memos, or secrets).
 

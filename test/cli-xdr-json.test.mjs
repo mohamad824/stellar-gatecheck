@@ -56,4 +56,15 @@ test("attachUnsignedXdr: JSON plan carries unsigned XDR, alternative withheld", 
   const cli = readFileSync(new URL("../cli.mjs", import.meta.url), "utf8");
   assert.match(cli, /attachUnsignedXdr\(plan, freshResult\.input/);
   assert.match(cli, /args\.includes\("--repair"\) \|\| args\.includes\("--xdr"\)/);
+
+  // Consumer + consistency + host-approval examples ship and MCP
+  // handoff can require a host signature (authenticated approval).
+  for (const f of ["consumer-xdr-json.mjs",
+      "consumer-xdr-consistency.mjs", "host-approval.mjs"])
+    assert.ok(readFileSync(new URL(`../examples/${f}`, import.meta.url),
+      "utf8").length > 0, `examples/${f} exists`);
+  const mcp = readFileSync(new URL("../mcp.mjs", import.meta.url), "utf8");
+  assert.match(mcp, /PREFLIGHT_APPROVAL_PUBLIC_KEY_B64/);
+  assert.match(mcp, /trustedVerifier: APPROVAL_VERIFIER/);
+  assert.match(mcp, /APPROVAL_VERIFIER_ERROR/);
 });

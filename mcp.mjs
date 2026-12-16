@@ -6,7 +6,7 @@ import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/co
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
 import { buildStepXdr, attachUnsignedXdr } from "./src/xdr.js";
 import { auditClaimable, buildReclaimPlan, buildReclaimXdr } from "./src/claimable.js";
-import { createProposal, signingHandoff, confirmTransaction, paymentDigestFor } from "./src/approval.js";
+import { createProposal, signingHandoff, confirmTransaction, paymentDigestFor, createSignatureApprovalVerifier } from "./src/approval.js";
 import { simulateSavings } from "./src/savings.js";
 import { analyzeBatch } from "./src/intelligence.js";
 import { assetIntelligence } from "./src/asset.js";
@@ -57,6 +57,34 @@ if (process.env.PREFLIGHT_NONCE_STORE_PATH) {
 // unreadable/invalid policy file fails closed: gated tools are
 // refused, non-payment tools keep working. Without the env var no
 // policy is enforced and behaviour is unchanged.
+// Authenticated human approval (host-configured): set
+// PREFLIGHT_APPROVAL_PUBLIC_KEY_B64 to the host's base64 SPKI public
+// key (Ed25519 default; PREFLIGHT_APPROVAL_ALGORITHM=ECDSA for
+// ECDSA P-256/SHA-256). When set, preflight_signing_handoff requires
+// approval.hostAttestation.signature over approvalCanonicalPayload
+// verifying against that key — an agent cannot mint approval records
+// without the host private key, which never enters this process.
+// The host must still only sign after its own authenticated-human
+// check (see examples/host-approval.mjs). A malformed key/algorithm
+// fails closed: handoffs are refused, read-only tools keep working.
+// Without the env var, hostAttestation stays host-asserted and the
+// host must gate approval to an authenticated human itself.
+let APPROVAL_VERIFIER = null, APPROVAL_VERIFIER_ERROR = null;
+if (process.env.PREFLIGHT_APPROVAL_PUBLIC_KEY_B64) {
+  const algName = process.env.PREFLIGHT_APPROVAL_ALGORITHM || "Ed25519";
+  if (!["Ed25519", "ECDSA"].includes(algName))
+    APPROVAL_VERIFIER_ERROR = new Error(
+      `PREFLIGHT_APPROVAL_ALGORITHM must be Ed25519|ECDSA, got ${algName}`);
+  else {
+    APPROVAL_VERIFIER = createSignatureApprovalVerifier({
+      publicKey: process.env.PREFLIGHT_APPROVAL_PUBLIC_KEY_B64,
+      algorithm: algName === "ECDSA"
+        ? { name: "ECDSA", hash: "SHA-256" } : "Ed25519" });
+    console.error(`authenticated approval enforced: handoff requires host ${algName} signature (PREFLIGHT_APPROVAL_PUBLIC_KEY_B64)`);
+  }
+  if (APPROVAL_VERIFIER_ERROR)
+    console.error(`approval verifier unavailable (handoff fail-closed): ${APPROVAL_VERIFIER_ERROR.message}`);
+}
 const POLICY_PATH = process.env.PREFLIGHT_POLICY_PATH || null;
 const RESERVATION_PATH =
   process.env.PREFLIGHT_SPENDING_RESERVATION_PATH || null;
@@ -285,6 +313,8 @@ async function dispatchTool(name, a) {
   if (name === "preflight_signing_handoff") {
     if (HANDOFF_STORE_ERROR)
       throw new Error(`signing handoff refused (fail-closed): nonce store unavailable: ${HANDOFF_STORE_ERROR.message}`);
+    if (APPROVAL_VERIFIER_ERROR)
+      throw new Error(`signing handoff refused (fail-closed): approval verifier unavailable: ${APPROVAL_VERIFIER_ERROR.message}`);
     const proposal = a.proposal;
     if (!proposal || typeof proposal !== "object" || Array.isArray(proposal) ||
         !proposal.payment || typeof proposal.payment !== "object")
@@ -309,6 +339,7 @@ async function dispatchTool(name, a) {
       freshPreflight: { status: result.status, checkedAt: new Date().toISOString(),
         paymentDigest: await paymentDigestFor(client.network, proposal.payment) },
       seenDigests: HANDOFF_SEEN,
+      ...(APPROVAL_VERIFIER ? { trustedVerifier: APPROVAL_VERIFIER } : {}),
       ...(HANDOFF_STORE ? { nonceStore: HANDOFF_STORE } : {}) });
     if (a.includeAnchorInfo) {
       // Optional, read-only, and only after a completed handoff:

@@ -27,6 +27,9 @@ and [`docs/integration-guide.md`](../docs/integration-guide.md).
 | `sdp-gate.mjs` + `sdp-disbursement-sample.csv` | SDP disbursement | Import SDP instruction CSV, gate approve/send, repair grouping, operator manifest. **Example adapter, not an official SDF plugin; no production SDP instance access.** |
 | `ci-cd/` | CLI / CI-CD | Batch gate (exit 1 on WILL FAIL) + GitHub Actions **example** workflow file (copy into your repo to activate; not active here) |
 | `mcp-agent/` | MCP agent | Client config + propose → human approval → signing handoff → confirm loop |
+| `consumer-xdr-json.mjs` | CLI consumer | Runs `check --repair --xdr --json` as an external integrator, parses stdout JSON, decodes unsigned XDR (live mainnet read-only) |
+| `consumer-xdr-consistency.mjs` | CLI + MCP consumer | Same payment via CLI JSON and MCP `preflight_repair`; decoded XDR operations must match semantically (sequence/timebounds excluded) |
+| `host-approval.mjs` | Host approval | Host Ed25519 key signs the canonical approval payload; forged approval rejected; prints the `PREFLIGHT_APPROVAL_PUBLIC_KEY_B64` to configure MCP |
 
 Every surface follows the same rule: pre-flight before signing, re-check
 if time passes, never treat `ERROR` as GO, signing stays in your wallet.
