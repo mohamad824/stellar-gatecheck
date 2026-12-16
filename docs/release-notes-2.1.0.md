@@ -7,10 +7,8 @@ collision with a separately funded Instawards project of the old name.
 - Repo: `mohamad824/stellar-preflight` → `mohamad824/stellar-gatecheck`
   (GitHub redirects the old URL; demo/evidence move to
   https://mohamad824.github.io/stellar-gatecheck/).
-- Package: `@mohamad824/stellar-gatecheck` (integrated, not yet
-  published; checked 2026-12-16 both `stellar-gatecheck` and the scoped
-  name return 404 on the npm registry, and GitHub search finds no
-  exact-name collision).
+- Package: `stellar-gatecheck@2.1.0` published on npm 2026-12-16
+  (maintainer mzul7734, registry-verified; `npm install stellar-gatecheck`).
 - MCP tools renamed `gatecheck_*`, env vars `GATECHECK_*`, REST schema
   `stellar-gatecheck/rest@1`, webhook headers `x-gatecheck-*`.
 - The official SDK's `rpc.preflightPayment` keeps its upstream name;
@@ -19,4 +17,4 @@ collision with a separately funded Instawards project of the old name.
   v2.0.3 and unchanged by this rename), benchmark verification 68/68, CI green.
 
 Gates unchanged: A–E conditional, F Adoption not ready (pilot zero,
-npm not published, external review zero).
+npm published 2026-12-16, external review zero).
