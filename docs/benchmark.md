@@ -1,6 +1,6 @@
 # Stellar Pre-Flight — public benchmark
 
-Mock rows re-run 2026-12-15T22:02:22.917Z by `node scripts/benchmark.mjs --mock-only --preserve-testnet`.
+Mock rows re-run 2026-12-16T00:17:07.013Z by `node scripts/benchmark.mjs --mock-only --preserve-testnet`.
 Testnet rows were NOT re-run: they are preserved verbatim from the
 2026-12-15T21:58:54.866Z run (verdicts, finding codes, latencies, hashes and
 attempt outcomes exactly as recorded then). Combined totals below therefore
@@ -21,15 +21,15 @@ before any submission, from Horizon account state (or a mock fixture).
 **Native Stellar SDK baseline** — defined honestly. Classic payments have no
 Horizon dry-run endpoint, and Soroban RPC `simulateTransaction` does not
 simulate classic payment operations (probed live in the preserved testnet run: `transaction contains unsupported operation type: OperationTypePayment`).
+
 > **Correction (P0 audit, 2026-12-16):** current official SDK docs
 > document `rpc.preflightPayment(server, request)` — an advisory
 > classic-payment check against current ledger state. It is **not**
-> exported by `@stellar/stellar-sdk` 17.5.0 (the version installed and
-> latest on npm at audit time, verified directly), so it could not be
-> part of this benchmark's baseline. Any statement that the SDK has no
-> classic-payment preflight is withdrawn; the next benchmark run must
-> include `rpc.preflightPayment` as a baseline when an SDK exporting it
-> is available. See `docs/p0-audit.md` P0-9.
+> exported by `@stellar/stellar-sdk` 17.5.0 (installed/latest on npm at
+> audit time, verified directly), so it could not be part of this
+> baseline. Any statement that the SDK has no classic-payment preflight
+> is withdrawn; the next benchmark must include it when available.
+> See `docs/p0-audit.md` P0-9.
 
 What the SDK (`@stellar/stellar-sdk` 17.5.0) can check before submit is:
 
@@ -75,27 +75,27 @@ the ground-truth attempt, made only after both detectors have spoken.
   share the group time divided by row count. These are single-run figures,
   not a latency guarantee.
 
-## Results (mock re-run 2026-12-15T22:02:22.917Z + preserved testnet 2026-12-15T21:58:54.866Z)
+## Results (mock re-run 2026-12-16T00:17:07.013Z + preserved testnet 2026-12-15T21:58:54.866Z)
 
 | detector | rows | TP | FP | TN | FN | accuracy | detection (recall) | FPR | FNR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Pre-Flight (all rows) | 154 | 83 | 7 | 62 | 2 | 94.2% | 97.7% | 10.1% | 2.4% |
-| SDK build-only (all rows) | 154 | 16 | 1 | 68 | 69 | 54.5% | 18.8% | 1.5% | 81.2% |
+| Pre-Flight (all rows) | 154 | 84 | 7 | 61 | 2 | 94.2% | 97.7% | 10.3% | 2.3% |
+| SDK build-only (all rows) | 154 | 16 | 1 | 67 | 70 | 53.9% | 18.6% | 1.5% | 81.4% |
 | SDK build + memo guard (testnet rows only) | 26 | 4 | 0 | 8 | 14 | 46.2% | 22.2% | 0.0% | 77.8% |
-| Pre-Flight (mock rows) | 128 | 66 | 7 | 54 | 1 | 93.8% | 98.5% | 11.5% | 1.5% |
+| Pre-Flight (mock rows) | 128 | 67 | 7 | 53 | 1 | 93.8% | 98.5% | 11.7% | 1.5% |
 | Pre-Flight (testnet rows) | 26 | 17 | 0 | 8 | 1 | 96.2% | 94.4% | 0.0% | 5.6% |
 | SDK build-only (testnet rows) | 26 | 3 | 0 | 8 | 15 | 42.3% | 16.7% | 0.0% | 83.3% |
 
 Pre-Flight exact verdict match (GO/RISKY/WILL_FAIL, not just binary):
 **94.2%** of 154 rows.
-Expected mix: GO 69, WILL_FAIL 68, RISKY 17.
+Expected mix: GO 68, WILL_FAIL 68, RISKY 18.
 Testnet ground truth confirmed by the real attempt on 26/26 rows (preserved 2026-12-15T21:58:54.866Z run).
 
 Latency (median / p95, ms): Pre-Flight mock
-0.328 / 0.619,
+0.335 / 0.743,
 Pre-Flight testnet
 1023.949 / 2784.72,
-SDK build all rows 0.443 / 0.761, SDK memo guard (testnet) 125.063 / 168.352.
+SDK build all rows 0.353 / 0.756, SDK memo guard (testnet) 125.063 / 168.352.
 Full latency distributions are in the JSON summary.
 
 ### By category
@@ -191,19 +191,7 @@ fresh mock rows above, not re-run on testnet.
 - Verdicts describe ledger state at check time. Balances, trustlines,
   authorization and fees can change before submission; GO is not a
   guarantee. Re-run pre-flight immediately before signing.
-- Mixed run dates: mock rows are from 2026-12-15T22:02:22.917Z, testnet rows from
+- Mixed run dates: mock rows are from 2026-12-16T00:17:07.013Z, testnet rows from
   2026-12-15T21:58:54.866Z. Combined metrics average the two; testnet verdicts
   predate detector changes made after that run and were not recomputed.
 - Latencies are from the machine/conditions of each tier's own run.
-
-## Benchmark v2 (v0.8.0)
-
-`npm run benchmark:v2` writes `data/benchmark-v2.json`, separating mock
-fixtures (128 rows, run 2026-12-15), testnet ground truth (26 rows,
-preserved run 2026-12-15), mainnet observational failures (classified
-after the fact, not a detection benchmark), the native SDK build/memo-guard
-baseline, and the RPC preflight baseline. Precision/recall/FPR/FNR and
-median+p95 latency are reported per section; provider request counts are
-`null` where the source run did not record them. `rpc.preflightPayment`
-is documented by the official SDK but not exported by the installed SDK
-17.5.0, so the RPC baseline is explicitly unavailable, not estimated.

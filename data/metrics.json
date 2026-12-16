@@ -1,9 +1,9 @@
 {
   "schema": "stellar-preflight/metrics@1",
-  "generatedAt": "2026-12-15T22:56:58.736Z",
+  "generatedAt": "2026-12-16T00:17:08.133Z",
   "source": {
-    "benchmarkGeneratedAt": "2026-12-15T22:02:22.917Z",
-    "mockRunAt": "2026-12-15T22:02:22.917Z",
+    "benchmarkGeneratedAt": "2026-12-16T00:17:07.013Z",
+    "mockRunAt": "2026-12-16T00:17:07.013Z",
     "testnetRunAt": "2026-12-15T21:58:54.866Z",
     "testnetPreserved": true,
     "sdkVersion": "17.5.0"
@@ -12,23 +12,23 @@
     "rows": 154,
     "confusion": {
       "n": 154,
-      "tp": 83,
+      "tp": 84,
       "fp": 7,
-      "tn": 62,
+      "tn": 61,
       "fn": 2,
       "accuracy": 0.9416,
       "exactVerdictMatch": 0.9416,
-      "precision": 0.9222,
-      "recall": 0.9765,
-      "falsePositiveRate": 0.1014,
-      "falseNegativeRate": 0.0235
+      "precision": 0.9231,
+      "recall": 0.9767,
+      "falsePositiveRate": 0.1029,
+      "falseNegativeRate": 0.0233
     },
     "latency": {
       "n": 154,
-      "medianMs": 0.362,
+      "medianMs": 0.35,
       "p95Ms": 2016.065,
-      "meanMs": 181.115,
-      "minMs": 0.184,
+      "meanMs": 181.069,
+      "minMs": 0.098,
       "maxMs": 3055.457,
       "throughputRowsPerSecSerial": 5.52
     }
@@ -38,25 +38,25 @@
       "rows": 128,
       "confusion": {
         "n": 128,
-        "tp": 66,
+        "tp": 67,
         "fp": 7,
-        "tn": 54,
+        "tn": 53,
         "fn": 1,
         "accuracy": 0.9375,
         "exactVerdictMatch": 0.9375,
-        "precision": 0.9041,
-        "recall": 0.9851,
-        "falsePositiveRate": 0.1148,
-        "falseNegativeRate": 0.0149
+        "precision": 0.9054,
+        "recall": 0.9853,
+        "falsePositiveRate": 0.1167,
+        "falseNegativeRate": 0.0147
       },
       "latency": {
         "n": 128,
-        "medianMs": 0.328,
-        "p95Ms": 0.619,
-        "meanMs": 0.443,
-        "minMs": 0.195,
-        "maxMs": 8.876,
-        "throughputRowsPerSecSerial": 2255.86
+        "medianMs": 0.335,
+        "p95Ms": 0.743,
+        "meanMs": 0.388,
+        "minMs": 0.098,
+        "maxMs": 2.991,
+        "throughputRowsPerSecSerial": 2574.47
       }
     },
     "testnet": {

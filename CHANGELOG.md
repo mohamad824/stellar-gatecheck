@@ -2,8 +2,42 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.8.1 currently). Metrics below are
+`package.json` (0.9.0 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 0.9.0 — Master Upgrade (2026-12-16)
+
+The v8 state is preserved exactly as git tag `v0.8.1` (commit
+`de89fbd`, 193 tests); v9 is everything after that tag. Version
+surfaces (package, lock, `src/version.js`, REST `/health`, MCP
+serverInfo, CLI `--version`, README, evidence) are synchronized at
+0.9.0 with an automated consistency test. No verdict, proposal,
+approval-payload, REST `rest@1`, or MCP tool schema changes; see
+`docs/version-compatibility.md` and `docs/migration-guide.md`.
+
+- Performance/reliability (post-tag, pre-release): batch per-chunk
+  dedupe, concurrency clamp 1..32 (default 16), cooperative
+  cancellation; provider backoff+jitter+Retry-After, circuit breaker,
+  bounded LRU cache, in-flight dedupe; REST shared providers,
+  per-row upstream budget, bearer-token fail-closed non-loopback
+  bind; MCP bounded tool queue + handoff mutex. Measured batch
+  baseline-vs-after in `data/perf-batch.json` /
+  `docs/master-upgrade-audit.md` (500 rows −45% median, mock).
+- Security: persistent anti-replay nonce store
+  (`src/nonce-store.js`, file or host-provided, atomic consume,
+  fail-closed; MCP `PREFLIGHT_NONCE_STORE_PATH`) so consumed
+  approvals stay consumed across restarts; Guardian bypass audit
+  fixes (recursive secret scan, reserved host-only parameters
+  refused, typed booleans/numerics, MCP per-row upstream budget).
+  Report: `docs/security-audit.md`.
+- UX: checker closer to the hero on mobile, freshness pill marks
+  verdicts stale after 60 s, batch/audit rendering capped at 100
+  cards with show-more (summary/exports cover all rows).
+- Adoption: error code reference, version compatibility matrix,
+  migration guide, npm scoped-name investigation (unscoped name is
+  a different project; no publish performed), framing as security
+  infrastructure for AI-powered Stellar payments.
+- Tests 193 (v0.8.1 tag) → 212, all passing.
 
 ## 0.8.1 — final hardening (2026-12-16)
 

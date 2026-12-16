@@ -1,9 +1,9 @@
 # Stellar Pre-Flight — publication metrics
 
-Recomputed 2026-12-15T22:56:58.736Z by `node scripts/metrics.mjs` from recorded
+Recomputed 2026-12-16T00:17:08.133Z by `node scripts/metrics.mjs` from recorded
 data only (`data/benchmark.json`, `data/repair-validation.json`,
 `data/claimable-validation.json`); raw output in `data/metrics.json`.
-Mock run 2026-12-15T22:02:22.917Z; testnet rows preserved from
+Mock run 2026-12-16T00:17:07.013Z; testnet rows preserved from
 2026-12-15T21:58:54.866Z (not re-run). SDK 17.5.0.
 
 > **rpc.preflightPayment:** official SDK docs document
@@ -17,12 +17,12 @@ Mock run 2026-12-15T22:02:22.917Z; testnet rows preserved from
 
 | tier | rows | accuracy | FPR | FNR | latency median ms | p95 ms | throughput rows/s (serial-equiv.) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| overall | 154 | 94.16% | 10.14% | 2.35% | 0.362 | 2016.065 | 5.52 |
-| mock | 128 | 93.75% | 11.48% | 1.49% | 0.328 | 0.619 | 2255.86 |
+| overall | 154 | 94.16% | 10.29% | 2.33% | 0.35 | 2016.065 | 5.52 |
+| mock | 128 | 93.75% | 11.67% | 1.47% | 0.335 | 0.743 | 2574.47 |
 | testnet | 26 | 96.15% | 0.00% | 5.56% | 1023.949 | 2784.72 | 0.93 |
 
-Overall confusion: TP 83, FP 7, TN 62, FN 2;
-precision 92.22%, recall 97.65%,
+Overall confusion: TP 84, FP 7, TN 61, FN 2;
+precision 92.31%, recall 97.67%,
 exact verdict match 94.16%.
 
 ## Repair / claimable correctness (recorded testnet validation)

@@ -320,13 +320,13 @@ Verdict computed before each attempt; hashes are the actual payment transactions
   the ground truth below. Templates in `docs/templates/`. No analytics
   or tracking installed; consent-only design documented there.
 - [Public benchmark](docs/benchmark.md): 154 designed payment rows
-  (128 mock-Horizon re-run 2026-12-15T22:02:22.917Z + 26 live testnet rows
+  (128 mock-Horizon re-run 2026-12-16 + 26 live testnet rows
   preserved verbatim from 2026-12-15T21:58:54.866Z, ground truth confirmed
   26/26 by real attempts in that run; combined totals mix the two dates)
   vs the native SDK baseline (build-only, plus SEP-29 memo guard on
   testnet rows). Combined: Pre-Flight accuracy 94.2%, detection 97.7%,
-  FPR 10.1%, FNR 2.4%; mock-only accuracy 93.8%, detection 98.5%; SDK
-  build-only detection 18.8%. Exact duplicates, lowercase look-alike codes
+  FPR 10.3%, FNR 2.3%; mock-only accuracy 93.8%, detection 98.5%; SDK
+  build-only detection 18.6%. Exact duplicates, lowercase look-alike codes
   and issued-`XLM` look-alikes are flagged RISKY; remaining misses are
   published in the report, not hidden. Raw rows: `data/benchmark.json`;
   reproduce with `npm run benchmark`.
@@ -402,6 +402,26 @@ roadmap (in `docs/`).
   verdict layout.
 - Docs: `docs/architecture.md`, `docs/provider-matrix.md`,
   `docs/api.md`, `docs/mcp.md`, `docs/metrics.md`.
+
+## v0.9.0 Master Upgrade (16 Dec 2026)
+
+The v0.8.1 state is preserved as git tag `v0.8.1` (`de89fbd`); v0.9.0
+adds, without changing verdict/proposal/REST `rest@1`/MCP schemas:
+
+- **Performance/reliability** — batch dedupe + concurrency clamp +
+  cancellation, provider backoff/jitter/Retry-After + circuit
+  breaker + bounded cache, REST shared providers + per-row upstream
+  budget + fail-closed non-loopback auth, MCP bounded tool queue.
+  Measured baseline vs after: `docs/master-upgrade-audit.md`.
+- **Security** — persistent anti-replay nonce store (file or
+  host-provided, fail-closed; MCP `PREFLIGHT_NONCE_STORE_PATH`) so
+  consumed approvals survive restarts; Guardian bypass audit fixes.
+  Report: `docs/security-audit.md`.
+- **UX** — mobile hero compact (checker closer), freshness pill
+  stale after 60 s, capped batch rendering.
+- **Adoption** — `docs/error-codes.md`,
+  `docs/version-compatibility.md`, `docs/migration-guide.md`,
+  `docs/npm-publishing.md` (scoped-name investigation; not published).
 
 ## v0.8.1 final hardening (16 Dec 2026)
 

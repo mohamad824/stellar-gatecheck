@@ -240,7 +240,7 @@ export function buildMockScenarios() {
     S("A12", "authorization", "auth-required, exact sender balance", "GO", "authorized both sides, sender bal = amount",
       { accounts: { [SENDER]: senderAcct({ balances: [nat("100.0000000"), tl("USDC", ISS, { limit: "100000.0000000", balance: "10.0000000" })] }),
                     [ISS]: issuerAcct({ auth_required: true, auth_revocable: true }) } }),
-    S("A13", "authorization", "trustline without is_authorized field", "GO", "field absent (non-auth asset shape); treated as authorized",
+    S("A13", "authorization", "trustline without is_authorized field", "RISKY", "field absent = malformed/incomplete provider data since audit-8 completeness rules; RISKY, never assumed authorized",
       { accounts: { [DEST]: destAcct({ balances: [nat("100.0000000"),
         { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: ISS,
           limit: "1000.0000000", balance: "100.0000000", buying_liabilities: "0.0000000", selling_liabilities: "0.0000000" }] }) } }),
