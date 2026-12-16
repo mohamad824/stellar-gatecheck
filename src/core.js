@@ -195,7 +195,11 @@ const toStroopsMemo = boundedMemo(4096, (s) => {
   if (!m) return null;
   const whole = m[2] !== undefined || s.includes(".") ? (m[1] && !s.startsWith(".") ? m[1] : "0") : m[1];
   const frac = (s.startsWith(".") ? m[1] : m[2] || "").padEnd(7, "0");
-  return BigInt(whole) * 10000000n + BigInt(frac || "0");
+  const stroops = BigInt(whole) * 10000000n + BigInt(frac || "0");
+  // int64 ceiling: a larger amount cannot exist on-ledger, and
+  // accepting it broke fmtStroops->toStroops roundtrip (fuzz crash
+  // 2026-12-17, ClusterFuzzLite run 49923299966).
+  return stroops > 9223372036854775807n ? null : stroops;
 });
 export function toStroops(x) {
   const s = String(x ?? "").trim();

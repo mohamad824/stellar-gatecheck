@@ -1,14 +1,24 @@
 # Release history — Stellar Gatecheck
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.1.2 held-out #4 gap fixes (adoption gate still not ready — see
+v2.1.3 Scorecard hardening (v2.1.2 held-out #4 gap fixes) (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.1.2 currently; npm serves 2.1.0, published
-2026-12-16 — 2.1.2 is not published to npm yet). Metrics below are
+`package.json` (2.1.3 currently; npm serves 2.1.0, published
+2026-12-16 — 2.1.3 is not published to npm yet). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
-495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split.
+495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression.
+
+## 2.1.3 — Scorecard hardening (2026-12-17)
+
+Fuzzing (ClusterFuzzLite target + scheduled mutation fuzzing),
+SLSA-signed release workflow, soroban-sdk 26 dependency upgrade
+clearing both Rust Dependabot alerts, tighter branch protection,
+cargo Dependabot coverage, CII Best Practices answers prepared
+(badge registration still needs the maintainer account). No
+verdict-behaviour change. **v2.1.3 is not published to npm yet.**
+519 tests. See `docs/release-notes-2.1.3.md`.
 
 ## 2.1.2 — held-out #4 gap fixes, held-out #5 (2026-12-16)
 

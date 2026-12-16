@@ -1,17 +1,17 @@
-# Version compatibility matrix (through 2.1.2)
+# Version compatibility matrix (through 2.1.3)
 
-Pin a commit or tag if you embed the SDK (current repo: `v2.1.2`;
+Pin a commit or tag if you embed the SDK (current repo: `v2.1.3`;
 npm serves `stellar-gatecheck@2.1.0`, published 2026-12-16 —
-v2.1.2 is not published to npm yet). Verdict/finding codes and REST success bodies are
+v2.1.3 is not published to npm yet). Verdict/finding codes and REST success bodies are
 additive within a minor version; breaking changes are listed in
 `CHANGELOG.md` + `docs/migration-guide.md`.
 
-| Surface | Version marker | v0.8.1 (tag `v0.8.1`, `de89fbd`) | v0.9.0 | 2.1.2 (current repo; rc.1–rc.8 tags preserved) |
+| Surface | Version marker | v0.8.1 (tag `v0.8.1`, `de89fbd`) | v0.9.0 | 2.1.3 (current repo; rc.1–rc.8 tags preserved) |
 |---|---|---|---|---|
-| Package | `package.json` / `src/version.js` `VERSION` | 0.8.1 | 0.9.0 | 2.1.2 in repo (not yet on npm); unscoped name `stellar-gatecheck@2.1.0` published on npm 2026-12-16 (0.9.1–0.9.3, rc.1–rc.8 tags preserved) |
+| Package | `package.json` / `src/version.js` `VERSION` | 0.8.1 | 0.9.0 | 2.1.3 in repo (not yet on npm); unscoped name `stellar-gatecheck@2.1.0` published on npm 2026-12-16 (0.9.1–0.9.3, rc.1–rc.8 tags preserved) |
 | REST schema | `stellar-gatecheck/rest@1`, `x-gatecheck-schema` header, `GET /v1/schema` | rest@1 | rest@1 (additive: reserved-parameter refusal) | rest@1 (additive: `/health` outside concurrency cap, byte-counted body cap, `504 deadline_exceeded`, generic `request_failed`; success bodies unchanged) |
-| MCP | protocol `2024-11-05`, `serverInfo.version`, 19 tools | 0.8.1 | 0.9.0, same 16 tools | 2.1.2, 19 tools (incl. read-only `receipt_anchor_status`), optional server-side policy gate (`GATECHECK_POLICY_PATH`) |
-| CLI | `node cli.mjs --version` | 0.8.1 | 0.9.0 | 2.1.2 (adds `path-quote` in rc.8) |
+| MCP | protocol `2024-11-05`, `serverInfo.version`, 19 tools | 0.8.1 | 0.9.0, same 16 tools | 2.1.3, 19 tools (incl. read-only `receipt_anchor_status`), optional server-side policy gate (`GATECHECK_POLICY_PATH`) |
+| CLI | `node cli.mjs --version` | 0.8.1 | 0.9.0 | 2.1.3 (adds `path-quote` in rc.8) |
 | Proposal format | `proposal.v` | v2 (v1 accepted) | v2 (v1 accepted, unchanged) | v2 (v1 accepted, unchanged) |
 | Approval payload | `approvalCanonicalPayload` `v: 1` | v1 | v1 (signatures remain valid across the upgrade) | v1 (unchanged) |
 | Receipt / diagnosis schemas | digest over canonical JSON; `stellar-gatecheck/diagnosis@1` | @1 | @1 | @1 |
@@ -25,7 +25,7 @@ additive within a minor version; breaking changes are listed in
 Compatibility rules:
 
 - A v0.8.1 proposal/approval pair verifies under v0.9.0 and
-  2.1.2 (same digest bindings and canonical payload); replay
+  2.1.3 (same digest bindings and canonical payload); replay
   state is the only new input — pass the same
   `seenDigests`/`nonceStore` you used before, or approvals consumed
   pre-upgrade are forgotten unless a persistent store was already in
@@ -42,5 +42,5 @@ Compatibility rules:
   version the assets, no API compatibility promise for `app.js`
   internals. SDK subpath exports are the embedding surface.
 - `stellar-gatecheck@2.1.0` is published on npm (2026-12-16);
-  v2.1.2 is not published to npm yet — install v2.1.0 from npm or
-  v2.1.2 from this repo (`docs/npm-publishing.md`).
+  v2.1.3 is not published to npm yet — install v2.1.0 from npm or
+  v2.1.3 from this repo (`docs/npm-publishing.md`).

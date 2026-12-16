@@ -1,0 +1,23 @@
+name: Fuzz parsers
+on:
+  pull_request:
+    paths: ["src/**", "fuzz/**", "scripts/fuzz.mjs"]
+  schedule:
+    - cron: "43 3 * * *"
+  workflow_dispatch:
+permissions: read-all
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/fuzz.mjs --seconds 60
