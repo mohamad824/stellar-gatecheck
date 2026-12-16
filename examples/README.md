@@ -31,5 +31,20 @@ and [`docs/integration-guide.md`](../docs/integration-guide.md).
 | `consumer-xdr-consistency.mjs` | CLI + MCP consumer | Same payment via CLI JSON and MCP `gatecheck_repair`; decoded XDR operations must match semantically (sequence/timebounds excluded) |
 | `host-approval.mjs` | Host approval | Host Ed25519 key signs the canonical approval payload; forged approval rejected; prints the `GATECHECK_APPROVAL_PUBLIC_KEY_B64` to configure MCP |
 
+## Verified run commands (2026-12-17, live mainnet read-only)
+
+```bash
+# SDK: verdict GO for genuine Circle USDC to a known holder
+node examples/js-sdk.mjs GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN
+# REST: start the server, then the client (asset identity + failure classify)
+node cli.mjs rest 8787 &
+node examples/rest-client.mjs
+# MCP: stdio server, 19 tools (tools/list verified)
+npm run mcp
+```
+
+These are self-built integration examples against live Horizon/fixture
+data — not third-party integrations, and no production user is claimed.
+
 Every surface follows the same rule: gatecheck before signing, re-check
 if time passes, never treat `ERROR` as GO, signing stays in your wallet.

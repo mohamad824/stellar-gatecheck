@@ -1,10 +1,9 @@
 // Plain-JS SDK example: embed gatecheck in your own service instead of
 // writing recipient validation yourself.
 //   node examples/js-sdk.mjs <destination> <amount> [CODE:ISSUER] [--from G...] [--testnet]
-// Not published to npm yet (registry 404 for both names, checked
-// 2026-12-16) — do not use bare "stellar-gatecheck" import specifiers.
-// Imports are relative clone
-// paths until the unscoped package is published.
+// npm serves stellar-gatecheck@2.1.0 (published 2026-12-16); this repo
+// is v2.1.3, not yet on npm. Relative imports below run from the clone;
+// installed from npm, the same names import from the package root.
 import { HorizonProvider, gatecheckOne, gatecheckBatch, summarize } from "../src/core.js";
 import { buildRepairPlan } from "../src/repair.js";
 import { simulateSavings } from "../src/savings.js";

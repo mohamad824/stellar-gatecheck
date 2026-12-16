@@ -18,10 +18,13 @@ Client config (see `mcp-client-config.example.json` in this folder):
 
 ## Tools
 
-`gatecheck_check`, `gatecheck_batch`, `gatecheck_repair`,
+19 tools: `gatecheck_check`, `gatecheck_batch`, `gatecheck_repair`,
 `gatecheck_batch_repair`, `gatecheck_propose`,
 `gatecheck_signing_handoff`, `gatecheck_confirm`, `savings_simulation`,
-`claimable_audit`.
+`claimable_audit`, `asset_verify`, `failure_risk`, `batch_intelligence`,
+`validate_xdr`, `verify_receipt`, `batch_optimize`, `diagnose_payment`,
+`policy_status`, `policy_reserve_preview`, `receipt_anchor_status`.
+Verified 2026-12-17: `tools/list` over stdio returns all 19.
 
 ## Safe agent loop (approval flow)
 
