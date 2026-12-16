@@ -12,11 +12,11 @@
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
 | A. Functionality | **conditional** | 479 tes (master = tag v2.0.1) + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
-| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track (push workflow ditolak tanpa scope `workflow`), dan batas identitas host tidak terpecahkan di modul. |
+| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI kini berjalan di GitHub Actions (hijau run 49726816183), tetapi batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
 | E. Experience | **conditional** | Quickstart 5 menit + dokumen lengkap; tetapi instalasi hanya dari clone (npm scoped terintegrasi belum publish), tipe TypeScript parsial (7 dari 35 ekspor), tanpa uji pengguna. |
-| F. Adoption | **not ready** | Pilot nol, npm belum diterbitkan, CI belum ter-track, tidak ada bukti pengguna/integrasi eksternal di repo. |
+| F. Adoption | **not ready** | Pilot nol, npm belum diterbitkan, CI berjalan hijau di GitHub Actions, tetapi tidak ada bukti pengguna/integrasi eksternal di repo. |
 
 Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
 dijalankan sendiri; not ready sebagai layanan hosted atau klaim
@@ -116,10 +116,11 @@ serta dapat dioperasikan host.
 
 - **Not verified:** `npm audit` tidak dapat dijalankan dari lingkungan
   build (403 policy registry). Cek advisory manual bukan pengganti.
-- CI `.github/workflows/ci.yml` belum ter-track: push workflow ditolak
-  GitHub karena token tanpa scope `workflow` (file siap di working
-  tree: `npm ci` + `npm test` + `npm run verify:benchmarks`, Node 22,
-  `permissions: contents: read`; ketiga langkah terverifikasi lokal). Action dipin tag mutable,
+- CI `.github/workflows/ci.yml` ter-track dan berjalan di GitHub
+  Actions (`npm ci` + `npm test` + `npm run verify:benchmarks`, Node 22,
+  `permissions: contents: read`; hijau run 49726816183 sesudah run
+  pertama merah mengungkap timer health-check `unref()` yang membatalkan
+  5 tes di Node 22 — diperbaiki). Action dipin tag mutable,
   belum ada Dependabot/Renovate (dicatat audit v0.9.1).
 - Tidak ada audit eksternal/penetration test pihak ketiga.
 - Batas identitas host: MCP stdio tidak dapat membuktikan manusia
@@ -281,8 +282,8 @@ pengembang / 3 batch pilot / 2 integrasi SDK / 1 pilot terdokumentasi
   `@mohamad824/stellar-preflight` sudah terintegrasi di `package.json`
   tetapi kepemilikan scope/akun belum terverifikasi dan publish
   menunggu persetujuan eksplisit.
-- CI: belum ter-track/berjalan dari repo (scope `workflow`); tidak
-  ada badge/status yang dapat dirujuk pengguna.
+- CI: berjalan hijau di GitHub Actions dengan badge README yang dapat
+  dirujuk pengguna (run 49726816183).
 - Tidak ada integrasi eksternal, testimoni, atau data penggunaan yang
   tercatat di repo. Simulasi penghematan bukan bukti adopsi/nilai.
 - Adapter SDP contoh, bukan plugin resmi; tidak ada akses instans SDP
@@ -297,7 +298,8 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 Status gerbang adalah penilaian pada 2.0.1, bukan janji roadmap.
 Adoption (gerbang F) tetap **not ready**: pilot nol, npm belum
-diterbitkan, CI belum ter-track — v2.0.1 tidak mengubah bukti adopsi. Menaikkan
+diterbitkan — CI hijau dan deklarasi TypeScript 35/35 ekspor adalah
+bukti rekayasa, bukan bukti adopsi. Menaikkan
 status memerlukan bukti baru di repo (tes, data bertanggal, dokumen
 selaras), bukan sekadar perubahan kata. Setiap rilis berikutnya sebaiknya
 memperbarui tabel ringkasan dan menyebut bukti yang mengubah status.

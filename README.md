@@ -164,7 +164,9 @@ ledger, not that the verdict was correct;
 - Full claim → evidence mapping, testnet tx hashes, limitations and
   reproduction commands: [evidence.html](evidence.html) and
   [docs/quality-gates.md](docs/quality-gates.md). Adoption is honestly
-  not ready: zero pilots, npm not published, CI not tracked.
+  not ready: zero pilots, npm not published. CI runs on GitHub Actions
+  (badge above; `npm ci` + `npm test` + `npm run verify:benchmarks`), and
+  all 35 exports (root + 34 subpaths) carry TypeScript declarations.
 
 ## Honest limitations
 

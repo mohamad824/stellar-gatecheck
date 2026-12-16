@@ -172,7 +172,7 @@ provenance, Horizon/RPC errors share one taxonomy, SAC derivation
 needs an injected SDK (SEP-41 on-chain unverified), and SEP-2
 federation results are the domain server's claim, not on-chain proof.
 Still not production-ready as a hosted service, not published to npm,
-pilot: none, CI untracked; see `docs/quality-gates.md`.
+pilot: none, CI live on GitHub Actions; see `docs/quality-gates.md`.
 ## v1.0.0-rc.2
 
 Signing handoff validates every handed-off XDR (unsigned, operation
