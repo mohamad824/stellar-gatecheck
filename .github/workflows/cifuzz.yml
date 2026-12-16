@@ -22,6 +22,8 @@ jobs:
           language: javascript
           sanitizer: coverage
       - name: Run fuzzers
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         uses: google/clusterfuzzlite/actions/run_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c
         with:
           language: javascript
