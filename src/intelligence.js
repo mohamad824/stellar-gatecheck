@@ -16,6 +16,7 @@ const RESPONSIBLE = {
   ledger_unavailable: "infrastructure", stale_ledger_data: "infrastructure",
   snapshot_inconsistent: "infrastructure", issuer_flags_unavailable: "infrastructure",
   source_unavailable: "infrastructure", lookalike_native: "sender",
+  tx_bad_auth: "sender", op_bad_auth: "sender",
 };
 export const responsibleParty = (code) => RESPONSIBLE[code] || "unknown";
 

@@ -24,7 +24,8 @@
     "benchmark:v2": "node scripts/benchmark-v2.mjs",
     "sdp-demo": "node examples/sdp-workflow-demo.mjs",
     "perf:batch": "node --expose-gc scripts/perf-batch.mjs",
-    "load:rest": "node scripts/load-rest.mjs"
+    "load:rest": "node scripts/load-rest.mjs",
+    "validate-signer": "node scripts/validate-signer-readiness.mjs"
   },
   "keywords": [
     "stellar",
@@ -85,7 +86,10 @@
     "./nonce-store": "./src/nonce-store.js",
     "./policy": "./src/policy.js",
     "./observability": "./src/observability.js",
-    "./webhooks": "./src/webhooks.js"
+    "./webhooks": "./src/webhooks.js",
+    "./anomaly": "./src/anomaly.js",
+    "./fee-advice": "./src/fee-advice.js",
+    "./signer-readiness": "./src/signer-readiness.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -128,7 +132,10 @@
     "src/nonce-store.js",
     "src/policy.js",
     "src/observability.js",
-    "src/webhooks.js"
+    "src/webhooks.js",
+    "src/anomaly.js",
+    "src/fee-advice.js",
+    "src/signer-readiness.js"
   ],
   "engines": {
     "node": ">=22.12.0"

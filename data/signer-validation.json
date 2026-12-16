@@ -1,0 +1,150 @@
+{
+  "generatedAt": "2026-12-16T01:45:43.566Z",
+  "network": "testnet",
+  "multisigAccount": "GABRZRMO4SBUCTA3CQ3HBLGN7KIM5OGRJWEFLDFV2REJPT2TGK5YLD2O",
+  "cosigner": "GCYEEOTUZ4PTCIBDJPKBD6N2GTINPJGFPIPY2DO5VBR2F64C77IOMR5O",
+  "controlAccount": "GAGEWNKJQWMA5G4VA2NMTAK2Y46XWGTOFV5BTXUR42EIQBF2QIO3N7S6",
+  "setupTxHash": "275ff4c824d3b8ccaf9843f217f58d084aad07c0532b877f38f669d94c3a2348",
+  "structural": {
+    "readiness": "structurally_sufficient",
+    "multisigRequired": true,
+    "totalWeight": 2,
+    "threshold": 2,
+    "thresholds": {
+      "low": 1,
+      "medium": 2,
+      "high": 2
+    },
+    "signers": [
+      {
+        "key": "GABRZRMO4SBUCTA3CQ3HBLGN7KIM5OGRJWEFLDFV2REJPT2TGK5YLD2O",
+        "weight": 1,
+        "type": "ed25519_public_key",
+        "isMaster": true
+      },
+      {
+        "key": "GCYEEOTUZ4PTCIBDJPKBD6N2GTINPJGFPIPY2DO5VBR2F64C77IOMR5O",
+        "weight": 1,
+        "type": "ed25519_public_key",
+        "isMaster": false
+      }
+    ],
+    "correct": true
+  },
+  "total": 3,
+  "correct": 3,
+  "results": [
+    {
+      "name": "multisig master-only signature must fail op_bad_auth",
+      "account": "GABRZRMO4SBUCTA3CQ3HBLGN7KIM5OGRJWEFLDFV2REJPT2TGK5YLD2O",
+      "availableSigners": [
+        "GABRZRMO4SBUCTA3CQ3HBLGN7KIM5OGRJWEFLDFV2REJPT2TGK5YLD2O"
+      ],
+      "readinessBeforeAttempt": "insufficient_available_weight",
+      "threshold": 2,
+      "thresholds": {
+        "low": 1,
+        "medium": 2,
+        "high": 2
+      },
+      "masterWeight": 1,
+      "totalWeight": 2,
+      "multisigRequired": true,
+      "availableWeight": 1,
+      "shortfall": 1,
+      "minimalSignerSets": [
+        {
+          "signers": [
+            "GABRZRMO4SBUCTA3CQ3HBLGN7KIM5OGRJWEFLDFV2REJPT2TGK5YLD2O",
+            "GCYEEOTUZ4PTCIBDJPKBD6N2GTINPJGFPIPY2DO5VBR2F64C77IOMR5O"
+          ],
+          "totalWeight": 2
+        }
+      ],
+      "readAtLedger": null,
+      "source": "Horizon testnet (https://horizon-testnet.stellar.org)",
+      "attemptOk": false,
+      "txHash": null,
+      "chainResultCodes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_bad_auth"
+        ]
+      },
+      "expectReadiness": "insufficient_available_weight",
+      "expectOk": false,
+      "expectCode": "op_bad_auth",
+      "correct": true
+    },
+    {
+      "name": "multisig both signatures succeed",
+      "account": "GABRZRMO4SBUCTA3CQ3HBLGN7KIM5OGRJWEFLDFV2REJPT2TGK5YLD2O",
+      "availableSigners": [
+        "GABRZRMO4SBUCTA3CQ3HBLGN7KIM5OGRJWEFLDFV2REJPT2TGK5YLD2O",
+        "GCYEEOTUZ4PTCIBDJPKBD6N2GTINPJGFPIPY2DO5VBR2F64C77IOMR5O"
+      ],
+      "readinessBeforeAttempt": "ready",
+      "threshold": 2,
+      "thresholds": {
+        "low": 1,
+        "medium": 2,
+        "high": 2
+      },
+      "masterWeight": 1,
+      "totalWeight": 2,
+      "multisigRequired": true,
+      "availableWeight": 2,
+      "shortfall": 0,
+      "minimalSignerSets": [
+        {
+          "signers": [
+            "GABRZRMO4SBUCTA3CQ3HBLGN7KIM5OGRJWEFLDFV2REJPT2TGK5YLD2O",
+            "GCYEEOTUZ4PTCIBDJPKBD6N2GTINPJGFPIPY2DO5VBR2F64C77IOMR5O"
+          ],
+          "totalWeight": 2
+        }
+      ],
+      "readAtLedger": null,
+      "source": "Horizon testnet (https://horizon-testnet.stellar.org)",
+      "attemptOk": true,
+      "txHash": "bfd628422717a27475802c478c968d2321ce22de09071b75df694f40ec22b0a6",
+      "chainResultCodes": null,
+      "expectReadiness": "ready",
+      "expectOk": true,
+      "expectCode": null,
+      "correct": true
+    },
+    {
+      "name": "single-signer control succeeds",
+      "account": "GAGEWNKJQWMA5G4VA2NMTAK2Y46XWGTOFV5BTXUR42EIQBF2QIO3N7S6",
+      "availableSigners": [
+        "GAGEWNKJQWMA5G4VA2NMTAK2Y46XWGTOFV5BTXUR42EIQBF2QIO3N7S6"
+      ],
+      "readinessBeforeAttempt": "ready",
+      "threshold": 0,
+      "thresholds": {
+        "low": 0,
+        "medium": 0,
+        "high": 0
+      },
+      "masterWeight": 1,
+      "totalWeight": 1,
+      "multisigRequired": false,
+      "availableWeight": 1,
+      "shortfall": 0,
+      "minimalSignerSets": [
+        []
+      ],
+      "readAtLedger": null,
+      "source": "Horizon testnet (https://horizon-testnet.stellar.org)",
+      "attemptOk": true,
+      "txHash": "2f6f0eab803b4dad0d954c883035832fe450fb6ac13e329cae3eb84bb9dc7511",
+      "chainResultCodes": null,
+      "expectReadiness": "ready",
+      "expectOk": true,
+      "expectCode": null,
+      "correct": true
+    }
+  ],
+  "note": "Throwaway testnet accounts; secret keys were held in memory only and never written. Readiness was assessed from the Horizon account record before each attempt."
+}
