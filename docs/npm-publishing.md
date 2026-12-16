@@ -37,7 +37,7 @@ Publish checklist, in order, once authorized:
    owned, stop — do not fall back to the unscoped name.
 2. Apply `docs/npm-scoped-publish.patch`; confirm `package.json`
    name is `@mohamad824/stellar-preflight` and version is the
-   intended prerelease (e.g. `1.0.0-rc.6`).
+   intended prerelease (e.g. `1.0.0-rc.7`).
 3. `npm test` green, then `npm pack --dry-run` and inspect the
    tarball file list against the `files` allowlist (no `.github/`,
    tests, or data beyond the listed JSON; `README.md`,

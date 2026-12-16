@@ -1,6 +1,6 @@
 {
   "name": "stellar-preflight",
-  "version": "1.0.0-rc.6",
+  "version": "1.0.0-rc.7",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -26,7 +26,9 @@
     "perf:batch": "node --expose-gc scripts/perf-batch.mjs",
     "load:rest": "node scripts/load-rest.mjs",
     "validate-signer": "node scripts/validate-signer-readiness.mjs",
-    "wild-accounts": "node scripts/wild-accounts.mjs"
+    "wild-accounts": "node scripts/wild-accounts.mjs",
+    "heldout-benchmark": "node scripts/heldout-benchmark.mjs",
+    "deploy-anchor": "node scripts/deploy-anchor.mjs"
   },
   "keywords": [
     "stellar",
@@ -94,7 +96,12 @@
     "./fee-advice": "./src/fee-advice.js",
     "./signer-readiness": "./src/signer-readiness.js",
     "./ssrf": "./src/ssrf.js",
-    "./redact": "./src/redact.js"
+    "./redact": "./src/redact.js",
+    "./sep41": {
+      "types": "./src/sep41.d.ts",
+      "default": "./src/sep41.js"
+    },
+    "./anchor": "./src/anchor.js"
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -145,7 +152,13 @@
     "src/signer-readiness.js",
     "src/ssrf.js",
     "src/redact.js",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "src/sep41.js",
+    "src/sep41.d.ts",
+    "src/anchor.js",
+    "data/anchor.json",
+    "contracts/receipt-anchor/src/lib.rs",
+    "contracts/receipt-anchor/Cargo.toml"
   ],
   "engines": {
     "node": ">=22.12.0"

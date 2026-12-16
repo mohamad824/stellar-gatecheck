@@ -130,6 +130,14 @@ sticky per cooldown so one verdict never mixes two providers'
 snapshots. Still not production-ready as a hosted service; see
 `docs/quality-gates.md`.
 
+## v1.0.0-rc.7
+
+Receipt Anchor contract stores only receipt digests + verdict codes;
+first anchor wins so records cannot be re-dated. `src/anchor.js` never
+signs (unsigned XDR only) and verification is fail-closed UNKNOWN.
+SEP-41/SAC verification is simulation-only, unsigned, fail-closed
+UNKNOWN on any evidence gap, and never emits a safety label.
+
 ## v1.0.0-rc.6
 
 Dynamic issuer verification fetches issuer-controlled

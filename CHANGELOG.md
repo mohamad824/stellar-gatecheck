@@ -2,8 +2,42 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (1.0.0-rc.6 currently). Metrics below are
+`package.json` (1.0.0-rc.7 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 1.0.0-rc.7 — Soroban receipt anchor, SEP-41/SAC minimal, held-out benchmark, mainnet case study (2026-12-16)
+
+Separate release candidate on top of rc.6; tag `v1.0.0-rc.6` preserved.
+Not published to npm; pilot: none; CI workflow still untracked. 426 tests.
+
+- Receipt Anchor Soroban contract (`contracts/receipt-anchor`, 3,017-byte
+  Wasm) deployed on testnet: contract
+  `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`, deploy tx
+  `3e1a8e37…`, first anchored digest is the demo WILL_FAIL receipt
+  (anchor tx `f3c79f0e…`). First anchor wins, digest-only storage, no
+  payment details on-chain. `src/anchor.js` builds unsigned anchor XDR
+  and verifies read-only fail-closed (`docs/receipt-anchor.md`,
+  `data/anchor.json`). Anchoring proves existence by the anchor ledger,
+  not verdict correctness. No mainnet contract claimed.
+- Minimal SEP-41/SAC verification (`src/sep41.js`, exported
+  `stellar-preflight/sep41`): RPC instance/executable/TTL checks plus
+  simulated `decimals/name/symbol/balance`, fail-closed UNKNOWN on any
+  evidence gap, `safetyLabel` always null. Live read-only evidence:
+  mainnet native + USDC SAC and testnet native SAC
+  `INTERFACE_VERIFIED_MINIMAL`; archived-TTL case correctly UNKNOWN
+  (`docs/sep41-sac-verification.md`). Transfer/admin behaviour not
+  tested and not claimed.
+- Held-out benchmark (`docs/heldout-benchmark.md`): 93 rows, scenarios
+  locked by hash before the first run, no verdict rule changed for it.
+  Accuracy 90.3%, precision 85.7%, recall 95.5%, F1 90.3%, exact match
+  84/93; all 9 misses published. Lower than the in-sample public
+  benchmark, as expected — reported as-is, not tuned toward a target.
+- Real mainnet case study (`docs/mainnet-case-study.md`): a 2,674.81
+  USDC payment failed `paymentUnderfunded` one ledger before its
+  funding credit arrived; Pre-Flight verdicts on the identical payment
+  documented read-only. External feedback on this project: none yet
+  (0 stars/forks/issues, pilot zero) — stated explicitly, with a
+  ready-to-send request draft that has not been sent.
 
 ## 1.0.0-rc.6 — throughput, dynamic issuer, spending reservations, wild 500 (2026-12-16)
 

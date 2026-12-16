@@ -1,0 +1,2512 @@
+{
+  "schema": "stellar-preflight/heldout-benchmark@1",
+  "generatedAt": "2026-12-16T03:15:33.055Z",
+  "reproducibility": {
+    "packageVersion": "1.0.0-rc.6",
+    "nodeVersion": "v24.22.1",
+    "command": "node scripts/heldout-benchmark.mjs",
+    "dataset": "data/heldout-scenarios.json",
+    "datasetSha256": "d4c5b0c60330db79a2217f0def9756c77a39b5f6fd4a666041b10d5c9f230618",
+    "datasetLockedAt": "2026-12-16T03:14:14Z",
+    "note": "Expected verdicts locked by hash before the first run; no verdict rule was changed for this dataset."
+  },
+  "methodology": {
+    "evidenceTier": "mock Horizon-shaped fixtures through preflightOne/preflightBatch; ground truth = designed protocol outcome in the locked dataset, not a live attempt",
+    "separation": "Scenario names/mechanisms were checked against docs/benchmark.md and data/benchmark-v2.json (128 mock + 26 preserved testnet rows) to avoid re-using benchmark scenarios. Held-out here means: not in that benchmark and never used to tune verdict rules. It does not claim the author was blind to product documentation (AGENTS.md / docs/benchmark.md were read), nor that no unit test anywhere touches a related mechanism.",
+    "positiveClass": "expected RISKY or WILL_FAIL; negative = expected GO; predicted positive = verdict != GO (same convention as docs/benchmark.md)",
+    "batchSemantics": "rows in a group are one preflightBatch call; expected values assume sequential submission in row order, as in the public benchmark",
+    "check": {
+      "scenarios": 78,
+      "rows": 93,
+      "nameOverlap": 0
+    }
+  },
+  "expectedCounts": {
+    "GO": 49,
+    "WILL_FAIL": 28,
+    "RISKY": 16
+  },
+  "binary": {
+    "n": 93,
+    "tp": 42,
+    "fp": 7,
+    "tn": 42,
+    "fn": 2,
+    "accuracy": 0.9032,
+    "precision": 0.8571,
+    "recall": 0.9545,
+    "f1": 0.9032,
+    "falsePositiveRate": 0.1429,
+    "falseNegativeRate": 0.0455
+  },
+  "multiclass": {
+    "labels": [
+      "GO",
+      "RISKY",
+      "WILL_FAIL"
+    ],
+    "matrix": {
+      "GO": {
+        "GO": 42,
+        "RISKY": 4,
+        "WILL_FAIL": 3
+      },
+      "RISKY": {
+        "GO": 1,
+        "RISKY": 15,
+        "WILL_FAIL": 0
+      },
+      "WILL_FAIL": {
+        "GO": 1,
+        "RISKY": 0,
+        "WILL_FAIL": 27
+      }
+    },
+    "perClass": {
+      "GO": {
+        "support": 49,
+        "tp": 42,
+        "fp": 2,
+        "fn": 7,
+        "precision": 0.9545,
+        "recall": 0.8571,
+        "f1": 0.9032
+      },
+      "RISKY": {
+        "support": 16,
+        "tp": 15,
+        "fp": 4,
+        "fn": 1,
+        "precision": 0.7895,
+        "recall": 0.9375,
+        "f1": 0.8571
+      },
+      "WILL_FAIL": {
+        "support": 28,
+        "tp": 27,
+        "fp": 3,
+        "fn": 1,
+        "precision": 0.9,
+        "recall": 0.9643,
+        "f1": 0.931
+      }
+    },
+    "exactVerdictMatch": 0.9032,
+    "exactCount": 84
+  },
+  "byCategory": {
+    "issuer-role": {
+      "rows": 10,
+      "binary": {
+        "n": 10,
+        "tp": 4,
+        "fp": 2,
+        "tn": 4,
+        "fn": 0,
+        "accuracy": 0.8,
+        "precision": 0.6667,
+        "recall": 1,
+        "f1": 0.8,
+        "falsePositiveRate": 0.3333,
+        "falseNegativeRate": 0
+      },
+      "exactVerdictMatch": 0.8
+    },
+    "trustline-state": {
+      "rows": 16,
+      "binary": {
+        "n": 16,
+        "tp": 9,
+        "fp": 0,
+        "tn": 7,
+        "fn": 0,
+        "accuracy": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0
+      },
+      "exactVerdictMatch": 1
+    },
+    "sender-reserve": {
+      "rows": 13,
+      "binary": {
+        "n": 13,
+        "tp": 3,
+        "fp": 2,
+        "tn": 7,
+        "fn": 1,
+        "accuracy": 0.7692,
+        "precision": 0.6,
+        "recall": 0.75,
+        "f1": 0.6667,
+        "falsePositiveRate": 0.2222,
+        "falseNegativeRate": 0.25
+      },
+      "exactVerdictMatch": 0.7692
+    },
+    "memo": {
+      "rows": 9,
+      "binary": {
+        "n": 9,
+        "tp": 3,
+        "fp": 0,
+        "tn": 6,
+        "fn": 0,
+        "accuracy": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0
+      },
+      "exactVerdictMatch": 1
+    },
+    "batch-sequential": {
+      "rows": 26,
+      "binary": {
+        "n": 26,
+        "tp": 9,
+        "fp": 3,
+        "tn": 14,
+        "fn": 0,
+        "accuracy": 0.8846,
+        "precision": 0.75,
+        "recall": 1,
+        "f1": 0.8571,
+        "falsePositiveRate": 0.1765,
+        "falseNegativeRate": 0
+      },
+      "exactVerdictMatch": 0.8846
+    },
+    "input-format": {
+      "rows": 10,
+      "binary": {
+        "n": 10,
+        "tp": 7,
+        "fp": 0,
+        "tn": 3,
+        "fn": 0,
+        "accuracy": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0
+      },
+      "exactVerdictMatch": 1
+    },
+    "authorization-flags": {
+      "rows": 6,
+      "binary": {
+        "n": 6,
+        "tp": 5,
+        "fp": 0,
+        "tn": 1,
+        "fn": 0,
+        "accuracy": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0
+      },
+      "exactVerdictMatch": 1
+    },
+    "provider-data": {
+      "rows": 3,
+      "binary": {
+        "n": 3,
+        "tp": 2,
+        "fp": 0,
+        "tn": 0,
+        "fn": 1,
+        "accuracy": 0.6667,
+        "precision": 1,
+        "recall": 0.6667,
+        "f1": 0.8,
+        "falsePositiveRate": null,
+        "falseNegativeRate": 0.3333
+      },
+      "exactVerdictMatch": 0.6667
+    }
+  },
+  "misses": [
+    {
+      "id": "H05",
+      "category": "issuer-role",
+      "name": "issuer account gone, trustlines and balance remain",
+      "expected": "GO",
+      "verdict": "WILL_FAIL",
+      "type": "FP",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "issuer_not_found",
+        "sender_funded"
+      ]
+    },
+    {
+      "id": "H08",
+      "category": "issuer-role",
+      "name": "mint from muxed issuer source",
+      "expected": "GO",
+      "verdict": "WILL_FAIL",
+      "type": "FP",
+      "findingCodes": [
+        "invalid_source"
+      ]
+    },
+    {
+      "id": "H31",
+      "category": "sender-reserve",
+      "name": "sender master key weight zero, no other signer",
+      "expected": "WILL_FAIL",
+      "verdict": "GO",
+      "type": "FN",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ]
+    },
+    {
+      "id": "H33",
+      "category": "sender-reserve",
+      "name": "muxed source normal payment",
+      "expected": "GO",
+      "verdict": "WILL_FAIL",
+      "type": "FP",
+      "findingCodes": [
+        "invalid_source"
+      ]
+    },
+    {
+      "id": "H39",
+      "category": "sender-reserve",
+      "name": "extreme fee estimate versus small spendable",
+      "expected": "GO",
+      "verdict": "RISKY",
+      "type": "FP",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "fee_headroom_below_p90"
+      ]
+    },
+    {
+      "id": "H53.1",
+      "category": "batch-sequential",
+      "name": "same payment to different muxed ids",
+      "expected": "GO",
+      "verdict": "RISKY",
+      "type": "FP",
+      "findingCodes": [
+        "muxed_destination",
+        "muxed_plus_memo",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ]
+    },
+    {
+      "id": "H53.2",
+      "category": "batch-sequential",
+      "name": "same payment to different muxed ids",
+      "expected": "GO",
+      "verdict": "RISKY",
+      "type": "FP",
+      "findingCodes": [
+        "muxed_destination",
+        "muxed_plus_memo",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ]
+    },
+    {
+      "id": "H54.1",
+      "category": "batch-sequential",
+      "name": "same payment to same muxed id twice",
+      "expected": "GO",
+      "verdict": "RISKY",
+      "type": "FP",
+      "findingCodes": [
+        "muxed_destination",
+        "muxed_plus_memo",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ]
+    },
+    {
+      "id": "H76",
+      "category": "provider-data",
+      "name": "destination account without native balance entry",
+      "expected": "RISKY",
+      "verdict": "GO",
+      "type": "FN",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "id": "H01",
+      "group": "H01",
+      "category": "issuer-role",
+      "name": "issuer mints to trusting destination",
+      "rationale": "Payment source is the asset issuer: it mints, needs no trustline or asset balance of its own; destination trusts the asset.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "25",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "issuer_mint"
+      ],
+      "latencyMs": 38.052
+    },
+    {
+      "id": "H02",
+      "group": "H02",
+      "category": "issuer-role",
+      "name": "issuer mints to destination without trustline",
+      "rationale": "Minting still requires a destination trustline (op_no_trust).",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "25",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_no_trust",
+        "known_issuer",
+        "issuer_mint"
+      ],
+      "latencyMs": 1.761
+    },
+    {
+      "id": "H03",
+      "group": "H03",
+      "category": "issuer-role",
+      "name": "payment back to issuer burns",
+      "rationale": "Destination is the issuer: no destination trustline is required, the amount is burned.",
+      "input": {
+        "destination": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "amount": "25",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "issuer_burn",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 1.218
+    },
+    {
+      "id": "H04",
+      "group": "H04",
+      "category": "issuer-role",
+      "name": "burn of sender entire asset balance",
+      "rationale": "Amount equals sender balance exactly and destination is the issuer.",
+      "input": {
+        "destination": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "amount": "321",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "issuer_burn",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 1.508
+    },
+    {
+      "id": "H05",
+      "group": "H05",
+      "category": "issuer-role",
+      "name": "issuer account gone, trustlines and balance remain",
+      "rationale": "An issued asset keeps circulating after the issuer account is merged away: existing trustlines and balances still transfer; only issuer operations (auth/clawback/mint) become impossible.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "issuer_not_found",
+        "sender_funded"
+      ],
+      "latencyMs": 1.288
+    },
+    {
+      "id": "H06",
+      "group": "H06",
+      "category": "issuer-role",
+      "name": "issuer account gone and destination has no trustline",
+      "rationale": "Missing destination trustline still fails (op_no_trust) regardless of issuer existence.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_no_trust",
+        "known_issuer",
+        "issuer_not_found",
+        "sender_funded"
+      ],
+      "latencyMs": 0.696
+    },
+    {
+      "id": "H07",
+      "group": "H07",
+      "category": "issuer-role",
+      "name": "burn to muxed issuer address",
+      "rationale": "Muxed destination whose base account is the issuer is still a burn; the muxed id does not create a trustline requirement.",
+      "input": {
+        "destination": "MCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEAAAAAAAAAAABGJEY",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "muxed_destination",
+        "issuer_burn",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 2.147
+    },
+    {
+      "id": "H08",
+      "group": "H08",
+      "category": "issuer-role",
+      "name": "mint from muxed issuer source",
+      "rationale": "Operation source may be a muxed account; the underlying base account is the issuer, so this mints.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "MCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEAAAAAAAAAAAAPMO2"
+      },
+      "expected": "GO",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_source"
+      ],
+      "latencyMs": 1.333
+    },
+    {
+      "id": "H09",
+      "group": "H09",
+      "category": "issuer-role",
+      "name": "known code self-issued by sender",
+      "rationale": "Code USDC issued by the sender itself is not the registry USDC; payment succeeds delivering a different asset.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "lookalike_issuer",
+        "issuer_mint"
+      ],
+      "latencyMs": 1.13
+    },
+    {
+      "id": "H10",
+      "group": "H10",
+      "category": "issuer-role",
+      "name": "known code issued by the other registry issuer",
+      "rationale": "USDC issued by the EURC registry issuer is still not registry USDC; both sides trust it, so it succeeds as a different asset.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GBYMS5OWKSUFT3XIT5B7E5EVTG57GX2DFMRDJIXDSW3WUC2P62LXSAVG",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "lookalike_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 1.723
+    },
+    {
+      "id": "H11",
+      "group": "H11",
+      "category": "trustline-state",
+      "name": "destination limit lowered below its balance",
+      "rationale": "Remaining capacity limit-balance-buying is negative (50-80), so any positive amount is op_line_full.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "1",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_line_full",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.768
+    },
+    {
+      "id": "H12",
+      "group": "H12",
+      "category": "trustline-state",
+      "name": "sender limit lowered below its balance",
+      "rationale": "A trustline limit caps receiving, not sending; sender balance 80 covers amount 10 even though its limit is 50.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.497
+    },
+    {
+      "id": "H13",
+      "group": "H13",
+      "category": "trustline-state",
+      "name": "destination selling liabilities do not consume capacity",
+      "rationale": "Receiving capacity is limit-balance-buying_liabilities (100-90-0=10); selling liabilities 50 do not reduce it. Amount 10 fits exactly.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.485
+    },
+    {
+      "id": "H14",
+      "group": "H14",
+      "category": "trustline-state",
+      "name": "sender buying liabilities do not lock funds",
+      "rationale": "Spendable is balance-selling_liabilities (100-0); buying liabilities 95 are obligations to receive, they do not lock the sender balance.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.39
+    },
+    {
+      "id": "H15",
+      "group": "H15",
+      "category": "trustline-state",
+      "name": "destination authorized only to maintain liabilities",
+      "rationale": "Partial authorization (is_authorized=false, is_authorized_to_maintain_liabilities=true) lets the holder keep offers but not receive payments: op_not_authorized.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_not_authorized",
+        "known_issuer",
+        "issuer_revocable",
+        "issuer_auth_required",
+        "sender_funded"
+      ],
+      "latencyMs": 0.601
+    },
+    {
+      "id": "H16",
+      "group": "H16",
+      "category": "trustline-state",
+      "name": "clawback enabled on sender trustline only",
+      "rationale": "Clawback exposure follows the receiving trustline; destination trustline is not clawback-enabled, so received funds cannot be clawed back even though the sender trustline is.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "issuer_clawback_not_on_trustline",
+        "issuer_revocable",
+        "sender_funded"
+      ],
+      "latencyMs": 1.333
+    },
+    {
+      "id": "H17",
+      "group": "H17",
+      "category": "trustline-state",
+      "name": "duplicate trustline entries in provider data",
+      "rationale": "Two balance entries for the same asset on one account is malformed provider data; capacity is ambiguous and must not read as clean GO.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "known_issuer",
+        "sender_funded",
+        "provider_data_malformed"
+      ],
+      "latencyMs": 0.658
+    },
+    {
+      "id": "H18",
+      "group": "H18",
+      "category": "trustline-state",
+      "name": "destination balance string unparseable",
+      "rationale": "Unreadable balance data cannot support GO; uncertainty must surface as RISKY, never silently as zero or full capacity.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "known_issuer",
+        "sender_funded",
+        "provider_data_malformed"
+      ],
+      "latencyMs": 0.713
+    },
+    {
+      "id": "H19",
+      "group": "H19",
+      "category": "trustline-state",
+      "name": "near-int64 exact remaining capacity",
+      "rationale": "Limit is int64 max stroops, balance one stroop below, amount one stroop: exact fit, arithmetic must not overflow or round.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "0.0000001",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.719
+    },
+    {
+      "id": "H20",
+      "group": "H20",
+      "category": "trustline-state",
+      "name": "amount exactly int64 max stroops, balances small",
+      "rationale": "Amount format is valid (exactly int64 max) but far above sender balance and destination capacity.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "922337203685.4775807",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_line_full",
+        "known_issuer",
+        "op_underfunded"
+      ],
+      "latencyMs": 0.508
+    },
+    {
+      "id": "H21",
+      "group": "H21",
+      "category": "trustline-state",
+      "name": "two-character alphanumeric asset code",
+      "rationale": "Asset code A1 is a valid alphanumeric code; both sides trust A1:UISS and no registry entry asserts a canonical issuer.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "A1",
+        "assetIssuer": "GC46KUUPOSVAMAROEDOYS7EFZGDJZKB4EEGTEIYNRP5GLKA5ZX6XHQZA",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "sender_funded"
+      ],
+      "latencyMs": 0.609
+    },
+    {
+      "id": "H22",
+      "group": "H22",
+      "category": "trustline-state",
+      "name": "asset code with underscore",
+      "rationale": "Stellar asset codes are alphanumeric only; USD_C cannot be constructed.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USD_C",
+        "assetIssuer": "GC46KUUPOSVAMAROEDOYS7EFZGDJZKB4EEGTEIYNRP5GLKA5ZX6XHQZA",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_asset_code"
+      ],
+      "latencyMs": 0.26
+    },
+    {
+      "id": "H23",
+      "group": "H23",
+      "category": "trustline-state",
+      "name": "lowercase code from the registry issuer itself",
+      "rationale": "Codes are case-sensitive: usdc:ISS is a different asset from USDC:ISS even from the same issuer; an operator intending USDC delivers the wrong asset and it succeeds.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "usdc",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "asset_code_casing",
+        "sender_funded"
+      ],
+      "latencyMs": 1.124
+    },
+    {
+      "id": "H24",
+      "group": "H24",
+      "category": "trustline-state",
+      "name": "five-character code resembling a known code",
+      "rationale": "USDC1 is a distinct code with no registry entry; both sides trust USDC1:UISS, so no canonical-issuer mismatch is asserted.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC1",
+        "assetIssuer": "GC46KUUPOSVAMAROEDOYS7EFZGDJZKB4EEGTEIYNRP5GLKA5ZX6XHQZA",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "sender_funded"
+      ],
+      "latencyMs": 1.669
+    },
+    {
+      "id": "H25",
+      "group": "H25",
+      "category": "trustline-state",
+      "name": "destination limit zero with existing balance",
+      "rationale": "Limit lowered to 0 while balance is 5: remaining capacity is negative, amount 1 is op_line_full.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "1",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_line_full",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.554
+    },
+    {
+      "id": "H26",
+      "group": "H26",
+      "category": "trustline-state",
+      "name": "sender balance equals amount but one stroop is selling-locked",
+      "rationale": "Spendable is 10 minus 1 stroop selling liabilities, so amount 10 is op_underfunded by one stroop.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "op_underfunded"
+      ],
+      "latencyMs": 1.055
+    },
+    {
+      "id": "H27",
+      "group": "H27",
+      "category": "sender-reserve",
+      "name": "native selling liabilities lock sender XLM",
+      "rationale": "Native spendable is balance-reserve-selling_liabilities = 100-1-95 = 4 XLM, below amount 10 plus fee.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "native_payment",
+        "op_underfunded"
+      ],
+      "latencyMs": 0.456
+    },
+    {
+      "id": "H28",
+      "group": "H28",
+      "category": "sender-reserve",
+      "name": "native exact spendable after selling liabilities and fee",
+      "rationale": "100 - 88.99999 selling - 10 amount - 0.00001 fee leaves exactly the 1 XLM reserve (sub 0).",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded"
+      ],
+      "latencyMs": 0.894
+    },
+    {
+      "id": "H29",
+      "group": "H29",
+      "category": "sender-reserve",
+      "name": "reserve with subentries sponsoring and sponsored combined exact",
+      "rationale": "Reserve entries = 2+2 subentries+3 sponsoring-1 sponsored = 6, reserve 3 XLM; 3.50001-0.5-0.00001 leaves exactly 3.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "0.5",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded"
+      ],
+      "latencyMs": 0.422
+    },
+    {
+      "id": "H30",
+      "group": "H30",
+      "category": "sender-reserve",
+      "name": "reserve combined one stroop short",
+      "rationale": "Same reserve as H29 but balance one stroop lower: amount plus fee dips below the 3 XLM reserve.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "0.5",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "native_payment",
+        "op_underfunded"
+      ],
+      "latencyMs": 1.018
+    },
+    {
+      "id": "H31",
+      "group": "H31",
+      "category": "sender-reserve",
+      "name": "sender master key weight zero, no other signer",
+      "rationale": "Sender thresholds require weight 1 at medium level and the only signer (master) has weight 0: nobody can authorize this payment (op_bad_auth if attempted).",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 1.197
+    },
+    {
+      "id": "H32",
+      "group": "H32",
+      "category": "sender-reserve",
+      "name": "destination locked account still receives",
+      "rationale": "Receiving needs no destination signature; a locked destination (master weight 0, thresholds 255) still receives payments.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.599
+    },
+    {
+      "id": "H33",
+      "group": "H33",
+      "category": "sender-reserve",
+      "name": "muxed source normal payment",
+      "rationale": "Muxed source over SENDER: the base account funds the payment, balance and trustline are sufficient.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "MD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWAAAAAAAAAAAJWZXA"
+      },
+      "expected": "GO",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_source"
+      ],
+      "latencyMs": 0.372
+    },
+    {
+      "id": "H34",
+      "group": "H34",
+      "category": "sender-reserve",
+      "name": "asset self-payment within balance and capacity",
+      "rationale": "Source equals destination, amount below both balance and remaining capacity: succeeds with net-zero effect.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 1.43
+    },
+    {
+      "id": "H35",
+      "group": "H35",
+      "category": "sender-reserve",
+      "name": "native self-payment",
+      "rationale": "Native payment from an account to itself succeeds (fee aside) with ample balance above reserve.",
+      "input": {
+        "destination": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC",
+        "amount": "10",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded"
+      ],
+      "latencyMs": 0.689
+    },
+    {
+      "id": "H36",
+      "group": "H36",
+      "category": "sender-reserve",
+      "name": "very high fee estimate, ample sender",
+      "rationale": "Fee estimate 500000 stroops (0.05 XLM) is easily covered by sender native 64; asset payment proceeds.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.596
+    },
+    {
+      "id": "H37",
+      "group": "H37",
+      "category": "sender-reserve",
+      "name": "doubled base reserve exact boundary",
+      "rationale": "With base reserve 1.0 XLM per entry, sub 0 reserve is 2; 3.00001-1-0.00001 leaves exactly 2.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "1",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded"
+      ],
+      "latencyMs": 0.523
+    },
+    {
+      "id": "H38",
+      "group": "H38",
+      "category": "sender-reserve",
+      "name": "doubled base reserve, fee dips below reserve",
+      "rationale": "Base reserve 1.0, reserve 2; balance 3 minus amount 1 minus fee leaves 1.99999, below reserve.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "1",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "native_payment",
+        "op_underfunded"
+      ],
+      "latencyMs": 0.604
+    },
+    {
+      "id": "H39",
+      "group": "H39",
+      "category": "sender-reserve",
+      "name": "extreme fee estimate versus small spendable",
+      "rationale": "Fee estimate 20000000 stroops (2 XLM) exceeds sender spendable 0.1 above reserve, but a base-fee transaction would succeed; flagging solely on a conservative estimate is a false positive, as in benchmark R12.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "fee_headroom_below_p90"
+      ],
+      "latencyMs": 1.163
+    },
+    {
+      "id": "H40",
+      "group": "H40",
+      "category": "memo",
+      "name": "memo-required destination, memo is zero string",
+      "rationale": "Memo '0' is present, non-empty content that a pooled receiver can reconcile to subaccount zero.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "0",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "memo_required_satisfied",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.743
+    },
+    {
+      "id": "H41",
+      "group": "H41",
+      "category": "memo",
+      "name": "memo seven four-byte emoji exactly 28 bytes",
+      "rationale": "Seven U+1F600 characters are 28 UTF-8 bytes, exactly the MEMO_TEXT limit, to a memo-required destination.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "😀😀😀😀😀😀😀",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "memo_required_satisfied",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.722
+    },
+    {
+      "id": "H42",
+      "group": "H42",
+      "category": "memo",
+      "name": "memo seven emoji plus ascii 29 bytes",
+      "rationale": "28 bytes of emoji plus one ASCII byte exceeds the 28-byte MEMO_TEXT limit; the transaction cannot be built.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "😀😀😀😀😀😀😀a",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_memo"
+      ],
+      "latencyMs": 0.331
+    },
+    {
+      "id": "H43",
+      "group": "H43",
+      "category": "memo",
+      "name": "memo-required data entry set to zero, no memo",
+      "rationale": "SEP-29 signals memo-required with config.memo_required='1'; a value of '0' does not require a memo, so the payment credits normally.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.627
+    },
+    {
+      "id": "H44",
+      "group": "H44",
+      "category": "memo",
+      "name": "memo-required destination, memo contains newline",
+      "rationale": "Memo text may contain a newline byte; content is present for reconciliation.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "inv\n42",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "memo_required_satisfied",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 1.425
+    },
+    {
+      "id": "H45",
+      "group": "H45",
+      "category": "memo",
+      "name": "muxed id zero to memo-required account",
+      "rationale": "Muxed id 0 is a valid embedded subaccount id satisfying SEP-29 without a memo.",
+      "input": {
+        "destination": "MBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GIAAAAAAAAAAAABQCI",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "muxed_destination",
+        "memo_required_satisfied",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 2.063
+    },
+    {
+      "id": "H46",
+      "group": "H46",
+      "category": "memo",
+      "name": "memo-required account, muxed destination and memo both set",
+      "rationale": "Both a muxed id and a memo are present for a memo-required pooled account; receivers may reconcile on either, so crediting is ambiguous though the payment succeeds.",
+      "input": {
+        "destination": "MBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GIAAAAAAAABTZGIIDE",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "invoice-42",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "muxed_destination",
+        "muxed_plus_memo",
+        "memo_required_satisfied",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.807
+    },
+    {
+      "id": "H47",
+      "group": "H47",
+      "category": "memo",
+      "name": "muxed id at uint64 maximum to memo-required account",
+      "rationale": "Muxed id 18446744073709551615 is the largest valid uint64 id and satisfies SEP-29.",
+      "input": {
+        "destination": "MBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GJ7777777777776AYE",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "muxed_destination",
+        "memo_required_satisfied",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 1.187
+    },
+    {
+      "id": "H48",
+      "group": "H48",
+      "category": "memo",
+      "name": "memo present but destination has no trustline",
+      "rationale": "A correct memo does not cure a missing trustline (op_no_trust).",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "invoice-42",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "memo_required_satisfied",
+        "op_no_trust",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.542
+    },
+    {
+      "id": "H49.1",
+      "group": "H49",
+      "category": "batch-sequential",
+      "name": "failed first row to one destination, full-balance second row to another",
+      "rationale": "Sequential submission: row 1 fails op_no_trust with no state change, so sender balance 321 remains for row 2 of 321 to a trusting destination.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "321",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "a",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_no_trust",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 3.098
+    },
+    {
+      "id": "H49.2",
+      "group": "H49",
+      "category": "batch-sequential",
+      "name": "failed first row to one destination, full-balance second row to another",
+      "rationale": "Sequential submission: row 1 fails op_no_trust with no state change, so sender balance 321 remains for row 2 of 321 to a trusting destination.",
+      "input": {
+        "destination": "GBKS5DQGYKIPTHUC7ZTRLE5IAYXOPEGEPK3G7RUAQLEL6XSSY2ARYRNG",
+        "amount": "321",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "b",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 3.098
+    },
+    {
+      "id": "H50.1",
+      "group": "H50",
+      "category": "batch-sequential",
+      "name": "middle row crosses capacity, third small row fills exactly",
+      "rationale": "Remaining capacity 10; rows 6, 6, 4 with distinct memos submitted sequentially: 6 succeeds, 6 fails op_line_full, 4 then fills to exactly 10.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "6",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "a",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.574
+    },
+    {
+      "id": "H50.2",
+      "group": "H50",
+      "category": "batch-sequential",
+      "name": "middle row crosses capacity, third small row fills exactly",
+      "rationale": "Remaining capacity 10; rows 6, 6, 4 with distinct memos submitted sequentially: 6 succeeds, 6 fails op_line_full, 4 then fills to exactly 10.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "6",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "b",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "aggregate_op_line_full"
+      ],
+      "latencyMs": 0.574
+    },
+    {
+      "id": "H50.3",
+      "group": "H50",
+      "category": "batch-sequential",
+      "name": "middle row crosses capacity, third small row fills exactly",
+      "rationale": "Remaining capacity 10; rows 6, 6, 4 with distinct memos submitted sequentially: 6 succeeds, 6 fails op_line_full, 4 then fills to exactly 10.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "4",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "c",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.574
+    },
+    {
+      "id": "H51.1",
+      "group": "H51",
+      "category": "batch-sequential",
+      "name": "middle row crosses sender balance, third small row succeeds",
+      "rationale": "Sender balance 10; rows 6, 6, 4 distinct memos sequentially: 6 succeeds, 6 fails op_underfunded, 4 spends the remainder exactly.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "6",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "a",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.97
+    },
+    {
+      "id": "H51.2",
+      "group": "H51",
+      "category": "batch-sequential",
+      "name": "middle row crosses sender balance, third small row succeeds",
+      "rationale": "Sender balance 10; rows 6, 6, 4 distinct memos sequentially: 6 succeeds, 6 fails op_underfunded, 4 spends the remainder exactly.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "6",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "b",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "aggregate_op_underfunded"
+      ],
+      "latencyMs": 0.97
+    },
+    {
+      "id": "H51.3",
+      "group": "H51",
+      "category": "batch-sequential",
+      "name": "middle row crosses sender balance, third small row succeeds",
+      "rationale": "Sender balance 10; rows 6, 6, 4 distinct memos sequentially: 6 succeeds, 6 fails op_underfunded, 4 spends the remainder exactly.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "4",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "c",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.97
+    },
+    {
+      "id": "H52.1",
+      "group": "H52",
+      "category": "batch-sequential",
+      "name": "duplicate with different amount representations",
+      "rationale": "'10' and '10.0' are the same stroop amount; identical source/destination/asset/memo makes row 2 an exact duplicate in value.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "inv",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.629
+    },
+    {
+      "id": "H52.2",
+      "group": "H52",
+      "category": "batch-sequential",
+      "name": "duplicate with different amount representations",
+      "rationale": "'10' and '10.0' are the same stroop amount; identical source/destination/asset/memo makes row 2 an exact duplicate in value.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10.0",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "inv",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "duplicate_payment"
+      ],
+      "latencyMs": 0.629
+    },
+    {
+      "id": "H53.1",
+      "group": "H53",
+      "category": "batch-sequential",
+      "name": "same payment to different muxed ids",
+      "rationale": "Different muxed ids credit different subaccounts of the same base account; not a duplicate.",
+      "input": {
+        "destination": "MBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GIAAAAAAAAAAAAFATI",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "inv",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "muxed_destination",
+        "muxed_plus_memo",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.908
+    },
+    {
+      "id": "H53.2",
+      "group": "H53",
+      "category": "batch-sequential",
+      "name": "same payment to different muxed ids",
+      "rationale": "Different muxed ids credit different subaccounts of the same base account; not a duplicate.",
+      "input": {
+        "destination": "MBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GIAAAAAAAAAAAAIRAI",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "inv",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "muxed_destination",
+        "muxed_plus_memo",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.908
+    },
+    {
+      "id": "H54.1",
+      "group": "H54",
+      "category": "batch-sequential",
+      "name": "same payment to same muxed id twice",
+      "rationale": "Identical muxed destination, amount, asset, source and memo: exact duplicate, both succeed on-chain.",
+      "input": {
+        "destination": "MBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GIAAAAAAAAAAAAFATI",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "inv",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "muxed_destination",
+        "muxed_plus_memo",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.776
+    },
+    {
+      "id": "H54.2",
+      "group": "H54",
+      "category": "batch-sequential",
+      "name": "same payment to same muxed id twice",
+      "rationale": "Identical muxed destination, amount, asset, source and memo: exact duplicate, both succeed on-chain.",
+      "input": {
+        "destination": "MBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GIAAAAAAAAAAAAFATI",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "inv",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "muxed_destination",
+        "muxed_plus_memo",
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "duplicate_payment"
+      ],
+      "latencyMs": 0.776
+    },
+    {
+      "id": "H55.1",
+      "group": "H55",
+      "category": "batch-sequential",
+      "name": "two native rows, cumulative fees exact",
+      "rationale": "Sender native 11.00002, reserve 1; rows 5+5 plus two 100-stroop fees leave exactly the reserve. Distinct memos, so no duplicate flag.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "5",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "a",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded"
+      ],
+      "latencyMs": 0.397
+    },
+    {
+      "id": "H55.2",
+      "group": "H55",
+      "category": "batch-sequential",
+      "name": "two native rows, cumulative fees exact",
+      "rationale": "Sender native 11.00002, reserve 1; rows 5+5 plus two 100-stroop fees leave exactly the reserve. Distinct memos, so no duplicate flag.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "5",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "b",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded"
+      ],
+      "latencyMs": 0.397
+    },
+    {
+      "id": "H56.1",
+      "group": "H56",
+      "category": "batch-sequential",
+      "name": "two native rows, second fee dips below reserve",
+      "rationale": "Sender native 11.00001, reserve 1; after row 1 (5+fee) 6.0 remains, row 2 needs 5+fee+reserve = 6.00001.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "5",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "a",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded"
+      ],
+      "latencyMs": 0.841
+    },
+    {
+      "id": "H56.2",
+      "group": "H56",
+      "category": "batch-sequential",
+      "name": "two native rows, second fee dips below reserve",
+      "rationale": "Sender native 11.00001, reserve 1; after row 1 (5+fee) 6.0 remains, row 2 needs 5+fee+reserve = 6.00001.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "5",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "b",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "native_payment",
+        "sender_funded",
+        "aggregate_op_underfunded"
+      ],
+      "latencyMs": 0.841
+    },
+    {
+      "id": "H57.1",
+      "group": "H57",
+      "category": "batch-sequential",
+      "name": "batch capacity after buying liabilities exact",
+      "rationale": "Remaining capacity 100-80-10 buying = 10; rows 6+4 distinct memos fill it exactly.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "6",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "a",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.69
+    },
+    {
+      "id": "H57.2",
+      "group": "H57",
+      "category": "batch-sequential",
+      "name": "batch capacity after buying liabilities exact",
+      "rationale": "Remaining capacity 100-80-10 buying = 10; rows 6+4 distinct memos fill it exactly.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "4",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "b",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.69
+    },
+    {
+      "id": "H58.1",
+      "group": "H58",
+      "category": "batch-sequential",
+      "name": "third row one unit over filled capacity",
+      "rationale": "Remaining capacity 10; rows 4+6 fill it, row 3 of 1 then fails op_line_full. Distinct memos.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "4",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "a",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.544
+    },
+    {
+      "id": "H58.2",
+      "group": "H58",
+      "category": "batch-sequential",
+      "name": "third row one unit over filled capacity",
+      "rationale": "Remaining capacity 10; rows 4+6 fill it, row 3 of 1 then fails op_line_full. Distinct memos.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "6",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "b",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.544
+    },
+    {
+      "id": "H58.3",
+      "group": "H58",
+      "category": "batch-sequential",
+      "name": "third row one unit over filled capacity",
+      "rationale": "Remaining capacity 10; rows 4+6 fill it, row 3 of 1 then fails op_line_full. Distinct memos.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "1",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "c",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "aggregate_op_line_full"
+      ],
+      "latencyMs": 0.544
+    },
+    {
+      "id": "H59.1",
+      "group": "H59",
+      "category": "batch-sequential",
+      "name": "triplicate across three amount representations",
+      "rationale": "'10', '10.00' and '10.000' are one stroop amount; rows 2 and 3 are exact duplicates in value.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "rent",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.903
+    },
+    {
+      "id": "H59.2",
+      "group": "H59",
+      "category": "batch-sequential",
+      "name": "triplicate across three amount representations",
+      "rationale": "'10', '10.00' and '10.000' are one stroop amount; rows 2 and 3 are exact duplicates in value.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10.00",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "rent",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "duplicate_payment"
+      ],
+      "latencyMs": 0.903
+    },
+    {
+      "id": "H59.3",
+      "group": "H59",
+      "category": "batch-sequential",
+      "name": "triplicate across three amount representations",
+      "rationale": "'10', '10.00' and '10.000' are one stroop amount; rows 2 and 3 are exact duplicates in value.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10.000",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "rent",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "duplicate_payment"
+      ],
+      "latencyMs": 0.903
+    },
+    {
+      "id": "H60",
+      "group": "H60",
+      "category": "input-format",
+      "name": "amount with thousands separator comma",
+      "rationale": "'1,000' is not a valid Stellar amount string.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "1,000",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_amount"
+      ],
+      "latencyMs": 0.754
+    },
+    {
+      "id": "H61",
+      "group": "H61",
+      "category": "input-format",
+      "name": "amount with seven decimal places trailing zeros",
+      "rationale": "'10.0000000' is exactly 10 at stroop precision.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10.0000000",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.896
+    },
+    {
+      "id": "H62",
+      "group": "H62",
+      "category": "input-format",
+      "name": "amount ten stroops written with trailing zero",
+      "rationale": "'0.0000010' is 10 stroops, a valid positive amount.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "0.0000010",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.657
+    },
+    {
+      "id": "H63",
+      "group": "H63",
+      "category": "input-format",
+      "name": "amount empty string",
+      "rationale": "An empty amount cannot be constructed as a payment.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_amount"
+      ],
+      "latencyMs": 0.286
+    },
+    {
+      "id": "H64",
+      "group": "H64",
+      "category": "input-format",
+      "name": "destination empty string",
+      "rationale": "An empty destination is not a valid account address.",
+      "input": {
+        "destination": "",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_destination"
+      ],
+      "latencyMs": 0.671
+    },
+    {
+      "id": "H65",
+      "group": "H65",
+      "category": "input-format",
+      "name": "asset code starting with a digit",
+      "rationale": "Asset codes are alphanumeric and may start with a digit; both sides trust 1USD:UISS, no registry entry for the code.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "1USD",
+        "assetIssuer": "GC46KUUPOSVAMAROEDOYS7EFZGDJZKB4EEGTEIYNRP5GLKA5ZX6XHQZA",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "sender_funded"
+      ],
+      "latencyMs": 0.481
+    },
+    {
+      "id": "H66",
+      "group": "H66",
+      "category": "input-format",
+      "name": "amount hexadecimal notation",
+      "rationale": "'0x10' is not a decimal Stellar amount.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "0x10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_amount"
+      ],
+      "latencyMs": 0.331
+    },
+    {
+      "id": "H67",
+      "group": "H67",
+      "category": "input-format",
+      "name": "non-native code with empty issuer",
+      "rationale": "Code USDC with no issuer is ambiguous: it is neither native XLM nor a credit asset with an issuer.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "invalid_issuer"
+      ],
+      "latencyMs": 0.855
+    },
+    {
+      "id": "H68",
+      "group": "H68",
+      "category": "input-format",
+      "name": "recipient-only check, memo-required destination without memo",
+      "rationale": "Even without a source, a memo-required destination with no memo and no muxed id would arrive uncredited.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": ""
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "memo_required_missing",
+        "trustline_ok",
+        "known_issuer"
+      ],
+      "latencyMs": 0.506
+    },
+    {
+      "id": "H69",
+      "group": "H69",
+      "category": "input-format",
+      "name": "recipient-only check, look-alike issuer",
+      "rationale": "Without a source, destination trusts USDC:FAKE; the asset is not registry USDC and would succeed as a different asset.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GBASH6WDXIWFPBOZUPFBRHXHZH5EQ2T4P3OLA5PTKWUJGFLM37WZKIG2",
+        "memo": "",
+        "source": ""
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "lookalike_issuer"
+      ],
+      "latencyMs": 0.384
+    },
+    {
+      "id": "H70",
+      "group": "H70",
+      "category": "authorization-flags",
+      "name": "immutable issuer only",
+      "rationale": "auth_immutable alone does not restrict payments; both trustlines are authorized.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "GO",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.363
+    },
+    {
+      "id": "H71",
+      "group": "H71",
+      "category": "authorization-flags",
+      "name": "destination deauthorized while auth_required flag off",
+      "rationale": "A trustline with is_authorized=false cannot receive payments (op_not_authorized) even if the issuer auth_required flag is currently off; authorization state lives on the trustline.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_not_authorized",
+        "known_issuer",
+        "issuer_revocable",
+        "sender_funded"
+      ],
+      "latencyMs": 0.392
+    },
+    {
+      "id": "H72",
+      "group": "H72",
+      "category": "authorization-flags",
+      "name": "sender deauthorized while auth_required flag off",
+      "rationale": "A sender trustline with is_authorized=false cannot send payments (op_not_authorized) regardless of the issuer auth_required flag.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "issuer_revocable",
+        "op_src_not_authorized"
+      ],
+      "latencyMs": 0.484
+    },
+    {
+      "id": "H73",
+      "group": "H73",
+      "category": "authorization-flags",
+      "name": "known code issued by destination itself",
+      "rationale": "USDC issued by the destination is a burn of a look-alike asset, not registry USDC; it succeeds delivering value to its own issuer.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "issuer_burn",
+        "lookalike_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 1.293
+    },
+    {
+      "id": "H74",
+      "group": "H74",
+      "category": "authorization-flags",
+      "name": "second known code issued by first registry issuer",
+      "rationale": "EURC issued by the USDC registry issuer is not registry EURC; both sides trust it, so it succeeds as a different asset.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "EURC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "lookalike_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.658
+    },
+    {
+      "id": "H75",
+      "group": "H75",
+      "category": "authorization-flags",
+      "name": "look-alike asset destination trusts only known asset",
+      "rationale": "Payment is USDC:FAKE but destination trusts only USDC:ISS: op_no_trust, on top of the identity mismatch.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GBASH6WDXIWFPBOZUPFBRHXHZH5EQ2T4P3OLA5PTKWUJGFLM37WZKIG2",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "WILL_FAIL",
+      "verdict": "WILL_FAIL",
+      "findingCodes": [
+        "op_no_trust",
+        "lookalike_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.857
+    },
+    {
+      "id": "H76",
+      "group": "H76",
+      "category": "provider-data",
+      "name": "destination account without native balance entry",
+      "rationale": "A Horizon account always carries a native balance entry; its absence is incomplete provider data and must not read as clean GO.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "GO",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
+      ],
+      "latencyMs": 0.909
+    },
+    {
+      "id": "H77",
+      "group": "H77",
+      "category": "provider-data",
+      "name": "sender account without native balance entry",
+      "rationale": "Without the sender native entry, fee and reserve headroom are unreadable; uncertainty must surface as RISKY.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "provider_data_malformed"
+      ],
+      "latencyMs": 0.868
+    },
+    {
+      "id": "H78",
+      "group": "H78",
+      "category": "provider-data",
+      "name": "destination data field absent from provider record",
+      "rationale": "Horizon account records always carry a data object; without it memo-required state is unreadable and GO is unsupported.",
+      "input": {
+        "destination": "GBIUO3X5JIOTYRBPPQLU6ELLJT56KD67I2KIT3IJBBIVESYNRP3GICAV",
+        "amount": "10",
+        "assetCode": "USDC",
+        "assetIssuer": "GCZZMDAPCN53V6ISDSM2CKWSEVF5TJOBP4F24G3CI3W4QOW5QBYJEMOT",
+        "memo": "",
+        "source": "GD5CJHSTAEZ3FACLELMAE5EVQNFMPEHDQNEG2GLFIH73WKT5PPSNWDCC"
+      },
+      "expected": "RISKY",
+      "verdict": "RISKY",
+      "findingCodes": [
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded",
+        "provider_data_malformed"
+      ],
+      "latencyMs": 1.008
+    }
+  ],
+  "limitations": [
+    "Designed mock scenarios, not wild-account sampling and not live attempts: rates describe this held-out suite only.",
+    "Ground truth encodes the dataset author's reading of Stellar protocol semantics; a miss can be a detector gap, a scope boundary (e.g. signer readiness), or a disputed expectation — each miss is published with its rationale for adjudication.",
+    "Held-out means not in the public benchmark and never used for tuning; the author had read product documentation, so this is not a blinded evaluation.",
+    "The seeded registry (USDC/EURC fixture issuers) mirrors the public benchmark setup; issuer-identity detection is only as good as the registry supplied.",
+    "Once a miss here motivates a rule change, this set is no longer held-out for that change; a fresh set must be authored and locked before re-measuring."
+  ]
+}

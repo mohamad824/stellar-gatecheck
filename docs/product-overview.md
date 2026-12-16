@@ -1,6 +1,6 @@
 # Ringkasan Produk — Stellar Pre-Flight
 
-> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.6**
+> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.7**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
 > dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight adalah
 > proyek **pra-1.0**: belum diterbitkan ke npm, belum mempunyai pilot yang
@@ -135,7 +135,7 @@ Bukan sasaran/bukan klaim:
 - bukan wallet, executor, atau penandatangan; tidak pernah memegang kunci;
 - bukan jaminan `GO` berhasil, bukan bukti aset `RISKY` adalah penipuan;
 - bukan plugin SDP resmi, bukan layanan hosted, bukan paket npm tersedia;
-- SAC hanya derivasi contract-id via SDK injeksi (SEP-41 on-chain belum
+- SAC derivasi contract-id via SDK injeksi + verifikasi SEP-41/SAC minimal live rc.7 (transfer/admin belum
   terverifikasi), federation SEP-2 read-only (klaim server domain), dan
   tidak memeriksa path payment;
 - registry issuer 19 kode dan tetap tidak lengkap; Horizon adalah provider utama dan RPC
@@ -152,7 +152,7 @@ git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
 npm test
-node cli.mjs --version   # 1.0.0-rc.6
+node cli.mjs --version   # 1.0.0-rc.7
 npm run demo             # read-only mainnet; keluar 1 secara desain
 ```
 

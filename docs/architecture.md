@@ -1,6 +1,6 @@
 # Arsitektur — Stellar Pre-Flight
 
-> Konsolidasi dokumentasi V4 terhadap repo versi **1.0.0-rc.6**. Lapisan A–F di
+> Konsolidasi dokumentasi V4 terhadap repo versi **1.0.0-rc.7**. Lapisan A–F di
 > bawah adalah pengelompokan dokumentasi atas modul yang ada, bukan lapisan
 > kode baru: tidak ada modul yang dipindah atau diubah oleh dokumen ini.
 > Prinsip yang tidak berubah: mesin verdict murni, satu-satunya pembicara
@@ -136,7 +136,7 @@ validasi B untuk argumen tak tepercaya.
 - rc.3: truncasi pagination eksplisit di semua list read, cache negatif
   404 ber-provenance (TTL min(cache, 5 dtk)), paritas error Horizon/RPC
   satu taksonomi `ProviderError`, derivasi SAC hanya via SDK injeksi
-  (SEP-41 on-chain belum terverifikasi), resolusi federation SEP-2
+  (SEP-41/SAC minimal terverifikasi live rc.7, src/sep41.js; transfer/admin belum diuji), resolusi federation SEP-2
   read-only (hasil = klaim server domain). Matriks: `docs/provider-matrix.md`.
 - Batch memakai snapshot per-chunk (default 100 baris) dengan ledger
   pembuka/penutup, dedupe lookup per-chunk, concurrency clamp 1–32
@@ -156,7 +156,7 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan F — Operasional
 
-- `src/version.js` — sumber versi tunggal 1.0.0-rc.6 untuk package, REST
+- `src/version.js` — sumber versi tunggal 1.0.0-rc.7 untuk package, REST
   `/health`, MCP `serverInfo`, CLI `--version`; dijaga tes konsistensi.
 - `package.json`/`package-lock.json` — Node `>=22.12.0`, satu dependensi
   runtime `@stellar/stellar-sdk ^17.5.0`, override axios 1.22.0, allowlist

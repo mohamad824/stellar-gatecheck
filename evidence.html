@@ -72,11 +72,10 @@
   probability); fee advisory (wallet owns the final fee); signer/multisig readiness (fail-closed,
   testnet 2-of-2 ground truth 3/3 in <a href="data/signer-validation.json">signer-validation.json</a>,
   counted separately from the 54/54 above); explicit provider pagination truncation, cached-404
-  provenance, Horizon/RPC error parity, SAC derivation via injected SDK (SEP-41 on-chain
-  unverified), SEP-2 federation read-only resolution. Surfaces: web UI, CLI, MCP server,
+  provenance, Horizon/RPC error parity, SAC derivation via injected SDK + minimal SEP-41/SAC verification live (native + USDC mainnet, fail-closed UNKNOWN); Receipt Anchor Soroban contract on testnet (CDOVYVW5…2KC) binding receipt digests, first anchor wins, SEP-2 federation read-only resolution. Surfaces: web UI, CLI, MCP server,
   REST, JS/TS SDK (subpath exports incl. <code>/provider</code> <code>/repair</code> <code>/claimable</code>
   <code>/savings</code> <code>/approval</code> <code>/sdp</code> <code>/tracking</code> <code>/xdr</code>
-  <code>/guardian</code> <code>/csv</code> <code>/policy</code> <code>/observability</code> <code>/webhooks</code> <code>/anomaly</code> <code>/fee-advice</code> <code>/signer-readiness</code>). No keys, no custody, never signs.</p></section>
+  <code>/guardian</code> <code>/csv</code> <code>/policy</code> <code>/observability</code> <code>/webhooks</code> <code>/anomaly</code> <code>/fee-advice</code> <code>/signer-readiness</code> <code>/sep41</code> <code>/anchor</code>). No keys, no custody, never signs.</p></section>
   <section id="limitations"><h2>Limitations</h2>
   <p class="sub">Seeded testnet ground truth, not wild-account accuracy. A separate wild-account
   measurement (<code>npm run wild-accounts</code>, <a href="docs/wild-accounts.md">docs/wild-accounts.md</a>,
@@ -98,7 +97,7 @@
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
   degraded). Not published to npm yet: the unscoped npm name <code>stellar-preflight</code> is a
-  different project — clone the repo. Package version 1.0.0-rc.6 (release candidate; pin a commit or tag).</p></section>
+  different project — clone the repo. Package version 1.0.0-rc.7 (release candidate; pin a commit or tag).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -106,7 +105,7 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (405 unit tests, offline, all passing) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (426 unit tests, offline, all passing) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·

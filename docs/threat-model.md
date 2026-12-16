@@ -1,6 +1,6 @@
 # Model Ancaman — Stellar Pre-Flight
 
-> Cakupan: repo pada versi **1.0.0-rc.6**. Dokumen ini memetakan aset, aktor,
+> Cakupan: repo pada versi **1.0.0-rc.7**. Dokumen ini memetakan aset, aktor,
 > batas kepercayaan, dan ancaman terhadap implementasi yang ada, beserta
 > mitigasi yang benar-benar ada di kode dan risiko sisa. Ini bukan audit
 > eksternal; audit keamanan sebelumnya adalah self-audit proyek
@@ -78,7 +78,7 @@ ditandatangani untuk network yang salah.
 
 | T17 | **SSRF / secret bocor lewat webhook keluar** (URL jahat, DNS rebinding, redirect ke ruang privat, secret di log). | Webhook opt-in host-only tanpa pemicu MCP/REST; https + publik-saja untuk IP dan semua jawaban DNS, DNS-pinning dengan verifikasi TLS hostname, redirect tak pernah diikuti, HMAC+timestamp, retry terbatas, secret tak muncul di hasil/error/log, payload berisi secret/seed ditolak. | Tanpa outbox persisten: host yang tidak mengantre durabel dapat kehilangan event; custom transport host wajib menghormati URL/IP tervalidasi dan tidak mengikuti redirect. |
 | T18 | **Agen melonggarkan policy-nya sendiri / memecah pembayaran** untuk lolos limit harian. | Policy gate MCP server-side opt-in (`PREFLIGHT_POLICY_PATH`): policy host ditegakkan sebelum ledger read, `DENY` menolak, `REQUIRE_APPROVAL` menolak repair XDR langsung, baris batch mengakumulasi spend intra-batch, knob policy di argumen tool ditolak, file/state rusak fail-closed. | Tanpa env var tidak ada policy yang ditegakkan; kebenaran state spend harian dan file policy adalah tanggung jawab host. |
-| T19 | **Readiness signer salah** (multisig ditandatangani signer kurang, `op_bad_auth`) atau klaim SEP-41/federation berlebihan. | `signer-readiness` fail-closed `unknown` bila signers/thresholds hilang/malformed (termasuk akun RPC), ground truth testnet 2-of-2 3/3; SAC hanya derivasi via SDK injeksi dengan SEP-41 dinyatakan belum terverifikasi; federation SEP-2 read-only berlabel klaim server domain; destinasi `C...`/`name*domain` finding eksplisit. | Kepemilikan kunci signer tidak dapat dibuktikan dari data ledger; perilaku SEP-41 on-chain belum disimulasi; server federation dapat berbohong. |
+| T19 | **Readiness signer salah** (multisig ditandatangani signer kurang, `op_bad_auth`) atau klaim SEP-41/federation berlebihan. | `signer-readiness` fail-closed `unknown` bila signers/thresholds hilang/malformed (termasuk akun RPC), ground truth testnet 2-of-2 3/3; SAC derivasi via SDK injeksi + verifikasi SEP-41/SAC minimal fail-closed rc.7; federation SEP-2 read-only berlabel klaim server domain; destinasi `C...`/`name*domain` finding eksplisit. | Kepemilikan kunci signer tidak dapat dibuktikan dari data ledger; perilaku transfer/admin SEP-41 belum diuji; server federation dapat berbohong. |
 
 ## 5. Asumsi keamanan
 
