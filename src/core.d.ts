@@ -3,10 +3,14 @@ import type { LedgerProvider, HorizonProvider, FeeEstimate, Freshness,
   UncertaintyState, AccountRecord } from "./provider.js";
 export type { LedgerProvider, FeeEstimate, Freshness, UncertaintyState,
   AccountRecord, AccountBalance, LedgerInfo, TransactionRecord,
-  OperationRecord } from "./provider.js";
+  OperationRecord, PaginationMeta, PaginatedArray, AccountLookup,
+  SacContractId, FederationResult } from "./provider.js";
 export { NETWORKS, RPC_NETWORKS, NETWORK_PASSPHRASES, PROVIDER_CAPABILITIES,
+  PROVIDER_ERROR_CODES, normalizeProviderError,
   UNCERTAINTY, HorizonProvider, RpcProvider, FailoverProvider, createProvider, asProvider,
-  ProviderError, resolveNetworkPassphrase, assessFreshness } from "./provider.js";
+  ProviderError, resolveNetworkPassphrase, assessFreshness,
+  isContractAddress, isAccountAddress, deriveSacContractId,
+  parseFederationAddress, resolveFederationAddress } from "./provider.js";
 export const HorizonClient: typeof HorizonProvider;
 
 export interface PaymentInput {
@@ -104,7 +108,14 @@ export interface PreflightOpts {
   maxLedgerAgeSeconds?: number;
   maxSnapshotSpanLedgers?: number;
 }
-export const KNOWN_ISSUERS: Record<string, { issuer: string; name: string }>;
+export interface KnownIssuer {
+  issuer: string; name: string;
+  /** Issuer account home_domain at verification (null = none set). */
+  homeDomain?: string | null;
+  /** Authorized holders of this issuer vs runner-up, Horizon snapshot. */
+  holders?: number; nextHolders?: number; verifiedAt?: string;
+}
+export const KNOWN_ISSUERS: Record<string, KnownIssuer>;
 export function lookupKnownIssuer(registry: Record<string, { issuer: string; name: string }>, code: string): { code: string; issuer: string; name: string; exactCase: boolean } | null;
 export function aggregateBatchCapacity(results: Verdict[]): Verdict[];
 export function flagDuplicatePayments(results: Verdict[]): Verdict[];

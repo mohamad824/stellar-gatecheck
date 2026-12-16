@@ -49,13 +49,42 @@ export function resolveNetworkPassphrase(network, opts = {}) {
     `cannot determine network passphrase for "${network}": pass networkPassphrase explicitly for custom networks (refusing to default to PUBLIC)`);
 }
 
+// Error taxonomy, identical for Horizon and RPC (parity rule): every
+// upstream failure surfaces as one of these codes, never as a raw SDK /
+// fetch error and never as an invented code. Not-found is NOT an error:
+// it is an explicit null (see negative-cache provenance below).
+export const PROVIDER_ERROR_CODES = Object.freeze([
+  "PROVIDER_UNAVAILABLE", "CAPABILITY_UNAVAILABLE", "INVALID_NETWORK",
+]);
 export class ProviderError extends Error {
-  constructor(code, message, cause) {
+  constructor(code, message, cause, opts = {}) {
     super(message);
     this.name = "ProviderError";
-    this.code = code; // PROVIDER_UNAVAILABLE | CAPABILITY_UNAVAILABLE | INVALID_NETWORK
+    this.code = code; // one of PROVIDER_ERROR_CODES
     if (cause) this.cause = cause;
+    // status: upstream HTTP status when known; retryable:false marks a
+    // deterministic rejection (e.g. Horizon 4xx) that failover/retry
+    // cannot fix; provider/operation name where it failed.
+    if (opts.status != null) this.status = opts.status;
+    if (opts.retryable != null) this.retryable = opts.retryable;
+    if (opts.provider) this.provider = opts.provider;
+    if (opts.operation) this.operation = opts.operation;
   }
+}
+// Normalize any thrown value into the shared taxonomy. Already-typed
+// ProviderErrors pass through (provider/operation filled in if absent).
+export function normalizeProviderError(e, { provider = "provider", operation = "read" } = {}) {
+  if (e instanceof ProviderError) {
+    if (!e.provider) e.provider = provider;
+    if (!e.operation) e.operation = operation;
+    return e;
+  }
+  const status = e && Number.isSafeInteger(e.status) ? e.status : null;
+  const label = provider === "rpc" ? "Stellar RPC" : provider === "horizon" ? "Horizon" : provider;
+  return new ProviderError("PROVIDER_UNAVAILABLE",
+    `${label} ${operation} failed: ${(e && e.message) || e}`, e,
+    { status, retryable: !(status >= 400 && status < 500 && status !== 429),
+      provider, operation });
 }
 
 // --- Resilience helpers (retry / circuit breaker / bounded cache) ---
@@ -124,6 +153,238 @@ function cacheTouch(cache, key) {
   return entry;
 }
 
+// --- Pagination truncation (explicit, never silent) -------------------
+// Every list read reports whether it is complete. Array-returning APIs
+// keep their array shape for compatibility and carry non-enumerable
+// `truncated` / `pagination` properties; object-returning APIs
+// (listClaimableBalances) carry the same fields in JSON. truncated is
+// true only when records were actually left behind (limit/page cap) or
+// completeness cannot be proven (full page but no usable next link);
+// a short final page is complete even though Horizon always emits a
+// next link. truncated === null means "unknown" (legacy client).
+export function attachPagination(records, meta) {
+  const pagination = Object.freeze({ complete: meta.truncated === null ? null : !meta.truncated,
+    truncationReason: null, ...meta, returnedCount: records.length });
+  Object.defineProperties(records, {
+    truncated: { value: pagination.truncated },
+    pagination: { value: pagination },
+  });
+  return records;
+}
+// Records array of a Horizon HAL page, or null when the page shape is
+// malformed (callers turn that into PROVIDER_UNAVAILABLE, not []).
+function pageRecords(page) {
+  const recs = page && typeof page === "object" && page._embedded
+    && page._embedded.records;
+  return Array.isArray(recs) ? recs : null;
+}
+// Next-page path from a HAL page, restricted to the same endpoint
+// prefix (a hostile/buggy next link must not steer reads elsewhere).
+// Returns { path } or { path: null, invalid: true }.
+function nextPagePath(page, prefix) {
+  const href = page && page._links && page._links.next && page._links.next.href;
+  if (typeof href !== "string" || !href) return { path: null, invalid: true };
+  const path = href.replace(/^https?:\/\/[^/]+/, "");
+  return path.startsWith(prefix) ? { path } : { path: null, invalid: true };
+}
+
+// Shared HAL pagination over any page getter (HorizonProvider.get or a
+// legacy client's get): same truncation semantics everywhere.
+export async function paginatePages(getPage, firstPath, prefix,
+    { limit, pageSize, provider = "horizon" }) {
+  const records = [], seen = new Set();
+  let path = firstPath, pagesFetched = 0;
+  let truncated = false, truncationReason = null;
+  const maxPages = Math.ceil(limit / pageSize) + 2;
+  while (path) {
+    if (pagesFetched >= maxPages) { truncated = true; truncationReason = "page_cap_reached"; break; }
+    if (seen.has(path)) { truncated = true; truncationReason = "invalid_next_link"; break; }
+    seen.add(path);
+    const page = await getPage(path);
+    pagesFetched++;
+    const recs = pageRecords(page);
+    if (recs === null) throw new ProviderError("PROVIDER_UNAVAILABLE",
+      `${provider === "rpc" ? "Stellar RPC" : "Horizon"} returned a malformed page for ${path} (no _embedded.records array); refusing to treat it as an empty list`,
+      null, { provider, operation: `GET ${path}` });
+    records.push(...recs);
+    if (records.length > limit) { truncated = true; truncationReason = "limit_reached"; break; }
+    if (recs.length < pageSize) break;
+    const next = nextPagePath(page, prefix);
+    if (!next.path) { truncated = true; truncationReason = "invalid_next_link"; break; }
+    path = next.path;
+  }
+  return { records: records.slice(0, limit), truncated, truncationReason,
+    returnedCount: Math.min(records.length, limit), limit, pagesFetched };
+}
+
+// --- Contract (C...) addresses, SAC, SEP-41 ---------------------------
+// StrKey validation without the SDK: base32 + CRC16-XModem, version
+// byte 0x10 for contracts (SEP-23), 56 chars / 35 raw bytes.
+const B32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function strKeyPayloadValid(addr, versionByte) {
+  if (typeof addr !== "string" || addr.length !== 56) return false;
+  let bits = 0, value = 0; const out = [];
+  for (const ch of addr) {
+    const idx = B32_ALPHABET.indexOf(ch);
+    if (idx < 0) return false;
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  if (out.length !== 35 || out[0] !== versionByte) return false;
+  let crc = 0;
+  for (const b of out.slice(0, -2)) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc === (out[33] | (out[34] << 8));
+}
+export function isContractAddress(addr) {
+  return typeof addr === "string" && addr.startsWith("C") && strKeyPayloadValid(addr.trim(), 0x10);
+}
+export function isAccountAddress(addr) {
+  return typeof addr === "string" && addr.startsWith("G") && strKeyPayloadValid(addr.trim(), 0x30);
+}
+// Stellar Asset Contract id for a classic asset (or native XLM),
+// derived ONLY through an injected SDK (Asset.contractId, verified
+// against @stellar/stellar-sdk 17.5.0: native mainnet SAC
+// CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA). This
+// module stays dependency-free, so without an SDK this is a typed
+// CAPABILITY_UNAVAILABLE, never a hand-rolled guess. Derivation proves
+// the contract id for the asset+passphrase; it does NOT prove the SAC
+// is deployed/initialized on-chain or verify SEP-41 calls
+// (balance/decimals/transfer) — that needs RPC simulation, not done
+// here and stated as unverified in the result.
+export function deriveSacContractId(sdk, asset, networkPassphrase) {
+  if (!sdk || typeof sdk.Asset !== "function")
+    throw new ProviderError("CAPABILITY_UNAVAILABLE",
+      "SAC contract-id derivation requires an injected @stellar/stellar-sdk (opts.sdk); this module stays dependency-free");
+  if (!networkPassphrase)
+    throw new ProviderError("INVALID_NETWORK",
+      "SAC contract-id derivation requires an explicit network passphrase (the id is network-specific)");
+  const code = asset && String(asset.code || "").trim();
+  const issuer = asset && String(asset.issuer || "").trim();
+  const classic = code === "XLM" && !issuer ? sdk.Asset.native()
+    : new sdk.Asset(code, issuer);
+  const contractId = classic.contractId(networkPassphrase);
+  if (!isContractAddress(contractId))
+    throw new ProviderError("PROVIDER_UNAVAILABLE",
+      `SDK derived a malformed SAC contract id for ${code}:${issuer || "native"}`);
+  return { contractId, assetCode: code || "XLM", assetIssuer: issuer || null,
+    networkPassphrase, kind: "stellar_asset_contract",
+    sep41: { interface: "SEP-41 token interface (implemented by the SAC)",
+      verifiedOnChain: false,
+      note: "Contract id derived via SDK only; SAC deployment and SEP-41 balance/decimals/transfer behaviour were not simulated or verified on-chain." },
+    source: "injected @stellar/stellar-sdk Asset.contractId" };
+}
+
+// --- Federation lookup (SEP-2, read-only) -----------------------------
+// Resolves `name*domain` via the domain's stellar.toml
+// FEDERATION_SERVER, then GET ?q=<address>&type=name. Read-only: no
+// signing, no payment. The resolved account/memo are claims by that
+// domain's server, not on-chain proof — callers must still preflight
+// the account. https only; IP literals / localhost / *.local are
+// refused (the domain comes from user input). DNS-level SSRF
+// (rebinding to private addresses) cannot be checked through fetch
+// and remains the host's responsibility; stated, not hidden.
+const FEDERATION_MAX_BYTES = 65536;
+export function parseFederationAddress(address) {
+  const s = String(address || "").trim();
+  const star = s.indexOf("*");
+  if (star <= 0 || star !== s.lastIndexOf("*")) return null;
+  const name = s.slice(0, star), domain = s.slice(star + 1).toLowerCase();
+  if (!/^[^\s*]+$/.test(name)) return null;
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain))
+    return null;
+  if (domain === "localhost" || domain.endsWith(".local")) return null;
+  if (/^[0-9.]+$/.test(domain)) return null; // IP literal, not a domain
+  return { name, domain, stellarAddress: `${name}*${domain}` };
+}
+async function federationFetchText(fetchFn, url, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await Promise.race([
+      fetchFn(url, { signal: ctrl.signal, redirect: "follow" }),
+      new Promise((_, rej) => ctrl.signal.addEventListener("abort",
+        () => rej(Object.assign(new Error("aborted"), { name: "AbortError" })), { once: true }))]);
+    if (res.status === 404) return { status: 404, text: null };
+    if (!res.ok) throw new ProviderError("PROVIDER_UNAVAILABLE",
+      `federation lookup GET ${url} -> HTTP ${res.status}`,
+      null, { status: res.status, retryable: res.status === 429 || res.status >= 500,
+        provider: "federation", operation: "resolveFederationAddress" });
+    const text = await res.text();
+    if (typeof text !== "string" || text.length > FEDERATION_MAX_BYTES)
+      throw new ProviderError("PROVIDER_UNAVAILABLE",
+        `federation response from ${url} exceeds ${FEDERATION_MAX_BYTES} bytes or is not text`,
+        null, { provider: "federation", operation: "resolveFederationAddress" });
+    return { status: res.status, text };
+  } catch (e) {
+    if (e instanceof ProviderError) throw e;
+    throw normalizeProviderError(
+      e && e.name === "AbortError" ? new Error(`timeout after ${timeoutMs}ms for ${url}`) : e,
+      { provider: "federation", operation: "resolveFederationAddress" });
+  } finally { clearTimeout(timer); }
+}
+export async function resolveFederationAddress(address, opts = {}) {
+  const parsed = parseFederationAddress(address);
+  if (!parsed) throw new ProviderError("INVALID_NETWORK",
+    `"${address}" is not a federation address (expected name*domain with a public domain)`,
+    null, { provider: "federation", operation: "resolveFederationAddress" });
+  const fetchFn = opts.fetchFn || ((...a) => fetch(...a));
+  const timeoutMs = opts.timeoutMs || 10000;
+  let server = opts.federationServerUrl || null;
+  let tomlUrl = null;
+  if (!server) {
+    tomlUrl = `https://${parsed.domain}/.well-known/stellar.toml`;
+    const toml = await federationFetchText(fetchFn, tomlUrl, timeoutMs);
+    if (toml.status === 404) return { found: false, ...parsed, accountId: null,
+      memoType: null, memo: null, federationServer: null, tomlUrl,
+      reason: "no stellar.toml at domain (HTTP 404); no federation server declared",
+      source: `SEP-2 lookup via ${tomlUrl}` };
+    // Only the FEDERATION_SERVER string key is read; this is not a
+    // general TOML parser and does not claim to be one.
+    const m = toml.text.match(/^\s*FEDERATION_SERVER\s*=\s*"([^"]+)"\s*$/m)
+      || toml.text.match(/^\s*FEDERATION_SERVER\s*=\s*'([^']+)'\s*$/m);
+    if (!m) return { found: false, ...parsed, accountId: null, memoType: null,
+      memo: null, federationServer: null, tomlUrl,
+      reason: "stellar.toml declares no FEDERATION_SERVER",
+      source: `SEP-2 lookup via ${tomlUrl}` };
+    server = m[1];
+  }
+  let serverUrl;
+  try { serverUrl = new URL(server); } catch {
+    throw new ProviderError("PROVIDER_UNAVAILABLE",
+      `federation server URL "${server}" is not a valid URL`,
+      null, { provider: "federation", operation: "resolveFederationAddress" }); }
+  if (serverUrl.protocol !== "https:" && !(opts.allowHttp && serverUrl.protocol === "http:"))
+    throw new ProviderError("PROVIDER_UNAVAILABLE",
+      `federation server URL "${server}" is not https; refusing plaintext lookup`,
+      null, { provider: "federation", operation: "resolveFederationAddress" });
+  serverUrl.searchParams.set("q", parsed.stellarAddress);
+  serverUrl.searchParams.set("type", "name");
+  const res = await federationFetchText(fetchFn, serverUrl.toString(), timeoutMs);
+  if (res.status === 404) return { found: false, ...parsed, accountId: null,
+    memoType: null, memo: null, federationServer: server, tomlUrl,
+    reason: "federation server returned 404 for this address",
+    source: `SEP-2 lookup via ${server}` };
+  let body;
+  try { body = JSON.parse(res.text); } catch {
+    throw new ProviderError("PROVIDER_UNAVAILABLE",
+      `federation server ${server} returned non-JSON response`,
+      null, { provider: "federation", operation: "resolveFederationAddress" }); }
+  const accountId = body && typeof body.account_id === "string" ? body.account_id : null;
+  if (!accountId || !isAccountAddress(accountId))
+    throw new ProviderError("PROVIDER_UNAVAILABLE",
+      `federation server ${server} returned no valid account_id; refusing to trust the response`,
+      null, { provider: "federation", operation: "resolveFederationAddress" });
+  return { found: true, ...parsed, accountId,
+    memoType: typeof body.memo_type === "string" ? body.memo_type : null,
+    memo: typeof body.memo === "string" ? body.memo : null,
+    federationServer: server, tomlUrl,
+    note: "Account/memo are claims by the domain's federation server, not on-chain proof; preflight the account before paying.",
+    source: `SEP-2 lookup via ${server}` };
+}
+
 // Capability equivalence, honestly stated. `true` = implemented and
 // tested; string = implemented with the stated limitation; false =
 // throws CAPABILITY_UNAVAILABLE.
@@ -134,6 +395,8 @@ export const PROVIDER_CAPABILITIES = {
     transaction: true, transactionOperations: true,
     claimableListBySponsorOrClaimant: true, claimableById: true,
     assetStats: true, assetIssuersByCode: true,
+    federationLookup: "SEP-2 read-only via domain stellar.toml; result is the domain server's claim, not on-chain proof",
+    sacContractId: "only with an injected SDK (deriveSacContractId); SEP-41 on-chain behaviour unverified",
   },
   rpc: {
     account: "via injected SDK getAccountEntry; balances = native + the one requested trustline (RPC has no list-all-balances call)",
@@ -148,6 +411,8 @@ export const PROVIDER_CAPABILITIES = {
     claimableById: "via injected SDK getClaimableBalance",
     assetStats: false,
     assetIssuersByCode: false,
+    federationLookup: "SEP-2 read-only via domain stellar.toml (not an RPC call); result is the domain server's claim, not on-chain proof",
+    sacContractId: "via injected SDK Asset.contractId; SEP-41 on-chain behaviour unverified (no simulation)",
   },
 };
 
@@ -253,6 +518,13 @@ export class HorizonProvider {
     // indefinitely old account state. Default 15s (~3 ledgers); batch
     // dedupe still works inside one batch run. cacheTtlMs: 0 disables.
     this.cacheTtlMs = opts.cacheTtlMs ?? 15000;
+    // Negative cache (404/not-found) gets a SHORTER honest TTL: an
+    // account can be created/funded right after a 404, so a negative
+    // answer must not be served as long as a positive record. Default
+    // min(cacheTtlMs, 5s); opts.negativeCacheTtlMs overrides (0 =
+    // never serve a settled 404 from cache).
+    this.negativeCacheTtlMs = opts.negativeCacheTtlMs
+      ?? Math.min(this.cacheTtlMs, 5000);
     this.nowFn = opts.nowFn || (() => Date.now());
     // path -> { promise, expiresAt, cachedAtLedger }. The ledger tag is
     // the P0 cache guard: TTL alone let a cached account (read at
@@ -280,14 +552,35 @@ export class HorizonProvider {
     // P3 metrics: real request counts (network fetches, cache hits,
     // retries, errors) for benchmark throughput/request reporting.
     this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0,
-      circuitOpenRejections: 0, dedupedInFlight: 0 };
+      circuitOpenRejections: 0, dedupedInFlight: 0,
+      negativeResponses: 0, negativeCacheHits: 0 };
   }
   clearCache() { this.cache.clear(); }
   statsSnapshot() { return { ...this.stats, cacheEntries: this.cache.size,
     circuitBreaker: this.breaker.snapshot() }; }
   resetStats() { this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0,
-    circuitOpenRejections: 0, dedupedInFlight: 0 }; }
-  async get(path, opts = {}) {
+    circuitOpenRejections: 0, dedupedInFlight: 0,
+    negativeResponses: 0, negativeCacheHits: 0 }; }
+  // Cache provenance for one read: whether it was served from cache,
+  // how old the entry is, and which TTL governs it (negative entries
+  // carry the shorter negative TTL). This is what makes a cached 404
+  // honest instead of indistinguishable from a fresh one.
+  cacheMeta(entry, { cached, dedupedInFlight = false } = {}) {
+    const now = this.nowFn();
+    return { cached, dedupedInFlight,
+      negative: entry.negative === true,
+      cacheAgeMs: cached && entry.settledAtMs != null
+        ? Math.max(0, now - entry.settledAtMs) : 0,
+      ttlMs: entry.negative ? this.negativeCacheTtlMs : this.cacheTtlMs,
+      negativeCacheTtlMs: this.negativeCacheTtlMs,
+      fetchedAt: entry.settledAtMs != null
+        ? new Date(entry.settledAtMs).toISOString() : null,
+      cachedAtLedger: entry.cachedAtLedger,
+      cachedAtLedgerClosedAt: entry.cachedAtLedgerClosedAt,
+      source: `Horizon ${this.network} (${this.base})` };
+  }
+  async get(path, opts = {}) { return (await this.getWithMeta(path, opts)).data; }
+  async getWithMeta(path, opts = {}) {
     const now = this.nowFn();
     const requestedLedger = parseLedgerSequence(opts.ledgerSequence);
     const effectiveLedger = requestedLedger ?? this.lastKnownLedgerSequence;
@@ -301,17 +594,24 @@ export class HorizonProvider {
     const ledgerStale = hit && effectiveLedger !== null &&
       (hit.cachedAtLedger === null || Math.abs(effectiveLedger - hit.cachedAtLedger) > maxLag);
     if (!opts.fresh && hit && hit.expiresAt > now && !ledgerStale) {
-      this.stats.cacheHits++; cacheTouch(this.cache, path); return hit.promise; }
+      this.stats.cacheHits++; cacheTouch(this.cache, path);
+      const data = await hit.promise;
+      if (data === null) this.stats.negativeCacheHits++;
+      return { data, ...this.cacheMeta(hit, { cached: !hit.pending, dedupedInFlight: hit.pending }) }; }
     // In-flight dedupe: an identical read already on the wire returns
     // data fetched now, so even a fresh caller joins it instead of
     // amplifying upstream load. Its ledger tag stays the older one,
     // so the freshness gate can still downgrade — never upgrade.
     if (hit && hit.pending) { this.stats.dedupedInFlight++;
-      cacheTouch(this.cache, path); return hit.promise; }
+      cacheTouch(this.cache, path);
+      const data = await hit.promise;
+      return { data, ...this.cacheMeta(hit, { cached: false, dedupedInFlight: true }) }; }
     if (!this.breaker.tryAcquire()) { this.stats.circuitOpenRejections++;
       throw new ProviderError("PROVIDER_UNAVAILABLE",
-        `Horizon circuit breaker open for ${path}: failing fast after repeated upstream failures; retry later`); }
+        `Horizon circuit breaker open for ${path}: failing fast after repeated upstream failures; retry later`,
+        null, { provider: "horizon", operation: `GET ${path}` }); }
     const entry = { promise: null, pending: true, expiresAt: now + this.cacheTtlMs,
+      startedAtMs: now, settledAtMs: null, negative: false,
       cachedAtLedger: effectiveLedger,
       cachedAtLedgerClosedAt: effectiveLedger !== null && effectiveLedger === this.lastKnownLedgerSequence
         ? this.lastKnownLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) };
@@ -342,7 +642,13 @@ export class HorizonProvider {
               res.headers && typeof res.headers.get === "function"
                 ? res.headers.get("retry-after") : null, this.nowFn());
           } else if (!res.ok) { clearTimeout(timer);
-            throw new ProviderError("PROVIDER_ERROR", `Horizon ${res.status} for ${path}`); }
+            // Deterministic 4xx: same taxonomy as RPC failures
+            // (PROVIDER_UNAVAILABLE + status + retryable:false), so
+            // failover/error handling sees one shape from both.
+            throw new ProviderError("PROVIDER_UNAVAILABLE",
+              `Horizon ${res.status} for ${path}`, null,
+              { status: res.status, retryable: false,
+                provider: "horizon", operation: `GET ${path}` }); }
           else { try {
               // Race the body read against the abort signal too: a body
               // that never settles must time out even if fetchFn ignores
@@ -356,7 +662,8 @@ export class HorizonProvider {
         } catch (e) {
           // A 4xx proves the upstream is alive: it must release a
           // half-open probe slot, not wedge the breaker half-open.
-          if (/^Horizon 4/.test(e.message)) { this.breaker.onSuccess(); throw e; }
+          if (e instanceof ProviderError && e.retryable === false) {
+            this.breaker.onSuccess(); this.stats.errors++; throw e; }
           clearTimeout(timer);
           lastErr = e.name === "AbortError" ? new Error(`Horizon timeout after ${this.timeoutMs}ms for ${path}`) : e;
         }
@@ -366,14 +673,23 @@ export class HorizonProvider {
               retryAfterMs, randomFn: this.randomFn }));
       }
       this.stats.errors++; this.breaker.onFailure();
-      throw new ProviderError("PROVIDER_UNAVAILABLE",
-        (lastErr && lastErr.message) || `Horizon unavailable for ${path} after retries`, lastErr);
+      throw normalizeProviderError(lastErr
+        || new Error(`Horizon unavailable for ${path} after retries`),
+        { provider: "horizon", operation: `GET ${path}` });
     })();
     entry.promise = p;
-    p.then(() => { entry.pending = false; }, () => { entry.pending = false; });
-    if (this.cacheTtlMs > 0) cacheSetBounded(this.cache, path, entry, this.maxCacheEntries);
-    else { // TTL disabled: still register in-flight for dedupe, drop on settle
-      cacheSetBounded(this.cache, path, entry, this.maxCacheEntries);
+    p.then((data) => { entry.pending = false; entry.settledAtMs = this.nowFn();
+        if (data === null) { // negative entry: shorter honest TTL
+          entry.negative = true; this.stats.negativeResponses++;
+          entry.expiresAt = Math.min(entry.expiresAt,
+            entry.settledAtMs + this.negativeCacheTtlMs);
+          if (this.negativeCacheTtlMs <= 0) {
+            const cur = this.cache.get(path);
+            if (cur === entry) this.cache.delete(path); }
+        } },
+      () => { entry.pending = false; entry.settledAtMs = this.nowFn(); });
+    cacheSetBounded(this.cache, path, entry, this.maxCacheEntries);
+    if (this.cacheTtlMs <= 0) { // TTL disabled: drop on settle
       p.then(() => { const cur = this.cache.get(path);
         if (cur === entry) this.cache.delete(path); },
         () => { const cur = this.cache.get(path);
@@ -395,24 +711,42 @@ export class HorizonProvider {
     }, () => {});
     // A failed fetch must not poison the cache: later checks retry fresh.
     p.catch(() => { const cur = this.cache.get(path); if (cur && cur.promise === p) this.cache.delete(path); });
-    return p;
+    const data = await p;
+    return { data, ...this.cacheMeta(entry, { cached: false }) };
   }
   // Normalized account record or null (404). Throws ProviderError when
   // the read itself failed — callers must not treat that as "not found".
   // opts.ledgerSequence tags/judges the cache entry (see constructor).
   async getAccount(id, opts = {}) {
+    return (await this.getAccountLookup(id, opts)).account;
+  }
+  // Account read with cache provenance. A not-found (404) result is
+  // { account: null, notFound: true, cached, cacheAgeMs, ttlMs, ... }:
+  // a CACHED 404 says so, with its age and the negative TTL that
+  // bounds it, instead of posing as a fresh read.
+  async getAccountLookup(id, opts = {}) {
     const path = `/accounts/${encodeURIComponent(id)}`;
     const requested = parseLedgerSequence(opts.ledgerSequence) ?? this.lastKnownLedgerSequence;
-    const acct = await this.get(path, opts);
-    if (!acct || typeof acct !== "object" || Array.isArray(acct)) return acct;
+    const { data: acct, ...meta } = await this.getWithMeta(path, opts);
+    if (!acct || typeof acct !== "object" || Array.isArray(acct))
+      return { account: acct ?? null, notFound: acct == null, ...meta };
     // Annotate (on a copy) the ledger this account state was read at,
     // so provenance never claims a newer ledger than the account read.
     const entry = this.cache.get(path);
-    return { ...acct,
-      cached_at_ledger: entry ? entry.cachedAtLedger : requested,
-      cached_at_ledger_closed_at: entry ? entry.cachedAtLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) };
+    return { account: { ...acct,
+        cached_at_ledger: entry ? entry.cachedAtLedger : requested,
+        cached_at_ledger_closed_at: entry ? entry.cachedAtLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) },
+      notFound: false, ...meta };
   }
   account(id, opts) { return this.getAccount(id, opts); } // legacy alias
+  resolveFederationAddress(address, opts = {}) {
+    return resolveFederationAddress(address, { fetchFn: this.fetchFn,
+      timeoutMs: this.timeoutMs, ...opts });
+  }
+  deriveSacContractId(asset, opts = {}) {
+    return deriveSacContractId(opts.sdk, asset,
+      resolveNetworkPassphrase(this.network, opts));
+  }
   async getLatestLedger(opts = {}) {
     const d = await this.get("/ledgers?order=desc&limit=1", opts);
     const rec = d && d._embedded && Array.isArray(d._embedded.records) && d._embedded.records[0];
@@ -465,37 +799,65 @@ export class HorizonProvider {
       feeChargedStroops: tx.fee_charged ?? null, sourceAccount: tx.source_account ?? null,
       operationCount: tx.operation_count ?? null, raw: tx };
   }
+  // Follow HAL pagination to `limit` records, proving completeness:
+  // a short final page is complete; hitting the limit with more
+  // records behind it, a page cap, or an unusable next link on a full
+  // page is truncated with a reason. A malformed page is a provider
+  // error, never an empty list. Returns sliced records + metadata.
+  async paginate(firstPath, prefix, { limit, pageSize }) {
+    return paginatePages((path) => this.get(path), firstPath, prefix,
+      { limit, pageSize, provider: "horizon" });
+  }
+  // All operations of a transaction (paginated; a classic tx holds at
+  // most 100 ops, cap 1000 here). Null only when the tx itself 404s.
+  // The returned array carries .truncated/.pagination.
   async getTransactionOperations(hash) {
-    const d = await this.get(`/transactions/${encodeURIComponent(String(hash).toLowerCase())}/operations?limit=100`);
-    const recs = d && d._embedded && d._embedded.records;
-    if (!Array.isArray(recs)) return null;
-    return recs.map((op) => ({ type: op.type, sourceAccount: op.source_account || null,
-      destination: op.to || op.account || op.into || null,
-      assetCode: op.asset_type === "native" ? "XLM" : (op.asset_code || null),
-      assetIssuer: op.asset_issuer || "", amount: op.amount || op.starting_balance || null,
-      raw: op }));
+    const h = encodeURIComponent(String(hash).toLowerCase());
+    const first = await this.get(`/transactions/${h}/operations?limit=100`);
+    if (first === null) return null;
+    // Reuse the first page through the cache: paginate() refetches the
+    // same path from cache, so this costs no extra request.
+    const { records, ...meta } = await this.paginate(
+      `/transactions/${h}/operations?limit=100`,
+      `/transactions/${h}/operations`, { limit: 1000, pageSize: 100 });
+    const ops = records.filter((op) => op && typeof op === "object")
+      .map((op) => ({ type: op.type, sourceAccount: op.source_account || null,
+        destination: op.to || op.account || op.into || null,
+        assetCode: op.asset_type === "native" ? "XLM" : (op.asset_code || null),
+        assetIssuer: op.asset_issuer || "", amount: op.amount || op.starting_balance || null,
+        raw: op }));
+    return attachPagination(ops, meta);
   }
   async listClaimableBalances({ sponsor = "", claimant = "", limit = 200 } = {}) {
-    const records = [];
     limit = Math.min(1000, Math.max(1, Math.floor(Number(limit)) || 200));
-    let path = `/claimable_balances?limit=200&order=asc${sponsor ? `&sponsor=${encodeURIComponent(sponsor)}` : ""}${claimant ? `&claimant=${encodeURIComponent(claimant)}` : ""}`;
-    while (path && records.length <= limit) {
-      const page = await this.get(path);
-      const recs = (page && page._embedded && page._embedded.records) || [];
-      records.push(...recs);
-      const next = page && page._links && page._links.next && page._links.next.href;
-      path = next && recs.length ? next.replace(/^https?:\/\/[^/]+/, "") : null;
-      if (path && !path.startsWith("/claimable_balances")) path = null;
-    }
-    return { records: records.slice(0, limit), truncated: records.length > limit };
+    const pageSize = Math.min(200, limit);
+    const first = `/claimable_balances?limit=${pageSize}&order=asc${sponsor ? `&sponsor=${encodeURIComponent(sponsor)}` : ""}${claimant ? `&claimant=${encodeURIComponent(claimant)}` : ""}`;
+    const result = await this.paginate(first, "/claimable_balances", { limit, pageSize });
+    attachPagination(result.records, result);
+    return result;
+  }
+  async getClaimableBalance(id) {
+    return this.get(`/claimable_balances/${encodeURIComponent(String(id))}`);
   }
   async getAssetStats(code, issuer) {
     const d = await this.get(`/assets?asset_code=${encodeURIComponent(code)}&asset_issuer=${encodeURIComponent(issuer)}`);
-    return (d && d._embedded && d._embedded.records[0]) || null;
+    if (d === null) return null;
+    const recs = pageRecords(d);
+    if (recs === null) throw new ProviderError("PROVIDER_UNAVAILABLE",
+      `Horizon returned a malformed /assets page for ${code}:${issuer}; refusing to treat it as not-found`,
+      null, { provider: "horizon", operation: "GET /assets" });
+    return recs[0] || null;
   }
+  // Issuers using a code, up to `limit`. Array carries
+  // .truncated/.pagination: exactly-at-limit with more issuers behind
+  // it is flagged, not silently presented as the full surface.
   async listAssetsByCode(code, limit = 200) {
-    const d = await this.get(`/assets?asset_code=${encodeURIComponent(code)}&limit=${limit}`);
-    return (d && d._embedded && d._embedded.records) || [];
+    limit = Math.min(1000, Math.max(1, Math.floor(Number(limit)) || 200));
+    const pageSize = Math.min(200, limit);
+    const { records, ...meta } = await this.paginate(
+      `/assets?asset_code=${encodeURIComponent(code)}&limit=${pageSize}`,
+      "/assets", { limit, pageSize });
+    return attachPagination(records, meta);
   }
   describeSource() { return `Horizon ${this.network} (${this.base})`; }
 }
@@ -544,6 +906,11 @@ export class RpcProvider {
       this.server = new this.sdk.rpc.Server(this.base);
     this.capabilities = PROVIDER_CAPABILITIES.rpc;
     this.cacheTtlMs = opts.cacheTtlMs ?? 15000;
+    // Same negative-cache rule as Horizon: not-found answers expire
+    // sooner (default min(cacheTtlMs, 5s)) and carry provenance.
+    this.negativeCacheTtlMs = opts.negativeCacheTtlMs
+      ?? Math.min(this.cacheTtlMs, 5000);
+    this.fetchFn = opts.fetchFn || null;
     this.timeoutMs = opts.timeoutMs || 10000;
     this.nowFn = opts.nowFn || (() => Date.now());
     this.cache = new Map(); // key -> { promise, expiresAt, cachedAtLedger }
@@ -557,19 +924,37 @@ export class RpcProvider {
     this.breaker = createCircuitBreaker(opts.circuitBreaker === false ? false
       : { ...(opts.circuitBreaker || {}), nowFn: this.nowFn });
     this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0,
-      circuitOpenRejections: 0, dedupedInFlight: 0 };
+      circuitOpenRejections: 0, dedupedInFlight: 0,
+      negativeResponses: 0, negativeCacheHits: 0 };
   }
   clearCache() { this.cache.clear(); }
   statsSnapshot() { return { ...this.stats, cacheEntries: this.cache.size,
     circuitBreaker: this.breaker.snapshot() }; }
   resetStats() { this.stats = { requests: 0, cacheHits: 0, retries: 0, errors: 0,
-    circuitOpenRejections: 0, dedupedInFlight: 0 }; }
+    circuitOpenRejections: 0, dedupedInFlight: 0,
+    negativeResponses: 0, negativeCacheHits: 0 }; }
   requireServer(capability) {
     if (!this.server) throw new ProviderError("CAPABILITY_UNAVAILABLE",
       `RPC ${capability} requires an injected @stellar/stellar-sdk (opts.sdk) or rpc.Server (opts.rpcServer); this module stays dependency-free`);
     return this.server;
   }
+  cacheMeta(entry, { cached, dedupedInFlight = false } = {}) {
+    const now = this.nowFn();
+    return { cached, dedupedInFlight, negative: entry.negative === true,
+      cacheAgeMs: cached && entry.settledAtMs != null
+        ? Math.max(0, now - entry.settledAtMs) : 0,
+      ttlMs: entry.negative ? this.negativeCacheTtlMs : this.cacheTtlMs,
+      negativeCacheTtlMs: this.negativeCacheTtlMs,
+      fetchedAt: entry.settledAtMs != null
+        ? new Date(entry.settledAtMs).toISOString() : null,
+      cachedAtLedger: entry.cachedAtLedger,
+      cachedAtLedgerClosedAt: entry.cachedAtLedgerClosedAt,
+      source: `Stellar RPC ${this.network} (${this.base})` };
+  }
   async cached(key, fn, opts = {}) {
+    return (await this.cachedWithMeta(key, fn, opts)).data;
+  }
+  async cachedWithMeta(key, fn, opts = {}) {
     const now = this.nowFn();
     const requestedLedger = parseLedgerSequence(opts.ledgerSequence);
     const effectiveLedger = requestedLedger ?? this.lastKnownLedgerSequence;
@@ -579,14 +964,22 @@ export class RpcProvider {
     const ledgerStale = hit && effectiveLedger !== null &&
       (hit.cachedAtLedger === null || Math.abs(effectiveLedger - hit.cachedAtLedger) > maxLag);
     if (!opts.fresh && hit && hit.expiresAt > now && !ledgerStale) {
-      this.stats.cacheHits++; cacheTouch(this.cache, key); return hit.promise; }
+      this.stats.cacheHits++; cacheTouch(this.cache, key);
+      const data = await hit.promise;
+      if (data === null) this.stats.negativeCacheHits++;
+      return { data, ...this.cacheMeta(hit,
+        { cached: !hit.pending, dedupedInFlight: hit.pending }) }; }
     if (hit && hit.pending) { this.stats.dedupedInFlight++;
-      cacheTouch(this.cache, key); return hit.promise; }
+      cacheTouch(this.cache, key);
+      const data = await hit.promise;
+      return { data, ...this.cacheMeta(hit, { cached: false, dedupedInFlight: true }) }; }
     if (!this.breaker.tryAcquire()) { this.stats.circuitOpenRejections++;
       throw new ProviderError("PROVIDER_UNAVAILABLE",
-        `Stellar RPC circuit breaker open for ${key}: failing fast after repeated upstream failures; retry later`); }
+        `Stellar RPC circuit breaker open for ${key}: failing fast after repeated upstream failures; retry later`,
+        null, { provider: "rpc", operation: key }); }
     this.stats.requests++;
     const entry = { promise: null, pending: true, expiresAt: now + this.cacheTtlMs,
+      startedAtMs: now, settledAtMs: null, negative: false,
       cachedAtLedger: effectiveLedger,
       cachedAtLedgerClosedAt: effectiveLedger !== null && effectiveLedger === this.lastKnownLedgerSequence
         ? this.lastKnownLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) };
@@ -595,12 +988,22 @@ export class RpcProvider {
       try { return await Promise.race([fn(),
         new Promise((_, rej) => { timer = setTimeout(() =>
           rej(new ProviderError("PROVIDER_UNAVAILABLE",
-            `Stellar RPC timeout after ${this.timeoutMs}ms for ${key}`)), this.timeoutMs); })]); }
+            `Stellar RPC timeout after ${this.timeoutMs}ms for ${key}`,
+            null, { provider: "rpc", operation: key })), this.timeoutMs); })]); }
+      catch (e) { throw normalizeProviderError(e, { provider: "rpc", operation: key }); }
       finally { clearTimeout(timer); }
     })();
     entry.promise = p;
-    p.then(() => { entry.pending = false; this.breaker.onSuccess(); },
-      () => { entry.pending = false; this.breaker.onFailure(); });
+    p.then((data) => { entry.pending = false; entry.settledAtMs = this.nowFn();
+        this.breaker.onSuccess();
+        if (data === null) { entry.negative = true; this.stats.negativeResponses++;
+          entry.expiresAt = Math.min(entry.expiresAt,
+            entry.settledAtMs + this.negativeCacheTtlMs);
+          if (this.negativeCacheTtlMs <= 0) {
+            const cur = this.cache.get(key);
+            if (cur === entry) this.cache.delete(key); } } },
+      () => { entry.pending = false; entry.settledAtMs = this.nowFn();
+        this.stats.errors++; this.breaker.onFailure(); });
     cacheSetBounded(this.cache, key, entry, this.maxCacheEntries);
     if (this.cacheTtlMs <= 0) p.then(() => { const cur = this.cache.get(key);
         if (cur === entry) this.cache.delete(key); },
@@ -611,7 +1014,8 @@ export class RpcProvider {
       if (seq !== null) { this.lastKnownLedgerSequence = seq; entry.cachedAtLedger = seq; }
     }, () => {});
     p.catch(() => { const cur = this.cache.get(key); if (cur && cur.promise === p) this.cache.delete(key); });
-    return p;
+    const data = await p;
+    return { data, ...this.cacheMeta(entry, { cached: false }) };
   }
   async getLatestLedger(opts = {}) {
     const server = this.requireServer("getLatestLedger");
@@ -678,11 +1082,16 @@ export class RpcProvider {
   // being checked). Without it, balances contains native only and
   // `balancesComplete:false` says so explicitly.
   async getAccount(id, opts = {}) {
+    return (await this.getAccountLookup(id, opts)).account;
+  }
+  // Same not-found provenance contract as HorizonProvider: a cached
+  // RPC "Account not found" says cached:true with age + negative TTL.
+  async getAccountLookup(id, opts = {}) {
     const server = this.requireServer("getAccountEntry");
     const assetKey = opts.asset ? `${opts.asset.code}:${opts.asset.issuer}` : "";
     const cacheKey = `account:${id}:${assetKey}`;
     const requested = parseLedgerSequence(opts.ledgerSequence) ?? this.lastKnownLedgerSequence;
-    const acct = await this.cached(cacheKey, async () => {
+    const { data: acct, ...meta } = await this.cachedWithMeta(cacheKey, async () => {
       let entry;
       try { entry = await server.getAccountEntry(id); }
       catch (e) {
@@ -690,8 +1099,8 @@ export class RpcProvider {
         // exact shape is treated as absence, anything else is unavailable
         // (never a false op_no_destination from a transient RPC error).
         if (String(e && e.message) === `Account not found: ${id}`) return null;
-        this.stats.errors++;
-        throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getAccountEntry failed for ${id}: ${e.message || e}`, e);
+        throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getAccountEntry failed for ${id}: ${e.message || e}`, e,
+          { provider: "rpc", operation: "getAccountEntry" });
       }
       if (!entry || typeof entry !== "object")
         throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getAccountEntry returned no entry object for ${id}`);
@@ -740,8 +1149,8 @@ export class RpcProvider {
         } catch (e) {
           // No trustline entry = no trustline; balances stays native-only.
           if (!/^Trustline not found/i.test(String(e && e.message))) {
-            this.stats.errors++;
-            throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getTrustline failed for ${id}: ${e.message || e}`, e);
+            throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getTrustline failed for ${id}: ${e.message || e}`, e,
+              { provider: "rpc", operation: "getTrustline" });
           }
         }
       }
@@ -774,13 +1183,24 @@ export class RpcProvider {
         ...(malformed.length ? { provider_data_malformed: [...new Set(malformed)] } : {}),
       };
     }, opts);
-    if (!acct || typeof acct !== "object" || Array.isArray(acct)) return acct;
+    if (!acct || typeof acct !== "object" || Array.isArray(acct))
+      return { account: acct ?? null, notFound: acct == null, ...meta };
     const entry = this.cache.get(cacheKey);
-    return { ...acct,
-      cached_at_ledger: entry ? entry.cachedAtLedger : requested,
-      cached_at_ledger_closed_at: entry ? entry.cachedAtLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) };
+    return { account: { ...acct,
+        cached_at_ledger: entry ? entry.cachedAtLedger : requested,
+        cached_at_ledger_closed_at: entry ? entry.cachedAtLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) },
+      notFound: false, ...meta };
   }
   account(id, opts) { return this.getAccount(id, opts); }
+  resolveFederationAddress(address, opts = {}) {
+    return resolveFederationAddress(address,
+      { ...(this.fetchFn ? { fetchFn: this.fetchFn } : {}),
+        timeoutMs: this.timeoutMs, ...opts });
+  }
+  deriveSacContractId(asset, opts = {}) {
+    return deriveSacContractId(opts.sdk || this.sdk, asset,
+      resolveNetworkPassphrase(this.network, opts));
+  }
   async readMemoRequired(id) {
     const server = this.server, SDK = this.sdk;
     if (!server || !SDK || !SDK.xdr || !server.getLedgerEntries) return undefined;
@@ -807,6 +1227,9 @@ export class RpcProvider {
   }
   async getTransaction(hash) {
     const server = this.requireServer("getTransaction");
+    // Cached like Horizon (NOT_FOUND under the negative TTL): parity
+    // of both caching and error shape, not raw SDK throws.
+    return this.cached(`transaction:${String(hash).toLowerCase()}`, async () => {
     const tx = await server.getTransaction(String(hash).toLowerCase());
     if (!tx || tx.status === "NOT_FOUND") return null;
     return { hash: String(hash).toLowerCase(),
@@ -816,6 +1239,7 @@ export class RpcProvider {
         const d = secs === null ? null : new Date(secs * 1000);
         return d && Number.isFinite(d.getTime()) ? d.toISOString() : null; })(),
       feeChargedStroops: null, sourceAccount: null, operationCount: null, raw: tx };
+    });
   }
   async getTransactionOperations() {
     throw new ProviderError("CAPABILITY_UNAVAILABLE",
@@ -827,12 +1251,14 @@ export class RpcProvider {
   }
   async getClaimableBalance(id) {
     const server = this.requireServer("getClaimableBalance");
-    try { return await server.getClaimableBalance(id); }
-    catch (e) {
-      if (/not found/i.test(String(e && e.message))) return null;
-      this.stats.errors++;
-      throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getClaimableBalance failed: ${e.message || e}`, e);
-    }
+    return this.cached(`claimable:${id}`, async () => {
+      try { return await server.getClaimableBalance(id); }
+      catch (e) {
+        if (/not found/i.test(String(e && e.message))) return null;
+        throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getClaimableBalance failed: ${e.message || e}`, e,
+          { provider: "rpc", operation: "getClaimableBalance" });
+      }
+    });
   }
   async getAssetStats() {
     throw new ProviderError("CAPABILITY_UNAVAILABLE",
@@ -849,7 +1275,8 @@ export class RpcProvider {
     const fn = this.sdk && this.sdk.rpc && this.sdk.rpc.preflightPayment;
     if (!fn) throw new ProviderError("CAPABILITY_UNAVAILABLE",
       "injected SDK does not expose rpc.preflightPayment (absent in @stellar/stellar-sdk 17.5.0)");
-    return fn(this.requireServer("preflightPayment"), request);
+    try { return await fn(this.requireServer("preflightPayment"), request); }
+    catch (e) { throw normalizeProviderError(e, { provider: "rpc", operation: "preflightPayment" }); }
   }
   describeSource() { return `Stellar RPC ${this.network} (${this.base})`; }
 }
@@ -911,7 +1338,10 @@ export class FailoverProvider {
       try { return await provider[method](...args); }
       catch (e) {
         lastErr = e;
-        if (e && e.code === "PROVIDER_UNAVAILABLE" && i + 1 < this.providers.length) {
+        // Deterministic rejection (retryable:false, e.g. Horizon
+        // 4xx) cannot be fixed by another provider: surface it.
+        if (e && e.code === "PROVIDER_UNAVAILABLE" && e.retryable !== false
+            && i + 1 < this.providers.length) {
           this.stats.failovers++;
           this.activeIndex = i + 1;
           this.activeUntil = this.nowFn() + this.cooldownMs;
@@ -927,6 +1357,11 @@ export class FailoverProvider {
     throw lastErr || new ProviderError("PROVIDER_UNAVAILABLE", "all failover providers unavailable");
   }
   getAccount(id, opts) { return this.call("getAccount", id, opts); }
+  getAccountLookup(id, opts) { return this.call("getAccountLookup", id, opts); }
+  resolveFederationAddress(address, opts) {
+    return this.call("resolveFederationAddress", address, opts); }
+  deriveSacContractId(asset, opts) {
+    return this.call("deriveSacContractId", asset, opts); }
   account(id, opts) { return this.getAccount(id, opts); }
   getLatestLedger(opts) { return this.call("getLatestLedger", opts); }
   latestLedger(opts) { return this.getLatestLedger(opts); }
@@ -989,6 +1424,25 @@ export function asProvider(client) {
       : `Horizon ${legacy.network || "mainnet"}${legacy.base ? ` (${legacy.base})` : ""}`,
     getAccount: legacyGetAccount,
     account: legacyGetAccount,
+    // Legacy clients expose no cache provenance: say so explicitly
+    // (cached/ttl unknown = null) instead of inventing a fresh read.
+    getAccountLookup: async (id, opts = {}) => {
+      if (legacy.getAccountLookup) return legacy.getAccountLookup(id, opts);
+      const account = await legacyGetAccount(id, opts);
+      return { account: account ?? null, notFound: account == null,
+        cached: null, dedupedInFlight: null, negative: account == null,
+        cacheAgeMs: null, ttlMs: null, negativeCacheTtlMs: null,
+        fetchedAt: null,
+        cachedAtLedger: parseLedgerSequence(opts.ledgerSequence),
+        cachedAtLedgerClosedAt: parseClosedAt(opts.ledgerClosedAt),
+        source: `legacy client (${legacy.network || "mainnet"}); cache provenance not exposed` };
+    },
+    resolveFederationAddress: (address, opts = {}) =>
+      legacy.resolveFederationAddress ? legacy.resolveFederationAddress(address, opts)
+        : resolveFederationAddress(address, opts),
+    deriveSacContractId: (asset, opts = {}) =>
+      deriveSacContractId(opts.sdk, asset,
+        resolveNetworkPassphrase(legacy.network || "mainnet", opts)),
     getLatestLedger: async (opts) => {
       if (!legacy.latestLedger) return null;
       const l = await legacy.latestLedger(opts);
@@ -1027,31 +1481,73 @@ export function asProvider(client) {
         operationCount: tx.operation_count ?? null, raw: tx };
     },
     getTransactionOperations: async (hash) => {
-      if (legacy.getTransactionOperations) return legacy.getTransactionOperations(hash);
+      if (legacy.getTransactionOperations) {
+        const ops = await legacy.getTransactionOperations(hash);
+        // Unknown completeness is explicit (truncated: null), never
+        // silently presented as a complete operation list.
+        return Array.isArray(ops) && ops.truncated === undefined
+          ? attachPagination([...ops], { truncated: null,
+              truncationReason: "legacy_client_did_not_report", limit: null, pagesFetched: null })
+          : ops;
+      }
       if (!legacy.get) return null;
-      const d = await legacy.get(`/transactions/${encodeURIComponent(String(hash).toLowerCase())}/operations?limit=100`);
-      const recs = d && d._embedded && d._embedded.records;
-      if (!Array.isArray(recs)) return null;
-      return recs.filter((op) => op && typeof op === "object").map((op) => ({ type: op.type, sourceAccount: op.source_account || null,
-        destination: op.to || op.account || op.into || null,
-        assetCode: op.asset_type === "native" ? "XLM" : (op.asset_code || null),
-        assetIssuer: op.asset_issuer || "", amount: op.amount || op.starting_balance || null, raw: op }));
+      const h = encodeURIComponent(String(hash).toLowerCase());
+      const first = await legacy.get(`/transactions/${h}/operations?limit=100`);
+      if (first === null) return null;
+      const { records, ...meta } = await paginatePages(
+        (path) => legacy.get(path), `/transactions/${h}/operations?limit=100`,
+        `/transactions/${h}/operations`, { limit: 1000, pageSize: 100 });
+      const ops = records.filter((op) => op && typeof op === "object")
+        .map((op) => ({ type: op.type, sourceAccount: op.source_account || null,
+          destination: op.to || op.account || op.into || null,
+          assetCode: op.asset_type === "native" ? "XLM" : (op.asset_code || null),
+          assetIssuer: op.asset_issuer || "", amount: op.amount || op.starting_balance || null, raw: op }));
+      return attachPagination(ops, meta);
     },
     listClaimableBalances: async (q) => {
-      if (legacy.listClaimableBalances) return legacy.listClaimableBalances(q);
+      if (legacy.listClaimableBalances) {
+        const r = await legacy.listClaimableBalances(q);
+        if (r && Array.isArray(r.records) && r.truncated === undefined)
+          return { ...r, truncated: null, truncationReason: "legacy_client_did_not_report",
+            returnedCount: r.records.length, limit: q?.limit ?? null, pagesFetched: null };
+        return r;
+      }
       throw new ProviderError("CAPABILITY_UNAVAILABLE", "legacy client cannot list claimable balances");
+    },
+    getClaimableBalance: async (id) => {
+      if (legacy.getClaimableBalance) return legacy.getClaimableBalance(id);
+      if (!legacy.get) throw new ProviderError("CAPABILITY_UNAVAILABLE",
+        "legacy client cannot read claimable balances by id");
+      return legacy.get(`/claimable_balances/${encodeURIComponent(String(id))}`);
     },
     getAssetStats: async (code, issuer) => {
       if (legacy.getAssetStats) return legacy.getAssetStats(code, issuer);
       if (!legacy.get) return null;
       const d = await legacy.get(`/assets?asset_code=${encodeURIComponent(code)}&asset_issuer=${encodeURIComponent(issuer)}`);
-      return (d && d._embedded && d._embedded.records[0]) || null;
+      if (d === null) return null;
+      const recs = pageRecords(d);
+      if (recs === null) throw new ProviderError("PROVIDER_UNAVAILABLE",
+        `legacy client returned a malformed /assets page for ${code}:${issuer}`,
+        null, { provider: "horizon", operation: "GET /assets" });
+      return recs[0] || null;
     },
     listAssetsByCode: async (code, limit = 200) => {
-      if (legacy.listAssetsByCode) return legacy.listAssetsByCode(code, limit);
-      if (!legacy.get) return [];
-      const d = await legacy.get(`/assets?asset_code=${encodeURIComponent(code)}&limit=${limit}`);
-      return (d && d._embedded && d._embedded.records) || [];
+      if (legacy.listAssetsByCode) {
+        const recs = await legacy.listAssetsByCode(code, limit);
+        return Array.isArray(recs) && recs.truncated === undefined
+          ? attachPagination([...recs], { truncated: null,
+              truncationReason: "legacy_client_did_not_report", limit, pagesFetched: null })
+          : recs;
+      }
+      if (!legacy.get) return attachPagination([], { truncated: null,
+        truncationReason: "legacy_client_cannot_list_assets", limit, pagesFetched: 0 });
+      limit = Math.min(1000, Math.max(1, Math.floor(Number(limit)) || 200));
+      const pageSize = Math.min(200, limit);
+      const { records, ...meta } = await paginatePages(
+        (path) => legacy.get(path),
+        `/assets?asset_code=${encodeURIComponent(code)}&limit=${pageSize}`,
+        "/assets", { limit, pageSize });
+      return attachPagination(records, meta);
     },
     get: legacy.get ? legacy.get.bind(legacy) : undefined,
   };

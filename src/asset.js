@@ -2,7 +2,8 @@
 // signals. Identity = registry match + on-chain facts. Risk = explainable
 // signals with timestamps. Never merges the two into one opaque score.
 import { KNOWN_ISSUERS, lookupKnownIssuer, validateAddress } from "./core.js";
-import { asProvider } from "./provider.js";
+import { asProvider, isContractAddress, deriveSacContractId,
+  resolveNetworkPassphrase } from "./provider.js";
 
 export async function assetIntelligence(client, assetCode, assetIssuer, opts = {}) {
   const provider = asProvider(client);
@@ -16,12 +17,29 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
     registryMatch: known ? { name: known.name, knownIssuer: known.issuer, exactCase: known.exactCase,
       issuerMatches: known.issuer === issuer } : null,
     verdict: native ? "NATIVE_XLM"
+      : isContractAddress(issuer) ? "CONTRACT_ASSET_UNVERIFIED"
       : known && known.issuer === issuer && known.exactCase ? "VERIFIED_KNOWN_ISSUER"
       : known ? "LOOKALIKE_OR_CASE_VARIANT"
       : "UNREGISTERED_ISSUER",
     note: "Identity verdict is about who issued it, not whether it is safe or valuable.",
   };
+  // SAC / SEP-41 identity: derived only when the caller injects the
+  // SDK; otherwise explicitly unverified, never guessed. Derivation
+  // does not verify on-chain deployment or SEP-41 behaviour.
+  if (native || validateAddress(issuer).kind === "account") {
+    if (opts.sdk) {
+      try { identity.sac = deriveSacContractId(opts.sdk,
+        { code, issuer }, resolveNetworkPassphrase(provider.network, opts)); }
+      catch (e) { identity.sac = { contractId: null, verified: false,
+        reason: String(e.message || e) }; }
+    } else identity.sac = { contractId: null, verified: false,
+      reason: "no SDK injected (opts.sdk); SAC contract id not derived and SEP-41 behaviour unverified" };
+  }
   const signals = [];
+  if (isContractAddress(issuer)) signals.push({ code: "contract_issuer_not_classic_asset",
+    severity: "high",
+    explanation: "Issuer is a Soroban contract (C...) address: this is a SEP-41/SAC-style asset, not a classic trustline asset; classic readiness checks do not verify it.",
+    checkedAt });
   let issuerAccount = null, assetStats = null;
   if (!native && validateAddress(issuer).kind === "account") {
     issuerAccount = await provider.getAccount(issuer).catch(() => undefined);
@@ -52,10 +70,14 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
       flags: rec.flags || null };
     // Same code, other issuers: look-alike surface size.
     const recs = await provider.listAssetsByCode(code, 200).catch(() => []);
+    // Truncation is explicit: a capped sample says so instead of
+    // posing as the full issuer surface (truncated:null = unknown).
+    const issuersTruncated = Array.isArray(recs) ? (recs.truncated ?? null) : null;
     if (recs.length > 1) signals.push({ code: "code_collision_surface", severity: "medium",
-      explanation: `${recs.length}${recs.length >= 200 ? "+" : ""} issuers use asset code ${code} on this network; code alone never identifies the asset.`,
+      explanation: `${recs.length}${issuersTruncated ? "+" : ""} issuers use asset code ${code} on this network${issuersTruncated ? " (sample truncated at 200; more issuers exist)" : issuersTruncated === null ? " (sample completeness unknown)" : ""}; code alone never identifies the asset.`,
       checkedAt });
     identity.issuersUsingCodeSampled = recs.length;
+    identity.issuersUsingCodeTruncated = issuersTruncated;
   }
   if (known && known.issuer !== issuer) signals.push({ code: "lookalike_issuer", severity: "high",
     explanation: `Known ${known.name} issuer is ${known.issuer}; this issuer differs.`, checkedAt });
@@ -73,7 +95,7 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
     provenance: { network: provider.network, provider: provider.kind, checkedAt,
       ledgerSequence: ledger?.sequence ?? null, ledgerClosedAt: ledger?.closedAt ?? null,
       source: `${provider.kind === "rpc" ? "Stellar RPC" : "Horizon"} ${provider.network} account + asset stats` },
-    limitations: ["Registry covers 7 verified issuers; UNREGISTERED is not proof of fraud.",
+    limitations: [`Registry covers ${Object.keys(registry).length} verified issuers; UNREGISTERED is not proof of fraud.`,
       "Issuer activity/history beyond current account state needs an indexer; not claimed here.",
       "Risk signals are explainable facts, not a safety score or investment advice."] };
 }
@@ -106,7 +128,7 @@ export function classifyAssetRegistry({ assetCode, assetIssuer, registry, observ
     method = "no registry entry and no observation supplied";
     evidence.push("registry lookup returned no entry"); }
   return { status, assetCode: code, assetIssuer: issuer || null,
-    source: native ? "Stellar protocol" : known ? "stellar-preflight known-issuer registry (verified vs Horizon mainnet /assets, 2026-12-15)"
+    source: native ? "Stellar protocol" : known ? `stellar-preflight known-issuer registry (verified vs Horizon mainnet /assets${known.verifiedAt ? `, ${known.verifiedAt}` : ""})`
       : observed?.source || "none",
     timestamp: observed?.timestamp || new Date().toISOString(),
     method, confidence, evidence,

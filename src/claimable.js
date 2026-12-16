@@ -311,7 +311,11 @@ export async function auditClaimable(client, { sponsor = "", claimant = "", limi
   const now = Math.floor(Date.parse(ledger.closedAt) / 1000);
   const baseReserveStroops = ledger.baseReserveInStroops != null ? Number(ledger.baseReserveInStroops)
     : await provider.getBaseReserveStroops().catch(() => null);
-  const { records, truncated } = await provider.listClaimableBalances({ sponsor, claimant, limit });
+  const listing = await provider.listClaimableBalances({ sponsor, claimant, limit });
+  const { records } = listing;
+  // Truncation explicit in the audit output; a provider that does not
+  // report it yields truncated:null (unknown), never a silent false.
+  const truncated = listing.truncated ?? null;
   let claimantAccounts, readinessChecked = 0, readinessUnavailable = 0;
   if (withReadiness) {
     claimantAccounts = new Map();
@@ -341,6 +345,10 @@ export async function auditClaimable(client, { sponsor = "", claimant = "", limi
     baseReserveXlm: baseReserveStroops == null ? null : baseReserveStroops / 1e7,
     baseReserveStroops,
     truncated,
+    truncationReason: listing.truncationReason ?? null,
+    returnedCount: listing.returnedCount ?? records.length,
+    limit: listing.limit ?? limit,
+    pagesFetched: listing.pagesFetched ?? null,
     readinessComplete: withReadiness ? readinessUnavailable === 0 : false,
     readinessChecked, readinessUnavailable,
     summary: summarizeAudit(rows), rows,

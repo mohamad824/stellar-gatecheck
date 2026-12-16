@@ -94,6 +94,11 @@ export async function refreshTracker(tracker, client, opts = {}) {
     if (match === true) {
       s.status = "confirmed"; s.confirmedAt = tx.createdAt || new Date().toISOString();
       s.verification = "operation_matched"; s.lastCheckError = null;
+    } else if (match === false && (ops.truncated === true || ops.truncated === null)) {
+      // A truncated (or completeness-unknown) operation list cannot
+      // prove mismatch: the matching op may be in the unread tail.
+      s.verification = "unverified";
+      s.lastCheckError = `tx ${s.txHash} succeeded but its operation list is ${ops.truncated ? "truncated" : "of unknown completeness"}; cannot prove mismatch for step kind ${s.kind} from a partial list`;
     } else if (match === false) {
       s.status = "mismatch"; s.verification = "operation_mismatch";
       s.lastCheckError = `tx ${s.txHash} succeeded but contains no operation matching step kind ${s.kind} (found: ${ops.map((o) => o.type).join(", ") || "none"})`;

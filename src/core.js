@@ -5,28 +5,57 @@
 // No keys, no signing, no custody.
 import { parseCsvRows } from "./csv.js";
 import { HorizonProvider, asProvider, assessFreshness, UNCERTAINTY, NETWORKS,
-  parseLedgerSequence, parseStroopsInt, parseClosedAt } from "./provider.js";
+  parseLedgerSequence, parseStroopsInt, parseClosedAt,
+  isContractAddress, parseFederationAddress } from "./provider.js";
 export { NETWORKS, UNCERTAINTY, assessFreshness, parseLedgerSequence };
 export { HorizonProvider, RpcProvider, FailoverProvider, createProvider, asProvider, ProviderError,
-  PROVIDER_CAPABILITIES, resolveNetworkPassphrase, RPC_NETWORKS, NETWORK_PASSPHRASES,
-  parseRetryAfterMs, computeRetryDelayMs, createCircuitBreaker } from "./provider.js";
+  PROVIDER_CAPABILITIES, PROVIDER_ERROR_CODES, normalizeProviderError,
+  resolveNetworkPassphrase, RPC_NETWORKS, NETWORK_PASSPHRASES,
+  parseRetryAfterMs, computeRetryDelayMs, createCircuitBreaker,
+  isContractAddress, isAccountAddress, deriveSacContractId,
+  parseFederationAddress, resolveFederationAddress } from "./provider.js";
 // Back-compat alias: pre-P0 name for the Horizon provider.
 export const HorizonClient = HorizonProvider;
 
-// Known-issuer registry. Verified 15 Dec 2026 against Horizon mainnet
-// /assets: each issuer below is the dominant holder-count issuer for its
-// code by orders of magnitude (e.g. USDC: 2,649,371 authorized accounts
-// vs 3,562 for the next issuer among 584 issuers using the code).
-// USDe and MGUSD are deliberately NOT registered: their top issuers by
-// holder count show implausible supplies, so no issuer is asserted here.
+// Known-issuer registry. Every entry was verified against Horizon
+// mainnet (horizon.stellar.org) /assets + the issuer account: the
+// registered issuer is the dominant authorized-holder issuer for its
+// code, its authorized balance is plausible for the asset, and its
+// home_domain (when set) matches the named operator. Evidence fields
+// are the snapshot at verification: holders = authorized accounts of
+// the registered issuer, nextHolders = authorized accounts of the
+// runner-up issuer sampled (first 200 issuers by code), homeDomain =
+// issuer account home_domain. Holder counts move; the issuer address
+// is the identity claim. Codes whose top issuer is implausible or
+// ambiguous are deliberately NOT registered (rechecked 16 Dec 2026:
+// MGUSD top 88.35B supply, USDe top 78.95B, DAI/WBTC/XAUT top supplies
+// implausible, EURT runner-up also plausible at 2,197 holders vs
+// 9,216 — no issuer asserted for any of those).
 export const KNOWN_ISSUERS = {
-  USDC: { issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN", name: "Circle USDC" },
-  EURC: { issuer: "GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2", name: "Circle EURC" },
-  PYUSD: { issuer: "GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5", name: "PayPal USD" },
-  AQUA: { issuer: "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA", name: "Aquarius AQUA" },
-  yXLM: { issuer: "GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55", name: "Ultra Stellar yXLM" },
-  BENJI: { issuer: "GBHNGLLIE3KWGKCHIKMHJ5HVZHYIK7WTBE4QF5PLAKL4CJGSEU7HZIW5", name: "Franklin Templeton BENJI" },
-  USDT0: { issuer: "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q", name: "USDT0 (LayerZero OFT)" },
+  // Verified 15 Dec 2026, re-verified 16 Dec 2026 (ledger ~66,018,834).
+  USDC: { issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN", name: "Circle USDC", homeDomain: "circle.com", holders: 2651073, nextHolders: 3562, verifiedAt: "2026-12-16" },
+  EURC: { issuer: "GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2", name: "Circle EURC", homeDomain: "circle.com", holders: 60956, nextHolders: 12820, verifiedAt: "2026-12-16" },
+  PYUSD: { issuer: "GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5", name: "PayPal USD", homeDomain: "token-metadata.paxos.com", holders: 11840, nextHolders: 1955, verifiedAt: "2026-12-16" },
+  AQUA: { issuer: "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA", name: "Aquarius AQUA", homeDomain: "aqua.network", holders: 192278, nextHolders: 1613, verifiedAt: "2026-12-16" },
+  yXLM: { issuer: "GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55", name: "Ultra Stellar yXLM", homeDomain: "ultracapital.xyz", holders: 54003, nextHolders: 1273, verifiedAt: "2026-12-16" },
+  BENJI: { issuer: "GBHNGLLIE3KWGKCHIKMHJ5HVZHYIK7WTBE4QF5PLAKL4CJGSEU7HZIW5", name: "Franklin Templeton BENJI", homeDomain: "www.franklintempleton.com", holders: 1412, nextHolders: 1103, verifiedAt: "2026-12-16" },
+  // USDT0 issuer sets no home_domain; identity rests on holder
+  // dominance (47,846 vs 373) + plausible supply (4.40M) + auth flags.
+  USDT0: { issuer: "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q", name: "USDT0 (LayerZero OFT)", homeDomain: null, holders: 47846, nextHolders: 373, verifiedAt: "2026-12-16" },
+  // Added 16 Dec 2026, same Horizon evidence standard. Names state
+  // the verified home_domain operator, nothing beyond it.
+  yUSDC: { issuer: "GDGTVWSM4MGS4T7Z6W4RPWOCHE2I6RDFCIFZGS3DOA63LWQTRNZNTTFF", name: "yUSDC (ultracapital.xyz)", homeDomain: "ultracapital.xyz", holders: 34835, nextHolders: 1469, verifiedAt: "2026-12-16" },
+  yETH: { issuer: "GDYQNEF2UWTK4L6HITMT53MZ6F5QWO3Q4UVE6SCGC4OMEQIZQQDERQFD", name: "yETH (ultracapital.xyz)", homeDomain: "ultracapital.xyz", holders: 4272, nextHolders: 456, verifiedAt: "2026-12-16" },
+  yBTC: { issuer: "GBUVRNH4RW4VLHP4C5MOF46RRIRZLAVHYGX45MVSTKA2F6TMR7E7L6NW", name: "yBTC (ultracapital.xyz)", homeDomain: "ultracapital.xyz", holders: 4658, nextHolders: 635, verifiedAt: "2026-12-16" },
+  SHX: { issuer: "GDSTRSHXHGJ7ZIVRBXEYE5Q74XUVCUSEKEBR7UCHEUUEK72N7I7KJ6JH", name: "SHX (stronghold.co)", homeDomain: "stronghold.co", holders: 95287, nextHolders: 4722, verifiedAt: "2026-12-16" },
+  MOBI: { issuer: "GA6HCMBLTZS5VYYBCATRBRZ3BZJMAFUDKYYF6AH6MVCMGWMRDNSWJPIH", name: "MOBI (mobius.network)", homeDomain: "mobius.network", holders: 38274, nextHolders: 785, verifiedAt: "2026-12-16" },
+  ARST: { issuer: "GCSAZVWXZKWS4XS223M5F54H2B6XPIIXZZGP7KEAIU6YSL5HDRGCI3DG", name: "ARST (latamex.com)", homeDomain: "pubnet-sep.latamex.com", holders: 328667, nextHolders: 556, verifiedAt: "2026-12-16" },
+  NGNC: { issuer: "GASBV6W7GGED66MXEVC7YZHTWWYMSVYEY35USF2HJZBLABLYIFQGXZY6", name: "NGNC (ngnc.online)", homeDomain: "ngnc.online", holders: 6578, nextHolders: 5, verifiedAt: "2026-12-16" },
+  FRED: { issuer: "GCA73U2PZFWAXJSNVMEVPNPPJCZGETWPWZC6E4DJAIWP3ZW3BAGYZLV6", name: "FRED (fredenergy.org)", homeDomain: "fredenergy.org", holders: 11764, nextHolders: 11, verifiedAt: "2026-12-16" },
+  LSP: { issuer: "GAB7STHVD5BDH3EEYXPI3OM7PCS4V443PYB5FNT6CFGJVPDLMKDM24WK", name: "LSP (lumenswap.io)", homeDomain: "lumenswap.io", holders: 19399, nextHolders: 4073, verifiedAt: "2026-12-16" },
+  CETES: { issuer: "GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC", name: "CETES (etherfuse.com)", homeDomain: "etherfuse.com", holders: 1411, nextHolders: 5, verifiedAt: "2026-12-16" },
+  USTRY: { issuer: "GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC", name: "USTRY (etherfuse.com)", homeDomain: "etherfuse.com", holders: 1188, nextHolders: 36, verifiedAt: "2026-12-16" },
+  USDGLO: { issuer: "GBBS25EGYQPGEZCGCFBKG4OAGFXU6DSOQBGTHELLJT3HZXZJ34HWS6XV", name: "USDGLO (app.glodollar.org)", homeDomain: "app.glodollar.org", holders: 664, nextHolders: 8, verifiedAt: "2026-12-16" },
 };
 
 // Case-insensitive registry lookup. Stellar asset codes are case-sensitive,
@@ -358,7 +387,15 @@ export function evaluatePayment(input, ctx = {}) {
   const native = code === "XLM" && !issuer;
   const v = validateAddress(dest);
 
-  if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
+  if (!v.ok && isContractAddress(dest)) add("fail", "contract_destination_not_classic_payment",
+    `Destination "${dest}" is a Soroban contract (C...) address, not a classic account: a classic payment operation cannot pay it, and SEP-41/SAC transfer readiness is not verified by this preflight.`,
+    "Use a Soroban SEP-41 transfer invocation for contract destinations (simulate first), or pay a G/M account address.",
+    "local StrKey validation (contract version byte)");
+  else if (!v.ok && parseFederationAddress(dest)) add("fail", "federation_destination_unresolved",
+    `Destination "${dest}" is a federation address (SEP-2), not an account address; it must be resolved before preflight so the account and any required memo are checked.`,
+    "Resolve it first (resolveFederationAddress), then preflight the resolved account with the federation memo if one is returned.",
+    "local SEP-2 address parse (no network read)");
+  else if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
   if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${strField(input.amount)}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent, sign, or thousands separators.", "local validation");
   if (!native && !/^[A-Za-z0-9]{1,12}$/.test(code)) add("fail", "invalid_asset_code", `Asset code "${code}" is not 1-12 alphanumeric characters.`, "Use the exact asset code as issued; codes are case-sensitive.", "local validation");
   if (!native && validateAddress(issuer).kind !== "account") add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
@@ -686,7 +723,8 @@ function verdict(findings, input, checkedAt) {
     ...(untrustedFields.length ? { untrustedFields } : {}) };
 }
 
-const LOCAL_FAIL = new Set(["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"]);
+const LOCAL_FAIL = new Set(["invalid_destination", "contract_destination_not_classic_payment",
+  "federation_destination_unresolved", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"]);
 
 // Accuracy/transparency provenance attached to EVERY verdict on every
 // surface (web/CLI/MCP/SDK all return this object): which ledger the data
@@ -799,8 +837,30 @@ export async function preflightOne(input, client, opts = {}) {
     ...(beforeSeq !== null ? { ledgerSequence: beforeSeq,
       ledgerClosedAt: parseClosedAt(ledgerBefore.closedAt) } : {}),
     maxCacheLedgerLag: maxCacheLagOpt };
+  // Account reads go through getAccountLookup when the provider
+  // offers it, so a not-found answer carries its cache provenance
+  // (fresh vs cached 404, age, negative TTL) into the verdict.
+  const notFoundReads = [];
+  const readAccount = async (role, id) => {
+    if (typeof provider.getAccountLookup === "function") {
+      const look = await provider.getAccountLookup(id, accountOpts);
+      if (look && look.notFound) notFoundReads.push({ role, accountId: id,
+        cached: look.cached ?? null, cacheAgeMs: look.cacheAgeMs ?? null,
+        ttlMs: look.ttlMs ?? null,
+        negativeCacheTtlMs: look.negativeCacheTtlMs ?? null,
+        fetchedAt: look.fetchedAt ?? null,
+        cachedAtLedger: look.cachedAtLedger ?? null, source: look.source ?? null });
+      return look ? look.account : null;
+    }
+    const acct = await provider.getAccount(id, accountOpts);
+    if (acct == null) notFoundReads.push({ role, accountId: id, cached: null,
+      cacheAgeMs: null, ttlMs: null, negativeCacheTtlMs: null, fetchedAt: null,
+      cachedAtLedger: null,
+      source: "provider does not expose cache provenance" });
+    return acct;
+  };
   let account;
-  try { account = await provider.getAccount(baseId, accountOpts); }
+  try { account = await readAccount("destination", baseId); }
   catch (e) {
     // Persistent 429/5xx/timeout/network failure is an explicit ERROR
     // verdict, never a crash and never a silent GO.
@@ -821,7 +881,7 @@ export async function preflightOne(input, client, opts = {}) {
   const providerDataMalformed = [...ledgerMalformedFields(ledgerBefore)];
   let issuerFlagsUnavailable = false, sourceUnavailable = false;
   const [issuerAccount, baseReserveStroops, sourceAccount, rawFee] = await Promise.all([
-    issuerId ? provider.getAccount(issuerId, accountOpts).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
+    issuerId ? readAccount("issuer", issuerId).catch(() => { issuerFlagsUnavailable = true; return undefined; }) : undefined,
     // Base reserve: from the snapshot ledger when present and valid,
     // else a dedicated read. Failure/malformed -> null + flag, NEVER
     // 0.5 assumed and never a negative reserve consumed by math.
@@ -836,7 +896,7 @@ export async function preflightOne(input, client, opts = {}) {
         return parsed;
       } catch { return null; }
     })(),
-    sourceId ? provider.getAccount(sourceId, accountOpts).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
+    sourceId ? readAccount("source", sourceId).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
     provider.getFeeEstimate().catch(() => null),
   ]);
   let ledgerAfter = sharedWindow ? sharedWindow.after : undefined;
@@ -919,6 +979,21 @@ export async function preflightOne(input, client, opts = {}) {
     ledger: accountLedgerSeq !== null
       ? { sequence: accountLedgerSeq, closedAt: accountLedgerClosedAt } : null, checkedAt,
     provider: provider.kind, freshness, snapshot, uncertainty });
+  if (notFoundReads.length) {
+    result.provenance.notFoundReads = notFoundReads;
+    // Finding sources state the 404 provenance too: a cached 404 is
+    // labelled with its age and the negative TTL bounding it.
+    const byRole = { destination: "op_no_destination", issuer: "issuer_not_found",
+      source: "source_not_found" };
+    for (const read of notFoundReads) {
+      const f = result.findings.find((x) => x.code === byRole[read.role]);
+      if (!f) continue;
+      f.source += read.cached === true
+        ? ` (cached 404, age ${read.cacheAgeMs}ms, negative TTL ${read.negativeCacheTtlMs}ms)`
+        : read.cached === false ? " (fresh 404)"
+        : " (404; cache provenance unknown)";
+    }
+  }
   result.receipt = await verdictReceipt(result, provider.network);
   return result;
 }
@@ -1009,6 +1084,17 @@ function dedupeProviderForChunk(provider) {
     getAccount: (id, o = {}) => once(
       `acct:${id}:${o.asset ? `${o.asset.code}:${o.asset.issuer}` : ""}:${o.ledgerSequence ?? ""}:${o.maxCacheLedgerLag ?? ""}:${o.fresh ? 1 : 0}`,
       () => provider.getAccount(id, o)),
+    getAccountLookup: (id, o = {}) => once(
+      `lookup:${id}:${o.asset ? `${o.asset.code}:${o.asset.issuer}` : ""}:${o.ledgerSequence ?? ""}:${o.maxCacheLedgerLag ?? ""}:${o.fresh ? 1 : 0}`,
+      async () => {
+        if (typeof provider.getAccountLookup === "function")
+          return provider.getAccountLookup(id, o);
+        const account = await provider.getAccount(id, o);
+        return { account: account ?? null, notFound: account == null,
+          cached: null, cacheAgeMs: null, ttlMs: null,
+          negativeCacheTtlMs: null, fetchedAt: null, cachedAtLedger: null,
+          source: "provider does not expose cache provenance" };
+      }),
     getLatestLedger: (o) => provider.getLatestLedger(o),
     getBaseReserveStroops: () => once("reserve", () => provider.getBaseReserveStroops()),
     getFeeEstimate: (o = {}) => once(`fee:${o.fresh ? 1 : 0}`,
