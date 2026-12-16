@@ -4,7 +4,7 @@ import { validateAddress, muxedBaseAccount, parseCsv, evaluatePayment, KNOWN_ISS
 
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
-const ctx = (account, issuerAccount = undefined) => ({ account, issuerAccount, baseReserve: 0.5, network: "mainnet", checkedAt: "2026-12-15T00:00:00Z" });
+const ctx = (account, issuerAccount = { id: USDC, account_id: USDC, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }) => ({ account, issuerAccount, baseReserve: 0.5, network: "mainnet", freshness: { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60 }, checkedAt: "2026-12-15T00:00:00Z" });
 const acct = (balances, extra = {}) => ({ id: DEST, balances, subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
 const tl = (over = {}) => ({ asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC, balance: "5.0000000", limit: "100.0000000", buying_liabilities: "0.0000000", is_authorized: true, ...over });
 const pay = (over = {}) => ({ destination: DEST, amount: "25", assetCode: "USDC", assetIssuer: USDC, memo: "", ...over });

@@ -4,7 +4,7 @@ import { evaluatePayment, parseCsv, validateAddress, toStroops, HorizonClient, p
 
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
-const ctx = (account, extra = {}) => ({ account, baseReserve: 0.5, network: "mainnet", checkedAt: "2026-12-15T00:00:00Z", ...extra });
+const ctx = (account, extra = {}) => ({ account, issuerAccount: { id: USDC, account_id: USDC, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }, baseReserve: 0.5, network: "mainnet", freshness: { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60 }, checkedAt: "2026-12-15T00:00:00Z", ...extra });
 const acct = (balances, extra = {}) => ({ id: DEST, balances, subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
 const tl = (over = {}) => ({ asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC, balance: "5.0000000", limit: "100.0000000", buying_liabilities: "0.0000000", is_authorized: true, ...over });
 const pay = (over = {}) => ({ destination: DEST, amount: "25", assetCode: "USDC", assetIssuer: USDC, memo: "", ...over });
@@ -156,7 +156,7 @@ test("regression: duplicate of a failing row stays WILL_FAIL, finding still adde
 
 test("regression: lowercase usdc from fake issuer is look-alike + casing RISKY", () => {
   const a = acct([tl({ asset_code: "usdc", asset_issuer: FAKE_ISSUER, balance: "100.0000000", limit: "1000.0000000" })]);
-  const r = evaluatePayment(pay({ assetCode: "usdc", assetIssuer: FAKE_ISSUER, amount: "5" }), ctx(a));
+  const r = evaluatePayment(pay({ assetCode: "usdc", assetIssuer: FAKE_ISSUER, amount: "5" }), ctx(a, { issuerAccount: { id: FAKE_ISSUER, account_id: FAKE_ISSUER, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } } }));
   assert.equal(r.status, "RISKY");
   assert.ok(r.findings.some((f) => f.code === "lookalike_issuer"));
   assert.ok(r.findings.some((f) => f.code === "asset_code_casing"));
@@ -169,7 +169,7 @@ test("regression: lowercase usdc from fake issuer is look-alike + casing RISKY",
   // Exact code + known issuer stays GO; unknown lowercase code is not flagged.
   assert.equal(evaluatePayment(pay({ amount: "5" }), ctx(acct([tl({ balance: "100.0000000", limit: "1000.0000000" })]))).status, "GO");
   const a3 = acct([tl({ asset_code: "xyz", asset_issuer: FAKE_ISSUER, balance: "100.0000000", limit: "1000.0000000" })]);
-  assert.equal(evaluatePayment(pay({ assetCode: "xyz", assetIssuer: FAKE_ISSUER, amount: "5" }), ctx(a3)).status, "GO");
+  assert.equal(evaluatePayment(pay({ assetCode: "xyz", assetIssuer: FAKE_ISSUER, amount: "5" }), ctx(a3, { issuerAccount: { id: FAKE_ISSUER, account_id: FAKE_ISSUER, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } } })).status, "GO");
   assert.equal(lookupKnownIssuer(KNOWN_ISSUERS, "usdc").code, "USDC");
   assert.equal(lookupKnownIssuer(KNOWN_ISSUERS, "USDC").exactCase, true);
   assert.equal(lookupKnownIssuer(KNOWN_ISSUERS, "yxlm").code, "yXLM");

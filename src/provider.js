@@ -204,7 +204,7 @@ export function parseClosedAt(v) {
 // for recipient-only verdicts that do not depend on the fee.
 export function validateFeeEstimate(modeRaw, p90Raw, source) {
   const mode = parseStroopsInt(modeRaw), p90 = parseStroopsInt(p90Raw);
-  if (mode === null || p90 === null || p90 < mode)
+  if (mode === null || p90 === null || p90 < mode || mode < 100) // protocol min fee 100 stroops/op
     return { malformed: true, malformedFields: ["fee_estimate"],
       modeStroops: null, p90Stroops: null, modeXlm: null, p90Xlm: null, source };
   return { modeStroops: mode, p90Stroops: p90,
@@ -213,7 +213,7 @@ export function validateFeeEstimate(modeRaw, p90Raw, source) {
 
 export function assessFreshness(ledger, checkedAt, opts = {}) {
   const rawMax = opts.maxAgeSeconds ?? 60;
-  const maxAgeSeconds = Number.isFinite(rawMax) && rawMax >= 0 ? rawMax : 60;
+  const maxAgeSeconds = Number.isFinite(rawMax) && rawMax >= 0 ? Math.min(rawMax, 600) : 60;
   const sequence = ledger ? parseLedgerSequence(ledger.sequence) : null;
   const closedAt = ledger ? parseClosedAt(ledger.closedAt) : null;
   if (!ledger || sequence === null || closedAt === null)
@@ -319,25 +319,37 @@ export class HorizonProvider {
       let lastErr;
       for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
         let retryAfterMs = null;
+        let timer = null;
         try {
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
+          timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
           let res;
           this.stats.requests++; if (attempt > 0) this.stats.retries++;
           try { res = await this.fetchFn(this.base + path, { signal: ctrl.signal }); }
-          finally { clearTimeout(timer); }
-          if (res.status === 404) { this.breaker.onSuccess(); return null; }
+          catch (e) { clearTimeout(timer); throw e; }
+          if (res.status === 404) { clearTimeout(timer); this.breaker.onSuccess(); return null; }
           if (res.status === 429 || res.status >= 500) {
             lastErr = new Error(`Horizon ${res.status} for ${path}`);
             retryAfterMs = parseRetryAfterMs(
               res.headers && typeof res.headers.get === "function"
                 ? res.headers.get("retry-after") : null, this.nowFn());
-          } else if (!res.ok) throw new Error(`Horizon ${res.status} for ${path}`);
-          else { const data = await res.json(); this.breaker.onSuccess(); return data; }
+          } else if (!res.ok) { clearTimeout(timer);
+            throw new ProviderError("PROVIDER_ERROR", `Horizon ${res.status} for ${path}`); }
+          else { try {
+              // Race the body read against the abort signal too: a body
+              // that never settles must time out even if fetchFn ignores
+              // the signal.
+              const data = await Promise.race([res.json(),
+                new Promise((_, rej) => ctrl.signal.addEventListener("abort",
+                  () => rej(Object.assign(new Error("aborted"), { name: "AbortError" })),
+                  { once: true }))]);
+              this.breaker.onSuccess(); return data; }
+            finally { clearTimeout(timer); } }
         } catch (e) {
           // A 4xx proves the upstream is alive: it must release a
           // half-open probe slot, not wedge the breaker half-open.
           if (/^Horizon 4/.test(e.message)) { this.breaker.onSuccess(); throw e; }
+          clearTimeout(timer);
           lastErr = e.name === "AbortError" ? new Error(`Horizon timeout after ${this.timeoutMs}ms for ${path}`) : e;
         }
         if (attempt < this.maxRetries)
@@ -381,7 +393,7 @@ export class HorizonProvider {
   // the read itself failed — callers must not treat that as "not found".
   // opts.ledgerSequence tags/judges the cache entry (see constructor).
   async getAccount(id, opts = {}) {
-    const path = `/accounts/${id}`;
+    const path = `/accounts/${encodeURIComponent(id)}`;
     const requested = parseLedgerSequence(opts.ledgerSequence) ?? this.lastKnownLedgerSequence;
     const acct = await this.get(path, opts);
     if (!acct || typeof acct !== "object" || Array.isArray(acct)) return acct;
@@ -483,11 +495,30 @@ export class HorizonProvider {
 // ---------------------------------------------------------------------
 // Stellar RPC provider (SDK injected; no hard dependency)
 // ---------------------------------------------------------------------
+
 const xdrVal = (obj, name) => {
   if (!obj) return undefined;
   const v = obj[name];
   return typeof v === "function" ? v.call(obj) : v;
 };
+// Liabilities live in ext.v1.liabilities on AccountEntry/TrustLineEntry
+// (ext v0 = none, legitimately zero). Plain-object mocks may carry a
+// direct `liabilities` field. Returns {buying, selling} raw or null when
+// an ext v1 exists but liabilities are unreadable (never invent 0).
+function liabilitiesOf(entry) {
+  const direct = xdrVal(entry, "liabilities");
+  if (direct) return { buying: xdrVal(direct, "buying"), selling: xdrVal(direct, "selling") };
+  let ext = null;
+  try { ext = xdrVal(entry, "ext"); } catch { return null; }
+  if (!ext) return { buying: 0, selling: 0 };
+  let v1 = null;
+  try { v1 = xdrVal(ext, "v1"); } catch { v1 = null; }
+  if (!v1) return { buying: 0, selling: 0 }; // ext v0
+  let liab = null;
+  try { liab = xdrVal(v1, "liabilities"); } catch { liab = null; }
+  if (!liab) return null;
+  return { buying: xdrVal(liab, "buying"), selling: xdrVal(liab, "selling") };
+}
 const toBig = (v) => { try { return v == null ? null : BigInt(String(v)); } catch { return null; } };
 
 export class RpcProvider {
@@ -505,6 +536,7 @@ export class RpcProvider {
       this.server = new this.sdk.rpc.Server(this.base);
     this.capabilities = PROVIDER_CAPABILITIES.rpc;
     this.cacheTtlMs = opts.cacheTtlMs ?? 15000;
+    this.timeoutMs = opts.timeoutMs || 10000;
     this.nowFn = opts.nowFn || (() => Date.now());
     this.cache = new Map(); // key -> { promise, expiresAt, cachedAtLedger }
     this.lastKnownLedgerSequence = null;
@@ -550,7 +582,14 @@ export class RpcProvider {
       cachedAtLedger: effectiveLedger,
       cachedAtLedgerClosedAt: effectiveLedger !== null && effectiveLedger === this.lastKnownLedgerSequence
         ? this.lastKnownLedgerClosedAt : parseClosedAt(opts.ledgerClosedAt) };
-    const p = (async () => fn())();
+    const p = (async () => {
+      let timer;
+      try { return await Promise.race([fn(),
+        new Promise((_, rej) => { timer = setTimeout(() =>
+          rej(new ProviderError("PROVIDER_UNAVAILABLE",
+            `Stellar RPC timeout after ${this.timeoutMs}ms for ${key}`)), this.timeoutMs); })]); }
+      finally { clearTimeout(timer); }
+    })();
     entry.promise = p;
     p.then(() => { entry.pending = false; this.breaker.onSuccess(); },
       () => { entry.pending = false; this.breaker.onFailure(); });
@@ -639,11 +678,15 @@ export class RpcProvider {
       let entry;
       try { entry = await server.getAccountEntry(id); }
       catch (e) {
-        if (/not found/i.test(String(e && e.message))) return null;
+        // SDK wraps ALL failures as "Account not found: <id>"; only that
+        // exact shape is treated as absence, anything else is unavailable
+        // (never a false op_no_destination from a transient RPC error).
+        if (String(e && e.message) === `Account not found: ${id}`) return null;
         this.stats.errors++;
         throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getAccountEntry failed for ${id}: ${e.message || e}`, e);
       }
-      if (!entry || typeof entry !== "object") return null;
+      if (!entry || typeof entry !== "object")
+        throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getAccountEntry returned no entry object for ${id}`);
       // Malformed entry fields are marked, never invented as 0/false:
       // core turns provider_data_malformed into RISKY/INSUFFICIENT_DATA.
       const malformed = [];
@@ -657,9 +700,12 @@ export class RpcProvider {
         if (n === null) { malformed.push(field); return v ?? null; }
         return n;
       };
+      const nativeLiab = liabilitiesOf(entry);
+      if (!nativeLiab) malformed.push("balances.native.liabilities");
       const balances = [{ asset_type: "native",
         balance: amt(xdrVal(entry, "balance"), "balances.native.balance"),
-        buying_liabilities: "0.0000000", selling_liabilities: "0.0000000" }];
+        buying_liabilities: nativeLiab ? amt(nativeLiab.buying, "balances.native.buying_liabilities") : null,
+        selling_liabilities: nativeLiab ? amt(nativeLiab.selling, "balances.native.selling_liabilities") : null }];
       let balancesComplete = false;
       if (opts.asset && opts.asset.issuer) {
         balancesComplete = true; // complete for the checked asset
@@ -669,13 +715,13 @@ export class RpcProvider {
             const rawFlags = xdrVal(tl, "flags");
             const flags = parseStroopsInt(rawFlags);
             if (flags === null) malformed.push("trustline.flags");
-            const liab = xdrVal(tl, "liabilities");
+            const liab = liabilitiesOf(tl);
             balances.push({ asset_type: String(opts.asset.code).length <= 4 ? "credit_alphanum4" : "credit_alphanum12",
               asset_code: opts.asset.code, asset_issuer: opts.asset.issuer,
               balance: amt(xdrVal(tl, "balance"), "trustline.balance"),
               limit: amt(xdrVal(tl, "limit"), "trustline.limit"),
-              buying_liabilities: liab ? amt(xdrVal(liab, "buying"), "trustline.buying_liabilities") : null,
-              selling_liabilities: liab ? amt(xdrVal(liab, "selling"), "trustline.selling_liabilities") : null,
+              buying_liabilities: liab ? amt(liab.buying, "trustline.buying_liabilities") : null,
+              selling_liabilities: liab ? amt(liab.selling, "trustline.selling_liabilities") : null,
               // TrustLineFlags: authorized=1, authorizedToMaintainLiabilities=2, clawbackEnabled=4.
               // Missing/garbage flags -> null (unknown), never authorized.
               is_authorized: flags === null ? null : (flags & 1) !== 0,
@@ -685,7 +731,7 @@ export class RpcProvider {
           }
         } catch (e) {
           // No trustline entry = no trustline; balances stays native-only.
-          if (!/not found/i.test(String(e && e.message))) {
+          if (!/^Trustline not found/i.test(String(e && e.message))) {
             this.stats.errors++;
             throw new ProviderError("PROVIDER_UNAVAILABLE", `RPC getTrustline failed for ${id}: ${e.message || e}`, e);
           }

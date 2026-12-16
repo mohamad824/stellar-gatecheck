@@ -48,7 +48,7 @@ function mockProvider({ ledgers = [ledger(100)], account = acct(), fee, reserve 
   };
 }
 const ctx = (account, extra = {}) => ({ account, issuerAccount: { id: USDC, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } },
-  baseReserve: 0.5, feeStroops: 100, network: "mainnet",
+  baseReserve: 0.5, feeStroops: 100, network: "mainnet", freshness: { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60 }, 
   checkedAt: new Date().toISOString(), ...extra });
 
 // --- Freshness: two-sided -------------------------------------------

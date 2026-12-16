@@ -84,7 +84,7 @@ function fakeRpc() {
   const server = {
     getLatestLedger: async () => ({ sequence: 777, closeTime: Math.floor(Date.now() / 1000), headerXdr: null }),
     getFeeStats: async () => ({ inclusionFee: { mode: "100", p90: "300" } }),
-    getAccountEntry: async (id) => { if (id === DEST || id === USDC) return entry; throw new Error("account not found"); },
+    getAccountEntry: async (id) => { if (id === DEST || id === USDC) return entry; throw new Error(`Account not found: ${id}`); },
     getTrustline: async () => tl,
     getTransaction: async () => ({ status: "SUCCESS", ledger: 778, createdAt: Math.floor(Date.now() / 1000) }),
     getLedgerEntries: async () => ({ entries: [] }),

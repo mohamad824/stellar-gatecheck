@@ -2,8 +2,16 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.9.1 currently). Metrics below are
+`package.json` (0.9.2 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 0.9.2 — Verdict/Provider Hardening (2026-12-16)
+
+Independent core/provider audit (H1–H5 + M1–M6): RPC native/trustline
+liabilities from ext.v1, exact not-found semantics, body+RPC timeouts,
+batch cumulative-fee + muxed-base aggregation, fail-closed
+evaluatePayment context, mint/burn, fee floor, freshness clamp 600 s,
+provider query encoding. Tag `v0.9.1` preserved.
 
 ## 0.9.1 — Security Hardening (2026-12-16)
 

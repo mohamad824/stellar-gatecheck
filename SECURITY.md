@@ -85,6 +85,10 @@ server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
 
+## v0.9.2 verdict/provider hardening
+
+See the addendum in `docs/security-v091.md` (H1–H5, M1–M6 fixed with regressions in `test/v092-hardening.test.mjs`).
+
 ## v0.9.1 independent hardening audit
 
 Phase 0–10 audit of v0.9.0 with confirmed findings, fixes, regression

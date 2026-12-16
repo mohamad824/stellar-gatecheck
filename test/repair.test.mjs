@@ -9,7 +9,11 @@ const ISSUER = KNOWN_ISSUERS.USDC.issuer;
 const acct = (balances, extra = {}) => ({ id: DEST, balances, subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
 const nativeBal = { asset_type: "native", balance: "10.0000000" };
 function verdict(input, ctx) {
-  const r = evaluatePayment(input, { baseReserve: 0.5, network: "testnet", ...ctx });
+  if (input.source && !("sourceAccount" in ctx))
+    ctx = { ...ctx, sourceAccount: { id: input.source, account_id: input.source,
+      balances: [{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }],
+      subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, data: {} } };
+  const r = evaluatePayment(input, { baseReserve: 0.5, network: "testnet", freshness: { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60 }, ...ctx });
   r.context = { account: ctx.account, sourceAccount: ctx.sourceAccount, baseReserve: 0.5, network: "testnet" };
   return r;
 }

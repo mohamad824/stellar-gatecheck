@@ -46,7 +46,8 @@ export function simulateRepair(result, plan) {
     if (s.kind === "memo_correction") { input.memo = p.memo || input.memo; if (p.destination) input.destination = p.destination; }
     if (s.kind === "replace_issuer") { input.assetCode = p.assetCode; input.assetIssuer = p.assetIssuer; }
   }
-  const after = evaluatePayment(input, { ...ctx, network: ctx.network || "mainnet" });
+  const after = evaluatePayment(input, { ...ctx, network: ctx.network || "mainnet",
+    freshness: ctx.freshness || { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60, reason: "local simulation of promised repair effects" } });
   return { simulated: true, beforeStatus: result.status, afterStatus: after.status,
     afterCodes: after.findings.map((f) => f.code),
     note: "Local state simulation of promised repair effects; not on-chain proof. Re-pre-flight after steps confirm." };

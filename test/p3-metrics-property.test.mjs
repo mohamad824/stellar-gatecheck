@@ -46,7 +46,7 @@ test("P3 property: capacity monotonicity (bigger amount never improves verdict)"
   for (let i = 0; i < 200; i++) {
     const limit = 1 + Math.floor(rand() * 1000);
     const balance = Math.floor(rand() * limit);
-    const ctx = { network: "mainnet", baseReserveStroops: 5000000,
+    const ctx = { network: "mainnet", freshness: { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60 }, baseReserveStroops: 5000000,
       checkedAt: new Date().toISOString(),
       account: { id: dest, subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {},
         balances: [{ asset_type: "credit_alphanum4", asset_code: "USDC",

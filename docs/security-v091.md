@@ -135,3 +135,24 @@ Engines aligned to `>=22.12.0`. No Dependabot/Renovate yet.
 | Supply chain | Not verified (npm audit blocked, CI inactive) |
 | Deployment/ops | Not ready (no hosted service, npm unpublished, pilot zero) |
 | Overall | **Not production-ready as a hosted service; ready as a hackathon submission / library prototype** |
+
+
+## Addendum v0.9.2 — verdict/provider audit (same day)
+
+The independent core/provider audit landed after v0.9.1 with 5 HIGH
+findings, all reproduced and fixed in v0.9.2 with regressions in
+`test/v092-hardening.test.mjs`: H1 RPC native selling liabilities
+hard-coded 0 (false GO sender) and H2 trustline liabilities read from
+a field the SDK does not have (non-native RPC never GO) — both now
+read `ext.v1.liabilities`; H3 transient RPC errors swallowed as
+not-found (false WILL_FAIL) — exact SDK not-found shape only; H4
+Horizon timeout did not cover body read and RPC had no timeout —
+both bounded now; H5 batch aggregation ignored cumulative fees and
+muxed base accounts — charged/grouped now. Also fixed: M1/M2
+fail-closed partial context, M3 issuer mint/burn, M5 conflicting
+account identity, M6 fee floor 100 stroops, freshness clamp 600 s.
+Remaining from that audit (documented, not fixed): M4 balancesComplete
+public-combination caveat, M7 pagination truncation flags, M8 cached
+404 provenance tag, M9 full error-normalization parity, M10
+signer/threshold readiness. Production-readiness assessment above is
+unchanged.

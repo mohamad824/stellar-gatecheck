@@ -5,7 +5,7 @@ import { evaluatePayment, parseCsv, canonicalJson, verdictReceipt, HorizonClient
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const DEST = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const SRC = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
-const ctx = (account, extra = {}) => ({ account, baseReserve: 0.5, feeStroops: 100, network: "mainnet", checkedAt: "2026-12-16T00:00:00Z", ...extra });
+const ctx = (account, extra = {}) => ({ account, issuerAccount: { id: USDC, account_id: USDC, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } }, baseReserve: 0.5, feeStroops: 100, network: "mainnet", freshness: { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60 }, checkedAt: "2026-12-16T00:00:00Z", ...extra });
 const acct = (balances, extra = {}) => ({ id: DEST, balances, subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
 const native = (balance, over = {}) => ({ asset_type: "native", balance, selling_liabilities: "0.0000000", ...over });
 const tl = (over = {}) => ({ asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC, balance: "100.0000000", limit: "1000.0000000", buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", is_authorized: true, ...over });

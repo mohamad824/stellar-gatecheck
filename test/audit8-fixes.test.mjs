@@ -186,7 +186,7 @@ test("audit8-5: wrong account id / partial issuer flags never GO", () => {
   const pay = { destination: DEST, amount: "5", assetCode: "USDC", assetIssuer: USDC, source: SRC };
   const ctx = (over = {}) => ({ account: acct(DEST, [native, tl]),
     issuerAccount: acct(USDC, [native]), sourceAccount: acct(SRC, [native, tl]),
-    baseReserve: 0.5, feeStroops: 100, network: "mainnet",
+    baseReserve: 0.5, feeStroops: 100, network: "mainnet", freshness: { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60 },
     checkedAt: "2026-12-16T00:00:00Z", ...over });
   assert.equal(evaluatePayment(pay, ctx()).status, "GO");
   const malformed = (r) => r.status === "RISKY" &&

@@ -259,7 +259,8 @@ function parseReserveCtx(ctx) {
 function parseFeeCtx(ctx) {
   if (ctx.feeStroops == null) return { stroops: null, malformed: false };
   const n = parseStroopsInt(ctx.feeStroops);
-  return n === null ? { stroops: null, malformed: true } : { stroops: BigInt(n), malformed: false };
+  return n === null || n < 100 ? { stroops: null, malformed: true }
+    : { stroops: BigInt(n), malformed: false };
 }
 // Reserve units for an account, or null when the counts are malformed
 // (a sponsored count that would drive units <= 0 would inflate
@@ -312,7 +313,11 @@ const matchingBalances = (balances, code, issuer) =>
 // about the destination/issuer/source being checked.
 function checkAccountId(acct, expected, malformed, role) {
   if (!isRecord(acct) || !expected) return;
-  if (acct.id !== expected && acct.account_id !== expected)
+  // Both identity fields, when present, must agree with expected and
+  // each other; one matching field must not mask a conflicting other.
+  if ((acct.id !== undefined && acct.id !== expected) ||
+      (acct.account_id !== undefined && acct.account_id !== expected) ||
+      (acct.id === undefined && acct.account_id === undefined))
     malformed.add(`${role}.id`);
 }
 const nativeBalances = (balances) => balances.filter((b) => b.asset_type === "native");
@@ -402,6 +407,12 @@ export function evaluatePayment(input, ctx = {}) {
       source: `${providerLabel} ${ctx.network} latest ledger`, checkedAt });
   }
   const freshnessState = ctx.freshness && ctx.freshness.state;
+  if (!freshnessState && !ctx.ledgerUnavailable) {
+    findings.push({ severity: "risk", code: "ledger_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
+      message: "No ledger freshness evidence was supplied with this evaluation, so the verdict cannot claim fresh ledger state.",
+      fix: "Evaluate through preflightOne (which reads opening/closing ledgers) or supply ctx.freshness from a fresh ledger read.",
+      source: "evaluation context", checkedAt });
+  }
   if (ctx.ledgerUnavailable || freshnessState === UNCERTAINTY.INSUFFICIENT_DATA ||
       freshnessState === UNCERTAINTY.PROVIDER_UNAVAILABLE ||
       (freshnessState && freshnessState !== UNCERTAINTY.FRESH && freshnessState !== UNCERTAINTY.STALE)) {
@@ -455,7 +466,10 @@ export function evaluatePayment(input, ctx = {}) {
     const matches = balances ? matchingBalances(balances, code, issuer) : [];
     if (balances && matches.length > 1) malformed.add("destination.trustline.duplicate");
     tl = matches.length === 1 ? matches[0] : null;
-    if (balances && matches.length === 0) {
+    const destBase = v.kind === "muxed" ? muxedBaseAccount(dest) : dest;
+    if (balances && matches.length === 0 && destBase === issuer) {
+      add("info", "issuer_burn", `Destination is the ${code} issuer itself: this payment burns the asset and needs no trustline.`, "Confirm a burn is intended.", "Stellar payment semantics (issuer destination)");
+    } else if (balances && matches.length === 0) {
       add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `${providerLabel} ${ctx.network} account balances`);
     } else if (tl) {
       // is_authorized must be an explicit boolean: missing/garbage is
@@ -501,7 +515,7 @@ export function evaluatePayment(input, ctx = {}) {
     if ("issuerAccount" in ctx && ctx.issuerAccount === null) {
       add("fail", "issuer_not_found", `Issuer account ${issuer.slice(0, 8)}…${issuer.slice(-4)} does not exist on ${ctx.network}; this asset cannot have trustlines or be received.`, "Check the issuer address and network — testnet issuers do not exist on mainnet and vice versa.", `${providerLabel} ${ctx.network} issuer account ${issuer} -> not found`);
     }
-    if (ctx.issuerFlagsUnavailable) {
+    if (ctx.issuerFlagsUnavailable || !("issuerAccount" in ctx) || ctx.issuerAccount === undefined) {
       findings.push({ severity: "risk", code: "issuer_flags_unavailable", uncertainty: UNCERTAINTY.PROVIDER_UNAVAILABLE, message: "Issuer account could not be read, so freeze/clawback flags are unverified for this verdict.", fix: "Retry before sending; do not treat this GO/RISKY as flag-checked.", source: `${providerLabel} ${ctx.network} issuer fetch failed`, checkedAt });
     }
     const issuerAcct = ctx.issuerAccount;
@@ -556,9 +570,15 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
       source: `${providerLabel} ${ctx.network} source fetch failed`, checkedAt });
     return;
   }
-  if (!("sourceAccount" in ctx)) return;
+  if (!("sourceAccount" in ctx) || ctx.sourceAccount === undefined) {
+    findings.push({ severity: "risk", code: "source_unavailable", uncertainty: UNCERTAINTY.INSUFFICIENT_DATA,
+      message: "Sender was named but no sender account record was supplied, so sender readiness is unverified.",
+      fix: "Evaluate through preflightOne or supply ctx.sourceAccount from a fresh read.",
+      source: "evaluation context", checkedAt });
+    return;
+  }
   const src = ctx.sourceAccount;
-  if (src === null || src === undefined) {
+  if (src === null) {
     add("fail", "source_not_found", "Sender account does not exist on-chain; it cannot fund any payment.", "Fund/create the sender account first, or check the network.", `${providerLabel} ${ctx.network} source account ${source} -> not found`);
     return;
   }
@@ -602,7 +622,9 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
   const matches = balances ? matchingBalances(balances, code, issuer) : [];
   if (balances && matches.length > 1) malformed.add("source.trustline.duplicate");
   const tl = matches.length === 1 ? matches[0] : null;
-  if (balances && matches.length === 0) {
+  if (balances && matches.length === 0 && source === issuer) {
+    add("info", "issuer_mint", `Sender is the ${code} issuer itself: this payment mints the asset and needs no sender trustline.`, "Confirm a mint is intended; native fee headroom is still checked.", "Stellar payment semantics (issuer source)");
+  } else if (balances && matches.length === 0) {
     add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `${providerLabel} ${ctx.network} source balances`);
   } else if (tl) {
     if (typeof tl.is_authorized !== "boolean") malformed.add("source.trustline.is_authorized");
@@ -1082,7 +1104,7 @@ export function aggregateBatchCapacity(results) {
       const balance = tl ? parseDecimalField(tl.balance) : null;
       const buying = tl ? parseLiabilityField(tl.buying_liabilities) : null;
       if (tl && limit.stroops !== null && balance.stroops !== null && buying.stroops !== null) {
-        const k = key(i.destination, i);
+        const k = key(muxedBaseAccount(i.destination) ?? i.destination, i);
         if (!destGroups.has(k)) destGroups.set(k, { capacity: limit.stroops - balance.stroops - buying.stroops, used: 0n });
         const g = destGroups.get(k); g.used += amt;
         if (g.used > g.capacity && !r.findings.some((f) => f.code === "op_line_full")) {
@@ -1120,7 +1142,12 @@ export function aggregateBatchCapacity(results) {
       if (spendable !== null) {
         const k = key(i.source, i);
         if (!srcGroups.has(k)) srcGroups.set(k, { capacity: spendable, used: 0n });
-        const g = srcGroups.get(k); g.used += amt;
+        const g = srcGroups.get(k);
+        // Native rows also consume the per-transaction fee from the same
+        // spendable pool; ignoring cumulative fees lets jointly-failing
+        // batches read GO,GO.
+        const feeCharge = native ? (parseStroopsInt(r.context.feeStroops) ?? 0) : 0;
+        g.used += amt + BigInt(feeCharge);
         if (g.used > g.capacity && !r.findings.some((f) => f.code === "op_underfunded")) {
           r.findings.push({ severity: "fail", code: "aggregate_op_underfunded",
             message: `Batch rows from this sender total ${fmtStroops(g.used)} ${i.assetCode || "XLM"} so far, exceeding sender spendable ${fmtStroops(g.capacity)}; this row fails with op_underfunded when the batch runs in order.`,

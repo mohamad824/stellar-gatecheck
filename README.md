@@ -404,6 +404,18 @@ roadmap (in `docs/`).
 - Docs: `docs/architecture.md`, `docs/provider-matrix.md`,
   `docs/api.md`, `docs/mcp.md`, `docs/metrics.md`.
 
+## v0.9.2 Verdict/Provider Hardening (16 Dec 2026)
+
+Independent verdict/provider audit fixes: RPC liabilities from
+`ext.v1` (native selling liabilities were hard-coded 0 — false GO;
+trustline liabilities read from a non-existent field — non-native RPC
+never GO), transient RPC errors no longer read as not-found, timeouts
+cover Horizon body + RPC calls, batch aggregation charges cumulative
+fees and groups muxed destinations by base account, `evaluatePayment`
+fail-closed without freshness/issuer/source records, issuer mint/burn
+semantics, fee floor 100 stroops. Report: `docs/security-v091.md`
+(addendum). Tag `v0.9.1` preserved.
+
 ## v0.9.1 Security Hardening (16 Dec 2026)
 
 Independent audit of v0.9.0 (tag `v0.9.0` preserved): fail-closed
