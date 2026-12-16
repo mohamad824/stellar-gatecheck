@@ -1,6 +1,6 @@
 {
   "name": "stellar-gatecheck",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Stellar payment gatecheck + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {

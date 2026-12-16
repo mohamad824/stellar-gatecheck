@@ -1,21 +1,42 @@
 # Release history — Stellar Gatecheck
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.1.0 rename to Stellar Gatecheck (adoption gate still not ready — see
+v2.1.1 accuracy fixes (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.1.0 currently). Metrics below are
+`package.json` (2.1.1 currently; npm serves 2.1.0, published
+2026-12-16 — 2.1.1 is not published to npm yet). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
+495 at v2.0.3/v2.1.0, 499 at v2.1.1.
 
-## Unreleased — npm unscoped name prepared (2026-12-16)
+## 2.1.1 — accuracy fixes, held-out #3 (2026-12-16)
 
-Maintainer chose the unscoped npm name: `package.json` /
-`package-lock.json` name is now `stellar-gatecheck` (was
-`@mohamad824/stellar-gatecheck` at v2.1.0), TypeScript consumer
-imports and docs/install examples synced. **Not published yet** —
-publish waits for maintainer `npm login` verification
-(`npm whoami`) plus explicit final go-ahead; see
-`docs/npm-publishing.md`. No behaviour change.
+Accuracy-fix release on top of v2.1.0 (rename, published on npm
+2026-12-16 as `stellar-gatecheck@2.1.0`, maintainer mzul7734, under
+the unscoped name chosen over `@mohamad824/stellar-gatecheck`).
+**v2.1.1 is not published to npm yet** — publish waits for explicit
+maintainer go-ahead; see `docs/npm-publishing.md`.
+
+- Clawback: only a trustline-level clawback flag blocks/risks the
+  payment; issuer-level clawback enablement alone no longer flags
+  every payment to a non-clawback trustline.
+- Muxed source: an M... source is decoded to its base G... account
+  for sender checks instead of being treated as a distinct sender.
+- Self-payment netting + batch fee pool: self-payments net against
+  the sender pool instead of double-charging capacity, and batch
+  aggregation charges only the protocol minimum fee as certain
+  overflow (WILL_FAIL); a p90 fee estimate above spendable is
+  aggregate RISKY uncertainty, not proven failure.
+- Held-out #3 (`docs/heldout-benchmark-3.md`): 208 rows, dataset
+  hash-locked `eaa8ea7a…` at 2026-12-16T11:37:26Z before these
+  fixes; exact verdict match 93.8%, binary accuracy 95.2%,
+  precision 96.4%, recall 94.7%, F1 95.5%, 13 misses published.
+  Held-out #1 (90.3%) / #2 (89.9%) stay historical and are now
+  in-sample regression sets for the fixed mechanisms.
+- 499/499 tests (495 + 4 regressions in
+  `test/accuracy-fixes-v211.test.mjs`);
+  `npm run verify:benchmarks` 87 checks (incl. held-out #3).
 
 ## 2.1.0 — Rename to Stellar Gatecheck (2026-12-16)
 

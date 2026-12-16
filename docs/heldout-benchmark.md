@@ -86,3 +86,11 @@ which binary metrics count as a true positive while exact match does not.
 - Held-out means not in the public benchmark and never used for tuning; the author had read product documentation, so this is not a blinded evaluation.
 - The seeded registry (USDC/EURC fixture issuers) mirrors the public benchmark setup; issuer-identity detection is only as good as the registry supplied.
 - Once a miss here motivates a rule change, this set is no longer held-out for that change; a fresh set must be authored and locked before re-measuring.
+
+> **Status update (v2.1.1, 2026-12-16):** the numbers above are
+> historical and unchanged. Because v2.1.1 fixes mechanisms this
+> set's misses exposed, this set is now an in-sample regression
+> set for those mechanisms, not held-out evidence for them.
+> Fresh held-out evidence is held-out #3
+> (`docs/heldout-benchmark-3.md`, 208 rows, hash-locked before
+> the fixes).

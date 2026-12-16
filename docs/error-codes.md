@@ -1,4 +1,4 @@
-# Error code reference (through 2.1.0)
+# Error code reference (through 2.1.1)
 
 Stable machine-readable codes across web, CLI, SDK, MCP, and REST.
 Finding `code` values and verdict statuses are additive within a
@@ -143,7 +143,7 @@ carries `status` + `retryable: false`). Webhook delivery codes
 and fail-closed `unknown`. Fee advice `status: "unavailable"` means no
 recommendation was invented from unreadable fee data.
 
-## rc.6–2.1.0 additions
+## rc.6–2.1.1 additions
 
 Dynamic issuer verification (SEP-1, opt-in): `IDENTITY_VERIFIED` /
 `IDENTITY_MISMATCH` / `UNKNOWN` with `safetyLabel: null` — identity is

@@ -1,6 +1,6 @@
 # Arsitektur — Stellar Gatecheck
 
-> Konsolidasi dokumentasi V4, disinkronkan terhadap repo versi **2.1.0**. Lapisan A–F di
+> Konsolidasi dokumentasi V4, disinkronkan terhadap repo versi **2.1.1** (npm masih v2.1.0). Lapisan A–F di
 > bawah adalah pengelompokan dokumentasi atas modul yang ada, bukan lapisan
 > kode baru: tidak ada modul yang dipindah atau diubah oleh dokumen ini.
 > Prinsip yang tidak berubah: mesin verdict murni, satu-satunya pembicara
@@ -37,7 +37,7 @@ validasi B untuk argumen tak tepercaya.
 | CLI | `cli.mjs` | `check`, `path-quote`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, `--version`/`--help`. Exit 1 untuk `WILL_FAIL`/`ERROR`, 2 untuk kesalahan penggunaan. |
 | MCP | `mcp.mjs` | Stdio JSON-RPC 2.0, protokol `2024-11-05`, 19 tool. Antrean terbatas, handoff diserialkan, klien provider bersama per network, policy gate server-side opt-in (`GATECHECK_POLICY_PATH`, fail-closed). |
 | REST | `src/rest.js` | Skema `stellar-gatecheck/rest@1`, 10 route. Bind loopback default, token Bearer untuk non-loopback, limit per-IP + budget upstream per-baris, 501 untuk kapabilitas provider yang tidak ada. |
-| SDK | `package.json` `exports` | Root + 34 subpath. Diimpor dari npm (`stellar-gatecheck@2.1.0`, terbit 16 Des 2026) atau clone. Seluruh 35 ekspor (root + 34 subpath) ber-`.d.ts`; `npm run typecheck` (typescript 5.9.3 ter-pin) memeriksa consumer project di CI. |
+| SDK | `package.json` `exports` | Root + 34 subpath. Diimpor dari npm (`stellar-gatecheck@2.1.0`, terbit 16 Des 2026; v2.1.1 belum publish) atau clone. Seluruh 35 ekspor (root + 34 subpath) ber-`.d.ts`; `npm run typecheck` (typescript 5.9.3 ter-pin) memeriksa consumer project di CI. |
 | Contoh | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Bukan jalur produk dan bukan plugin SDP resmi. |
 
 ## Lapisan B — Guardian & persetujuan
@@ -149,9 +149,9 @@ validasi B untuk argumen tak tepercaya.
 
 - `data/*.json` — validasi testnet (25+5+12+12, plus signer 3/3 dan
   SEP-41 23/23 terpisah), benchmark mock/testnet per-tier, held-out
-  #1/#2 terkunci hash, wild mainnet 500 baris, throughput live,
+  #1/#2/#3 terkunci hash (#3 208 baris exact 93,8%), wild mainnet 500 baris, throughput live,
   benchmark v2, metrik, perf batch, stress, scan claimable, sampel
-  kegagalan. `npm run verify:benchmarks` (68 checks) menghitung ulang
+  kegagalan. `npm run verify:benchmarks` (87 checks) menghitung ulang
   angka benchmark/held-out dari baris mentah secara offline. Setiap berkas membawa tanggal/provenance run-nya;
   angka gabungan lintas tanggal tidak menjadi headline.
 - `scripts/` — seeding/validasi testnet, stress mainnet read-only,
@@ -161,11 +161,11 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan F — Operasional
 
-- `src/version.js` — sumber versi tunggal 2.1.0 untuk package, REST
+- `src/version.js` — sumber versi tunggal 2.1.1 untuk package, REST
   `/health`, MCP `serverInfo`, CLI `--version`; dijaga tes konsistensi.
 - `package.json`/`package-lock.json` — Node `>=22.12.0`, satu dependensi
   runtime `@stellar/stellar-sdk ^17.5.0`, override axios 1.22.0, allowlist
-  `files` untuk tarball npm (v2.1.0 terbit 16 Des 2026).
+  `files` untuk tarball npm (v2.1.0 terbit 16 Des 2026; v2.1.1 belum publish).
 - `SECURITY.md`, `CHANGELOG.md`, `docs/` — kebijakan, riwayat, dan
   dokumentasi termasuk model ancaman/keamanan, deployment,
   troubleshooting, gerbang kualitas, dan kerangka RC.

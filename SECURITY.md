@@ -60,11 +60,11 @@ There is no bug-bounty program and no reward is promised.
 
 ## Supported versions
 
-Only the latest release (currently v2.1.0) / latest commit on the
-default branch is supported. Pin a commit or tag if you embed the
-SDK, and re-run `npm test` after updating. The unscoped npm name
-`stellar-gatecheck` is integrated but not yet published;
-nothing is published under the unscoped `stellar-gatecheck` name yet (registry 404, checked 2026-12-16).
+Only the latest release (currently v2.1.1 in this repo) / latest
+commit on the default branch is supported. Pin a commit or tag if
+you embed the SDK, and re-run `npm test` after updating. npm serves
+`stellar-gatecheck@2.1.0` (published 2026-12-16, maintainer
+mzul7734); v2.1.1 is not published to npm yet.
 
 ## Approval & host identity (v0.8.1)
 
@@ -92,16 +92,25 @@ server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
 
+## v2.1.1
+
+Accuracy-fix release (499 tests): clawback trustline-only, muxed
+source decoded to the base account, self-payment netting + batch
+fee-pool aggregation (minimum fee certain, p90 estimate aggregate
+RISKY); held-out #3 208 rows exact 93.8% hash-locked before the
+fixes. Not published to npm yet (npm serves v2.1.0). Gates
+unchanged: A–E conditional, F Adoption not ready.
+
 ## v2.1.0
 
-Rename release (495 tests): product/repo/package/MCP tools/env vars
+Rename release (495-test state): product/repo/package/MCP tools/env vars
 renamed to Stellar Gatecheck to avoid a namesake collision; no
 behaviour change. Gates unchanged: A–E conditional, F Adoption not
 ready.
 
 ## v2.0.3
 
-CLI XDR fix release (495 tests; v2.0.2 tag carried 494): `check
+CLI XDR fix release (495-test state; v2.0.2 tag carried 494): `check
 --repair --xdr --json` (and batch) now attach the unsigned XDR to each
 repair step in the JSON payload — previously it was only built while
 printing text, so JSON integrations lost the signing material.

@@ -4,7 +4,7 @@ One rule for every surface: **gatecheck before signing, re-check if time
 passes, never treat `ERROR` as GO, and keep signing in your own wallet /
 signer.** Gatecheck holds no keys and submits nothing.
 
-Install: `npm install stellar-gatecheck` (v2.1.0 published 2026-12-16), or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone. Import from the repo paths (examples use
+Install: `npm install stellar-gatecheck` (installs v2.1.0, published 2026-12-16; repo v2.1.1 not on npm yet), or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone. Import from the repo paths (examples use
 relative imports so they run from a clone unchanged).
 
 ## JavaScript / TypeScript SDK

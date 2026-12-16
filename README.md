@@ -1,10 +1,10 @@
 # Stellar Gatecheck
 
 [![CI](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.0)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 495](https://img.shields.io/badge/tests-495%2F495-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 499](https://img.shields.io/badge/tests-499%2F499-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -13,14 +13,14 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.1.0** (published on npm 2026-12-16 —
-see below). Release history lives in
+no execution. Current version: **v2.1.1** (accuracy fixes; npm still serves
+`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.1 is not
+published to npm yet, pending maintainer go-ahead; see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
 Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
-Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.0
-(final, with tarball asset)
+Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.1
 
 ## The problem (30 seconds)
 
@@ -73,7 +73,8 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 `src/claimable.js`, …; full list in [docs/api.md](docs/api.md)).
 
 Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
-(maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`).
+(maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`
+installs v2.1.0 — v2.1.1 in this repo is not published to npm yet).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
@@ -134,8 +135,11 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 495/495 unit tests pass (`npm test`) on master and at the tagged
-  v2.1.0 release (master is one post-tag commit ahead: the unscoped npm package name prepared for publish, no product-code change; v2.1.0 is the rename release —
+  mock-tested only). 499/499 unit tests pass (`npm test`) on master (v2.1.1 accuracy
+  fixes: clawback trustline-only, muxed source decoded to the base
+  account, self-payment netting and batch fee-pool aggregation with
+  the protocol minimum fee as certain and the p90 estimate as
+  aggregate RISKY; 495 at the v2.1.0 rename release —
   product, repo, package, MCP tools, and env vars renamed to Stellar
   Gatecheck to avoid a namesake collision with a separately funded
   Instawards project; the v2.0.3 tag was the 495-test CLI `--xdr --json`
@@ -150,9 +154,13 @@ ledger, not that the verdict was correct;
   rules were not tuned on: #1 93 rows accuracy 90.3% (9 misses,
   [docs/heldout-benchmark.md](docs/heldout-benchmark.md)) and #2 198 rows
   accuracy 89.9%, exact verdict match 89.4% (21 misses,
-  [docs/heldout-benchmark-2.md](docs/heldout-benchmark-2.md)).
+  [docs/heldout-benchmark-2.md](docs/heldout-benchmark-2.md)) and
+  #3 208 rows accuracy 95.2%, precision 96.4%, recall 94.7%, F1 95.5%, exact verdict match 93.8% (13 misses,
+  [docs/heldout-benchmark-3.md](docs/heldout-benchmark-3.md); dataset
+  hash-locked 2026-12-16T11:37:26Z before the v2.1.1 fixes; #1/#2 are
+  now in-sample regression sets for the fixed mechanisms).
   `npm run verify:benchmarks` recomputes every stored benchmark /
-  held-out number from the raw rows offline (68 checks, 0 failures;
+  held-out number from the raw rows offline (87 checks, 0 failures;
   [docs/benchmark-reproducibility.md](docs/benchmark-reproducibility.md)).
 - **Wild-account measurement** ([docs/wild-accounts.md](docs/wild-accounts.md),
   `npm run wild-accounts`): recent real mainnet payments sampled from
@@ -211,9 +219,10 @@ simulation, not proven savings; measure your own failure rate first.
   [SEP-41/SAC verification](docs/sep41-sac-verification.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
+  [release notes v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·
+  [held-out #3](docs/heldout-benchmark-3.md) ·
   [benchmark reproducibility](docs/benchmark-reproducibility.md) ·
   [live throughput](docs/perf-live.md)
 - History: [CHANGELOG.md](CHANGELOG.md)

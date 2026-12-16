@@ -1,7 +1,8 @@
 # Gerbang Kualitas — Stellar Gatecheck
 
-> Penilaian berbasis bukti repo pada versi **2.1.0** (audit dokumentasi
-> V4, disegarkan untuk v2.1.0 rename final). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
+> Penilaian berbasis bukti repo pada versi **2.1.1** (audit dokumentasi
+> V4, disegarkan untuk v2.1.1 perbaikan akurasi; npm masih melayani
+> v2.1.0 terbit 16 Des 2026, v2.1.1 belum publish). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
 > gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
 > ada celah yang diketahui), **not ready** (celah menghalangi klaim
 > gerbang ini), **not verified** (repo tidak memuat bukti untuk menilai).
@@ -11,7 +12,7 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 495 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
+| A. Functionality | **conditional** | 499 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, held-out #3 208 baris akurasi 95,2%, precision 96,4%, recall 94,7%, F1 95,5%, exact 93,8% (13 miss diterbitkan), path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI kini berjalan di GitHub Actions (hijau run 49726816183), tetapi batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
@@ -20,7 +21,7 @@
 
 Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
 dijalankan sendiri; not ready sebagai layanan hosted atau klaim
-adopsi/produksi.** v2.1.0 adalah rename final packaging; gerbang F tetap gagal
+adopsi/produksi.** v2.1.1 adalah perbaikan akurasi di atas v2.1.0 rename (npm v2.1.0; v2.1.1 belum publish); gerbang F tetap gagal
 dan dinyatakan gagal. Rincian dan kriteria keluar ada di bawah;
 kerangka RC ada di `docs/release-candidate.md`.
 
@@ -32,7 +33,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 495 tes lulus (`npm test` pada master dan tag rilis v2.1.0 selaras; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm unscoped), mencakup verdict, repair,
+- 499 tes lulus (`npm test` pada master v2.1.1; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm unscoped + 4 regresi akurasi v2.1.1), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
   dan provider/registry rc.3.
@@ -44,9 +45,12 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
   96,15%, recall 94,44%, FPR 0/8 (run 15 Des 2026, dipertahankan
   verbatim, tidak di-run ulang). Miss diterbitkan di
   `docs/benchmark.md`. Held-out terkunci hash: #1 93 baris akurasi
-  90,32% (9 miss), #2 198 baris akurasi 89,9%/exact 89,39% (21 miss);
+  90,32% (9 miss), #2 198 baris akurasi 89,9%/exact 89,39% (21 miss),
+  #3 208 baris akurasi 95,2%, precision 96,4%, recall 94,7%, F1 95,5%, exact 93,8% (13 miss diterbitkan) (dataset hash-lock eaa8ea7a… 2026-12-16T11:37:26Z sebelum
+  perbaikan v2.1.1; #1/#2 kini regresi in-sample untuk mekanisme yang
+  diperbaiki);
   `npm run verify:benchmarks` menghitung ulang semua angka tersimpan
-  dari baris mentah (68 checks, 0 gagal).
+  dari baris mentah (87 checks, 0 gagal).
 - Permukaan: web, CLI 12 perintah (termasuk `path-quote`), MCP 19 tool
   (policy gate server-side opt-in), REST 10 route `rest@1`, SDK root +
   34 subpath ekspor (termasuk `./webhooks`, `./anomaly`, `./fee-advice`,
@@ -252,7 +256,7 @@ selaras versi.
   `docs/api.md`, bukan di tipe.
 - `docs/metrics.md` menampilkan baris gabungan 154 di tabel utama
   (berlabel jangan-headline, tetapi mudah salah kutip melawan aturan
-  per-tier). Dokumen versi/angka disapu sinkron ke v2.1.0 pada
+  per-tier). Dokumen versi/angka disapu sinkron ke v2.1.1 pada
   16 Des 2026 (benchmark/held-out/wild/tools/tes/versi); dokumen
   historis bertanggal (release notes lama, audit v0.9.1, master-upgrade)
   sengaja mempertahankan angka zamannya.
@@ -279,7 +283,8 @@ pengembang / 3 batch pilot / 2 integrasi SDK / 1 pilot terdokumentasi
 
 - Pilot: **nol**. Target program adalah tujuan, bukan hasil.
 - npm: `stellar-gatecheck@2.1.0` terbit 16 Des 2026
-  (maintainer mzul7734, terverifikasi registry) — distribusi
+  (maintainer mzul7734, terverifikasi registry; v2.1.1 belum publish,
+  menunggu go-ahead maintainer) — distribusi
   berfungsi, tetapi unduhan/pengguna belum terbukti.
 - CI: berjalan hijau di GitHub Actions dengan badge README yang dapat
   dirujuk pengguna (run 49726816183).
@@ -295,7 +300,7 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 ## Cara membaca gerbang ini
 
-Status gerbang adalah penilaian pada 2.1.0, bukan janji roadmap.
+Status gerbang adalah penilaian pada 2.1.1, bukan janji roadmap.
 Adoption (gerbang F) tetap **not ready**: pilot nol — npm terbit,
 CI hijau, dan deklarasi TypeScript 35/35 ekspor adalah
 bukti rekayasa, bukan bukti adopsi. Menaikkan

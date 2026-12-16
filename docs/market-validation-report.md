@@ -45,11 +45,13 @@ have happened yet.
    so it is not yet in the baseline (see `docs/benchmark.md`).
    Misses are published, not
    hidden. Hash-locked held-out sets the rules were not tuned on:
-   #1 93 rows 90.3% (9 misses) and #2 198 rows 89.9% (21 misses);
+   #1 93 rows 90.3% (9 misses), #2 198 rows 89.9% (21 misses), and
+   #3 208 rows exact 93.8% / binary 95.2% (13 misses, hash-locked
+   before the v2.1.1 accuracy fixes);
    wild-account mainnet measurement 500 rows (GO 295 / RISKY 37 /
    WILL_FAIL 168, verdict mix not accuracy); SEP-41 transfer/admin
    testnet ground truth 23/23; `npm run verify:benchmarks` recomputes
-   stored numbers offline (68 checks, 0 failures). The benchmark found three real product gaps — exact-duplicate
+   stored numbers offline (87 checks, 0 failures). The benchmark found three real product gaps — exact-duplicate
    payments unflagged, lowercase `usdc` look-alike bypass, non-native `XLM`
    asset — all three fixed with regression tests and the mock suite re-run.
 5. **Cost calculator** — web + CLI + MCP; monthly volume, batch size,

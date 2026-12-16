@@ -141,7 +141,7 @@ test("benchmark/held-out/wild numbers in README+evidence match data JSON", () =>
   assert.ok(overview.includes(pct2id(mock.gatecheck.accuracy)), "overview mock accuracy");
   assert.ok(overview.includes(pct2id(testnet.gatecheck.accuracy)),
     "overview testnet accuracy");
-  for (const rel of ["data/heldout-benchmark.json", "data/heldout2-benchmark.json"]) {
+  for (const rel of ["data/heldout-benchmark.json", "data/heldout2-benchmark.json", "data/heldout3-benchmark.json"]) {
     const held = readJson(rel);
     assert.ok(readme.includes(`${held.rows.length} rows`), `README ${rel} rows`);
     assert.ok(readme.includes(pct1(held.binary.accuracy)), `README ${rel} accuracy`);
@@ -161,13 +161,14 @@ test("benchmark/held-out/wild numbers in README+evidence match data JSON", () =>
   for (const rel of ["data/benchmark.json", "data/benchmark-v2.json", "data/metrics.json",
     "data/heldout-benchmark.json", "data/heldout-scenarios.json",
     "data/heldout2-benchmark.json", "data/heldout2-scenarios.json",
+    "data/heldout3-benchmark.json", "data/heldout3-scenarios.json",
     "data/failure-intelligence.json"]) {
     const sha = createHash("sha256")
       .update(readFileSync(new URL(rel, root))).digest("hex");
     assert.ok(repro.includes(sha), `reproducibility hash ${rel}`);
   }
-  assert.ok(readme.includes("68 checks"), "README verifier check count");
-  assert.ok(evidence.includes("68 checks") || evidence.includes("68 offline"),
+  assert.ok(readme.includes("87 checks"), "README verifier check count");
+  assert.ok(evidence.includes("87 checks") || evidence.includes("87 offline"),
     "evidence verifier check count");
 });
 

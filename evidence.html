@@ -58,9 +58,13 @@
   published): #1 93 rows accuracy 90.3%, precision 85.7%, recall 95.5%
   (9 misses, docs/heldout-benchmark.md); #2 198 rows accuracy 89.9%,
   precision 88.1%, recall 91.8%, exact verdict match 89.4% (21 misses,
-  docs/heldout-benchmark-2.md). <code>npm run verify:benchmarks</code>
+  docs/heldout-benchmark-2.md); #3 208 rows accuracy 95.2%, precision 96.4%, recall 94.7%, F1 95.5%, exact verdict match 93.8% (13 misses,
+  docs/heldout-benchmark-3.md; dataset hash-locked
+  2026-12-16T11:37:26Z before the v2.1.1 accuracy fixes; #1/#2 are now
+  in-sample regression sets for the fixed mechanisms).
+  <code>npm run verify:benchmarks</code>
   recomputes all stored benchmark/held-out numbers from the raw rows
-  offline: 68 checks, 0 failures (docs/benchmark-reproducibility.md).</p>
+  offline: 87 checks, 0 failures (docs/benchmark-reproducibility.md).</p>
   <p class="sub">How to read the labels: <strong>mock</strong> = 128 designed rows against
   in-memory mock Horizon fixtures (expected outcomes from protocol result-code semantics,
   not live attempts); <strong>testnet ground truth</strong> = 26 real testnet payment attempts
@@ -107,7 +111,7 @@
   <code>any</code> by design, checked by <code>npm run typecheck</code>). Networks: Stellar mainnet +
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
-  degraded). Not published to npm yet (registry 404 for both names, checked 2026-12-16) — clone the repo. Package version 2.1.0 (final; pin a commit or tag).</p></section>
+  degraded). Published on npm as <code>stellar-gatecheck@2.1.0</code> (2026-12-16, maintainer mzul7734); v2.1.1 in this repo is not published to npm yet (pending maintainer go-ahead) — clone the repo for v2.1.1. Package version 2.1.1 (pin a commit or tag).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -115,19 +119,19 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (495 unit tests, offline, all passing on master and at the tagged v2.1.0 release; master is one post-tag commit ahead with the unscoped npm package name prepared, no product-code change) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (499 unit tests, offline, all passing on master at v2.1.1; 495 at the tagged v2.1.0 rename release) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
   <code>npm run scan-claimable</code> (mainnet stranded scan) ·
   <code>npm run validate-signer</code> (signer/multisig readiness, 3 scenarios) ·
-  <code>npm run verify:benchmarks</code> (68 offline recomputation checks). Verified totals: 25/25 + 5/5 + 12/12 +
+  <code>npm run verify:benchmarks</code> (87 offline recomputation checks). Verified totals: 25/25 + 5/5 + 12/12 +
   12/12 = <strong>54/54 ground truth</strong>; mainnet oldest-5,000 claimable scan 2,780 PROVABLY_DEAD /
   1,889.5 XLM reserve locked; 50-row mainnet stress batch 0 ERROR; signer readiness 3/3 testnet (separate from the 54/54).
   Benchmark mock tier re-run on rc.4 code 2026-12-16: mock FPR 11.7% → 6.7% after root-cause
   fixes (sequential batch aggregation, amount canonicalisation), recall unchanged 98.5%;
   testnet rows preserved, not re-run. Wild-account mainnet measurement is separate
-  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm not published; CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
+  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm v2.1.0 published 2026-12-16 (v2.1.1 not yet); CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
   <code>data/*.json</code> are quoted here.</p></section>
   <section id="releases"><h2>Release history &amp; security</h2>
   <p class="sub">See <a href="CHANGELOG.md">CHANGELOG.md</a> for milestones grouped from git history and
