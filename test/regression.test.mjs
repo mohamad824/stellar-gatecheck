@@ -31,7 +31,7 @@ test("regression: invalid asset code / muxed issuer / long memo fail locally", (
 });
 
 test("regression: clawback flag only risks clawback-enabled trustlines", () => {
-  const flags = { issuerAccount: { id: USDC, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: true } } };
+  const flags = { issuerAccount: { id: USDC, flags: { auth_required: false, auth_revocable: true, auth_immutable: false, auth_clawback_enabled: true } } };
   assert.equal(evaluatePayment(pay(), ctx(acct([tl({ is_clawback_enabled: false })]), flags)).status, "GO");
   assert.equal(evaluatePayment(pay(), ctx(acct([tl({ is_clawback_enabled: true })]), flags)).status, "RISKY");
 });
@@ -116,7 +116,12 @@ const ledgerBody = () => ({ _embedded: { records: [{ sequence: 100, closed_at: n
 const batchClient = () => new HorizonClient("mainnet", async (url) =>
   url.includes("/ledgers") ? jsonRes(200, ledgerBody())
   : url.includes("/fee_stats") ? jsonRes(200, { fee_charged: { mode: "100", p90: "100" } })
-  : jsonRes(200, acct([{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" }, tl({ balance: "500.0000000", limit: "1000.0000000" })], { id: url.split("/accounts/")[1], flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } })));
+  : (() => { const id = url.split("/accounts/")[1];
+      const balances = [{ asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000" },
+        ...(id === USDC ? [] : [tl({ balance: "500.0000000", limit: "1000.0000000" })])];
+      return jsonRes(200, acct(balances, { id,
+        subentry_count: id === USDC ? 0 : 1,
+        flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } })); })());
 const batchRow = (over = {}) => pay({ amount: "5", memo: "invoice-42", source: DEST, ...over });
 
 test("regression: exact duplicate batch rows are RISKY duplicate_payment, first row unchanged", async () => {
@@ -147,10 +152,13 @@ test("regression: near-duplicates are not duplicates (memo, amount, source, dest
   assert.ok(rows.every((r) => r.status === "GO"));
 });
 
-test("regression: duplicate of a failing row stays WILL_FAIL, finding still added", async () => {
+test("regression: duplicate of a failing row is a retry, not a double payment", async () => {
+  // Sequential semantics (v2.1.2): a WILL_FAIL row is assumed not
+  // submitted, so an identical later row is a retry — no
+  // duplicate_payment flag; it still fails on its own arithmetic.
   const rows = await gatecheckBatch([batchRow({ amount: "2000" }), batchRow({ amount: "2000" })], batchClient());
   assert.deepEqual(rows.map((r) => r.status), ["WILL_FAIL", "WILL_FAIL"]);
-  assert.ok(rows[1].findings.some((f) => f.code === "duplicate_payment"));
+  assert.ok(!rows[1].findings.some((f) => f.code === "duplicate_payment"));
   assert.ok(!rows[0].findings.some((f) => f.code === "duplicate_payment"));
 });
 

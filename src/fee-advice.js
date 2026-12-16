@@ -107,6 +107,11 @@ export function feeAdvice(feeStats, opts = {}) {
     return unavailable("input is neither Horizon fee_stats JSON nor a provider fee estimate; no fee is recommended");
   }
 
+  // A distribution below the protocol minimum cannot be real
+  // fee_charged data; advice refuses it even though the verdict
+  // layer can still apply the minimum fee as a floor.
+  if (mode < PROTOCOL_MIN_FEE_STROOPS || p90 < PROTOCOL_MIN_FEE_STROOPS)
+    return unavailable("fee data mode/p90 is below the 100-stroop protocol minimum; no fee is recommended from implausible data");
   if (mode > MAX_SANE_FEE_PER_OP_STROOPS || p90 > MAX_SANE_FEE_PER_OP_STROOPS)
     return unavailable(`fee data mode/p90 (${mode}/${p90} stroops/op) exceeds the sanity ceiling of ${MAX_SANE_FEE_PER_OP_STROOPS} stroops/op (1 XLM/op); refusing to recommend a fee from implausible data`);
   const ratio = p90 / mode;

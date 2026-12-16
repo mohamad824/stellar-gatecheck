@@ -698,7 +698,10 @@ export function parseClosedAt(v) {
 // for recipient-only verdicts that do not depend on the fee.
 export function validateFeeEstimate(modeRaw, p90Raw, source) {
   const mode = parseStroopsInt(modeRaw), p90 = parseStroopsInt(p90Raw);
-  if (mode === null || p90 === null || p90 < mode || mode < 100) // protocol min fee 100 stroops/op
+  // Zero/garbage/inverted distributions are malformed. A positive
+  // estimate below the 100-stroop protocol minimum is usable data:
+  // core applies the minimum fee as the binding floor.
+  if (mode === null || p90 === null || p90 < mode || mode <= 0)
     return { malformed: true, malformedFields: ["fee_estimate"],
       modeStroops: null, p90Stroops: null, modeXlm: null, p90Xlm: null, source };
   return { modeStroops: mode, p90Stroops: p90,
@@ -1187,6 +1190,89 @@ function liabilitiesOf(entry) {
   return { buying: xdrVal(liab, "buying"), selling: xdrVal(liab, "selling") };
 }
 const toBig = (v) => { try { return v == null ? null : BigInt(String(v)); } catch { return null; } };
+// Signer/threshold normalization from an RPC AccountEntry. XDR shape:
+// thresholds is 4 bytes [masterWeight, low, med, high]; signers lists
+// CO-signers only (the master key's weight is thresholds[0]). Horizon
+// shape includes the master in signers — normalize to that so core's
+// signer-readiness evaluation sees one shape from either provider.
+// Returns {} when the entry carries neither field (plain mocks /
+// undecodable shapes: readiness unknown, stated), or
+// {signers, thresholds} / {malformedSigners:true} when present but
+// unreadable — never invented weights.
+function signerFieldsOf(entry, accountId, sdk) {
+  const rawThresholds = xdrVal(entry, "thresholds");
+  const rawSigners = xdrVal(entry, "signers");
+  if (rawThresholds == null && rawSigners == null) return {};
+  // Already Horizon-shaped (plain-object mocks): pass through.
+  if (rawThresholds && typeof rawThresholds === "object" &&
+      !ArrayBuffer.isView(rawThresholds) && !Array.isArray(rawThresholds) &&
+      !("value" in rawThresholds) &&
+      (Array.isArray(rawSigners) || rawSigners == null))
+    return { thresholds: rawThresholds,
+      ...(Array.isArray(rawSigners) ? { signers: rawSigners } : {}) };
+  const bytes = rawThresholds instanceof Uint8Array ? rawThresholds
+    : rawThresholds && rawThresholds.value instanceof Uint8Array
+      ? rawThresholds.value
+    : Array.isArray(rawThresholds) ? Uint8Array.from(rawThresholds) : null;
+  if (!bytes || bytes.length !== 4 || !Array.isArray(rawSigners))
+    return { malformedSigners: true };
+  const encode = (fn, bytesArg) => {
+    try { return sdk && sdk.StrKey && typeof sdk.StrKey[fn] === "function"
+      ? sdk.StrKey[fn](Buffer.from(bytesArg)) : null; } catch { return null; }
+  };
+  const signers = [{ key: accountId, weight: bytes[0],
+    type: "ed25519_public_key" }];
+  for (const raw of rawSigners) {
+    const weight = xdrVal(raw, "weight");
+    const keyObj = xdrVal(raw, "key");
+    if (!Number.isSafeInteger(weight)) return { malformedSigners: true };
+    // Plain {key:"G...", weight} co-signer entries pass through.
+    if (typeof keyObj === "string") { signers.push({ key: keyObj, weight }); continue; }
+    if (!keyObj || typeof keyObj !== "object")
+      return { malformedSigners: true };
+    const type = keyObj.type ||
+      (typeof keyObj.switch === "function" ? keyObj.switch().name : null);
+    const payloadOf = (name) => {
+      const v = xdrVal(keyObj, name);
+      if (v instanceof Uint8Array) return v;
+      if (v && v.value instanceof Uint8Array) return v.value;
+      return null;
+    };
+    let key = null, signerType = null;
+    if (type === "signerKeyTypeEd25519") {
+      signerType = "ed25519_public_key";
+      const b = payloadOf("ed25519");
+      if (b) key = encode("encodeEd25519PublicKey", b);
+    } else if (type === "signerKeyTypePreAuthTx") {
+      signerType = "preauth_tx";
+      const b = payloadOf("preAuthTx");
+      if (b) key = encode("encodePreAuthTx", b);
+    } else if (type === "signerKeyTypeHashX") {
+      signerType = "sha256_hash";
+      const b = payloadOf("hashX");
+      if (b) key = encode("encodeSha256Hash", b);
+    } else if (type === "signerKeyTypeEd25519SignedPayload") {
+      signerType = "ed25519_signed_payload";
+      const sp = xdrVal(keyObj, "ed25519SignedPayload");
+      const ed = sp && xdrVal(sp, "ed25519");
+      const payload = sp && xdrVal(sp, "payload");
+      const edBytes = ed instanceof Uint8Array ? ed
+        : ed && ed.value instanceof Uint8Array ? ed.value : null;
+      const payloadBytes = payload instanceof Uint8Array ? payload
+        : payload && payload.value instanceof Uint8Array ? payload.value : null;
+      if (edBytes && payloadBytes && sdk && sdk.StrKey &&
+          typeof sdk.StrKey.encodeSignedPayload === "function") {
+        try { key = sdk.StrKey.encodeSignedPayload(
+          Buffer.from(edBytes), Buffer.from(payloadBytes)); } catch { key = null; }
+      }
+    }
+    if (!key || !signerType) return { malformedSigners: true };
+    signers.push({ key, weight, type: signerType });
+  }
+  return { signers,
+    thresholds: { low_threshold: bytes[1], med_threshold: bytes[2],
+      high_threshold: bytes[3] } };
+}
 
 export class RpcProvider {
   // opts: { sdk, rpcServer, url, timeoutMs } — pass sdk (the
@@ -1461,7 +1547,12 @@ export class RpcProvider {
       // AccountFlags: authRequired=1, authRevocable=2, authImmutable=4, authClawbackEnabled=8
       const data = {};
       const memoRequired = await this.readMemoRequired(id).catch(() => undefined);
-      if (memoRequired !== undefined) data["config.memo_required"] = memoRequired ? btoa("1") : btoa("0");
+      // Only a present data entry is represented: synthesizing a "0"
+      // entry for an absent key would invent a subentry the account
+      // does not have (core reads absence as not-required).
+      if (memoRequired === true) data["config.memo_required"] = btoa("1");
+      const signerFields = signerFieldsOf(entry, id, this.sdk);
+      if (signerFields.malformedSigners) malformed.push("signers");
       const ext = xdrVal(entry, "ext");
       const v1 = ext ? xdrVal(ext, "v1") : null;
       const v2 = v1 ? xdrVal(v1, "ext") : null;
@@ -1481,6 +1572,8 @@ export class RpcProvider {
           : { auth_required: (acctFlags & 1) !== 0, auth_revocable: (acctFlags & 2) !== 0,
               auth_immutable: (acctFlags & 4) !== 0, auth_clawback_enabled: (acctFlags & 8) !== 0 },
         balances, balancesComplete, data,
+        ...(signerFields.signers ? { signers: signerFields.signers } : {}),
+        ...(signerFields.thresholds ? { thresholds: signerFields.thresholds } : {}),
         ...(memoRequired === undefined ? { memo_required_unavailable: true } : {}),
         ...(malformed.length ? { provider_data_malformed: [...new Set(malformed)] } : {}),
       };
@@ -1822,12 +1915,18 @@ export function asProvider(client) {
       if (!legacy.baseReserve) return null;
       const v = await legacy.baseReserve();
       if (v == null) return null;
-      const n = Number(v);
-      return Number.isFinite(n) ? Math.round(n * 1e7) : v;
+      // Strict raw-value contract: a text reserve, or one with more
+      // than 7 decimal places (not an integer number of stroops),
+      // is passed through as the malformed signal — never coerced
+      // or rounded into a plausible reserve.
+      if (typeof v !== "number" || !Number.isFinite(v)) return v;
+      const stroops = v * 1e7;
+      return Math.abs(stroops - Math.round(stroops)) > 1e-4
+        ? stroops : Math.round(stroops);
     },
     baseReserve: async function () {
       const s = await this.getBaseReserveStroops();
-      return s == null ? null : s / 1e7;
+      return typeof s === "number" && Number.isInteger(s) ? s / 1e7 : null;
     },
     getFeeEstimate: (opts) => legacy.feeEstimate ? legacy.feeEstimate(opts) : null,
     feeEstimate: function (opts) { return this.getFeeEstimate(opts); },

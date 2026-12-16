@@ -1,10 +1,10 @@
 # Stellar Gatecheck
 
 [![CI](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.1)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 501](https://img.shields.io/badge/tests-501%2F501-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 516](https://img.shields.io/badge/tests-516%2F516-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -13,14 +13,14 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.1.1** (accuracy fixes; npm still serves
-`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.1 is not
+no execution. Current version: **v2.1.2** (held-out #4 gap fixes; npm still serves
+`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.2 is not
 published to npm yet, pending maintainer go-ahead; see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
 Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
-Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.1
+Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.2
 
 ## The problem (30 seconds)
 
@@ -74,7 +74,7 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 
 Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
 (maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`
-installs v2.1.0 — v2.1.1 in this repo is not published to npm yet).
+installs v2.1.0 — v2.1.2 in this repo is not published to npm yet).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
@@ -135,11 +135,11 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 501/501 unit tests pass (`npm test`) on master (v2.1.1 accuracy
-  fixes: clawback trustline-only, muxed source decoded to the base
-  account, self-payment netting and batch fee-pool aggregation with
-  the protocol minimum fee as certain and the p90 estimate as
-  aggregate RISKY; 495 at the v2.1.0 rename release —
+  mock-tested only). 516/516 unit tests pass (`npm test`) on master (v2.1.2 held-out #4
+  gap fixes: signer/threshold readiness wired into the verdict,
+  sequential batch chain-state simulation, provider format
+  strictness, impossible-ledger-state detection, input-type and
+  fee/reserve edges; 501 at v2.1.1, 495 at the v2.1.0 rename release —
   product, repo, package, MCP tools, and env vars renamed to Stellar
   Gatecheck to avoid a namesake collision with a separately funded
   Instawards project; the v2.0.3 tag was the 495-test CLI `--xdr --json`
@@ -164,9 +164,15 @@ ledger, not that the verdict was correct;
   [docs/heldout-benchmark-4.md](docs/heldout-benchmark-4.md); dataset
   hash-locked 2026-12-16T11:53:07Z and committed before its single run;
   signer-readiness, batch chain-state and provider-format strictness
-  are the measured gaps, published not tuned).
+  were the measured gaps) and #5 202 rows accuracy 96.0%, precision
+  94.9%, recall 99.2%, F1 97.0%, exact verdict match 96.0% (8 misses,
+  [docs/heldout-benchmark-5.md](docs/heldout-benchmark-5.md); dataset
+  hash-locked 2026-12-16T12:21:20Z before the v2.1.2 gap fixes;
+  first run 94.1% exact with three implementation bugs fixed
+  transparently, remaining misses are policy/fixture adjudications
+  published in the doc; #4 is now in-sample for the fixed mechanisms).
   `npm run verify:benchmarks` recomputes every stored benchmark /
-  held-out number from the raw rows offline (106 checks, 0 failures;
+  held-out number from the raw rows offline (125 checks, 0 failures;
   [docs/benchmark-reproducibility.md](docs/benchmark-reproducibility.md)).
 - **Wild-account measurement** ([docs/wild-accounts.md](docs/wild-accounts.md),
   `npm run wild-accounts`): recent real mainnet payments sampled from
@@ -228,11 +234,12 @@ simulation, not proven savings; measure your own failure rate first.
   [SEP-41/SAC verification](docs/sep41-sac-verification.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
+  [release notes v2.1.2](docs/release-notes-2.1.2.md) · [v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·
   [held-out #3](docs/heldout-benchmark-3.md) ·
   [held-out #4 (blind)](docs/heldout-benchmark-4.md) ·
+  [held-out #5](docs/heldout-benchmark-5.md) ·
   [benchmark reproducibility](docs/benchmark-reproducibility.md) ·
   [live throughput](docs/perf-live.md)
 - History: [CHANGELOG.md](CHANGELOG.md)

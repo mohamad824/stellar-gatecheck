@@ -6,7 +6,9 @@ import { buildRepairPlan, buildBatchRepairPlan, repairManifestCsv, repairReceipt
 const DEST = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
 const SRC = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const ISSUER = KNOWN_ISSUERS.USDC.issuer;
-const acct = (balances, extra = {}) => ({ id: DEST, balances, subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
+const acct = (balances, extra = {}) => ({ id: DEST, balances,
+  subentry_count: balances.filter((b) => b.asset_type !== "native").length,
+  num_sponsoring: 0, num_sponsored: 0, data: {}, ...extra });
 const nativeBal = { asset_type: "native", balance: "10.0000000" };
 function verdict(input, ctx) {
   if (input.source && !("sourceAccount" in ctx))

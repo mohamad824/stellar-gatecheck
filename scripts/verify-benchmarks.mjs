@@ -516,7 +516,7 @@ const held3 = verifyHeldout({
     (held1?.scenarios ?? []).map((s) => s.name),
     (held2?.scenarios ?? []).map((s) => s.name)],
 });
-verifyHeldout({
+const held4 = verifyHeldout({
   label: "held-out #4 (data/heldout4-benchmark.json)",
   benchRel: "data/heldout4-benchmark.json",
   datasetRel: "data/heldout4-scenarios.json",
@@ -526,6 +526,18 @@ verifyHeldout({
     (held1?.scenarios ?? []).map((s) => s.name),
     (held2?.scenarios ?? []).map((s) => s.name),
     (held3?.scenarios ?? []).map((s) => s.name)],
+});
+verifyHeldout({
+  label: "held-out #5 (data/heldout5-benchmark.json)",
+  benchRel: "data/heldout5-benchmark.json",
+  datasetRel: "data/heldout5-scenarios.json",
+  runnerRel: "scripts/heldout5-benchmark.mjs",
+  docRel: "docs/heldout-benchmark-5.md",
+  priorNameSets: [benchNames,
+    (held1?.scenarios ?? []).map((s) => s.name),
+    (held2?.scenarios ?? []).map((s) => s.name),
+    (held3?.scenarios ?? []).map((s) => s.name),
+    (held4?.scenarios ?? []).map((s) => s.name)],
 });
 
 // ---------- report ----------

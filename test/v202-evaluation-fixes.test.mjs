@@ -180,7 +180,7 @@ test("v202: sponsored co-signer sequence validates; deviation refused", async ()
     step("sponsored", "sponsored_create_trustline",
       { signerRole: "sponsor+recipient",
         params: { destination: DEST, assetCode: "USDC",
-          assetIssuer: OTHER, limit: "100" } }),
+          assetIssuer: OTHER, limit: "100.0000000" } }),
     step("pay", "payment",
       { params: { destination: DEST, amount: "25", assetCode: "USDC",
         assetIssuer: OTHER } }),

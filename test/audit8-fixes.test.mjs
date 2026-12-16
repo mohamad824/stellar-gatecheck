@@ -28,16 +28,16 @@ const GO = { status: "GO", findings: [], checkedAt: new Date().toISOString(),
   input: { destination: DEST, amount: "10", assetCode: "XLM", assetIssuer: "", source: "" },
   provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } };
 
-test("audit8-1: npm published v2.1.0 / v2.1.1 not yet, stated consistently", () => {
+test("audit8-1: npm published v2.1.0 / v2.1.2 not yet, stated consistently", () => {
   for (const f of ["README.md", "examples/README.md",
     "examples/typescript/gatecheck.ts", "examples/ci-cd/gatecheck-gate.example.yml"]) {
     const s = read(f);
     assert.match(s, /stellar-gatecheck@2\.1\.0|published on npm/i, f);
-    // v2.1.0 is published; only v2.1.1 may be stated not-yet-published.
+    // v2.1.0 is published; only v2.1.2 may be stated not-yet-published.
     assert.doesNotMatch(s, /2\.1\.0[^.]*not (yet )?published to npm/i, f);
   }
   assert.match(read("README.md"), /npm install stellar-gatecheck/);
-  assert.match(read("README.md"), /v2\.1\.1 is not\s+published to npm yet/);
+  assert.match(read("README.md"), /v2\.1\.2 is not\s+published to npm yet/);
 });
 
 function expiredXdr(secondsAgo) {
@@ -185,7 +185,7 @@ test("audit8-5: wrong account id / partial issuer flags never GO", () => {
     balance: "5.0000000", limit: "100.0000000", buying_liabilities: "0.0000000",
     selling_liabilities: "0.0000000", is_authorized: true, is_clawback_enabled: false };
   const native = { asset_type: "native", balance: "100.0000000",
-    buying_liabilities: "0", selling_liabilities: "0" };
+    buying_liabilities: "0.0000000", selling_liabilities: "0.0000000" };
   const acct = (id, balances, extra = {}) => ({ id, balances, subentry_count: 1,
     num_sponsoring: 0, num_sponsored: 0, data: {}, flags: { ...FLAGS }, ...extra });
   const pay = { destination: DEST, amount: "5", assetCode: "USDC", assetIssuer: USDC, source: SRC };

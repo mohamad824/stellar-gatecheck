@@ -38,7 +38,7 @@ test("v2.1.1 clawback: trustline flag alone is RISKY, issuer flag off", () => {
   const dest2 = acct([native("10.0000000"), tl({ is_clawback_enabled: false })]);
   const r2 = evaluatePayment(pay(), ctx(dest2, {
     issuerAccount: { id: USDC, account_id: USDC,
-      flags: flags({ auth_clawback_enabled: true }) },
+      flags: flags({ auth_clawback_enabled: true, auth_revocable: true }) },
     sourceAccount: srcAcct([native("10.0000000"), tl()]) }));
   assert.equal(r2.status, "GO");
   assert.ok(r2.findings.some((f) => f.code === "issuer_clawback_not_on_trustline"));

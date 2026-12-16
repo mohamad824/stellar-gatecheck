@@ -19,10 +19,10 @@ const acct = (id) => ({ id, sequence: "1", subentry_count: 1,
   flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false },
   data: {}, home_domain: id === ISSUER ? "circle.com" : "example.com",
   balances: [
-    { asset_type: "native", balance: "1000", buying_liabilities: "0", selling_liabilities: "0" },
+    { asset_type: "native", balance: "1000.0000000", buying_liabilities: "0.0000000", selling_liabilities: "0.0000000" },
     { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: ISSUER,
-      balance: "1000", limit: "10000", buying_liabilities: "0",
-      selling_liabilities: "0", is_authorized: true }] });
+      balance: "1000.0000000", limit: "10000.0000000", buying_liabilities: "0.0000000",
+      selling_liabilities: "0.0000000", is_authorized: true }] });
 function countingProvider(extra = {}) {
   const calls = { account: new Map(), fee: 0, ledger: 0 };
   const p = { kind: "horizon", network: "mainnet", base: "mock://horizon",

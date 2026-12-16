@@ -21,18 +21,19 @@ import { parseWildArgs, createRowSampler, dedupeRows, summarizeWild,
 const SRC = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const DEST = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
 const ISSUER = KNOWN_ISSUERS.USDC.issuer;
-const acct = (id, extra = {}) => ({ id, sequence: "1", subentry_count: 1,
+const acct = (id, extra = {}) => ({ id, sequence: "1",
+  subentry_count: id === ISSUER ? 0 : 1,
   num_sponsoring: 0, num_sponsored: 0,
   flags: { auth_required: false, auth_revocable: false,
     auth_immutable: false, auth_clawback_enabled: false },
   data: {}, home_domain: id === ISSUER ? "circle.com" : "example.com",
   balances: [
-    { asset_type: "native", balance: "1000", buying_liabilities: "0",
-      selling_liabilities: "0" },
+    { asset_type: "native", balance: "1000.0000000", buying_liabilities: "0.0000000",
+      selling_liabilities: "0.0000000" },
     { asset_type: "credit_alphanum4", asset_code: "USDC",
-      asset_issuer: ISSUER, balance: "1000", limit: "10000",
-      buying_liabilities: "0", selling_liabilities: "0",
-      is_authorized: true }],
+      asset_issuer: ISSUER, balance: "1000.0000000", limit: "10000.0000000",
+      buying_liabilities: "0.0000000", selling_liabilities: "0.0000000",
+      is_authorized: true }].filter((b) => id !== ISSUER || b.asset_type === "native"),
   ...extra });
 const provider = (extra = {}) => ({ kind: "horizon", network: "mainnet",
   base: "mock://horizon",

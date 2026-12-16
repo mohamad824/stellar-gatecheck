@@ -33,7 +33,9 @@ function mockProvider({ ledgers = [ledger(100)], account = acct(), fee, reserve 
   let calls = 0;
   return {
     kind: "horizon", network: "mainnet", base: "mock://x",
-    getAccount: async (id) => typeof account === "function" ? account(id) : { ...account, id },
+    getAccount: async (id) => typeof account === "function" ? account(id)
+      : { ...account, id, ...(id === USDC ? { subentry_count: 0,
+          balances: account.balances.filter((b) => b.asset_type === "native") } : {}) },
     getLatestLedger: async () => {
       const entry = typeof ledgers === "function" ? ledgers(calls)
         : ledgers[Math.min(calls, ledgers.length - 1)];
@@ -139,7 +141,9 @@ function horizonCacheFixture() {
       { sequence: state.seq, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } });
     if (url.includes("/fee_stats")) return jsonRes({ fee_charged: { mode: "100", p90: "100" } });
     if (url.includes(DEST)) state.destCalls++;
-    return jsonRes(acct({ id: url.split("/accounts/")[1], balances: state.trustline ? [native(), tl()] : [native()] }));
+    const id = url.split("/accounts/")[1];
+    return jsonRes(acct({ id, subentry_count: id === USDC || !state.trustline ? 0 : 1,
+      balances: state.trustline && id !== USDC ? [native(), tl()] : [native()] }));
   };
   return { state, client: new HorizonClient("mainnet", fetchFn) };
 }
@@ -216,7 +220,7 @@ test("v08 malformed: is_authorized missing/garbage is not authorized", () => {
 
 test("v08 malformed: memo_required garbage is not 'not required'", () => {
   for (const value of ["!!!not-base64!!!", btoa("yes"), btoa(""), "", 1, null, true, {}]) {
-    const account = acct({ data: { "config.memo_required": value } });
+    const account = acct({ subentry_count: 2, data: { "config.memo_required": value } });
     const withMemo = evaluatePayment(pay({ memo: "42" }), ctx(account));
     assert.equal(withMemo.status, "RISKY", JSON.stringify(value));
     assert.ok(codes(withMemo).includes("provider_data_malformed"));
@@ -224,8 +228,8 @@ test("v08 malformed: memo_required garbage is not 'not required'", () => {
     assert.equal(noMemo.status, "RISKY", JSON.stringify(value)); // unknown, not WILL_FAIL, not GO
   }
   // Valid values still work exactly.
-  assert.equal(evaluatePayment(pay(), ctx(acct({ data: { "config.memo_required": btoa("0") } }))).status, "GO");
-  assert.equal(evaluatePayment(pay(), ctx(acct({ data: { "config.memo_required": btoa("1") } }))).status, "WILL_FAIL");
+  assert.equal(evaluatePayment(pay(), ctx(acct({ subentry_count: 2, data: { "config.memo_required": btoa("0") } }))).status, "GO");
+  assert.equal(evaluatePayment(pay(), ctx(acct({ subentry_count: 2, data: { "config.memo_required": btoa("1") } }))).status, "WILL_FAIL");
   // data envelope missing entirely: memo requirement unknown.
   const noData = acct(); delete noData.data;
   assert.equal(evaluatePayment(pay(), ctx(noData)).status, "RISKY");

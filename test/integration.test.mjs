@@ -12,7 +12,7 @@ function mockClient() {
     if (url.includes("/ledgers")) return ok({ _embedded: { records: [{ sequence: 66015530, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } });
     if (url.includes("/fee_stats")) return ok({ fee_charged: { mode: "100", p90: "200" } });
     if (url.includes("/transactions/")) return ok({ successful: true, ledger: 66015531, created_at: "2026-12-16T00:00:05Z", fee_charged: "100" });
-    if (url.includes("/accounts/")) return ok({ id: url.split("/accounts/")[1], subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, balances: [{ asset_type: "native", balance: "10.0000000", selling_liabilities: "0", buying_liabilities: "0" }], flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {} });
+    if (url.includes("/accounts/")) return ok({ id: url.split("/accounts/")[1], subentry_count: 0, num_sponsoring: 0, num_sponsored: 0, balances: [{ asset_type: "native", balance: "10.0000000", selling_liabilities: "0.0000000", buying_liabilities: "0.0000000" }], flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {} });
     return { ok: false, status: 404, json: async () => ({}) };
   };
   return new HorizonClient("mainnet", fetchFn);

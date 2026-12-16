@@ -14,13 +14,19 @@ const ledgerBody = (seq = 100, closedAt = new Date().toISOString()) =>
   ({ _embedded: { records: [{ sequence: seq, closed_at: closedAt, base_reserve_in_stroops: 5000000 }] } });
 const acctBody = { id: DEST, sequence: "7", subentry_count: 1, num_sponsoring: 0, num_sponsored: 0,
   flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, balances: [
-    { asset_type: "native", balance: "100.0000000", selling_liabilities: "0", buying_liabilities: "0" },
+    { asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000", buying_liabilities: "0.0000000" },
     { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC, balance: "500.0000000",
-      limit: "1000.0000000", buying_liabilities: "0", selling_liabilities: "0", is_authorized: true }] };
+      limit: "1000.0000000", buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", is_authorized: true }] };
 const horizonFetch = (over = {}) => async (url) => {
   if (url.includes("/ledgers")) return over.ledgers ? over.ledgers() : jsonRes(200, ledgerBody());
   if (url.includes("/fee_stats")) return over.fee ? over.fee() : jsonRes(200, { fee_charged: { mode: "100", p90: "200" } });
-  if (url.includes("/accounts/")) return over.account ? over.account(url) : jsonRes(200, { ...acctBody, id: url.split("/accounts/")[1] });
+  if (url.includes("/accounts/")) {
+    if (over.account) return over.account(url);
+    const id = url.split("/accounts/")[1];
+    return jsonRes(200, { ...acctBody, id,
+      ...(id === USDC ? { subentry_count: 0,
+        balances: acctBody.balances.filter((b) => b.asset_type === "native") } : {}) });
+  }
   return jsonRes(404, {});
 };
 
@@ -84,8 +90,10 @@ function fakeRpc() {
   const server = {
     getLatestLedger: async () => ({ sequence: 777, closeTime: Math.floor(Date.now() / 1000), headerXdr: null }),
     getFeeStats: async () => ({ inclusionFee: { mode: "100", p90: "300" } }),
-    getAccountEntry: async (id) => { if (id === DEST || id === USDC) return entry; throw new Error(`Account not found: ${id}`); },
-    getTrustline: async () => tl,
+    getAccountEntry: async (id) => { if (id === DEST) return entry;
+      if (id === USDC) return { ...entry, numSubEntries: () => 0 };
+      throw new Error(`Account not found: ${id}`); },
+    getTrustline: async (id) => { if (id === USDC) throw new Error("Trustline not found"); return tl; },
     getTransaction: async () => ({ status: "SUCCESS", ledger: 778, createdAt: Math.floor(Date.now() / 1000) }),
     getLedgerEntries: async () => ({ entries: [] }),
   };

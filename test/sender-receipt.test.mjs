@@ -82,7 +82,10 @@ test("gatecheckOne attaches fee estimate + receipt (mock Horizon)", async () => 
       ? { fee_charged: { mode: "100", p90: "200" } }
       : url.includes("/ledgers")
         ? { _embedded: { records: [{ sequence: 100, closed_at: new Date().toISOString(), base_reserve_in_stroops: 5000000 }] } }
-        : { ...destAcct(), id: url.split("/accounts/")[1], flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false } };
+        : (() => { const id = url.split("/accounts/")[1]; const body = destAcct();
+            return { ...body, id, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false },
+              ...(id === USDC ? { subentry_count: 0,
+                balances: body.balances.filter((b) => b.asset_type === "native") } : {}) }; })();
     return { status: 200, ok: true, json: async () => body };
   };
   const r = await gatecheckOne(pay(), new HorizonClient("mainnet", fetchFn));

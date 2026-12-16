@@ -48,6 +48,9 @@ the payment is predicted to produce.
 | `base_reserve_unavailable` / `fee_estimate_unavailable` / `ledger_unavailable` | risk | Required ledger data unreadable → RISKY, never assumed defaults. |
 | `stale_ledger_data` / `ledger_sequence_regression` / `stale_account_cache` / `snapshot_inconsistent` | risk | Freshness/snapshot integrity failed → RISKY. |
 | `provider_data_malformed` | risk | Provider returned malformed data; degraded, never GO, never crash. |
+| `signer_threshold_met` | info | Source ed25519 signer weights meet the medium threshold. |
+| `signer_threshold_unmet` | fail | Total source signer weight is below the medium threshold; the payment cannot be authorized. |
+| `signer_preauth_unverified` | risk | Threshold reachable only with preauth/hash/signed-payload weight whose preimage is not in evidence. |
 | `horizon_error` | fail (ERROR row) | Provider read failed for this row. |
 | `cancelled` | fail (ERROR row) | Batch cancelled via `opts.signal` before this row started; no network read was made. |
 

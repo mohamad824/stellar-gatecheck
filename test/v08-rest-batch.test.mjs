@@ -17,18 +17,18 @@ const OTHER = KNOWN_ISSUERS.EURC.issuer;
 function mockProvider(kind = "horizon", network = "mainnet", extra = {}) {
   const tl = (balance, limit) => ({ asset_type: "credit_alphanum4",
     asset_code: "USDC", asset_issuer: ISSUER, balance, limit,
-    buying_liabilities: "0", selling_liabilities: "0", is_authorized: true });
+    buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", is_authorized: true });
   const native = (balance) => ({ asset_type: "native", balance,
-    buying_liabilities: "0", selling_liabilities: "0" });
+    buying_liabilities: "0.0000000", selling_liabilities: "0.0000000" });
   const accounts = {
     [DEST]: { id: DEST, sequence: "1", subentry_count: 1, num_sponsoring: 0,
       num_sponsored: 0, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, home_domain: "example.com",
-      balances: [native("10"), tl("0", "12")] },
+      balances: [native("10.0000000"), tl("0.0000000", "12.0000000")] },
     [SRC]: { id: SRC, sequence: "1", subentry_count: 1, num_sponsoring: 0,
       num_sponsored: 0, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {},
-      balances: [native("100"), tl("100", "1000")] },
+      balances: [native("100.0000000"), tl("100.0000000", "1000.0000000")] },
     [ISSUER]: { id: ISSUER, sequence: "1", subentry_count: 0,
-      flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, home_domain: "circle.com", balances: [native("100")] },
+      flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, home_domain: "circle.com", balances: [native("100.0000000")] },
   };
   const p = { kind, network, base: `mock://${kind}/${network}`,
     capabilities: PROVIDER_CAPABILITIES[kind], calls: [],
@@ -201,10 +201,10 @@ function simRow(amount, o = {}) {
   const srcBal = o.srcBal ?? "100", destBal = o.destBal ?? "0";
   const destLimit = o.destLimit ?? "1000", srcNative = o.srcNative ?? "100";
   const tl = (balance, limit) => ({ asset_code: "USDC", asset_issuer: ISSUER,
-    balance, limit, buying_liabilities: "0", selling_liabilities: "0",
+    balance, limit, buying_liabilities: "0.0000000", selling_liabilities: "0.0000000",
     is_authorized: true });
   const nat = (balance) => ({ asset_type: "native", balance,
-    buying_liabilities: "0", selling_liabilities: "0" });
+    buying_liabilities: "0.0000000", selling_liabilities: "0.0000000" });
   const r = { status: o.status || "GO",
     input: { source: o.source === undefined ? SRC : o.source,
       destination: o.destination || DEST, amount,

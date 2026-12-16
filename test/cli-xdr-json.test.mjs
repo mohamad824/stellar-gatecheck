@@ -20,7 +20,7 @@ test("attachUnsignedXdr: JSON plan carries unsigned XDR, alternative withheld", 
   };
   const plan = { steps: [
     { kind: "change_trust", signer: DEST, execution: "primary",
-      params: { assetCode: "USDC", assetIssuer: ISSUER, limit: "25" } },
+      params: { assetCode: "USDC", assetIssuer: ISSUER, limit: "25.0000000" } },
     { kind: "claimable_fallback", signer: ISSUER, execution: "alternative",
       params: { destination: DEST, amount: "25", assetCode: "USDC",
         assetIssuer: ISSUER, windowDays: 30 } },

@@ -31,15 +31,15 @@ const SRC = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
 const FLAGS = { auth_required: false, auth_revocable: false,
   auth_immutable: false, auth_clawback_enabled: false };
 const native = (balance, over = {}) => ({ asset_type: "native", balance,
-  buying_liabilities: "0", selling_liabilities: "0", ...over });
+  buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", ...over });
 const tl = (over = {}) => ({ asset_type: "credit_alphanum4", asset_code: "USDC",
-  asset_issuer: USDC, balance: "100", limit: "1000",
-  buying_liabilities: "0", selling_liabilities: "0", is_authorized: true, ...over });
+  asset_issuer: USDC, balance: "100.0000000", limit: "1000.0000000",
+  buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", is_authorized: true, ...over });
 const acct = (id, balances, over = {}) => ({ id, account_id: id, balances,
   subentry_count: 1, num_sponsoring: 0, num_sponsored: 0, data: {},
   flags: { ...FLAGS }, ...over });
 const ctx = (account, extra = {}) => ({ account,
-  issuerAccount: acct(USDC, [native("100")]),
+  issuerAccount: acct(USDC, [native("100.0000000")]),
   baseReserve: 0.5, baseReserveStroops: 5000000, feeStroops: 100,
   network: "mainnet", freshness: { state: "FRESH", ageSeconds: 0, maxAgeSeconds: 60 },
   checkedAt: "2026-12-16T00:00:00Z", ...extra });
@@ -73,7 +73,7 @@ test("rc3-1: fully sponsored destination (units=0) is not malformed", () => {
 test("rc3-1: fully sponsored sender spends its whole balance; negative units malformed", () => {
   const src = acct(SRC, [native("1.0000100")],
     { subentry_count: 0, num_sponsored: 2 }); // units 0, reserve 0
-  const dest = acct(DEST, [native("5")]);
+  const dest = acct(DEST, [native("5.0000000")]);
   const r = evaluatePayment(
     { destination: DEST, amount: "1", assetCode: "XLM", assetIssuer: "",
       memo: "", source: SRC },
@@ -81,7 +81,7 @@ test("rc3-1: fully sponsored sender spends its whole balance; negative units mal
   assert.equal(r.status, "GO"); // 1 + 100 stroops exactly = balance
   const bad = evaluatePayment(
     { destination: DEST, amount: "1", assetCode: "XLM", assetIssuer: "", memo: "" },
-    ctx(acct(DEST, [native("5")], { subentry_count: 0, num_sponsored: 3 })));
+    ctx(acct(DEST, [native("5.0000000")], { subentry_count: 0, num_sponsored: 3 })));
   assert.equal(bad.status, "RISKY"); // units -1 impossible on-chain
   assert.ok(codes(bad).includes("provider_data_malformed"));
 });
@@ -92,8 +92,8 @@ test("rc3-1: batch-optimizer reserve formula: units=0 spendable, negative unknow
       memo: "", source: SRC },
     feeEstimate: { modeStroops: 100, p90Stroops: 100 },
     context: { baseReserveStroops: 5000000, feeStroops: 100,
-      account: acct(DEST, [native("10")]),
-      sourceAccount: acct(SRC, [native("6")], srcOver) } });
+      account: acct(DEST, [native("10.0000000")]),
+      sourceAccount: acct(SRC, [native("6.0000000")], srcOver) } });
   const sponsored = row({ subentry_count: 0, num_sponsored: 2 });
   assert.equal(simulateBatch([sponsored]).rows[0].outcome, "expected_success");
   const totals = aggregateTotals([sponsored]);
@@ -118,10 +118,10 @@ const aggRow = (amount, status = "GO", over = {}) => ({ status,
   input: { destination: DEST, amount, assetCode: "USDC",
     assetIssuer: USDC, memo: "", source: SRC },
   context: { baseReserveStroops: 5000000, feeStroops: 100,
-    account: acct(DEST, [native("10"),
-      tl({ balance: "0", limit: over.destLimit ?? "10" })]),
-    sourceAccount: acct(SRC, [native("100"),
-      tl({ balance: over.srcBalance ?? "1000", limit: "1000" })]) } });
+    account: acct(DEST, [native("10.0000000"),
+      tl({ balance: "0.0000000", limit: over.destLimit ?? "10.0000000" })]),
+    sourceAccount: acct(SRC, [native("100.0000000"),
+      tl({ balance: over.srcBalance ?? "1000.0000000", limit: "1000.0000000" })]) } });
 
 test("rc3-2 B08: WILL_FAIL row consumes zero destination capacity", () => {
   const rows = aggregateBatchCapacity(
@@ -138,17 +138,17 @@ test("rc3-2 B08: aggregate-failed row consumes zero; later smaller row fits", ()
 
 test("rc3-2 B08: sender pool sequential; cross-pool failure consumes neither", () => {
   const srcRows = aggregateBatchCapacity(
-    [aggRow("6", "GO", { destLimit: "1000", srcBalance: "10" }),
-     aggRow("6", "GO", { destLimit: "1000", srcBalance: "10" }),
-     aggRow("4", "GO", { destLimit: "1000", srcBalance: "10" })]);
+    [aggRow("6", "GO", { destLimit: "1000.0000000", srcBalance: "10.0000000" }),
+     aggRow("6", "GO", { destLimit: "1000.0000000", srcBalance: "10.0000000" }),
+     aggRow("4", "GO", { destLimit: "1000.0000000", srcBalance: "10.0000000" })]);
   assert.deepEqual(srcRows.map((r) => r.status), ["GO", "WILL_FAIL", "GO"]);
   assert.ok(codes(srcRows[1]).includes("aggregate_op_underfunded"));
   // Row 2 fails destination (6+6 > 10) but would fit sender (cap 10):
   // it must consume from NEITHER pool, so row 3 (6+4 = 10 both) fits.
   const cross = aggregateBatchCapacity(
-    [aggRow("6", "GO", { srcBalance: "10" }),
-     aggRow("6", "GO", { srcBalance: "10" }),
-     aggRow("4", "GO", { srcBalance: "10" })]);
+    [aggRow("6", "GO", { srcBalance: "10.0000000" }),
+     aggRow("6", "GO", { srcBalance: "10.0000000" }),
+     aggRow("4", "GO", { srcBalance: "10.0000000" })]);
   assert.deepEqual(cross.map((r) => r.status), ["GO", "WILL_FAIL", "GO"]);
 });
 
@@ -173,8 +173,8 @@ test("rc3-3: input parser accepts 5./+5, rejects exponent; provider parser stric
 });
 
 test("rc3-3: verdict canonicalizes amount; exponent still invalid; provider balance 5. malformed", () => {
-  const dest = acct(DEST, [native("10"), tl()]);
-  const src = acct(SRC, [native("10"), tl()]);
+  const dest = acct(DEST, [native("10.0000000"), tl()]);
+  const src = acct(SRC, [native("10.0000000"), tl()]);
   for (const [amount, canonical] of [["5.", "5"], ["+5", "5"], ["+5.50", "5.5"]]) {
     const r = evaluatePayment(pay({ amount }), ctx(dest, { sourceAccount: src }));
     assert.equal(r.status, "GO", amount);
@@ -185,7 +185,7 @@ test("rc3-3: verdict canonicalizes amount; exponent still invalid; provider bala
   assert.equal(exp.status, "WILL_FAIL");
   assert.ok(codes(exp).includes("invalid_amount"));
   // A provider trustline balance spelled "5." is malformed data.
-  const badDest = acct(DEST, [native("10"), tl({ balance: "5." })]);
+  const badDest = acct(DEST, [native("10.0000000"), tl({ balance: "5." })]);
   const bad = evaluatePayment(pay(), ctx(badDest, { sourceAccount: src }));
   assert.equal(bad.status, "RISKY");
   assert.ok(codes(bad).includes("provider_data_malformed"));
@@ -217,7 +217,7 @@ test("rc3-3: duplicate/aggregate/policy/repair consumers share the input parser"
   assert.equal(denied.decision, "DENY");
   // Repair step params carry the canonical amount.
   const noTrust = evaluatePayment(pay({ amount: "+5." }),
-    ctx(acct(DEST, [native("10")]), { sourceAccount: acct(SRC, [native("10"), tl()]) }));
+    ctx(acct(DEST, [native("10.0000000")]), { sourceAccount: acct(SRC, [native("10.0000000"), tl()]) }));
   const plan = buildRepairPlan({ ...noTrust,
     context: { baseReserveStroops: 5000000 } });
   const paymentStep = plan.steps.find((s) => s.kind === "payment");
@@ -226,7 +226,7 @@ test("rc3-3: duplicate/aggregate/policy/repair consumers share the input parser"
 
 // --- (4) fee severity ---------------------------------------------------
 test("rc3-4: asset payment fee headroom: <100 fail, [100,p90) RISKY, >=p90 GO", () => {
-  const dest = acct(DEST, [native("10"), tl()]);
+  const dest = acct(DEST, [native("10.0000000"), tl()]);
   // subentry 1 -> reserve 1.5; spendable = balance - 1.5.
   const srcWith = (balance) => acct(SRC, [native(balance), tl()]);
   const run = (balance, feeStroops) => evaluatePayment(pay(),
@@ -243,8 +243,8 @@ test("rc3-4: asset payment fee headroom: <100 fail, [100,p90) RISKY, >=p90 GO", 
 });
 
 test("rc3-4: native amount+fee: below amount+min fail, below amount+p90 RISKY", () => {
-  const dest = acct(DEST, [native("10")]);
-  const src = acct(SRC, [native("3")]); // reserve 1.5, spendable 1.5
+  const dest = acct(DEST, [native("10.0000000")]);
+  const src = acct(SRC, [native("3.0000000")]); // reserve 1.5, spendable 1.5
   const run = (amount, feeStroops) => evaluatePayment(
     { destination: DEST, amount, assetCode: "XLM", assetIssuer: "",
       memo: "", source: SRC },
@@ -402,7 +402,7 @@ test("rc3-6: broken fee envelope is malformed (Horizon + RPC), RISKY recipient-o
       JSON.stringify(stats));
   }
   // Recipient-only verdict on a broken fee envelope: RISKY, not GO.
-  const dest = acct(DEST, [native("10"), tl()]);
+  const dest = acct(DEST, [native("10.0000000"), tl()]);
   const horizon = new HorizonProvider("mainnet", async (url) =>
     url.includes("/fee_stats") ? jsonRes(200, { unexpected: true })
     : url.includes("/ledgers") ? jsonRes(200, { _embedded: { records: [
@@ -472,7 +472,7 @@ test("rc3-6: HTTP status structured on the final (retry-exhausted) error", async
 });
 
 test("rc3-6: failover provenance names the serving member per verdict", async () => {
-  const dest = acct(DEST, [native("10"), tl()]);
+  const dest = acct(DEST, [native("10.0000000"), tl()]);
   const down = { kind: "horizon", network: "mainnet", base: "mock://down",
     describeSource: () => "Horizon mainnet (mock://down)",
     getAccount: async () => { throw new ProviderError(
@@ -483,7 +483,10 @@ test("rc3-6: failover provenance names the serving member per verdict", async ()
       "PROVIDER_UNAVAILABLE", "down", null, { status: 503, retryable: true }); } };
   const good = { kind: "rpc", network: "mainnet", base: "mock://good",
     describeSource: () => "Stellar RPC mainnet (mock://good)",
-    getAccount: async (id) => ({ ...structuredClone(dest), id, account_id: id }),
+    getAccount: async (id) => { const body = structuredClone(dest);
+      return { ...body, id, account_id: id,
+        ...(id === USDC ? { subentry_count: 0,
+          balances: body.balances.filter((b) => b.asset_type === "native") } : {}) }; },
     getLatestLedger: async () => ({ sequence: 100,
       closedAt: new Date().toISOString(), baseReserveInStroops: 5000000 }),
     getBaseReserveStroops: async () => 5000000,

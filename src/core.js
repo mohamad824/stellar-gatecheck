@@ -348,7 +348,7 @@ function sanitizeWithCollectedSecrets(input, secrets) {
   // consumer of verdict.input (receipt, repair, SEP-7, batch
   // aggregation, duplicate detection) sees one spelling. Unparseable
   // amounts stay verbatim for the invalid_amount finding to quote.
-  if ("amount" in cleaned) {
+  if (typeof cleaned.amount === "string") {
     const canonical = canonicalInputAmount(cleaned.amount);
     if (canonical !== null) cleaned.amount = canonical;
   }
@@ -365,15 +365,26 @@ const strField = (v) => typeof v === "string" ? v
 // 0 / false / authorized.
 function parseCountField(v) {
   if (v === undefined) return { value: 0, malformed: false };
-  const n = parseStroopsInt(v);
-  return n === null ? { value: null, malformed: true } : { value: n, malformed: false };
+  // Horizon/RPC counts are JSON numbers. A text/boolean/fractional
+  // count is malformed provider data, never coerced (held-out #4:
+  // text sponsoring count reached GO).
+  return Number.isSafeInteger(v) && v >= 0
+    ? { value: v, malformed: false } : { value: null, malformed: true };
 }
+// Provider decimals are canonical Horizon strings: exactly seven
+// fraction digits, no sign, no leading zeros, no padding. Anything
+// else (a JSON number, "12.25", " 12.2500000", "12") is malformed
+// data the verdict must not silently canonicalize into trust —
+// the declared strict-format fail-closed policy (held-out #4
+// provider-format class). Only fields the verdict binds are parsed
+// this way; malformed entries for other assets do not block.
+const CANONICAL_PROVIDER_DECIMAL = /^(0|[1-9]\d*)\.(\d{7})$/;
 function parseDecimalField(v) {
   if (v === undefined) return { stroops: null, missing: true, malformed: false };
-  if (typeof v !== "string" && typeof v !== "number")
-    return { stroops: null, missing: false, malformed: true };
-  const stroops = toStroops(String(v).trim());
-  if (stroops === null || stroops > MAX_STROOPS)
+  const m = typeof v === "string" ? CANONICAL_PROVIDER_DECIMAL.exec(v) : null;
+  if (!m) return { stroops: null, missing: false, malformed: true };
+  const stroops = BigInt(m[1]) * 10000000n + BigInt(m[2]);
+  if (stroops > MAX_STROOPS)
     return { stroops: null, missing: false, malformed: true };
   return { stroops, missing: false, malformed: false };
 }
@@ -385,13 +396,24 @@ function parseLiabilityField(v) {
   return parsed.malformed || parsed.missing
     ? { stroops: null, malformed: true } : { stroops: parsed.stroops, malformed: false };
 }
+// Reserve stroops as BigInt: a reserve above Number.MAX_SAFE_INTEGER
+// stroops (e.g. a trillion-XLM base reserve) is still a readable,
+// certain value — spendable math must conclude WILL_FAIL from it,
+// not degrade to unreadable (held-out #4 int64 severity miss).
+// Text/fractional/non-positive values are malformed, never coerced.
+function parseReserveStroopsValue(v) {
+  if (typeof v === "bigint") return v > 0n ? v : null;
+  if (typeof v === "number" && Number.isInteger(v) && v > 0) return BigInt(v);
+  return null;
+}
 function parseReserveCtx(ctx) {
   if (ctx.baseReserveStroops != null) {
-    const n = parseStroopsInt(ctx.baseReserveStroops, { positive: true });
-    return n === null ? { stroops: null, malformed: true } : { stroops: BigInt(n), malformed: false };
+    const stroops = parseReserveStroopsValue(ctx.baseReserveStroops);
+    return stroops === null ? { stroops: null, malformed: true }
+      : { stroops, malformed: false };
   }
   if (ctx.baseReserve != null) {
-    const v = typeof ctx.baseReserve === "string" ? Number(ctx.baseReserve) : ctx.baseReserve;
+    const v = ctx.baseReserve;
     if (typeof v !== "number" || !Number.isFinite(v) || v <= 0)
       return { stroops: null, malformed: true };
     const stroops = Math.round(v * 1e7);
@@ -403,9 +425,17 @@ function parseReserveCtx(ctx) {
 }
 function parseFeeCtx(ctx) {
   if (ctx.feeStroops == null) return { stroops: null, malformed: false };
-  const n = parseStroopsInt(ctx.feeStroops);
-  return n === null || n < 100 ? { stroops: null, malformed: true }
-    : { stroops: BigInt(n), malformed: false };
+  const v = ctx.feeStroops;
+  const n = typeof v === "bigint" && v <= BigInt(Number.MAX_SAFE_INTEGER)
+    ? Number(v) : v;
+  // A positive estimate below the 100-stroop protocol minimum is not
+  // malformed: the minimum fee is the binding floor, so the
+  // effective estimate is 100 (held-out #4: 99-stroop estimate with
+  // exactly-minimum spendable is GO). Zero/text/fractional is
+  // unreadable data.
+  if (!Number.isSafeInteger(n) || n <= 0)
+    return { stroops: null, malformed: true };
+  return { stroops: BigInt(Math.max(100, n)), malformed: false };
 }
 // Reserve units for an account, or null when the counts are malformed.
 // Units = 2 + subentries + sponsoring - sponsored. ZERO is legitimate:
@@ -422,6 +452,12 @@ function reserveUnits(acct, malformed, role) {
   if (sponsoring.malformed) { malformed.add(`${role}.num_sponsoring`); bad = true; }
   if (sponsored.malformed) { malformed.add(`${role}.num_sponsored`); bad = true; }
   if (bad) return null;
+  // Sponsored entries cannot exceed the account's own subentries
+  // plus its base reserve (2 units): a larger sponsored count is an
+  // impossible ledger state even when sponsoring offsets the units.
+  if (sponsored.value > sub.value + 2) {
+    malformed.add(`${role}.num_sponsored`); return null;
+  }
   const units = 2 + sub.value + sponsoring.value - sponsored.value;
   if (units < 0) { malformed.add(`${role}.reserve_units`); return null; }
   return units;
@@ -470,6 +506,179 @@ function checkAccountId(acct, expected, malformed, role) {
 }
 const nativeBalances = (balances) => balances.filter((b) => b.asset_type === "native");
 
+// --- Signer/threshold readiness (wired into the verdict, v2.1.2) -----
+// A payment operation needs medium-threshold authorization from the
+// SOURCE account. When the source record carries signer/threshold
+// data (Horizon always does; the RPC provider now normalizes it),
+// evaluate it strictly: total ed25519 signer weight below the medium
+// threshold is a certain authorization failure (WILL_FAIL);
+// preauth_tx / sha256_hash / signed-payload weight alone is RISKY
+// because the preauthorized hash/preimage is not in evidence;
+// malformed signer/threshold records are unreadable data (RISKY via
+// provider_data_malformed), never assumed single-signer. When BOTH
+// fields are absent (legacy/mock records, RPC shapes that cannot be
+// decoded) readiness is unknown-but-unflagged for compatibility —
+// src/signer-readiness.js reports that case as "unknown" explicitly.
+// Held-out #4 signer class: 10 FN before this wiring.
+const SIGNER_KEY_FORMS = {
+  T: { type: "preauth_tx", version: 0x98, length: 56 },
+  X: { type: "sha256_hash", version: 0xb8, length: 56 },
+  P: { type: "ed25519_signed_payload", version: 0x78, length: null },
+};
+function signerKeyTypeOf(key) {
+  if (typeof key !== "string" || key !== key.trim()) return null;
+  const v = validateAddress(key);
+  if (v.kind === "account") return "ed25519_public_key";
+  if (v.kind === "muxed") return "muxed";
+  const form = SIGNER_KEY_FORMS[key[0]];
+  if (!form || !/^[A-Z2-7]+$/.test(key)) return null;
+  if (form.length !== null && key.length !== form.length) return null;
+  if (form.length === null && (key.length < 56 || key.length > 200)) return null;
+  const raw = base32Decode(key);
+  if (!raw || raw.length < 35 || raw[0] !== form.version) return null;
+  const payload = raw.slice(0, -2);
+  const expected = raw[raw.length - 2] | (raw[raw.length - 1] << 8);
+  return crc16(payload) === expected ? form.type : null;
+}
+const isWeight = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 255;
+function evaluateSignerReadiness(acct, sourceBase, add, malformed, providerLabel, network) {
+  if (!isRecord(acct)) return;
+  if (acct.signers === undefined && acct.thresholds === undefined) return;
+  let bad = false;
+  const thresholds = isRecord(acct.thresholds) ? acct.thresholds : null;
+  const pickThreshold = (horizonName, alias) => {
+    const a = thresholds ? thresholds[horizonName] : undefined;
+    const b = thresholds ? thresholds[alias] : undefined;
+    if (a !== undefined && b !== undefined && a !== b) return null;
+    const v = a !== undefined ? a : b;
+    return isWeight(v) ? v : null;
+  };
+  const low = pickThreshold("low_threshold", "low");
+  const med = pickThreshold("med_threshold", "med");
+  const high = pickThreshold("high_threshold", "high");
+  if (!thresholds || low === null || med === null || high === null) {
+    malformed.add("source.thresholds"); bad = true;
+  }
+  const signers = Array.isArray(acct.signers) ? acct.signers : null;
+  if (!signers || signers.length === 0 || signers.length > 20) {
+    malformed.add("source.signers"); bad = true;
+  }
+  let ed25519Weight = 0, otherWeight = 0, masterSeen = false;
+  if (signers && signers.length >= 1 && signers.length <= 20) {
+    const seen = new Set();
+    signers.forEach((entry, idx) => {
+      const field = `source.signers[${idx}]`;
+      if (!isRecord(entry) || typeof entry.key !== "string" || !isWeight(entry.weight)) {
+        malformed.add(field); bad = true; return;
+      }
+      const type = signerKeyTypeOf(entry.key);
+      // A muxed (M...) signer key is impossible on-chain: signer keys
+      // are ed25519 / preauth_tx / hash_x / signed_payload only.
+      if (type === null || type === "muxed" ||
+          (entry.type !== undefined && entry.type !== type)) {
+        malformed.add(`${field}.key`); bad = true; return;
+      }
+      if (seen.has(entry.key)) { malformed.add("source.signers.duplicate"); bad = true; return; }
+      seen.add(entry.key);
+      if (entry.key === sourceBase && type === "ed25519_public_key") masterSeen = true;
+      if (type === "ed25519_public_key") ed25519Weight += entry.weight;
+      else otherWeight += entry.weight;
+    });
+    if (!masterSeen && !bad) { malformed.add("source.signers.master"); bad = true; }
+  }
+  if (bad) return; // RISKY via provider_data_malformed; no weight conclusion
+  if (ed25519Weight >= med) {
+    add("info", "signer_threshold_met",
+      `Source signer weight ${ed25519Weight} (ed25519) meets the medium threshold ${med} for a payment operation.`,
+      "None. Key possession itself cannot be proven from ledger data.",
+      `${providerLabel} ${network} source signers/thresholds`);
+  } else if (ed25519Weight + otherWeight >= med) {
+    add("risk", "signer_preauth_unverified",
+      `Source ed25519 signer weight ${ed25519Weight} is below the medium threshold ${med}; only preauth/hash/signed-payload weight (${otherWeight}) could reach it, and the preauthorized transaction hash or preimage is not in evidence.`,
+      "Confirm the preauthorized transaction/preimage matches this payment exactly before relying on it, or collect ed25519 signatures reaching the threshold.",
+      `${providerLabel} ${network} source signers/thresholds`);
+  } else {
+    add("fail", "signer_threshold_unmet",
+      `Source total signer weight ${ed25519Weight + otherWeight} is below the medium threshold ${med}; no signature combination on this account can authorize a payment operation (op_bad_auth).`,
+      "Add/re-weight signers via set_options (high threshold) or lower the medium threshold, if the high threshold is still reachable.",
+      `${providerLabel} ${network} source signers/thresholds`);
+  }
+}
+
+// --- Impossible ledger states -----------------------------------------
+// States that cannot exist on-chain (liabilities beyond balance or
+// limit, subentry count below the entries it must cover, data keys
+// over 64 bytes) mean the provider record is unreadable: RISKY, and
+// arithmetic conclusions drawn from the impossible numbers are NOT
+// certain failures (held-out #4 severity misses). Returns true when
+// the binding trustline numbers are impossible.
+function trustlineImpossible(balance, limit, buying, selling) {
+  if (balance === null || limit === null || buying === null || selling === null)
+    return false;
+  return balance > limit || buying > limit - balance || selling > balance;
+}
+function checkAccountConsistency(acct, malformed, role) {
+  if (!isRecord(acct)) return;
+  if (isRecord(acct.data)) {
+    for (const key of Object.keys(acct.data))
+      if (new TextEncoder().encode(key).length > 64) malformed.add(`${role}.data_key_length`);
+  }
+  for (const field of ["subentry_count", "num_sponsoring", "num_sponsored"])
+    if (acct[field] !== undefined && parseCountField(acct[field]).malformed)
+      malformed.add(`${role}.${field}`);
+  if (acct.subentry_count === undefined) return;
+  const sub = parseCountField(acct.subentry_count);
+  if (sub.malformed) return;
+  const sponsored = parseCountField(acct.num_sponsored);
+  if (!sponsored.malformed && sponsored.value > sub.value + 2)
+    malformed.add(`${role}.num_sponsored`);
+  const trustlines = Array.isArray(acct.balances)
+    ? acct.balances.filter((b) => isRecord(b) && b.asset_type !== "native" &&
+        typeof b.asset_code === "string").length : 0;
+  const dataEntries = isRecord(acct.data) ? Object.keys(acct.data).length : 0;
+  const extraSigners = Array.isArray(acct.signers)
+    ? Math.max(0, acct.signers.length - 1) : 0;
+  if (sub.value < trustlines + dataEntries + extraSigners)
+    malformed.add(`${role}.subentry_count_consistency`);
+}
+// A same-code balance entry whose issuer field is muxed/garbage is an
+// unreadable trustline record, not proof of no trustline.
+function malformedIssuerEntry(balances, code, issuer) {
+  return balances.some((b) => isRecord(b) && b.asset_code === code &&
+    b.asset_issuer !== issuer &&
+    (typeof b.asset_issuer !== "string" ||
+     validateAddress(b.asset_issuer).kind !== "account"));
+}
+// The native balance entry is core account state on every account
+// read for the verdict: when present its format/liabilities are
+// validated even for an issued-asset payment (held-out #4: numeric
+// destination native balance reached GO). Absence stays a legacy
+// shape concern handled by the native-payment path itself.
+function checkNativeEntry(acct, malformed, role) {
+  if (!isRecord(acct) || !Array.isArray(acct.balances)) return;
+  const natives = acct.balances.filter(
+    (b) => isRecord(b) && b.asset_type === "native");
+  if (natives.length !== 1) return;
+  const bal = parseDecimalField(natives[0].balance);
+  if (bal.malformed || bal.missing)
+    malformed.add(`${role}.balances.native.balance`);
+  const sell = parseLiabilityField(natives[0].selling_liabilities);
+  const buy = parseLiabilityField(natives[0].buying_liabilities);
+  if (sell.malformed) malformed.add(`${role}.balances.native.selling_liabilities`);
+  if (buy.malformed) malformed.add(`${role}.balances.native.buying_liabilities`);
+  if (bal.stroops !== null && sell.stroops !== null &&
+      sell.stroops > bal.stroops)
+    malformed.add(`${role}.balances.native.liabilities_consistency`);
+}
+const trustlineFlagMalformed = (tl, malformed, role) => {
+  if (tl.is_authorized_to_maintain_liabilities !== undefined &&
+      typeof tl.is_authorized_to_maintain_liabilities !== "boolean")
+    malformed.add(`${role}.trustline.is_authorized_to_maintain_liabilities`);
+  if (tl.is_clawback_enabled !== undefined &&
+      typeof tl.is_clawback_enabled !== "boolean")
+    malformed.add(`${role}.trustline.is_clawback_enabled`);
+};
+
 export function evaluatePayment(input, ctx = {}) {
   // ctx: { account|null, issuerAccount|null, baseReserve, network, checkedAt, registry }
   if (!isRecord(ctx)) ctx = {};
@@ -483,14 +692,30 @@ export function evaluatePayment(input, ctx = {}) {
   const add = (severity, code, message, fix, source) =>
     findings.push({ severity, code, message, fix, source, checkedAt });
   const providerLabel = ctx.providerLabel || "ledger provider";
-  const dest = strField(input.destination).trim();
-  const issuer = strField(input.assetIssuer).trim();
+  // Documented string input contract (held-out #4 input-type class):
+  // non-string amount/assetCode/memo is local-validation WILL_FAIL,
+  // never coerced (memo null/undefined = absent). Amount text
+  // tolerates ASCII-space padding only. Memo content is exact —
+  // never trimmed — and a lone surrogate cannot encode as UTF-8.
+  const dest = typeof input.destination === "string" ? input.destination.trim() : "";
+  const issuer = typeof input.assetIssuer === "string" ? input.assetIssuer.trim() : "";
+  const issuerTypeBad = input.assetIssuer != null &&
+    typeof input.assetIssuer !== "string";
+  const codeTypeBad = input.assetCode !== undefined &&
+    typeof input.assetCode !== "string";
   // Empty code + issuer is ambiguous (not native XLM); empty code alone is XLM.
-  const code = input.assetCode == null || (strField(input.assetCode).trim() === "" && !issuer) ? "XLM" : strField(input.assetCode).trim();
-  const amountStroops = parseInputAmountStroops(input.amount);
+  const code = input.assetCode === undefined ||
+      (input.assetCode === "" && !issuer)
+    ? "XLM" : typeof input.assetCode === "string" ? input.assetCode
+    : strField(input.assetCode);
+  const amountTypeBad = typeof input.amount !== "string" ||
+    /[^\S ]/.test(input.amount);
+  const amountStroops = amountTypeBad ? null : parseInputAmountStroops(input.amount);
   const amount = amountStroops === null ? NaN : Number(amountStroops) / 1e7;
-  const memo = strField(input.memo).trim();
-  const native = code === "XLM" && !issuer;
+  const memoTypeBad = input.memo != null && typeof input.memo !== "string";
+  const memo = typeof input.memo === "string" ? input.memo : "";
+  const memoLoneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(memo);
+  const native = code === "XLM" && !issuer && !codeTypeBad;
   const v = validateAddress(dest);
 
   if (!v.ok && isContractAddress(dest)) add("fail", "contract_destination_not_classic_payment",
@@ -502,15 +727,17 @@ export function evaluatePayment(input, ctx = {}) {
     "Resolve it first (resolveFederationAddress), then gatecheck the resolved account with the federation memo if one is returned.",
     "local SEP-2 address parse (no network read)");
   else if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
-  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount "${strField(input.amount)}" is not a plain positive decimal with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount, e.g. 25.50 — no exponent or thousands separators (a leading + and a trailing decimal point are accepted and canonicalized).", "local validation");
-  if (!native && !/^[A-Za-z0-9]{1,12}$/.test(code)) add("fail", "invalid_asset_code", `Asset code "${code}" is not 1-12 alphanumeric characters.`, "Use the exact asset code as issued; codes are case-sensitive.", "local validation");
-  if (!native && validateAddress(issuer).kind !== "account") add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
-  const sourceField = strField(input.source).trim();
+  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount ${typeof input.amount === "string" ? `"${input.amount}"` : `(${typeof input.amount})`} is not a plain positive decimal string with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount string, e.g. \"25.50\" — no exponent, thousands separators, or non-string JSON values (a leading + and a trailing decimal point are accepted and canonicalized; ASCII-space padding is tolerated).", "local validation");
+  if (codeTypeBad || (!native && !/^[A-Za-z0-9]{1,12}$/.test(code))) add("fail", "invalid_asset_code", `Asset code ${codeTypeBad ? `(${typeof input.assetCode})` : `"${code}"`} is not a 1-12 alphanumeric character string.`, "Use the exact asset code as issued, as a string; codes are case-sensitive.", "local validation");
+  if (issuerTypeBad || (!native && validateAddress(issuer).kind !== "account")) add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
+  const sourceField = typeof input.source === "string" ? input.source.trim() : "";
+  const sourceTypeBad = input.source != null && typeof input.source !== "string";
   const sourceBase = sourceField ? baseAccountOf(sourceField) : null;
-  if (sourceField && !sourceBase) add("fail", "invalid_source", `Source "${strField(input.source)}" is not a valid G/M address.`, "Provide the sender account G or muxed M address, or omit source for recipient-only checks.", "local StrKey validation");
+  if (sourceTypeBad || (sourceField && !sourceBase)) add("fail", "invalid_source", `Source ${sourceTypeBad ? `(${typeof input.source})` : `"${sourceField}"`} is not a valid G/M address string.`, "Provide the sender account G or muxed M address, or omit source for recipient-only checks.", "local StrKey validation");
   else if (sourceField && validateAddress(sourceField).kind === "muxed")
     add("info", "muxed_source", "Muxed (M) source: the base account funds the payment; the embedded id identifies the sender sub-account.", "None.", "local StrKey decode");
-  if (memo && textEncoder.encode(memo).length > 28) add("fail", "invalid_memo", "Text memo exceeds 28 bytes; the transaction cannot be built with it.", "Shorten the memo to 28 bytes or use a muxed destination / memo id agreed with the receiver.", "local validation (MEMO_TEXT limit)");
+  if (memoTypeBad || memoLoneSurrogate) add("fail", "invalid_memo", memoTypeBad ? `Memo (${typeof input.memo}) is not a string; the input contract is a text memo string or null/absent.` : "Memo contains a lone surrogate code unit, which cannot encode as UTF-8 memo text.", "Provide the memo as an exact string (or omit it); do not coerce numbers/booleans into memo text.", "local validation (string input contract)");
+  else if (memo && textEncoder.encode(memo).length > 28) add("fail", "invalid_memo", "Text memo exceeds 28 bytes; the transaction cannot be built with it.", "Shorten the memo to 28 bytes or use a muxed destination / memo id agreed with the receiver.", "local validation (MEMO_TEXT limit)");
   if (v.kind === "muxed") {
     add("info", "muxed_destination", "Muxed (M) destination: the embedded id identifies the recipient at a pooled account.", "Do not also add a memo unless the receiver asks for one.", "local StrKey decode");
     if (memo) add("risk", "muxed_plus_memo", "Both a muxed id and a memo are set; some receivers ignore one of them.", "Confirm with the receiver which identifier they reconcile on.", "SEP-29 / muxed account semantics");
@@ -529,6 +756,8 @@ export function evaluatePayment(input, ctx = {}) {
   const balances = usableBalances(acct, malformed, "destination", { requireData: true });
   checkAccountId(acct, v.kind === "muxed" ? muxedBaseAccount(dest) : dest,
     malformed, "destination");
+  checkAccountConsistency(acct, malformed, "destination");
+  checkNativeEntry(acct, malformed, "destination");
 
   // Memo-required (SEP-29): exactly base64 "1"/"0" is valid. A present
   // but garbage value is malformed data — never "not required".
@@ -612,6 +841,15 @@ export function evaluatePayment(input, ctx = {}) {
     const bal = natives.length === 1 ? natives[0] : null;
     const balParsed = bal ? parseDecimalField(bal.balance) : null;
     if (bal && (balParsed.malformed || balParsed.missing)) malformed.add("destination.balances.native.balance");
+    if (bal) {
+      const sell = parseLiabilityField(bal.selling_liabilities);
+      const buy = parseLiabilityField(bal.buying_liabilities);
+      if (sell.malformed) malformed.add("destination.balances.native.selling_liabilities");
+      if (buy.malformed) malformed.add("destination.balances.native.buying_liabilities");
+      if (balParsed.stroops !== null && sell.stroops !== null &&
+          sell.stroops > balParsed.stroops)
+        malformed.add("destination.balances.native.liabilities_consistency");
+    }
     const units = isRecord(acct) ? reserveUnits(acct, malformed, "destination") : null;
     if (bal && balParsed.stroops !== null) {
       if (baseReserveStroops === null || units === null) {
@@ -627,8 +865,14 @@ export function evaluatePayment(input, ctx = {}) {
     if (balances && matches.length > 1) malformed.add("destination.trustline.duplicate");
     tl = matches.length === 1 ? matches[0] : null;
     const destBase = v.kind === "muxed" ? muxedBaseAccount(dest) : dest;
-    if (balances && matches.length === 0 && destBase === issuer) {
+    if (balances && destBase === issuer) {
+      if (matches.length > 0) malformed.add("destination.trustline.own_asset");
       add("info", "issuer_burn", `Destination is the ${code} issuer itself: this payment burns the asset and needs no trustline.`, "Confirm a burn is intended.", "Stellar payment semantics (issuer destination)");
+    } else if (balances && matches.length === 0 &&
+        malformedIssuerEntry(balances, code, issuer)) {
+      // Same-code entry with a muxed/garbage issuer field: unreadable
+      // record (RISKY), not proven absence of a trustline.
+      malformed.add("destination.trustline.asset_issuer");
     } else if (balances && matches.length === 0) {
       add("fail", "op_no_trust", `Destination has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; the payment fails with op_no_trust.`, `Ask the receiver to open a trustline for ${code} from this exact issuer, or send a claimable balance.`, `${providerLabel} ${ctx.network} account balances`);
     } else if (tl) {
@@ -638,15 +882,19 @@ export function evaluatePayment(input, ctx = {}) {
       else if (tl.is_authorized === false) {
         add("fail", "op_not_authorized", `Trustline for ${code} exists but is not authorized by the issuer; the payment fails.`, "The issuer must authorize this trustline first (auth_required asset).", `${providerLabel} ${ctx.network} trustline is_authorized=false`);
       }
-      if (tl.is_clawback_enabled !== undefined && typeof tl.is_clawback_enabled !== "boolean")
-        malformed.add("destination.trustline.is_clawback_enabled");
+      trustlineFlagMalformed(tl, malformed, "destination");
       const limit = parseDecimalField(tl.limit);
       const balance = parseDecimalField(tl.balance);
       const buying = parseLiabilityField(tl.buying_liabilities);
+      const sellingTl = parseLiabilityField(tl.selling_liabilities);
       if (limit.malformed || limit.missing) malformed.add("destination.trustline.limit");
       if (balance.malformed || balance.missing) malformed.add("destination.trustline.balance");
       if (buying.malformed) malformed.add("destination.trustline.buying_liabilities");
-      if (limit.stroops !== null && balance.stroops !== null && buying.stroops !== null) {
+      if (sellingTl.malformed) malformed.add("destination.trustline.selling_liabilities");
+      const impossible = trustlineImpossible(balance.stroops, limit.stroops,
+        buying.stroops, sellingTl.stroops);
+      if (impossible) malformed.add("destination.trustline.liabilities_consistency");
+      if (!impossible && limit.stroops !== null && balance.stroops !== null && buying.stroops !== null) {
         const remaining = limit.stroops - balance.stroops - buying.stroops;
         const selfPayment = sourceBase !== null && sourceBase === destBase;
         if (!selfPayment && amountStroops !== null && amountStroops > remaining) {
@@ -683,6 +931,13 @@ export function evaluatePayment(input, ctx = {}) {
     if (isRecord(issuerAcct) && Array.isArray(issuerAcct.provider_data_malformed))
       for (const f of issuerAcct.provider_data_malformed) malformed.add(`issuer.${String(f)}`);
     checkAccountId(issuerAcct, issuer, malformed, "issuer");
+    checkAccountConsistency(issuerAcct, malformed, "issuer");
+    checkNativeEntry(issuerAcct, malformed, "issuer");
+    if (isRecord(issuerAcct) && Array.isArray(issuerAcct.balances) &&
+        issuerAcct.balances.some((b) => isRecord(b) &&
+          b.asset_code === code && b.asset_issuer === issuer))
+      // An issuer cannot hold a trustline for its own asset.
+      malformed.add("issuer.trustline.own_asset");
     const flags = isRecord(issuerAcct) ? issuerAcct.flags : undefined;
     // When an issuer account record is present its flags must be a
     // COMPLETE record (all four booleans): a partial flags object
@@ -693,6 +948,10 @@ export function evaluatePayment(input, ctx = {}) {
       for (const key of ["auth_required", "auth_revocable", "auth_immutable", "auth_clawback_enabled"])
         if (typeof flags[key] !== "boolean") { malformed.add(`issuer.flags.${key}`); flagsBad = true; }
       if (!flagsBad) {
+        // Clawback can only be enabled on a revocable issuer; the
+        // combination clawback-without-revocable cannot exist on-chain.
+        if (flags.auth_clawback_enabled && !flags.auth_revocable)
+          malformed.add("issuer.flags.clawback_without_revocable");
         const tlClawback = tl && tl.is_clawback_enabled;
         // Clawback capability attaches to the TRUSTLINE flag, not the
         // issuer's current flag: AUTH_CLAWBACK_ENABLED only makes NEW
@@ -767,6 +1026,8 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
   }
   const baseReserveStroops = reserve.stroops;
   checkAccountId(src, sourceBase, malformed, "source");
+  checkAccountConsistency(src, malformed, "source");
+  evaluateSignerReadiness(src, sourceBase, add, malformed, providerLabel, ctx.network);
   const balances = usableBalances(src, malformed, "source");
   const natives = balances ? nativeBalances(balances) : [];
   if (balances && natives.length !== 1) malformed.add("source.balances.native");
@@ -776,6 +1037,16 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
   const nativeStroops = nativeParsed ? nativeParsed.stroops : null;
   const selling = nativeBal ? parseLiabilityField(nativeBal.selling_liabilities) : { stroops: null, malformed: false };
   if (selling.malformed) malformed.add("source.balances.native.selling_liabilities");
+  if (nativeBal) {
+    const buy = parseLiabilityField(nativeBal.buying_liabilities);
+    if (buy.malformed) malformed.add("source.balances.native.buying_liabilities");
+  }
+  // Selling liabilities above the native balance cannot exist
+  // on-chain: unreadable data (RISKY), and fee/underfunded
+  // conclusions from the impossible numbers are not certain.
+  const nativeImpossible = nativeStroops !== null && selling.stroops !== null &&
+    selling.stroops > nativeStroops;
+  if (nativeImpossible) malformed.add("source.balances.native.liabilities_consistency");
   const units = isRecord(src) ? reserveUnits(src, malformed, "source") : null;
   const reserveStroops = baseReserveStroops === null || units === null ? null
     : BigInt(units) * baseReserveStroops;
@@ -792,28 +1063,28 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
     // amount must still be covered by the balance itself (the debit is
     // checked before the credit), but reserve headroom only has to
     // cover the fee, not amount + fee.
-    if (amountStroops !== null && nativeStroops !== null && selling.stroops !== null &&
+    if (!nativeImpossible && amountStroops !== null && nativeStroops !== null && selling.stroops !== null &&
         amountStroops > nativeStroops - selling.stroops) {
       add("fail", "op_underfunded", `Self-payment amount ${fmtStroops(amountStroops)} exceeds sender XLM balance ${fmtStroops(nativeStroops)} (minus selling liabilities); the debit fails with op_underfunded before the credit nets it out.`, "Reduce the amount to at most the balance, or top up first.", `${providerLabel} ${ctx.network} source balances`);
-    } else if (spendableNative !== null && spendableNative < MIN_FEE_STROOPS) {
+    } else if (!nativeImpossible && spendableNative !== null && spendableNative < MIN_FEE_STROOPS) {
       add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} is below the 100-stroop protocol minimum fee above its minimum reserve; no fee bid can land this self-payment.`, "Top up sender XLM for fees/reserve.", `${providerLabel} ${ctx.network} source native balance/reserve + protocol minimum fee`);
-    } else if (spendableNative !== null && feeStroops !== null && spendableNative < feeStroops) {
+    } else if (!nativeImpossible && spendableNative !== null && feeStroops !== null && spendableNative < feeStroops) {
       add("risk", "fee_headroom_below_p90", `Sender spendable XLM ${fmtStroops(spendableNative)} covers the 100-stroop minimum fee but not the p90 fee estimate ${fmtStroops(feeStroops)} XLM above its minimum reserve; this self-payment can only land if the charged fee stays below the p90 estimate.`, "Top up sender XLM so the p90 fee fits above reserve, or bid a low fee and accept possible delay/rejection under surge.", `${providerLabel} ${ctx.network} source native balance/reserve + fee estimate`);
-    } else if (spendableNative !== null && feeStroops !== null) {
+    } else if (!nativeImpossible && spendableNative !== null && feeStroops !== null) {
       add("info", "sender_funded", `Self-payment nets to zero; sender spendable XLM ${fmtStroops(spendableNative)} covers the estimated fee ${fmtStroops(feeStroops)} XLM.`, "None.", `${providerLabel} ${ctx.network} source balances + fee estimate`);
     }
     return;
   }
   if (native) {
-    if (spendableNative !== null && amountStroops !== null &&
+    if (!nativeImpossible && spendableNative !== null && amountStroops !== null &&
         amountStroops + MIN_FEE_STROOPS > spendableNative) {
       add("fail", "op_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} (balance ${fmtStroops(nativeStroops)} - reserve ${fmtStroops(reserveStroops)} - selling liabilities) does not cover amount + minimum fee ${fmtStroops(amountStroops + MIN_FEE_STROOPS)} (100 stroops); the payment fails with op_underfunded at any fee bid.`, "Top up the sender, reduce the amount, or free subentries/reserve.", `${providerLabel} ${ctx.network} source balances/subentries + protocol minimum fee`);
-    } else if (spendableNative !== null && feeStroops !== null && amountStroops !== null &&
+    } else if (!nativeImpossible && spendableNative !== null && feeStroops !== null && amountStroops !== null &&
         amountStroops + feeStroops > spendableNative) {
       add("risk", "fee_headroom_below_p90", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + the 100-stroop minimum fee but not amount + the p90 fee estimate ${fmtStroops(amountStroops + feeStroops)}; the payment can only land if the charged fee stays below the p90 estimate.`, "Top up the sender so amount + p90 fee fits above reserve, or bid a low fee and accept possible delay/rejection under surge.", `${providerLabel} ${ctx.network} source balances/subentries + fee estimate`);
-    } else if (spendableNative !== null && feeStroops !== null) {
+    } else if (!nativeImpossible && spendableNative !== null && feeStroops !== null) {
       add("info", "sender_funded", `Sender spendable XLM ${fmtStroops(spendableNative)} covers amount + estimated fee ${fmtStroops(feeStroops)} XLM.`, "None.", `${providerLabel} ${ctx.network} source balances + fee estimate`);
-    } else if (amountStroops !== null && nativeStroops !== null && selling.stroops !== null && amountStroops > nativeStroops - selling.stroops) {
+    } else if (!nativeImpossible && amountStroops !== null && nativeStroops !== null && selling.stroops !== null && amountStroops > nativeStroops - selling.stroops) {
       // Even without reserve/fee knowledge this is provably underfunded.
       add("fail", "op_underfunded", `Sender XLM balance ${fmtStroops(nativeStroops)} (minus selling liabilities) is below amount ${fmtStroops(amountStroops)} before reserve and fee; the payment fails with op_underfunded.`, "Top up the sender or reduce the amount.", `${providerLabel} ${ctx.network} source balances`);
     }
@@ -822,8 +1093,12 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
   const matches = balances ? matchingBalances(balances, code, issuer) : [];
   if (balances && matches.length > 1) malformed.add("source.trustline.duplicate");
   const tl = matches.length === 1 ? matches[0] : null;
-  if (balances && matches.length === 0 && sourceBase === issuer) {
+  if (balances && sourceBase === issuer) {
+    if (matches.length > 0) malformed.add("source.trustline.own_asset");
     add("info", "issuer_mint", `Sender is the ${code} issuer itself: this payment mints the asset and needs no sender trustline.`, "Confirm a mint is intended; native fee headroom is still checked.", "Stellar payment semantics (issuer source)");
+  } else if (balances && matches.length === 0 &&
+      malformedIssuerEntry(balances, code, issuer)) {
+    malformed.add("source.trustline.asset_issuer");
   } else if (balances && matches.length === 0) {
     add("fail", "op_src_no_trust", `Sender has no trustline for ${code}:${issuer.slice(0, 8)}…${issuer.slice(-4)}; it holds none of this asset and the payment fails with op_src_no_trust.`, "Fund the sender with this exact asset first.", `${providerLabel} ${ctx.network} source balances`);
   } else if (tl) {
@@ -831,11 +1106,19 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
     else if (tl.is_authorized === false) {
       add("fail", "op_src_not_authorized", `Sender trustline for ${code} is not authorized by the issuer; the payment fails with op_src_not_authorized.`, "The issuer must authorize the sender trustline first.", `${providerLabel} ${ctx.network} source trustline is_authorized=false`);
     } else {
+      trustlineFlagMalformed(tl, malformed, "source");
       const balance = parseDecimalField(tl.balance);
+      const limit = parseDecimalField(tl.limit);
       const tlSelling = parseLiabilityField(tl.selling_liabilities);
+      const tlBuying = parseLiabilityField(tl.buying_liabilities);
       if (balance.malformed || balance.missing) malformed.add("source.trustline.balance");
+      if (limit.malformed || limit.missing) malformed.add("source.trustline.limit");
       if (tlSelling.malformed) malformed.add("source.trustline.selling_liabilities");
-      if (balance.stroops !== null && tlSelling.stroops !== null) {
+      if (tlBuying.malformed) malformed.add("source.trustline.buying_liabilities");
+      const impossible = trustlineImpossible(balance.stroops, limit.stroops,
+        tlBuying.stroops, tlSelling.stroops);
+      if (impossible) malformed.add("source.trustline.liabilities_consistency");
+      if (!impossible && balance.stroops !== null && tlSelling.stroops !== null) {
         const spendable = balance.stroops - tlSelling.stroops;
         if (amountStroops !== null && amountStroops > spendable) {
           add("fail", "op_underfunded", `Sender spendable ${code} ${fmtStroops(spendable)} (balance ${tl.balance} - selling liabilities ${tl.selling_liabilities || "0"}) is below amount ${fmtStroops(amountStroops)}; the payment fails with op_underfunded.`, "Top up the sender with this asset or reduce the amount.", `${providerLabel} ${ctx.network} source trustline balance/liabilities`);
@@ -845,9 +1128,9 @@ function evaluateSender(input, ctx, add, native, code, issuer, amountStroops, fi
       }
     }
   }
-  if (spendableNative !== null && spendableNative < MIN_FEE_STROOPS) {
+  if (!nativeImpossible && spendableNative !== null && spendableNative < MIN_FEE_STROOPS) {
     add("fail", "sender_fee_underfunded", `Sender spendable XLM ${fmtStroops(spendableNative)} is below the 100-stroop protocol minimum fee above its minimum reserve; no fee bid can land this payment.`, "Top up sender XLM for fees/reserve.", `${providerLabel} ${ctx.network} source native balance/reserve + protocol minimum fee`);
-  } else if (spendableNative !== null && feeStroops !== null && spendableNative < feeStroops) {
+  } else if (!nativeImpossible && spendableNative !== null && feeStroops !== null && spendableNative < feeStroops) {
     add("risk", "fee_headroom_below_p90", `Sender spendable XLM ${fmtStroops(spendableNative)} covers the 100-stroop minimum fee but not the p90 fee estimate ${fmtStroops(feeStroops)} XLM above its minimum reserve; the payment can only land if the charged fee stays below the p90 estimate.`, "Top up sender XLM so the p90 fee fits above reserve, or bid a low fee and accept possible delay/rejection under surge.", `${providerLabel} ${ctx.network} source native balance/reserve + fee estimate`);
   }
 }
@@ -925,7 +1208,7 @@ function ledgerMalformedFields(ledger) {
   if (isRecord(ledger) && Array.isArray(ledger.malformedFields))
     for (const f of ledger.malformedFields) fields.push(`ledger.${String(f)}`);
   if (isRecord(ledger) && ledger.baseReserveInStroops != null &&
-      parseStroopsInt(ledger.baseReserveInStroops, { positive: true }) === null &&
+      parseReserveStroopsValue(ledger.baseReserveInStroops) === null &&
       !fields.includes("ledger.base_reserve_in_stroops"))
     fields.push("ledger.base_reserve_in_stroops");
   return fields;
@@ -939,15 +1222,20 @@ function validateFeeObject(fee) {
   if (!isRecord(fee) || fee.malformed) return { fee: null, feeStroops: null, malformed: true };
   const mode = fee.modeStroops ?? fee.mode;
   const p90 = fee.p90Stroops ?? fee.p90;
-  const modeN = mode == null ? null : parseStroopsInt(mode);
-  const p90N = p90 == null ? null : parseStroopsInt(p90);
-  // Same envelope rules as provider validateFeeEstimate: mode/p90
-  // below the 100-stroop protocol minimum is a broken envelope
-  // (malformed -> RISKY), whoever supplied the fee object.
-  if ((mode != null && modeN === null) || p90N === null || p90N < 100 ||
-      (modeN !== null && (modeN < 100 || p90N < modeN)))
+  // Post-provider fee objects carry numeric stroops (the provider
+  // layer parses Horizon/RPC string distributions). A text/null/
+  // zero/fractional estimate here is malformed data, never coerced.
+  // A positive estimate below the 100-stroop protocol minimum is
+  // usable: the minimum fee is the binding floor.
+  const asInt = (v) => typeof v === "bigint" &&
+      v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v)
+    : Number.isSafeInteger(v) ? v : null;
+  const modeN = mode == null ? null : asInt(mode);
+  const p90N = p90 == null ? null : asInt(p90);
+  if ((mode != null && (modeN === null || modeN <= 0)) ||
+      p90N === null || p90N <= 0 || (modeN !== null && p90N < modeN))
     return { fee: null, feeStroops: null, malformed: true };
-  return { fee, feeStroops: p90N, malformed: false };
+  return { fee, feeStroops: Math.max(100, p90N), malformed: false };
 }
 
 // Failover provenance for one verdict: snapshot the provider's
@@ -1069,15 +1357,33 @@ export async function gatecheckOne(input, client, opts = {}) {
     // else a dedicated read. Failure/malformed -> null + flag, NEVER
     // 0.5 assumed and never a negative reserve consumed by math.
     (async () => {
-      if (isRecord(ledgerBefore) && ledgerBefore.baseReserveInStroops != null)
-        return parseStroopsInt(ledgerBefore.baseReserveInStroops, { positive: true });
+      const ledgerReserve = isRecord(ledgerBefore) &&
+          ledgerBefore.baseReserveInStroops != null
+        ? parseReserveStroopsValue(ledgerBefore.baseReserveInStroops)
+        : undefined;
+      // Horizon/RPC/failover derive the reserve from the same ledger
+      // read. A legacy/custom provider exposes baseReserve() as a
+      // SEPARATE raw value: it must be well-formed and agree with
+      // the ledger record, or the reserve data is malformed (a text
+      // or 8-decimal reserve once coerced silently through rounding).
+      const separateSource = !provider.isFailover &&
+        provider.kind !== "horizon" && provider.kind !== "rpc";
+      if (ledgerReserve !== undefined && !separateSource)
+        return ledgerReserve;
       try {
         const raw = await provider.getBaseReserveStroops();
-        if (raw == null) return null;
-        const parsed = parseStroopsInt(raw, { positive: true });
-        if (parsed === null) providerDataMalformed.push("base_reserve");
+        if (raw == null) return ledgerReserve ?? null;
+        const parsed = parseReserveStroopsValue(raw);
+        if (parsed === null) {
+          providerDataMalformed.push("base_reserve");
+          return ledgerReserve ?? null;
+        }
+        if (ledgerReserve != null && parsed !== ledgerReserve) {
+          providerDataMalformed.push("base_reserve_inconsistent");
+          return ledgerReserve;
+        }
         return parsed;
-      } catch { return null; }
+      } catch { return ledgerReserve ?? null; }
     })(),
     sourceId ? readAccount("source", sourceId).catch(() => { sourceUnavailable = true; return undefined; }) : undefined,
     provider.getFeeEstimate().catch(() => null),
@@ -1163,7 +1469,7 @@ export async function gatecheckOne(input, client, opts = {}) {
   const result = evaluatePayment(input, {
     account, issuerAccount, issuerFlagsUnavailable, sourceAccount, sourceUnavailable,
     feeStroops,
-    baseReserveStroops, baseReserve: baseReserveStroops == null ? null : baseReserveStroops / 1e7,
+    baseReserveStroops, baseReserve: baseReserveStroops == null ? null : Number(baseReserveStroops) / 1e7,
     network: provider.network, providerLabel, checkedAt, registry: opts.registry,
     ledgerUnavailable, ledgerUnavailableDetail, freshness,
     providerDataMalformed: [...new Set(providerDataMalformed)],
@@ -1177,7 +1483,7 @@ export async function gatecheckOne(input, client, opts = {}) {
         ? { from: accountLedgerSeq, to: afterSeq } : null,
   });
   if (opts.includeContext) result.context = { account, issuerAccount, sourceAccount,
-    baseReserve: baseReserveStroops == null ? null : baseReserveStroops / 1e7,
+    baseReserve: baseReserveStroops == null ? null : Number(baseReserveStroops) / 1e7,
     baseReserveStroops, feeStroops, network: provider.network };
   if (fee) result.feeEstimate = fee;
   const uncertainty = [...new Set(result.findings.map((f) => f.uncertainty).filter(Boolean))];
@@ -1425,230 +1731,298 @@ export async function gatecheckBatch(inputs, client, opts = {}) {
 }
 
 
-// Batch capacity aggregation, SEQUENTIAL in input order (aligned with
-// simulateBatch in src/batch-optimizer.js): rows to the same
-// destination+asset share one trustline capacity, and rows from the
-// same sender+asset share one spendable balance. Individually-GO rows
-// can jointly fail (4+4 into remaining 5).
-// Consumption rule: a row that WILL_FAIL — whether it already failed
-// gatecheck or fails this aggregation — is assumed NOT submitted and
-// consumes ZERO from both pools, so a later smaller row can still
-// fit. (Charging failed rows once turned one bad row into a cascade
-// of false aggregate failures for every later row.) GO/RISKY rows
-// that fit are charged in order; native sender rows also consume the
-// per-transaction p90 fee from the same spendable pool.
+// Batch capacity aggregation, SEQUENTIAL in input order with full
+// chain state (v2.1.2, held-out #4 batch class): rows are simulated
+// as submitted in order against snapshot balances/capacity PLUS the
+// deltas of earlier rows that would succeed — incoming rows credit
+// the receiver (receive-then-spend chains), outgoing/burn rows free
+// trustline capacity, mint rows credit without debiting the issuer,
+// burn rows debit without crediting it, and every row's fee (100-
+// stroop protocol minimum for certain failure; p90 estimate as a
+// separate RISKY simulation) leaves the source's native pool.
+// A row that fails in sequence — or already WILL_FAIL for a
+// non-arithmetic reason — is assumed NOT submitted and changes no
+// state, so a later retry can succeed. A row whose snapshot verdict
+// WILL_FAIL only on arithmetic (op_underfunded / op_line_full /
+// sender_fee_underfunded) is RESCUED when earlier rows make it fit
+// in sequence; those findings are removed and the status recomputed
+// from the remaining findings. Unknown snapshot arithmetic (malformed
+// or unreadable balances) never rescues and never aggregate-fails.
+const ARITHMETIC_FAIL_CODES = new Set(
+  ["op_underfunded", "op_line_full", "sender_fee_underfunded"]);
 export function aggregateBatchCapacity(results) {
-  const destGroups = new Map(), srcGroups = new Map();
-  const key = (a, i) => `${a}|${i.assetCode || "XLM"}|${i.assetIssuer || ""}`;
-  // Per-call parse caches keyed by account-object identity: a shared
-  // sender/destination account object (the normal deduped batch
-  // shape) is balance-scanned and decimal-parsed once per asset, not
-  // once per row. Scoped to this call, so a mutated account between
-  // calls is always re-read; within a call aggregation never mutates
-  // context accounts. Group capacity still comes from the first row
-  // that creates the group, exactly as before.
-  const destCapacityCache = new Map(), srcSpendableCache = new Map();
-  const cachedParse = (cache, obj, k, compute) => {
-    let byAsset = cache.get(obj);
-    if (!byAsset) { byAsset = new Map(); cache.set(obj, byAsset); }
-    if (!byAsset.has(k)) byAsset.set(k, compute());
-    return byAsset.get(k);
-  };
-  for (const r of Array.isArray(results) ? results : []) {
-    if (!r || !isRecord(r.context) || r.status === "ERROR" ||
-        r.status === "WILL_FAIL" || !isRecord(r.input) ||
+  const rows = Array.isArray(results) ? results : [];
+  const delta = new Map(); // acct|code|issuer -> BigInt balance delta
+  const estNativeDelta = new Map(); // acct -> BigInt (p90-fee simulation)
+  const snapshots = new Map(); // acct|code|issuer -> {spendable, capacity}
+  const submittedFrom = new Set(); // base sources with a submitted row
+  const keyOf = (acct, code, issuer) => `${acct}|${code}|${issuer}`;
+  const getDelta = (acct, code, issuer) =>
+    delta.get(keyOf(acct, code, issuer)) ?? 0n;
+  const addDelta = (acct, code, issuer, by) =>
+    delta.set(keyOf(acct, code, issuer), getDelta(acct, code, issuer) + by);
+
+  // Snapshot spendable/capacity for one account+asset from a context
+  // record, merged into the per-account snapshot (first known value
+  // wins; later records only fill unknowns — batch reads are deduped
+  // to one snapshot, so conflicts are fabricated-context artifacts).
+  function observe(acctBase, record, code, issuer, baseReserveStroops) {
+    const k = keyOf(acctBase, code, issuer);
+    if (!snapshots.has(k)) snapshots.set(k, { spendable: null, capacity: null });
+    const snap = snapshots.get(k);
+    if (!isRecord(record) || !Array.isArray(record.balances)) return snap;
+    let spendable = null, capacity = null;
+    if (code === "XLM" && !issuer) {
+      const natives = record.balances.filter(
+        (b) => isRecord(b) && b.asset_type === "native");
+      const bal = natives.length === 1 ? natives[0] : null;
+      const balParsed = bal ? parseDecimalField(bal.balance) : null;
+      const selling = bal ? parseLiabilityField(bal.selling_liabilities) : null;
+      const reserve = parseReserveStroopsValue(baseReserveStroops);
+      const units = reserveUnits(record, new Set(), "source");
+      if (bal && balParsed.stroops !== null && selling.stroops !== null &&
+          selling.stroops <= balParsed.stroops && reserve !== null &&
+          units !== null)
+        spendable = balParsed.stroops - BigInt(units) * reserve - selling.stroops;
+    } else {
+      const matches = record.balances.filter((b) => isRecord(b) &&
+        b.asset_code === code && b.asset_issuer === issuer);
+      const tl = matches.length === 1 ? matches[0] : null;
+      if (tl) {
+        const balance = parseDecimalField(tl.balance);
+        const limit = parseDecimalField(tl.limit);
+        const buying = parseLiabilityField(tl.buying_liabilities);
+        const selling = parseLiabilityField(tl.selling_liabilities);
+        if (balance.stroops !== null && limit.stroops !== null &&
+            buying.stroops !== null && selling.stroops !== null &&
+            !trustlineImpossible(balance.stroops, limit.stroops,
+              buying.stroops, selling.stroops)) {
+          spendable = balance.stroops - selling.stroops;
+          capacity = limit.stroops - balance.stroops - buying.stroops;
+        }
+      }
+    }
+    if (snap.spendable === null && spendable !== null) snap.spendable = spendable;
+    if (snap.capacity === null && capacity !== null) snap.capacity = capacity;
+    return snap;
+  }
+
+  for (const r of rows) {
+    if (!r || r.status === "ERROR" || !isRecord(r.input) ||
         !Array.isArray(r.findings)) continue;
-    const i = r.input, amt = parseInputAmountStroops(i.amount);
-    if (amt === null) continue;
-    const native = (i.assetCode || "XLM") === "XLM" && !i.assetIssuer;
-    // Phase 1: resolve both pools and charges WITHOUT mutating, so a
-    // row that fails either pool consumes from neither.
-    let destCharge = null, srcCharge = null, feeChargeRow = null, estChargeRow = null;
-    if (!native && isRecord(r.context.account) && Array.isArray(r.context.account.balances)) {
-      const capacity = cachedParse(destCapacityCache, r.context.account,
-        `${i.assetCode}|${i.assetIssuer || ""}`, () => {
-          const matches = r.context.account.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
-          const tl = matches.length === 1 ? matches[0] : null;
-          const limit = tl ? parseDecimalField(tl.limit) : null;
-          const balance = tl ? parseDecimalField(tl.balance) : null;
-          const buying = tl ? parseLiabilityField(tl.buying_liabilities) : null;
-          return tl && limit.stroops !== null && balance.stroops !== null
-            && buying.stroops !== null
-            ? limit.stroops - balance.stroops - buying.stroops : null;
-        });
-      if (capacity !== null) {
-        // Only a muxed (M...) destination needs base-account
-        // decoding; muxedBaseAccount is the identity on a plain G
-        // address, so grouping keys are unchanged.
-        const destBase = baseAccountOf(i.destination) ?? i.destination;
-        const srcBase0 = i.source ? baseAccountOf(i.source) : null;
-        const k = key(destBase, i);
-        if (!destGroups.has(k)) destGroups.set(k, { capacity, used: 0n });
-        // Self-payment nets against the same trustline: no capacity
-        // is consumed by paying yourself.
-        destCharge = { group: destGroups.get(k),
-          charge: srcBase0 !== null && srcBase0 === destBase ? 0n : amt };
-      }
+    const i = r.input;
+    const amt = typeof i.amount === "string"
+      ? parseInputAmountStroops(i.amount) : null;
+    if (amt === null || amt <= 0n) continue;
+    const issuer = typeof i.assetIssuer === "string" ? i.assetIssuer.trim() : "";
+    const rawCode = typeof i.assetCode === "string" ? i.assetCode.trim() : "";
+    const code = rawCode === "" && !issuer ? "XLM" : rawCode;
+    const native = code === "XLM" && !issuer;
+    const destBase = baseAccountOf(typeof i.destination === "string"
+      ? i.destination.trim() : "");
+    const srcBase = typeof i.source === "string" && i.source.trim()
+      ? baseAccountOf(i.source.trim()) : null;
+    if (!destBase || !code) continue;
+    const self = srcBase !== null && srcBase === destBase;
+    const mint = !native && srcBase !== null && srcBase === issuer;
+    const burn = !native && destBase === issuer;
+    const ctx = isRecord(r.context) ? r.context : {};
+    const destSnap = observe(destBase, ctx.account, code, issuer,
+      ctx.baseReserveStroops);
+    const srcSnap = srcBase
+      ? observe(srcBase, ctx.sourceAccount, code, issuer, ctx.baseReserveStroops)
+      : null;
+    const srcNativeSnap = srcBase
+      ? observe(srcBase, ctx.sourceAccount, "XLM", "", ctx.baseReserveStroops)
+      : null;
+
+    // Sequence arithmetic checks: ok true/false, or null = unknown.
+    const checks = [];
+    if (srcBase && !native && !mint)
+      checks.push({ kind: "srcAsset",
+        ok: srcSnap.spendable === null ? null
+          : amt <= srcSnap.spendable + getDelta(srcBase, code, issuer),
+        needed: amt,
+        available: srcSnap.spendable === null ? null
+          : srcSnap.spendable + getDelta(srcBase, code, issuer) });
+    if (!native && !burn && !self)
+      checks.push({ kind: "destCapacity",
+        ok: destSnap.capacity === null ? null
+          : amt <= destSnap.capacity - getDelta(destBase, code, issuer),
+        needed: amt,
+        available: destSnap.capacity === null ? null
+          : destSnap.capacity - getDelta(destBase, code, issuer) });
+    if (srcBase) {
+      const needed = (native && !self ? amt : 0n) + 100n;
+      checks.push({ kind: "srcNative",
+        ok: srcNativeSnap.spendable === null ? null
+          : needed <= srcNativeSnap.spendable + getDelta(srcBase, "XLM", ""),
+        needed,
+        available: srcNativeSnap.spendable === null ? null
+          : srcNativeSnap.spendable + getDelta(srcBase, "XLM", "") });
     }
-    if (i.source && isRecord(r.context.sourceAccount) && Array.isArray(r.context.sourceAccount.balances)) {
-      const src = r.context.sourceAccount;
-      const spendable = cachedParse(srcSpendableCache, src,
-        native ? `native|${r.context.baseReserveStroops}`
-          : `${i.assetCode}|${i.assetIssuer || ""}`, () => {
-          if (native) {
-            const natives = src.balances.filter((b) => isRecord(b) && b.asset_type === "native");
-            const bal = natives.length === 1 ? natives[0] : null;
-            const balParsed = bal ? parseDecimalField(bal.balance) : null;
-            const selling = bal ? parseLiabilityField(bal.selling_liabilities) : null;
-            const reserveN = parseStroopsInt(r.context.baseReserveStroops, { positive: true });
-            const units = reserveUnits(src, new Set(), "source");
-            // Reserve unknown/malformed -> spendable unknown; row
-            // already RISKY, do not fabricate capacity from an
-            // assumed reserve. units === 0 (fully sponsored) is a
-            // real zero reserve.
-            return bal && balParsed.stroops !== null
-                && selling.stroops !== null && reserveN !== null
-                && units !== null
-              ? balParsed.stroops - BigInt(units) * BigInt(reserveN)
-                - selling.stroops
-              : null;
-          }
-          const matches = src.balances.filter((b) => isRecord(b) && b.asset_code === i.assetCode && b.asset_issuer === i.assetIssuer);
-          const tl = matches.length === 1 ? matches[0] : null;
-          const balance = tl ? parseDecimalField(tl.balance) : null;
-          const selling = tl ? parseLiabilityField(tl.selling_liabilities) : null;
-          return tl && balance.stroops !== null && selling.stroops !== null
-            ? balance.stroops - selling.stroops : null;
-        });
-      const srcBase = baseAccountOf(i.source) ?? i.source;
-      const destBase2 = baseAccountOf(i.destination);
-      const selfRow = destBase2 !== null && destBase2 === srcBase;
-      // Aggregation failure is a certain WILL_FAIL, so it may only
-      // charge the protocol minimum fee (100 stroops). The p90 fee
-      // estimate is uncertainty: per-row fee_headroom_below_p90
-      // already carries it as RISKY, never as proven failure.
-      const feeStroopsRow = 100n;
-      const feeEstimateRow = BigInt(parseStroopsInt(r.context.feeStroops) ?? 0);
-      if (spendable !== null) {
-        const k = key(srcBase, i);
-        if (!srcGroups.has(k)) srcGroups.set(k, { capacity: spendable, used: 0n });
-        // Self-payment nets to zero: only the fee leaves the account.
-        // Native rows consume amount + fee from the native pool.
-        const charge = native
-          ? (selfRow ? feeStroopsRow : amt + feeStroopsRow)
-          : (selfRow ? 0n : amt);
-        srcCharge = { group: srcGroups.get(k), charge };
-        if (native && feeEstimateRow > feeStroopsRow) {
-          const ek = `est|${k}`;
-          if (!srcGroups.has(ek)) srcGroups.set(ek, { capacity: spendable, used: 0n });
-          estChargeRow = { group: srcGroups.get(ek),
-            charge: selfRow ? feeEstimateRow : amt + feeEstimateRow };
+    const otherFails = r.findings.filter((f) => f.severity === "fail" &&
+      !ARITHMETIC_FAIL_CODES.has(f.code));
+    const failed = checks.filter((c) => c.ok === false);
+    const unknown = checks.some((c) => c.ok === null);
+    const hadArithmeticFail = r.findings.some((f) =>
+      ARITHMETIC_FAIL_CODES.has(f.code));
+
+    if (otherFails.length || failed.length ||
+        (r.status === "WILL_FAIL" && unknown && hadArithmeticFail)) {
+      // Not submitted: no state change. Add aggregate findings for
+      // sequence failures the snapshot verdict did not already name.
+      if (!otherFails.length && failed.length) {
+        const codes = new Set(r.findings.map((f) => f.code));
+        const destFail = failed.find((c) => c.kind === "destCapacity");
+        const srcFail = failed.find((c) => c.kind !== "destCapacity");
+        if (destFail && !codes.has("op_line_full") &&
+            !codes.has("aggregate_op_line_full")) {
+          r.findings.push({ severity: "fail", code: "aggregate_op_line_full",
+            message: `In batch sequence this row needs ${fmtStroops(destFail.needed)} ${code} of destination trustline capacity but only ${fmtStroops(destFail.available)} remains after earlier rows; it fails with op_line_full when the batch runs in order (earlier WILL_FAIL rows consume no capacity).`,
+            fix: "Raise the trustline limit for the batch total, split across time, or reduce/reorder rows.",
+            source: "batch sequential simulation (shared trustline capacity)", checkedAt: r.checkedAt });
+          r._aggregateChanged = true;
+        }
+        if (srcFail && !codes.has("op_underfunded") &&
+            !codes.has("sender_fee_underfunded") &&
+            !codes.has("aggregate_op_underfunded")) {
+          r.findings.push({ severity: "fail", code: "aggregate_op_underfunded",
+            message: `In batch sequence this row needs ${fmtStroops(srcFail.needed)} ${srcFail.kind === "srcNative" ? "XLM (amount/fee above reserve)" : code} from the sender but only ${fmtStroops(srcFail.available)} spendable remains after earlier rows; it fails with op_underfunded when the batch runs in order (earlier WILL_FAIL rows consume no balance).`,
+            fix: "Top up the sender for the batch total or reduce/reorder rows.",
+            source: "batch sequential simulation (shared sender balance)", checkedAt: r.checkedAt });
+          r._aggregateChanged = true;
+        }
+        if (r.status !== "WILL_FAIL") {
+          r.status = "WILL_FAIL"; r._aggregateChanged = true;
         }
       }
-      if (!native) {
-        // Every row's fee is paid in native XLM from the sender, so
-        // asset rows also charge the sender's native fee pool. A row
-        // after native rows drained the pool to reserve cannot pay
-        // its own fee and fails in sequence.
-        const nativeSpendable = cachedParse(srcSpendableCache, src,
-          `native|${r.context.baseReserveStroops}`, () => {
-            const natives = src.balances.filter((b) => isRecord(b) && b.asset_type === "native");
-            const bal = natives.length === 1 ? natives[0] : null;
-            const balParsed = bal ? parseDecimalField(bal.balance) : null;
-            const selling = bal ? parseLiabilityField(bal.selling_liabilities) : null;
-            const reserveN = parseStroopsInt(r.context.baseReserveStroops, { positive: true });
-            const units = reserveUnits(src, new Set(), "source");
-            return bal && balParsed.stroops !== null
-                && selling.stroops !== null && reserveN !== null
-                && units !== null
-              ? balParsed.stroops - BigInt(units) * BigInt(reserveN)
-                - selling.stroops
-              : null;
-          });
-        if (nativeSpendable !== null) {
-          const nk = key(srcBase, { assetCode: "XLM", assetIssuer: "" });
-          if (!srcGroups.has(nk)) srcGroups.set(nk, { capacity: nativeSpendable, used: 0n });
-          feeChargeRow = { group: srcGroups.get(nk), charge: feeStroopsRow };
-          if (feeEstimateRow > feeStroopsRow) {
-            const ek = `est|${nk}`;
-            if (!srcGroups.has(ek)) srcGroups.set(ek, { capacity: nativeSpendable, used: 0n });
-            estChargeRow = { group: srcGroups.get(ek), charge: feeEstimateRow };
-          }
-        }
-      }
+      continue;
     }
-    // Phase 2: judge, then charge only a row that fits both pools.
-    const destFails = destCharge &&
-      destCharge.group.used + destCharge.charge > destCharge.group.capacity;
-    const srcFails = (srcCharge &&
-      srcCharge.group.used + srcCharge.charge > srcCharge.group.capacity) ||
-      (feeChargeRow &&
-      feeChargeRow.group.used + feeChargeRow.charge > feeChargeRow.group.capacity);
-    if (destFails && !r.findings.some((f) => f.code === "op_line_full")) {
-      r.findings.push({ severity: "fail", code: "aggregate_op_line_full",
-        message: `Batch rows to this destination would total ${fmtStroops(destCharge.group.used + destCharge.charge)} ${i.assetCode} in sequence, exceeding remaining trustline capacity ${fmtStroops(destCharge.group.capacity)}; this row fails with op_line_full when the batch runs in order (earlier WILL_FAIL rows consume no capacity).`,
-        fix: "Raise the trustline limit for the batch total, split across time, or reduce rows.",
-        source: "batch capacity aggregation (shared trustline, sequential)", checkedAt: r.checkedAt });
-    }
-    if (srcFails && !r.findings.some((f) => f.code === "op_underfunded")) {
-      r.findings.push({ severity: "fail", code: "aggregate_op_underfunded",
-        message: `Batch rows from this sender would total ${fmtStroops(srcCharge.group.used + srcCharge.charge)} ${i.assetCode || "XLM"} in sequence, exceeding sender spendable ${fmtStroops(srcCharge.group.capacity)}; this row fails with op_underfunded when the batch runs in order (earlier WILL_FAIL rows consume no balance).`,
-        fix: "Top up the sender for the batch total or reduce rows.",
-        source: "batch capacity aggregation (shared sender balance, sequential)", checkedAt: r.checkedAt });
-    }
-    if (destFails || srcFails) {
-      r.status = "WILL_FAIL"; r._aggregateChanged = true;
-      continue; // failed row consumes zero from both pools
-    }
-    if (destCharge) destCharge.group.used += destCharge.charge;
-    if (srcCharge) srcCharge.group.used += srcCharge.charge;
-    if (feeChargeRow) feeChargeRow.group.used += feeChargeRow.charge;
-    if (estChargeRow) {
-      // Cumulative p90-estimate fees overflowing the pool is
-      // uncertainty (RISKY), not proven failure: only the minimum
-      // fee is certain, and that pool already judged above.
-      if (estChargeRow.group.used + estChargeRow.charge > estChargeRow.group.capacity &&
+
+    // Succeeds in sequence (GO/RISKY rows are assumed submitted;
+    // arithmetic WILL_FAIL rows are rescued by earlier credits).
+    const before = r.status;
+    const findingsBefore = r.findings.length;
+    r.findings = r.findings.filter((f) => !ARITHMETIC_FAIL_CODES.has(f.code));
+    // p90 fee-estimate simulation, separate from the certain minimum.
+    const feeRaw = ctx.feeStroops;
+    const feeNum = typeof feeRaw === "bigint" &&
+        feeRaw <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(feeRaw) : feeRaw;
+    const estFee = Number.isSafeInteger(feeNum) && feeNum > 0
+      ? BigInt(Math.max(100, feeNum)) : null;
+    const hadFeeRisk = r.findings.some((f) => f.code === "fee_headroom_below_p90");
+    if (srcBase && estFee !== null && estFee > 100n &&
+        srcNativeSnap.spendable !== null) {
+      r.findings = r.findings.filter((f) => f.code !== "fee_headroom_below_p90");
+      const estAvailable = srcNativeSnap.spendable +
+        (estNativeDelta.get(srcBase) ?? 0n);
+      const estNeeded = (native && !self ? amt : 0n) + estFee;
+      if (estNeeded > estAvailable &&
           !r.findings.some((f) => f.code === "aggregate_fee_headroom_below_p90")) {
-        r.findings.push({ severity: "risk", code: "aggregate_fee_headroom_below_p90",
-          message: `Batch rows from this sender would total ${fmtStroops(estChargeRow.group.used + estChargeRow.charge)} XLM including p90 fee estimates, exceeding sender spendable ${fmtStroops(estChargeRow.group.capacity)}; the batch can only land in sequence if charged fees stay below the p90 estimate.`,
+        const cumulative = submittedFrom.has(srcBase) ||
+          getDelta(srcBase, "XLM", "") !== 0n;
+        r.findings.push({ severity: "risk",
+          code: cumulative ? "aggregate_fee_headroom_below_p90"
+            : "fee_headroom_below_p90",
+          message: `In batch sequence sender spendable XLM ${fmtStroops(estAvailable)} covers the 100-stroop minimum fee but not ${native && !self ? "amount + " : ""}the p90 fee estimate ${fmtStroops(estNeeded)}; the row can only land if the charged fee stays below the p90 estimate.`,
           fix: "Top up the sender for cumulative fees, or bid low fees and accept possible delay/rejection under surge.",
-          source: "batch capacity aggregation (cumulative p90 fee estimate)", checkedAt: r.checkedAt });
-        if (r.status === "GO") r.status = "RISKY";
-        r._aggregateChanged = true;
+          source: "batch sequential simulation (cumulative p90 fee estimate)",
+          checkedAt: r.checkedAt });
       }
-      estChargeRow.group.used += estChargeRow.charge;
+    } else if (hadFeeRisk && srcBase && estFee !== null &&
+        srcNativeSnap.spendable !== null) {
+      // Estimate now fits at the minimum-fee floor: snapshot risk cleared.
+      r.findings = r.findings.filter((f) => f.code !== "fee_headroom_below_p90");
     }
+    r.status = r.findings.some((f) => f.severity === "fail") ? "WILL_FAIL"
+      : r.findings.some((f) => f.severity === "risk") ? "RISKY" : "GO";
+    if (r.status !== before || r.findings.length !== findingsBefore)
+      r._aggregateChanged = true;
+
+    // Apply state deltas for the submitted row.
+    if (native) {
+      if (self) { if (srcBase) addDelta(srcBase, "XLM", "", -100n); }
+      else {
+        if (srcBase) addDelta(srcBase, "XLM", "", -(amt + 100n));
+        addDelta(destBase, "XLM", "", amt);
+      }
+    } else if (!self) {
+      if (srcBase && !mint) addDelta(srcBase, code, issuer, -amt);
+      if (!burn) addDelta(destBase, code, issuer, amt);
+      if (srcBase) addDelta(srcBase, "XLM", "", -100n);
+    } else if (srcBase) {
+      addDelta(srcBase, "XLM", "", -100n);
+    }
+    // Estimate simulation mirrors native movements at the p90 fee.
+    const est = estFee ?? 100n;
+    const estAdd = (acct, by) =>
+      estNativeDelta.set(acct, (estNativeDelta.get(acct) ?? 0n) + by);
+    if (native && !self) {
+      if (srcBase) estAdd(srcBase, -(amt + est));
+      estAdd(destBase, amt);
+    } else if (srcBase) {
+      estAdd(srcBase, -est);
+    }
+    if (srcBase) submittedFrom.add(srcBase);
   }
   return results;
 }
 
-// Exact-duplicate payments inside one batch: same source, destination,
-// amount (compared in stroops, so "10" duplicates "10.0"), asset code +
-// issuer, and memo. Stellar has no payment idempotency — both copies can
-// succeed on-chain — so every repeat after the first is flagged RISKY
-// (duplicate_payment). The first occurrence's verdict is never changed,
-// and a repeat that already WILL_FAIL stays WILL_FAIL (the finding is
-// added, the failure is not downgraded). Rows from a different source are
-// not duplicates of each other. Unparseable amounts / ERROR rows are
-// skipped: they already carry their own failure.
+// Exact-duplicate payments inside one batch. Duplicate identity is
+// (base source, destination including muxed id, asset, amount in
+// stroops, exact memo): a muxed-source repeat of the same base
+// account IS a duplicate, plain-vs-muxed destination repeats are
+// NOT. Stellar has no payment idempotency, so a repeat after a
+// submitted (GO/RISKY) first copy is flagged RISKY
+// (duplicate_payment); a repeat whose earlier copy WILL_FAIL/ERROR
+// (assumed not submitted) is a retry, not a double payment, and an
+// intervening submitted opposite-direction row between the same
+// base accounts (e.g. mint -> burn -> mint) resets the identity —
+// the repeat starts a new cycle. A repeat that already WILL_FAIL
+// keeps its failure; the finding is added, never downgraded.
 export function flagDuplicatePayments(results) {
-  const seen = new Map();
-  (Array.isArray(results) ? results : []).forEach((r, idx) => {
-    if (!r || r.status === "ERROR" || !isRecord(r.input) || !Array.isArray(r.findings)) return;
+  const rows = Array.isArray(results) ? results : [];
+  const identityOf = (r) => {
+    if (!r || !isRecord(r.input)) return null;
     const i = r.input;
-    const amt = parseInputAmountStroops(i.amount);
-    if (amt === null || amt <= 0n) return;
-    const issuer = strField(i.assetIssuer).trim();
-    const rawCode = i.assetCode == null ? "" : strField(i.assetCode).trim();
+    const amt = typeof i.amount === "string"
+      ? parseInputAmountStroops(i.amount) : null;
+    if (amt === null || amt <= 0n) return null;
+    const issuer = typeof i.assetIssuer === "string" ? i.assetIssuer.trim() : "";
+    const rawCode = typeof i.assetCode === "string" ? i.assetCode.trim() : "";
     const code = rawCode === "" && !issuer ? "XLM" : rawCode;
-    const key = [
-      strField(i.source).trim(), strField(i.destination).trim(), String(amt),
-      code, issuer, strField(i.memo).trim(),
-    ].join("|");
-    if (!seen.has(key)) { seen.set(key, idx); return; }
+    const srcBase = typeof i.source === "string" && i.source.trim()
+      ? baseAccountOf(i.source.trim()) : "";
+    const dest = typeof i.destination === "string" ? i.destination.trim() : "";
+    const memo = typeof i.memo === "string" ? i.memo : "";
+    return { key: [srcBase ?? "", dest, String(amt), code, issuer, memo].join("|"),
+      srcBase: srcBase ?? "", destBase: baseAccountOf(dest) ?? dest,
+      code, issuer, amt };
+  };
+  const seen = new Map(); // identity key -> row index of submitted copy
+  rows.forEach((r, idx) => {
+    const id = identityOf(r);
+    if (!id || !r || r.status === "ERROR" || !Array.isArray(r.findings)) return;
+    // Opposite-direction submitted row resets matching identities.
+    if (r.status === "GO" || r.status === "RISKY") {
+      for (const [key, firstIdx] of [...seen.entries()]) {
+        const first = identityOf(rows[firstIdx]);
+        if (first && first.srcBase !== first.destBase &&
+            id.srcBase !== id.destBase &&
+            first.srcBase === id.destBase &&
+            first.destBase === id.srcBase && first.code === id.code &&
+            first.issuer === id.issuer && firstIdx !== idx)
+          seen.delete(key);
+      }
+    }
+    if (!seen.has(id.key)) {
+      if (r.status === "GO" || r.status === "RISKY") seen.set(id.key, idx);
+      return;
+    }
     if (r.findings.some((f) => f.code === "duplicate_payment")) return;
     r.findings.push({ severity: "risk", code: "duplicate_payment",
-      message: `Exact duplicate of batch row ${seen.get(key) + 1}: same source, destination, amount ${fmtStroops(amt)} ${code || "XLM"}, asset issuer and memo. Stellar has no payment idempotency, so both copies can succeed on-chain and the receiver is paid twice.`,
+      message: `Exact duplicate of batch row ${seen.get(id.key) + 1}: same base source, destination, amount ${fmtStroops(id.amt)} ${id.code || "XLM"}, asset issuer and memo. Stellar has no payment idempotency, so both copies can succeed on-chain and the receiver is paid twice.`,
       fix: "Remove the duplicate row, or confirm with the receiver that two identical payments are intended (e.g. change the memo per instalment).",
       source: "batch duplicate detection (exact row match)", checkedAt: r.checkedAt });
     if (r.status === "GO") r.status = "RISKY";

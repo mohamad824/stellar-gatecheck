@@ -11,7 +11,7 @@
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
-| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 501 tes lulus di master v2.1.1, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1/#2/#3 dengan miss diterbitkan (#3 208 baris akurasi 95,2%, precision 96,4%, recall 94,7%, F1 95,5%, exact 93,8% (13 miss diterbitkan)), verify:benchmarks 87 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
+| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 516 tes lulus di master v2.1.2, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1–#5 dengan miss diterbitkan (#4 blind 192 baris exact 73,4% (51 miss), #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan)), verify:benchmarks 125 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
 | Distribusi npm | **Ready** | `stellar-gatecheck@2.1.0` terbit 16 Des 2026, maintainer mzul7734, terverifikasi registry (dist-tag latest 2.1.0; v2.1.1 belum publish, menunggu go-ahead maintainer). Unduhan/pengguna belum terbukti. |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
@@ -48,7 +48,7 @@ Status saat ini terhadap 2.1.1 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
-- [x] Tes penuh lulus pada pin dan hasilnya tercatat (501/501 pada
+- [x] Tes penuh lulus pada pin dan hasilnya tercatat (516/516 pada
   master v2.1.1; ulangi pada pin berikutnya).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   + `npm run verify:benchmarks`

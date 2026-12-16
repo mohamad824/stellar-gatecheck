@@ -22,7 +22,7 @@ test("GO: trustline present, within limit, known issuer", () => {
 });
 
 test("WILL_FAIL op_no_trust", () => {
-  const r = evaluatePayment(pay(), ctx(acct([{ asset_type: "native", balance: "10" }])));
+  const r = evaluatePayment(pay(), ctx(acct([{ asset_type: "native", balance: "10.0000000" }])));
   assert.equal(r.status, "WILL_FAIL");
   assert.ok(r.findings.some((f) => f.code === "op_no_trust"));
 });
@@ -48,7 +48,7 @@ test("WILL_FAIL nonexistent destination", () => {
 });
 
 test("WILL_FAIL memo-required without memo; GO with memo", () => {
-  const a = acct([tl()], { data: { "config.memo_required": btoa("1") } });
+  const a = acct([tl()], { subentry_count: 2, data: { "config.memo_required": btoa("1") } });
   assert.equal(evaluatePayment(pay(), ctx(a)).status, "WILL_FAIL");
   assert.equal(evaluatePayment(pay({ memo: "12345" }), ctx(a)).status, "GO");
 });

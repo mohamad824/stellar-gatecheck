@@ -247,7 +247,7 @@ function buildTx(ops, kp = SDK.Keypair.random()) {
 test("xdr: summary exposes dangerous operation fields", () => {
   const asset = new SDK.Asset("USDC", USDC);
   const { tx } = buildTx([
-    SDK.Operation.changeTrust({ asset, limit: "123.456" }),
+    SDK.Operation.changeTrust({ asset, limit: "123.4560000" }),
     SDK.Operation.setTrustLineFlags({ trustor: DEST, asset,
       flags: { authorized: true, clawbackEnabled: true } }),
     SDK.Operation.createClaimableBalance({ asset, amount: "5",

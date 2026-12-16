@@ -68,11 +68,11 @@ const row = (status, amount, extra = {}) => ({ status,
   feeEstimate: { modeXlm: "0.0000100" },
   provenance: { ledgerSequence: 42, checkedAt: "2026-12-16T00:00:00Z", freshness: { state: "fresh" } },
   context: { account: { balances: [{ asset_code: "USDC",
-      asset_issuer: KNOWN_ISSUERS.USDC.issuer, balance: "0", limit: "12.0000000",
-      buying_liabilities: "0", is_authorized: true }] },
+      asset_issuer: KNOWN_ISSUERS.USDC.issuer, balance: "0.0000000", limit: "12.0000000",
+      buying_liabilities: "0.0000000", is_authorized: true }] },
     sourceAccount: { balances: [{ asset_code: "USDC",
-      asset_issuer: KNOWN_ISSUERS.USDC.issuer, balance: "100",
-      selling_liabilities: "0" }], subentry_count: 1 },
+      asset_issuer: KNOWN_ISSUERS.USDC.issuer, balance: "100.0000000",
+      selling_liabilities: "0.0000000" }], subentry_count: 1 },
     baseReserveStroops: 5000000 },
   ...extra });
 
@@ -82,7 +82,7 @@ test("P1 optimizer: duplicates, aggregates, fees, signer groups, exports", () =>
     { status: "BLOCKED_ON_RECIPIENT", steps: [{ kind: "change_trust",
       signerRole: "recipient", signer: DEST, reserveLockedXlm: "0.5000000",
       idempotencyKey: "k1", title: "Open trustline",
-      params: { assetCode: "USDC", assetIssuer: KNOWN_ISSUERS.USDC.issuer, limit: "100" } }] }];
+      params: { assetCode: "USDC", assetIssuer: KNOWN_ISSUERS.USDC.issuer, limit: "100.0000000" } }] }];
   const opt = optimizeBatch(results, plans);
   assert.equal(opt.schema, "stellar-gatecheck/batch-optimizer@1");
   assert.equal(opt.duplicates.length, 1);

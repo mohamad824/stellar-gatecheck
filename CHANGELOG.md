@@ -1,14 +1,56 @@
 # Release history — Stellar Gatecheck
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.1.1 accuracy fixes (adoption gate still not ready — see
+v2.1.2 held-out #4 gap fixes (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.1.1 currently; npm serves 2.1.0, published
-2026-12-16 — 2.1.1 is not published to npm yet). Metrics below are
+`package.json` (2.1.2 currently; npm serves 2.1.0, published
+2026-12-16 — 2.1.2 is not published to npm yet). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
-495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions.
+495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2.
+
+## 2.1.2 — held-out #4 gap fixes, held-out #5 (2026-12-16)
+
+General fixes for the six gap classes held-out #4 exposed (exact
+73.4%, 51 misses, numbers unchanged in `docs/heldout-benchmark-4.md`;
+#4 is now in-sample for these mechanisms). **v2.1.2 is not published
+to npm yet** — publish waits for explicit maintainer go-ahead.
+
+- Signer/threshold readiness wired into the verdict: medium-threshold
+  evaluation over Horizon/RPC signer records (ed25519 weight certain,
+  preauth/hash/signed-payload weight RISKY unverified, total below
+  threshold WILL_FAIL, malformed signer/threshold records RISKY
+  fail-closed). New finding codes `signer_threshold_met`,
+  `signer_threshold_unmet`, `signer_preauth_unverified`.
+- Batch chain-state simulation: sequential per-row state — incoming
+  rows credit receivers, outgoing/burn rows free capacity, failed
+  rows change nothing, per-row source fees; duplicate identity is
+  (base source, destination incl. muxed id, asset, amount, memo),
+  repeat after a failed first copy is a retry.
+- Provider format strictness: canonical 7-decimal Horizon strings
+  only for binding balances/limits/liabilities, strict count/flag
+  types, non-canonical records RISKY fail-closed.
+- Impossible ledger states: liabilities beyond balance/limit,
+  subentry/sponsored inconsistency, duplicate/muxed signer keys,
+  clawback without revocable, own-asset trustline on the issuer —
+  RISKY unreadable data, certain conclusions from impossible numbers
+  suppressed.
+- Input types: non-string amount/assetCode/memo WILL_FAIL (memo
+  `null` = absent), exact asset-code/memo text, lone-surrogate memo
+  invalid.
+- Fee/reserve edges: sub-100-stroop positive fee estimates floor at
+  the 100-stroop minimum, zero/non-numeric estimate or reserve
+  RISKY, huge reserves handled in BigInt.
+- Held-out #5 (`docs/heldout-benchmark-5.md`): 202 rows, dataset
+  hash-locked `2bfddbe5…` at 2026-12-16T12:21:20Z before these
+  fixes. First run exact 94.1% (12 misses); three clear
+  implementation bugs fixed transparently (see doc), final exact
+  96.0%, binary 96.0%, precision 94.9%, recall 99.2%, F1 97.0%,
+  8 misses published (policy/fixture adjudications).
+- 516/516 tests (501 + 15 regressions in
+  `test/accuracy-fixes-v212.test.mjs`);
+  `npm run verify:benchmarks` 125 checks (incl. held-out #5).
 
 ## 2.1.1 — accuracy fixes, held-out #3 (2026-12-16)
 

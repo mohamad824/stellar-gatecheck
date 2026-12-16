@@ -68,7 +68,7 @@ test("sponsor recovery and readiness blockers", () => {
   assert.equal(buildReclaimPlan([r], "GA").eligibleCount, 0);
 
   // Claimable now but no trustline: CLAIMABLE_NOW with blocker, not stranded.
-  const accounts = new Map([["GA", { balances: [{ asset_type: "native", balance: "5" }] }]]);
+  const accounts = new Map([["GA", { balances: [{ asset_type: "native", balance: "5.0000000" }] }]]);
   const r2 = auditBalance(bal([{ destination: "GA", predicate: { unconditional: true } }]),
     { ...ctx, claimantAccounts: accounts });
   assert.equal(r2.class, "CLAIMABLE_NOW");

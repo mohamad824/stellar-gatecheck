@@ -92,9 +92,19 @@ server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
 
+## v2.1.2
+
+Gap-fix release (516 tests): signer/threshold readiness in the
+verdict, sequential batch chain-state simulation, provider format
+strictness, impossible-ledger-state detection, input-type and
+fee/reserve edges; held-out #5 202 rows exact 96.0% hash-locked
+before the fixes (held-out #4 blind exact 73.4% exposed the gaps).
+Not published to npm yet (npm serves v2.1.0). Gates unchanged:
+A–E conditional, F Adoption not ready.
+
 ## v2.1.1
 
-Accuracy-fix release (501 tests): clawback trustline-only, muxed
+Accuracy-fix release (501-test state): clawback trustline-only, muxed
 source decoded to the base account, self-payment netting + batch
 fee-pool aggregation (minimum fee certain, p90 estimate aggregate
 RISKY); held-out #3 208 rows exact 93.8% hash-locked before the

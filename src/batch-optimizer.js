@@ -3,7 +3,8 @@
 // ordering/dependencies and simulateRepair; adds duplicate groups,
 // aggregate sender/destination totals vs capacity, fee + reserve totals,
 // signer grouping, per-party actions, and JSON/CSV/manifest export.
-import { toStroops, parseInputAmountStroops, fmtStroops, summarize } from "./core.js";
+import { toStroops, parseInputAmountStroops, fmtStroops, summarize,
+  baseAccountOf } from "./core.js";
 import { analyzeBatch, responsibleParty, repairability } from "./intelligence.js";
 import { simulateRepair } from "./repair-simulation.js";
 import { csvEscape } from "./csv.js";
@@ -43,10 +44,19 @@ function nativeSpendableOf(acct, balanceEntry, baseReserveStroops) {
 export function duplicateGroups(results) {
   const seen = new Map();
   results.forEach((r, idx) => {
-    const i = r.input || {}, amt = parseInputAmountStroops(i.amount);
+    const i = r.input || {};
+    const amt = typeof i.amount === "string"
+      ? parseInputAmountStroops(i.amount) : null;
     if (amt === null) return;
-    const k = [(i.source || "").trim(), (i.destination || "").trim(), String(amt),
-      assetKey(i), (i.memo || "").trim()].join("|");
+    // Same duplicate identity as core flagDuplicatePayments: base
+    // source (muxed-source repeat counts), exact destination
+    // including muxed id, exact memo.
+    const srcBase = typeof i.source === "string" && i.source.trim()
+      ? baseAccountOf(i.source.trim()) ?? i.source.trim() : "";
+    const k = [srcBase,
+      typeof i.destination === "string" ? i.destination.trim() : "",
+      String(amt), assetKey(i),
+      typeof i.memo === "string" ? i.memo : ""].join("|");
     if (!seen.has(k)) seen.set(k, []);
     seen.get(k).push(idx + 1);
   });

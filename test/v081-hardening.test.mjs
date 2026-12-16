@@ -22,7 +22,7 @@ const USDC = KNOWN_ISSUERS.USDC.issuer;
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 test("v081 version consistency: package, lock, REST, MCP, CLI, docs", () => {
-  assert.equal(VERSION, "2.1.1");
+  assert.equal(VERSION, "2.1.2");
   assert.equal(JSON.parse(read("package.json")).version, VERSION);
   assert.equal(JSON.parse(read("package-lock.json")).version, VERSION);
   assert.equal(REST_DEFAULT_VERSION, VERSION);
@@ -120,16 +120,22 @@ const ledgerBody = (closedAt = new Date().toISOString()) =>
     base_reserve_in_stroops: 5000000 }] } });
 const acctBody = { id: DEST, sequence: "7", subentry_count: 1, num_sponsoring: 0,
   num_sponsored: 0, flags: { auth_required: false, auth_revocable: false, auth_immutable: false, auth_clawback_enabled: false }, data: {}, balances: [
-    { asset_type: "native", balance: "100.0000000", selling_liabilities: "0",
-      buying_liabilities: "0" },
+    { asset_type: "native", balance: "100.0000000", selling_liabilities: "0.0000000",
+      buying_liabilities: "0.0000000" },
     { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC,
-      balance: "500.0000000", limit: "1000.0000000", buying_liabilities: "0",
-      selling_liabilities: "0", is_authorized: true }] };
+      balance: "500.0000000", limit: "1000.0000000", buying_liabilities: "0.0000000",
+      selling_liabilities: "0.0000000", is_authorized: true }] };
 const horizonFetch = (over = {}) => async (url) => {
   if (url.includes("/ledgers")) return over.ledgers ? over.ledgers() : jsonRes(200, ledgerBody());
   if (url.includes("/fee_stats")) return over.fee ? over.fee()
     : jsonRes(200, { fee_charged: { mode: "100", p90: "200" } });
-  if (url.includes("/accounts/")) return over.account ? over.account(url) : jsonRes(200, { ...acctBody, id: url.split("/accounts/")[1] });
+  if (url.includes("/accounts/")) {
+    if (over.account) return over.account(url);
+    const id = url.split("/accounts/")[1];
+    return jsonRes(200, { ...acctBody, id,
+      ...(id === USDC ? { subentry_count: 0,
+        balances: acctBody.balances.filter((b) => b.asset_type === "native") } : {}) });
+  }
   if (url.includes("/assets")) return jsonRes(200, { _embedded: { records: [
     { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC,
       balances: { authorized: "1000" }, accounts: { authorized: 10 }, flags: {} }] } });
