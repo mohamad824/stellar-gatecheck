@@ -13,7 +13,9 @@ published to npm — see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-preflight/ ·
-Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
+Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html ·
+Release: https://github.com/mohamad824/stellar-preflight/releases/tag/v2.0.0
+(final, with tarball asset)
 
 ## The problem (30 seconds)
 
@@ -30,6 +32,8 @@ with ordered repair plans, independent of any wallet or executor, and
 it never touches keys.
 
 ## Try it (one flow)
+
+Requires Node.js **>= 22.12.0** (`engines` in `package.json`).
 
 ```bash
 git clone https://github.com/mohamad824/stellar-preflight
@@ -106,6 +110,18 @@ dead, locking 1,889.5 XLM of sponsor reserve, dominated by old
 low-value airdrop tokens — proof the problem is real, not that it is a
 large market (`data/claimable-scan.json`, `npm run scan-claimable`).
 
+Two advisory layers sit beside the verdict, never inside it: dynamic
+issuer verification (SEP-1 `stellar.toml` two-way binding, fail-closed
+UNKNOWN, identity is never a safety label) and a path-payment quote
+option in repair plans (Horizon `/paths`, exact slippage bound, 30 s
+TTL, advisory only — re-quote and re-preflight before signing).
+Receipt digests can be anchored on testnet in the Receipt Anchor
+Soroban contract
+`CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`
+(first-anchor-wins; anchoring proves the digest existed by that
+ledger, not that the verdict was correct;
+[docs/receipt-anchor.md](docs/receipt-anchor.md), `data/anchor.json`).
+
 ## Evidence (per tier, never combined)
 
 - **Seeded testnet ground truth 54/54**: 25/25 recipient + 5/5 sender +
@@ -117,7 +133,7 @@ large market (`data/claimable-scan.json`, `npm run scan-claimable`).
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 474/474 unit tests pass (`npm test`).
+  mock-tested only). 479/479 unit tests pass (`npm test`).
 - **Benchmark, per tier** ([docs/benchmark.md](docs/benchmark.md)):
   mock 128 rows accuracy 96.1%, recall 98.5%, FPR 6.7% (re-run
   2026-12-16); preserved testnet 26 rows accuracy 96.2%, recall 94.4%,
@@ -181,7 +197,10 @@ simulation, not proven savings; measure your own failure rate first.
 - Evidence & market: [benchmark](docs/benchmark.md) ·
   [wild accounts](docs/wild-accounts.md) ·
   [market validation](docs/market-validation-report.md) ·
-  [pilot program](docs/pilot-validation.md) (targets, zero completed) ·
+  [pilot program](docs/pilot-program.md) (targets, zero completed) ·
+  [receipt anchor](docs/receipt-anchor.md) ·
+  [SEP-41/SAC verification](docs/sep41-sac-verification.md) ·
+  [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
   [release notes v2.0.0](docs/release-notes-2.0.0.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
