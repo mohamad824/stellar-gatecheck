@@ -175,3 +175,13 @@ export class FailoverProvider implements LedgerProvider {
 }
 export function createProvider(opts?: { kind?: "horizon" | "rpc"; provider?: string; network?: string; fetchFn?: typeof fetch } & HorizonProviderOpts & RpcProviderOpts): LedgerProvider;
 export function asProvider(client: LedgerProvider | Record<string, unknown>): LedgerProvider;
+
+// Declared for completeness (runtime exports added after the typed core):
+export declare function buildPathsPath(...args: any[]): any;
+export declare function computeRetryDelayMs(...args: any[]): any;
+export declare function createCircuitBreaker(...args: any[]): any;
+export declare function parseClosedAt(...args: any[]): any;
+export declare function parseLedgerSequence(...args: any[]): any;
+export declare function parseRetryAfterMs(...args: any[]): any;
+export declare function parseStroopsInt(...args: any[]): any;
+export declare function validateFeeEstimate(...args: any[]): any;

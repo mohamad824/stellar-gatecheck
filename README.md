@@ -1,5 +1,7 @@
 # Stellar Pre-Flight
 
+[![CI](https://github.com/mohamad824/stellar-preflight/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-preflight/actions/workflows/ci.yml)
+
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
 **The check a Stellar payment should pass before it is sent.** Paste a

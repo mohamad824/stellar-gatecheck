@@ -65,9 +65,18 @@
       "types": "./src/claimable.d.ts",
       "default": "./src/claimable.js"
     },
-    "./savings": "./src/savings.js",
-    "./approval": "./src/approval.js",
-    "./sdp": "./src/sdp.js",
+    "./savings": {
+      "types": "./src/savings.d.ts",
+      "default": "./src/savings.js"
+    },
+    "./approval": {
+      "types": "./src/approval.d.ts",
+      "default": "./src/approval.js"
+    },
+    "./sdp": {
+      "types": "./src/sdp.d.ts",
+      "default": "./src/sdp.js"
+    },
     "./tracking": {
       "types": "./src/tracking.d.ts",
       "default": "./src/tracking.js"
@@ -76,37 +85,110 @@
       "types": "./src/xdr.d.ts",
       "default": "./src/xdr.js"
     },
-    "./intelligence": "./src/intelligence.js",
-    "./asset": "./src/asset.js",
-    "./issuer-verification": "./src/issuer-verification.js",
-    "./failure-intelligence": "./src/failure-intelligence.js",
-    "./guardian": "./src/guardian.js",
-    "./repair-simulation": "./src/repair-simulation.js",
-    "./rest": "./src/rest.js",
-    "./batch-optimizer": "./src/batch-optimizer.js",
-    "./metrics": "./src/metrics.js",
-    "./csv": "./src/csv.js",
-    "./benchmark-v2": "./src/benchmark-v2.js",
-    "./version": "./src/version.js",
+    "./intelligence": {
+      "types": "./src/intelligence.d.ts",
+      "default": "./src/intelligence.js"
+    },
+    "./asset": {
+      "types": "./src/asset.d.ts",
+      "default": "./src/asset.js"
+    },
+    "./issuer-verification": {
+      "types": "./src/issuer-verification.d.ts",
+      "default": "./src/issuer-verification.js"
+    },
+    "./failure-intelligence": {
+      "types": "./src/failure-intelligence.d.ts",
+      "default": "./src/failure-intelligence.js"
+    },
+    "./guardian": {
+      "types": "./src/guardian.d.ts",
+      "default": "./src/guardian.js"
+    },
+    "./repair-simulation": {
+      "types": "./src/repair-simulation.d.ts",
+      "default": "./src/repair-simulation.js"
+    },
+    "./rest": {
+      "types": "./src/rest.d.ts",
+      "default": "./src/rest.js"
+    },
+    "./batch-optimizer": {
+      "types": "./src/batch-optimizer.d.ts",
+      "default": "./src/batch-optimizer.js"
+    },
+    "./metrics": {
+      "types": "./src/metrics.d.ts",
+      "default": "./src/metrics.js"
+    },
+    "./csv": {
+      "types": "./src/csv.d.ts",
+      "default": "./src/csv.js"
+    },
+    "./benchmark-v2": {
+      "types": "./src/benchmark-v2.d.ts",
+      "default": "./src/benchmark-v2.js"
+    },
+    "./version": {
+      "types": "./src/version.d.ts",
+      "default": "./src/version.js"
+    },
     "./concurrency": {
+      "types": "./src/concurrency.d.ts",
       "default": "./src/concurrency.js"
     },
-    "./nonce-store": "./src/nonce-store.js",
-    "./policy": "./src/policy.js",
-    "./spending-reservations": "./src/spending-reservations.js",
-    "./observability": "./src/observability.js",
-    "./webhooks": "./src/webhooks.js",
-    "./anomaly": "./src/anomaly.js",
-    "./fee-advice": "./src/fee-advice.js",
-    "./signer-readiness": "./src/signer-readiness.js",
-    "./ssrf": "./src/ssrf.js",
-    "./redact": "./src/redact.js",
+    "./nonce-store": {
+      "types": "./src/nonce-store.d.ts",
+      "default": "./src/nonce-store.js"
+    },
+    "./policy": {
+      "types": "./src/policy.d.ts",
+      "default": "./src/policy.js"
+    },
+    "./spending-reservations": {
+      "types": "./src/spending-reservations.d.ts",
+      "default": "./src/spending-reservations.js"
+    },
+    "./observability": {
+      "types": "./src/observability.d.ts",
+      "default": "./src/observability.js"
+    },
+    "./webhooks": {
+      "types": "./src/webhooks.d.ts",
+      "default": "./src/webhooks.js"
+    },
+    "./anomaly": {
+      "types": "./src/anomaly.d.ts",
+      "default": "./src/anomaly.js"
+    },
+    "./fee-advice": {
+      "types": "./src/fee-advice.d.ts",
+      "default": "./src/fee-advice.js"
+    },
+    "./signer-readiness": {
+      "types": "./src/signer-readiness.d.ts",
+      "default": "./src/signer-readiness.js"
+    },
+    "./ssrf": {
+      "types": "./src/ssrf.d.ts",
+      "default": "./src/ssrf.js"
+    },
+    "./redact": {
+      "types": "./src/redact.d.ts",
+      "default": "./src/redact.js"
+    },
     "./sep41": {
       "types": "./src/sep41.d.ts",
       "default": "./src/sep41.js"
     },
-    "./anchor": "./src/anchor.js",
-    "./path-quote": "./src/path-quote.js"
+    "./anchor": {
+      "types": "./src/anchor.d.ts",
+      "default": "./src/anchor.js"
+    },
+    "./path-quote": {
+      "types": "./src/path-quote.d.ts",
+      "default": "./src/path-quote.js"
+    }
   },
   "bin": {
     "stellar-preflight": "cli.mjs"
@@ -169,7 +251,35 @@
     "docs/pilot-program.md",
     "docs/video-demo-script.md",
     "docs/benchmark-reproducibility.md",
-    "scripts/verify-benchmarks.mjs"
+    "scripts/verify-benchmarks.mjs",
+    "src/savings.d.ts",
+    "src/approval.d.ts",
+    "src/sdp.d.ts",
+    "src/intelligence.d.ts",
+    "src/asset.d.ts",
+    "src/issuer-verification.d.ts",
+    "src/failure-intelligence.d.ts",
+    "src/guardian.d.ts",
+    "src/repair-simulation.d.ts",
+    "src/rest.d.ts",
+    "src/batch-optimizer.d.ts",
+    "src/metrics.d.ts",
+    "src/csv.d.ts",
+    "src/benchmark-v2.d.ts",
+    "src/version.d.ts",
+    "src/concurrency.d.ts",
+    "src/nonce-store.d.ts",
+    "src/policy.d.ts",
+    "src/spending-reservations.d.ts",
+    "src/observability.d.ts",
+    "src/webhooks.d.ts",
+    "src/anomaly.d.ts",
+    "src/fee-advice.d.ts",
+    "src/signer-readiness.d.ts",
+    "src/ssrf.d.ts",
+    "src/redact.d.ts",
+    "src/anchor.d.ts",
+    "src/path-quote.d.ts"
   ],
   "engines": {
     "node": ">=22.12.0"

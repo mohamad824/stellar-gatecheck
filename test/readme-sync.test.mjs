@@ -54,8 +54,12 @@ test("version/engine agree across package, lockfile, src, README, evidence", () 
   for (const [key, val] of Object.entries(pkg.exports)) {
     const target = typeof val === "string" ? val : val.default;
     assert.ok(existsSync(new URL(target, root)), `export ${key} -> ${target}`);
-    if (typeof val === "object" && val.types)
-      assert.ok(existsSync(new URL(val.types, root)), `types ${key}`);
+    // Every one of the 35 exports (root + 34 subpaths) carries TypeScript
+    // declarations, and the .d.ts ships in the npm tarball file list.
+    assert.ok(typeof val === "object" && val.types, `types declared ${key}`);
+    assert.ok(existsSync(new URL(val.types, root)), `types ${key}`);
+    assert.ok(pkg.files.includes(val.types.replace("./", "")),
+      `types packaged ${key}`);
   }
   for (const f of pkg.files)
     assert.ok(existsSync(new URL(f, root)), `files entry ${f}`);

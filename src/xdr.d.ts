@@ -21,3 +21,5 @@ export function decodeXdrSummary(xdr: string, SDK: unknown, network: string,
 };
 export function wrapFeeBump(signedInnerXdr: string, sponsor: string, SDK: unknown,
   network?: string, feeStroops?: number, opts?: { networkPassphrase?: string }): string;
+export declare function summarizeOperation(...args: any[]): any;
+export declare function summarizeTransaction(...args: any[]): any;

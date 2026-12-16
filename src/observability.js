@@ -373,9 +373,12 @@ export function createHealthChecker(opts = {}) {
       const result = await Promise.race([
         Promise.resolve().then(run),
         new Promise((_, reject) => {
+          // No unref(): if the check hangs and nothing else holds the
+          // event loop, an unref'd timer lets the process/test runner
+          // exit with this promise still pending (CI Node 22 cancelled
+          // 5 tests). The timer is always cleared in finally below.
           timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs}ms`)),
             timeoutMs);
-          if (timer.unref) timer.unref();
         }),
       ]);
       const latencyMs = Date.now() - t0;

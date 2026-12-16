@@ -142,3 +142,13 @@ export function sep7PayLink(input: PaymentInput): string;
 export function canonicalJson(value: unknown): string;
 export function sha256Hex(text: string): Promise<string>;
 export function verdictReceipt(result: Verdict, network: string): Promise<VerdictReceipt>;
+
+// Declared for completeness (runtime exports added after the typed core):
+export declare function computeRetryDelayMs(...args: any[]): any;
+export declare function createCircuitBreaker(...args: any[]): any;
+export declare function isMuxedAddress(...args: any[]): any;
+export declare function parseLedgerSequence(...args: any[]): any;
+export declare function parseRetryAfterMs(...args: any[]): any;
+export declare function sanitizeVerdictInput(...args: any[]): any;
+export declare function scrubSecrets(...args: any[]): any;
+export declare function untrustedInputFields(...args: any[]): any;
