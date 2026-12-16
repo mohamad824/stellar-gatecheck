@@ -9,7 +9,7 @@ maintainer go-ahead.
   CSV batch, stellar.toml, asset spec, federation, address parsers
   with roundtrip/shape invariants), corpus seeds in `fuzz/corpus/`,
   scheduled mutation fuzzing in CI (`scripts/fuzz.mjs`), corpus
-  regression test (519 tests).
+  regression test (519 tests). First ClusterFuzzLite run found a real bug: amounts above int64 stroops were accepted by the parser and broke format/reparse roundtrip; `toStroops` now rejects them and the crash input is a corpus seed.
 - Signed releases: tag-triggered workflow packs the tarball, runs
   the full test suite, and attaches SLSA provenance
   (slsa-github-generator) plus the tarball to the GitHub Release.
