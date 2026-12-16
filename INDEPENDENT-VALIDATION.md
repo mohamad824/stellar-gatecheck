@@ -185,3 +185,12 @@ plainly; npm still serves 2.1.0 — v2.1.4 is not published to npm.
   payment — the gatecheck verdict is still required before signing.
 - **Exports:** root + 35 subpaths (36 exports, all with TypeScript
   declarations, `npm run typecheck` green).
+- **Counts, stated exactly:** 5,276 property evaluations (zero
+  invariant violations at the fixed seed; the split-payment
+  underpayment above was found by this suite and fixed), 57 Horizon
+  failure scenarios across roles/modes (ten partial-data GO cases
+  found and fixed fail-closed, bugs 1–2 above), 568/568 declared
+  tests green in CI, and the v2.1.4 GitHub Release carries the
+  tarball plus SLSA provenance
+  (`stellar-gatecheck-2.1.4.tgz.intoto.jsonl`) — the second signed
+  release after v2.1.3.

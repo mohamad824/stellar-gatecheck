@@ -14,7 +14,7 @@
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
 | A. Functionality | **conditional** | 568 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, held-out #3 208 baris akurasi 95,2%, precision 96,4%, recall 94,7%, F1 95,5%, exact 93,8% (13 miss diterbitkan), held-out #4 blind 192 baris exact 73,4% (51 miss, celah signer/batch-chain/provider-format), held-out #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan), path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
-| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit manusia eksternal (`npm audit` resmi 0 kerentanan via Actions 16 Des 2026, CodeQL produk 0 alert tersisa, Scorecard 3,7/10 — paket lengkap `INDEPENDENT-VALIDATION.md`), CI berjalan di GitHub Actions, tetapi batas identitas host tidak terpecahkan di modul. |
+| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit manusia eksternal (`npm audit` resmi 0 kerentanan via Actions 16 Des 2026, CodeQL produk 0 alert tersisa, Scorecard 6,3/10 — paket lengkap `INDEPENDENT-VALIDATION.md`), CI berjalan di GitHub Actions, tetapi batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
 | E. Experience | **conditional** | Quickstart 5 menit + dokumen lengkap; instalasi dari npm (`stellar-gatecheck@2.1.0`, terbit 16 Des 2026) atau clone, deklarasi TypeScript 36/36 ekspor (sebagian permisif `any`), tanpa uji pengguna. |
@@ -277,22 +277,24 @@ selaras versi.
 
 **Yang gagal/kurang:**
 
-- Instalasi hanya dari clone; nama npm yang intuitif milik proyek lain —
-  gesekan dan risiko salah instal yang nyata.
+- npm melayani `stellar-gatecheck@2.1.0` (terbit 16 Des 2026);
+  v2.1.4 belum publish menunggu go-ahead Zul, jadi pengguna npm
+  belum mendapat pengerasan v2.1.1–v2.1.4 — instalasi terbaru dari
+  clone. Gesekan versi ini nyata dan dinyatakan.
 - Deklarasi TypeScript mencakup 36/36 ekspor, tetapi API dinamis
   dinyatakan permisif (`any`) — kontrak terdokumentasi tetap di
   `docs/api.md`, bukan di tipe.
 - `docs/metrics.md` menampilkan baris gabungan 154 di tabel utama
   (berlabel jangan-headline, tetapi mudah salah kutip melawan aturan
-  per-tier). Dokumen versi/angka disapu sinkron ke v2.1.3 pada
-  16 Des 2026 (benchmark/held-out/wild/tools/tes/versi); dokumen
+  per-tier). Dokumen versi/angka disapu sinkron ke v2.1.4 pada
+  17 Des 2026 (benchmark/held-out/wild/tools/tes/versi); dokumen
   historis bertanggal (release notes lama, audit v0.9.1, master-upgrade)
   sengaja mempertahankan angka zamannya.
 - Tidak ada bukti uji pengguna; pengalaman dinilai dari artefak, bukan
   dari pengguna nyata.
 
-**Kriteria keluar ke ready:** keputusan distribusi (npm ber-scope atau
-clone-only yang dinyatakan sebagai keputusan 1.0), cakupan tipe yang
+**Kriteria keluar ke ready:** npm diterbitkan sinkron dengan versi
+repo terbaru (menunggu go-ahead Zul), cakupan tipe yang
 diputuskan dan dilengkapi/dinyatakan, dokumen tertinggal di atas
 diselaraskan, dan minimal satu evaluasi pengembang eksternal tercatat.
 
