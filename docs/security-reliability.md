@@ -9,7 +9,7 @@
 - Conservative claimable classification: PROVABLY_DEAD only when proven for
   every predicate anchor and clawback disabled; otherwise weaker labels.
 - Provenance on every verdict; GO explicitly not a guarantee.
-- Tests: 71/71 unit/integration (incl. defensibility suite), ground truth
+- Tests: 256/256 unit/integration (RC 1.0.0-rc.1), ground truth
   54/54, benchmark 154 rows with published misses.
 - Known risks: Horizon public rate limits and EOL direction (RPC migration
   planned); registry of 7 issuers; no SAC/SEP-41/federation checks yet;

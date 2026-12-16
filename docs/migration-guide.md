@@ -1,5 +1,9 @@
 # Migration guide
 
+## v0.9.3 → 1.0.0-rc.1
+
+Additive only: new `./policy` and `./observability` subpaths, dashboard/risk-label display over the unchanged verdict schema, REST correlation-id header + additive health/schema fields. No verdict, proposal, approval, REST `rest@1`, or MCP tool schema changes. Policy daily-spend state must come from the host; observability redaction cannot be disabled.
+
 ## v0.8.1 → v0.9.0
 
 No verdict, proposal, approval-payload, REST `rest@1`, or MCP tool

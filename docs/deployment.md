@@ -1,0 +1,187 @@
+# Deployment — Stellar Pre-Flight
+
+> Keadaan repo pada versi **1.0.0-rc.1**. Dokumen ini menjelaskan mode jalan
+> yang benar-benar ada di repo dan batasnya. **Tidak ada layanan hosted
+> yang disediakan proyek, tidak ada paket npm yang diterbitkan, tidak ada
+> Dockerfile/compose/manifest platform, dan CI belum ter-track di repo.**
+> Mode hosted apa pun adalah deployment operator sendiri dengan tanggung
+> jawab operasional operator.
+
+## 1. Mode deployment yang didukung repo
+
+| Mode | Cara jalan | Untuk siapa | Batas |
+|---|---|---|---|
+| Web statis | Sajikan folder repo dengan server statis apa pun, atau demo GitHub Pages yang dinyatakan README | Pemeriksaan manual di browser | Browser memanggil Horizon langsung; SDK XDR dimuat dari CDN jsDelivr 17.5.0 tanpa SRI; batch unik besar dibatasi laju Horizon publik. |
+| CLI dari clone | `npm install`, lalu `node cli.mjs ...` | Operator batch, CI gate milik pengguna | Instal dari sumber; nama npm tak ber-scope milik proyek lain. |
+| Library/SDK dari clone | Impor path repo / subpath ekspor `package.json` | Gateway, wallet, backend yang menyematkan | Pra-1.0: pin commit/tag. Hanya 6 dari 22 ekspor ber-`.d.ts`. |
+| MCP stdio | `npm run mcp` (`node mcp.mjs`) | Host agen lokal | Stdio, bukan server jaringan; host wajib membatasi persetujuan manusia; anti-replay persisten opsional via env. |
+| REST loopback | `node cli.mjs rest [port]` atau `node src/rest.js [port]` (default 8787, host 127.0.0.1) | Integrasi lokal/sidecar | HTTP polos; limit per-IP/per-proses; bukan multi-tenant. |
+| REST di belakang proxy operator | Bind non-loopback + `PREFLIGHT_AUTH_TOKEN`, TLS/auth/rate-limit terdistribusi di proxy operator | Tim yang meng-host sendiri | Seluruh pengerasan jaringan, observabilitas, dan penskalaan adalah pekerjaan operator; repo tidak menyediakan manifestnya. |
+| Contoh SDP | `node cli.mjs sdp-gate ...` / `examples/sdp-gate.mjs` | Evaluasi alur gate disbursement | Contoh adapter, bukan plugin resmi SDF; tidak terhubung ke instans SDP produksi. |
+
+## 2. Prasyarat
+
+- Node `>=22.12.0` (`engines` di `package.json`).
+- Akses jaringan keluar ke Horizon (`https://horizon.stellar.org` /
+  `https://horizon-testnet.stellar.org`) atau, untuk `RpcProvider`, ke
+  Stellar RPC (`https://mainnet.sorobanrpc.com` /
+  `https://soroban-testnet.stellar.org`) dengan SDK yang diinjeksikan
+  pemanggil. Pembacaan ledger keyless; tidak ada API key produk.
+- Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0` (override axios
+  1.22.0). `npm install` dari clone; jangan `npm install
+  stellar-preflight` (proyek lain).
+
+```bash
+git clone https://github.com/mohamad824/stellar-preflight
+cd stellar-preflight
+npm install
+npm test                 # 257 tes
+node cli.mjs --version   # 1.0.0-rc.1
+```
+
+## 3. Konfigurasi (variabel lingkungan yang benar-benar dibaca kode)
+
+| Variabel | Dibaca di | Arti |
+|---|---|---|
+| `HOST` | `cli.mjs` (perintah `rest`), `src/rest.js` (main) | Host bind REST. Default `127.0.0.1`. Non-loopback tanpa token ditolak. |
+| `PREFLIGHT_AUTH_TOKEN` | `cli.mjs`, `src/rest.js` | Bearer token REST; wajib untuk semua route kecuali `GET /health` bila diatur, dan wajib ada untuk bind non-loopback. |
+| `PREFLIGHT_NONCE_STORE_PATH` | `mcp.mjs` | Path file nonce store persisten anti-replay handoff MCP. Tanpa ini, anti-replay hanya per-proses. File korup → handoff ditolak (fail-closed), tool read-only tetap jalan. |
+| `PREFLIGHT_MCP_CONCURRENCY` | `mcp.mjs` | Ukuran antrean tool MCP. Default 4. |
+| `PREFLIGHT_MCP_UPSTREAM_PER_MINUTE` | `mcp.mjs` | Budget upstream per-baris MCP. Default 2.000 baris/menit. |
+| `PREFLIGHT_REST` | `examples/rest-client.mjs` saja | Base URL untuk contoh klien, bukan konfigurasi server. |
+
+Tidak ada file `.env` yang dibaca produk; `.env*` di-gitignore. Jangan
+taruh secret key Stellar di variabel lingkungan mana pun — produk tidak
+membutuhkannya.
+
+Opsi programatik yang relevan untuk embedder: provider/factory dan token
+REST (`createRestServer(opts)`), `nonceStore`/`trustedVerifier` untuk
+approval, serta opsi provider (timeout, TTL cache, retry, circuit breaker)
+— lihat `docs/api.md`, `docs/security-model.md`, dan sumber modulnya.
+
+## 4. Menjalankan tiap mode
+
+### Web statis
+
+Sajikan `index.html`, `app.js`, `styles.css`, `evidence.html`, dan `src/`
+apa adanya. Aset memakai query cache-busting versi di `index.html`/`app.js`.
+Tidak ada langkah build. Perhatikan: halaman memuat SDK dari CDN untuk
+membangun XDR; lingkungan yang melarang CDN akan kehilangan pembangunan
+XDR di browser (verdict dan SEP-7 tetap jalan; CLI adalah jalan keluar
+yang dinyatakan UI).
+
+### CLI / CI gate
+
+```bash
+node cli.mjs check <tujuan> 25 USDC:<issuer> --from <pengirim G...> [--repair --xdr]
+node cli.mjs batch payments.csv --json        # exit 1 bila ada WILL_FAIL/ERROR
+node cli.mjs batch payments.csv --repair --manifest repair.csv
+node cli.mjs audit-claimable <G...> [--role claimant] [--xdr]
+npm run demo                                  # exit 1 secara desain
+```
+
+Contoh workflow GitHub Actions untuk gate batch ada di
+`examples/ci-cd/` — itu contoh untuk disalin ke repo pengguna, bukan CI
+aktif proyek ini. Workflow CI proyek sendiri (`.github/workflows/ci.yml`,
+`npm ci` + `npm test` di Node 22) ada di working tree tetapi **belum
+ter-track**, sehingga tidak berjalan dari repo hari ini.
+
+### MCP
+
+```bash
+npm run mcp
+# dengan anti-replay persisten:
+PREFLIGHT_NONCE_STORE_PATH=/path/aman/nonces.jsonl npm run mcp
+```
+
+Konfigurasi klien contoh: `examples/mcp-agent/`. Satu proses MCP per file
+nonce store. Host wajib membatasi persetujuan ke manusia terautentikasi
+(lihat `docs/security-model.md` §3 Lapisan B).
+
+### REST
+
+```bash
+node cli.mjs rest 8787                        # loopback saja
+curl http://127.0.0.1:8787/health
+curl http://127.0.0.1:8787/v1/schema
+```
+
+Untuk eksposur di luar loopback (tanggung jawab operator sepenuhnya):
+
+```bash
+HOST=0.0.0.0 PREFLIGHT_AUTH_TOKEN='<token-kuat>' node src/rest.js 8787
+```
+
+lalu letakkan di belakang reverse proxy yang menyediakan TLS, autentikasi
+tambahan bila perlu, dan rate limiting terdistribusi. Tanpa token, server
+menolak bind non-loopback. Route dan kode error: `docs/api.md`,
+`docs/error-codes.md`. Kapabilitas provider yang tidak tersedia
+mengembalikan 501 `capability_unavailable`, bukan data parsial.
+
+## 5. Penskalaan dan batas operasional yang diketahui
+
+- **Provider adalah bottleneck.** Horizon publik membatasi laju; README
+  mencatat throughput teramati sekitar 2–3 request/detik dari lingkungan
+  tes proyek dan batch 500 tujuan unik dapat memakan menit. Dedupe
+  per-chunk, cache TTL 15 detik, dan concurrency batch (clamp 1–32,
+  default 16) membantu file disbursement nyata yang mengulang
+  tujuan/aset, tetapi tidak mengubah kuota upstream.
+- **Limit MCP/REST bersifat per-proses/per-IP** (120/menit; budget
+  upstream 2.000 baris/menit). Menjalankan banyak replika melipatgandakan
+  limit efektif dan memecah cache/circuit breaker per proses.
+- **Nonce store file berasumsi satu penulis.** Multi-proses/host wajib
+  store host dengan consume atomik; jika tidak, anti-replay tidak
+  terjamin lintas replika.
+- **Tidak ada observabilitas bawaan** selain log konsol dan
+  `statsSnapshot()` provider (requests/cacheHits/retries/errors) untuk
+  embedder. Tidak ada endpoint metrik, tracing, atau health selain
+  `GET /health` (liveness + versi). SLO, alerting, dan dashboard adalah
+  pekerjaan operator dan belum terverifikasi di repo.
+- **Tidak ada persistensi produk** selain nonce store opsional. Verdict,
+  proposal, dan tracker hidup di memori pemanggil; menyimpan receipt/
+  manifest adalah tanggung jawab pemanggil.
+- **RPC parsial**: claimable listing, statistik aset, dan konfirmasi
+  level operasi tidak tersedia via RPC (error bertipe). Deployment yang
+  membutuhkan itu harus memakai Horizon untuk route tersebut.
+
+## 6. Keamanan deployment (ringkas)
+
+Ikuti `docs/security-model.md` §4. Poin yang paling sering menentukan:
+jangan ekspos REST tanpa token+TLS; aktifkan nonce store persisten untuk
+handoff MCP; batasi persetujuan agen ke manusia; pin commit/tag; jalankan
+`npm test` setelah upgrade; jalankan `npm audit` dari jaringan tak
+terbatas (di lingkungan build proyek, endpoint audit registry mengembalikan
+403 sehingga status dependensi belum terverifikasi); instal hanya dari
+clone sampai publikasi npm ber-scope diumumkan.
+
+## 7. Upgrade dan rollback
+
+Pra-1.0: hanya commit terbaru di branch default yang didukung
+(`SECURITY.md`). Embedder sebaiknya pin tag/commit (tag yang ada di repo:
+`v0.8.1`, `v0.9.0`, `v0.9.1`, `v0.9.2`, `v0.9.3`), membaca `CHANGELOG.md`
+dan `docs/migration-guide.md` (catatan: panduan migrasi saat ini berhenti
+di v0.9.0; perubahan 0.9.1–0.9.3 ada di `CHANGELOG.md`), lalu menjalankan
+`npm test`. Rollback adalah kembali ke pin sebelumnya; tidak ada migrasi
+data produk selain format nonce store JSONL dan skema `rest@1` yang
+aditif dalam minor version. Proposal/approval format v2 dan payload
+persetujuan v1 dinyatakan kompatibel lintas 0.8.1→0.9.0 di
+`docs/version-compatibility.md` (dokumen itu sendiri belum diperbarui ke
+0.9.3 — lihat daftar inkonsistensi di `docs/quality-gates.md`).
+
+## 8. Verifikasi pasca-deploy (smoke check operator)
+
+1. `node cli.mjs --version` mencetak versi yang dipin (1.0.0-rc.1 untuk repo
+   ini).
+2. `npm test` lulus 257/257 pada pin tersebut.
+3. REST: `GET /health` mengembalikan versi; `GET /v1/schema` (dengan
+   token bila diatur) mencantumkan route `rest@1`; request tanpa token ke
+   route terlindungi mengembalikan 401.
+4. MCP: `tools/list` mencantumkan 16 tool; panggilan read-only
+   `preflight_check` terhadap tujuan testnet mengembalikan verdict
+   ber-provenance.
+5. Satu pemeriksaan batch kecil yang diketahui hasilnya (mis. baris
+   look-alike `RISKY` dari `npm run demo`) menghasilkan verdict yang
+   diharapkan dan exit code yang benar.
+
+Smoke check ini memverifikasi instalasi operator, bukan kesiapan produksi
+layanan hosted — yang memang belum diklaim.

@@ -16,6 +16,21 @@ merchants, DAO treasuries, and agents that pay.
 
 Live demo: https://mohamad824.github.io/stellar-preflight/ · Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html
 
+## v1.0.0-rc.1 — V4 Final Product Transformation (release candidate)
+
+Release candidate, not a stable 1.0 and not published to npm. Consolidates
+the existing product: honest session dashboard (empty states, no fabricated
+statistics), payment inspection + risk report (GO/RISKY/BLOCKED/STALE display
+labels over the unchanged verdict schema), repair center, batch preview/cancel,
+AI-agent risk policies (`stellar-preflight/policy`: spending limits, recipient
+allowlist, asset restrictions, approval thresholds, fail-closed), and
+observability (`stellar-preflight/observability`: structured redacted logging,
+correlation IDs, health, metrics, privacy-conscious audit trail). Threat model,
+security model, quality gates A–F, and RC readiness: `docs/threat-model.md`,
+`docs/security-model.md`, `docs/quality-gates.md`, `docs/release-candidate.md`.
+Quality gates are conditional/not-ready where evidence says so (pilot: none;
+npm: not published; CI: not yet tracked). Tests: 257/257. Tag `v0.9.3` preserved.
+
 ## The problem
 
 Every non-XLM Stellar payment must pass recipient-readiness checks, and

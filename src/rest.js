@@ -35,6 +35,16 @@
 //   `node cli.mjs rest` / `node src/rest.js` are loopback-only unless
 //   the operator explicitly opts into another host.
 // - Default version is src/version.js VERSION (opts.version overrides).
+// - Optional observability (opts.observability from
+//   createObservability() in src/observability.js, or a partial
+//   { logger, metrics, health, audit }): every response carries an
+//   x-correlation-id header (echoing a valid inbound one), requests
+//   are logged/counted by route+status class only (never bodies,
+//   addresses or memos), and GET /health gains an additive
+//   observability summary. Observability failures never break a
+//   request. Risk policy (src/policy.js) is deliberately NOT enforced
+//   here: these routes are read-only and policy state must come from
+//   the host, never from a request body.
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./core.js";
@@ -47,6 +57,8 @@ import { classifyFailure, parseResultCodes } from "./failure-intelligence.js";
 import { VERSION } from "./version.js";
 import { validateUnsignedXdr, verifyReceipt, validateToolArguments,
   createRateLimiter } from "./guardian.js";
+import { sanitizeCorrelationId, generateCorrelationId }
+  from "./observability.js";
 
 export const REST_SCHEMA = "stellar-preflight/rest@1";
 // Loopback hosts need no auth token; anything else is fail-closed
@@ -204,26 +216,61 @@ export function createRestServer(opts = {}) {
     return provider;
   }
 
+  const obs = (opts.observability && typeof opts.observability === "object")
+    ? opts.observability : null;
   const server = createServer(async (req, res) => {
+    const startedAt = Date.now();
+    const correlationId = sanitizeCorrelationId(req.headers["x-correlation-id"])
+      || generateCorrelationId();
+    let routeLabel = "unknown", observed = false;
     const send = (code, obj, headers = {}) => {
       res.writeHead(code, { "content-type": "application/json",
-        "x-preflight-schema": REST_SCHEMA, ...headers });
+        "x-preflight-schema": REST_SCHEMA,
+        "x-correlation-id": correlationId, ...headers });
       res.end(JSON.stringify(obj));
+      if (obs && !observed) {
+        observed = true;
+        try {
+          obs.metrics?.inc("rest_requests_total",
+            { route: routeLabel, status: `${Math.floor(code / 100)}xx` });
+          obs.metrics?.observe?.("rest_request_duration_ms",
+            Math.max(0, Date.now() - startedAt));
+          const lvl = code >= 500 ? "error" : code >= 400 ? "warn" : "info";
+          obs.logger?.[lvl]?.("rest_request", { correlationId,
+            method: req.method, route: routeLabel, status: code,
+            durationMs: Math.max(0, Date.now() - startedAt) });
+        } catch { /* observability must never break the request path */ }
+      }
     };
     const fail = (code, errorCode, message, extra = {}) =>
       send(code, { error: message, code: errorCode, schema: REST_SCHEMA, ...extra });
     try {
       const url = new URL(req.url, "http://localhost");
+      // Bounded label set only: attacker-chosen paths never become
+      // metric labels (cardinality) or log fields.
+      routeLabel = ROUTE_PATHS.includes(url.pathname) ? url.pathname : "unknown";
       if (authToken && !(req.method === "GET" && url.pathname === "/health")
         && !tokenMatches(req.headers.authorization, authToken))
         return send(401, { error: "missing or invalid bearer token",
           code: "unauthorized", schema: REST_SCHEMA },
           { "www-authenticate": "Bearer" });
-      if (req.method === "GET" && url.pathname === "/health")
+      if (req.method === "GET" && url.pathname === "/health") {
+        let observability = null;
+        if (obs) {
+          try {
+            observability = {
+              status: obs.health?.status?.().status ?? "ok",
+              metricsSeries: obs.metrics?.snapshot?.().seriesCount ?? null,
+              auditSize: obs.audit?.stats?.().size ?? null,
+            };
+          } catch { observability = { status: "degraded" }; }
+        }
         return send(200, { ok: true, service: "stellar-preflight",
           version, schema: REST_SCHEMA, host,
           provider: providerKindOf(injected, defaultKind),
-          providers: REST_PROVIDER_KINDS });
+          providers: REST_PROVIDER_KINDS,
+          ...(observability ? { observability } : {}) });
+      }
       if (req.method === "GET" && url.pathname === "/v1/schema")
         return send(200, { schema: REST_SCHEMA, version, routes: REST_ROUTES,
           limits: { maxPaymentsPerBatch: 500, maxBodyBytes: maxBody,
@@ -241,6 +288,9 @@ export function createRestServer(opts = {}) {
             routeCapabilities: ROUTE_CAPABILITIES,
             capabilityUnavailable: { status: 501, code: "capability_unavailable",
               note: "Returned instead of partial data when the selected provider cannot serve a route (e.g. asset holder stats on rpc)." } },
+          observability: { enabled: Boolean(obs),
+            correlationIdHeader: "x-correlation-id",
+            note: "When opts.observability is supplied, requests are logged/counted by route+status class only (no bodies/addresses/memos) and /health gains an observability summary." },
           note: "Read-only; never signs. Success bodies are stable within rest@1; additive fields may appear." });
       if (req.method !== "POST" || !ROUTE_PATHS.includes(url.pathname))
         return fail(404, "not_found", "not found", { routes: ROUTE_PATHS });
@@ -364,6 +414,7 @@ export function createRestServer(opts = {}) {
   };
   server.preflightHost = host;
   server.preflightVersion = version;
+  server.preflightObservability = obs;
   return server;
 }
 if (import.meta.url === `file://${process.argv[1]}`) {

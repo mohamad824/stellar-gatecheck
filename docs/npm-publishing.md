@@ -1,4 +1,4 @@
-# npm package name investigation (v0.9.0, no publish performed)
+# npm package name investigation (checked v0.9.0, still no publish performed)
 
 Checked against the npm registry on 16 Dec 2026 (`npm view`):
 

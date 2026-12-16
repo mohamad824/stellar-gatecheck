@@ -25,6 +25,7 @@
       <span>Stellar <strong>Pre-Flight</strong></span>
     </a>
     <nav class="topnav" aria-label="Primary">
+      <a href="#dashboard">Dashboard</a>
       <a href="#checker">Checker</a>
       <a href="#claimable">Claimable audit</a>
       <a href="#how">How it works</a>
@@ -61,6 +62,33 @@
 </section>
 
 <main class="wrap" id="checker">
+  <section class="card dashboard-card" id="dashboard" aria-labelledby="dashboard-h">
+    <div class="card-head">
+      <h2 id="dashboard-h">Session dashboard</h2>
+      <span class="pill">This browser session only</span>
+    </div>
+    <p class="sub">Counted only from checks you actually run here, in memory — nothing is stored,
+    sent, or seeded. Empty means empty: run a check and this fills in.</p>
+    <p class="system-status" id="systemStatus" role="status">No activity yet this session — run a check to populate this dashboard.</p>
+    <div class="dash-grid" id="dashGrid" aria-live="polite"></div>
+    <div class="dash-cols">
+      <section aria-labelledby="dash-recent-h">
+        <h3 id="dash-recent-h">Recent inspections</h3>
+        <div id="dashRecent"><p class="sub dash-empty">No inspections yet this session.</p></div>
+      </section>
+      <section aria-labelledby="dash-provider-h">
+        <h3 id="dash-provider-h">Provider health</h3>
+        <div id="dashProvider"><p class="sub dash-empty">Provider not checked yet this session.</p></div>
+        <div class="actions compact">
+          <button type="button" id="providerCheckBtn" class="btn btn-ghost btn-sm">Check provider now</button>
+        </div>
+      </section>
+      <section aria-labelledby="dash-batch-h">
+        <h3 id="dash-batch-h">Batch &amp; guardian activity</h3>
+        <div id="dashBatchGuardian"><p class="sub dash-empty">No batch or guardian activity yet this session.</p></div>
+      </section>
+    </div>
+  </section>
   <div class="grid">
     <section class="card" aria-labelledby="single-h">
       <div class="card-head">
@@ -118,9 +146,11 @@
       <input type="file" id="csvFile" accept=".csv,text/csv" class="visually-hidden">
       <label for="csvText">…or paste rows</label>
       <textarea id="csvText" rows="6" spellcheck="false" placeholder="destination,asset_code,asset_issuer,amount,memo"></textarea>
+      <div id="batchPreview" class="batch-preview" aria-live="polite" hidden></div>
       <p class="form-error" id="batchError" role="alert" hidden></p>
       <div class="actions">
         <button type="button" id="batchBtn" class="btn btn-primary">Run batch pre-flight</button>
+        <button type="button" id="batchCancelBtn" class="btn btn-ghost" hidden>Cancel batch</button>
         <a class="btn btn-ghost" href="sample-payments.csv" download>Sample CSV</a>
       </div>
       <div class="progress-wrap" id="progressWrap" hidden>
@@ -128,6 +158,7 @@
           <div class="progress-fill" id="progressFill"></div>
         </div>
         <span class="sub" id="progress" aria-live="polite"></span>
+        <span class="sub" id="progressPartial" aria-live="polite"></span>
       </div>
     </section>
   </div>
@@ -141,6 +172,7 @@
         <button type="button" id="exportManifest" class="btn btn-ghost btn-sm" disabled>Repair manifest</button>
       </div>
     </div>
+    <p class="sub">Each verdict reads top-down: risk label first, then failed checks, warnings, evidence, recommended actions, and the repair center.</p>
     <div id="summary" class="summary" aria-live="polite"></div>
     <div id="results">
       <div class="empty" id="emptyState">

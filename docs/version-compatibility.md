@@ -1,4 +1,4 @@
-# Version compatibility matrix (v0.9.0)
+# Version compatibility matrix (through 1.0.0-rc.1)
 
 Pre-1.0: pin a commit or tag if you embed the SDK. Within a minor
 version, verdict/finding codes and REST success bodies are additive;
@@ -15,7 +15,7 @@ breaking changes bump the minor version and are listed in
 | Approval payload | `approvalCanonicalPayload` `v: 1` | v1 | v1 (signatures remain valid across the upgrade) |
 | Receipt / diagnosis schemas | digest over canonical JSON; `stellar-preflight/diagnosis@1` | @1 | @1 |
 | Benchmark data | `stellar-preflight/benchmark@2` | @2 | @2 (sections keep original run dates) |
-| Node | `engines` | >=20 | >=20 |
+| Node | `engines` | >=20 | >=20 (0.9.1+: >=22.12.0) |
 | Runtime dependency | `@stellar/stellar-sdk` | ^17.5.0 | ^17.5.0 (only dependency) |
 | Networks | `mainnet` \| `testnet` (custom passphrase explicit for XDR) | same | same |
 
@@ -37,3 +37,5 @@ Compatibility rules:
 - `npm install stellar-preflight` is a different project; install
   from this repo until a scoped package is published
   (`docs/npm-publishing.md`).
+
+| Package (current) | `package.json` / `VERSION` | 0.9.1–0.9.3 tags preserved | 1.0.0-rc.1 release candidate; verdict/REST/MCP schemas unchanged, additive `./policy` + `./observability` subpaths |

@@ -1,4 +1,3 @@
-// Single source of truth for the package version (v0.9.3).
-// package.json / package-lock.json must match; test/v081-consistency
-// enforces it. REST /health, MCP serverInfo and CLI --version read this.
-export const VERSION = "0.9.3";
+// Single source of truth for the package version (v1.0.0-rc.1).
+// REST /health, MCP serverInfo, and CLI --version all read this.
+export const VERSION = "1.0.0-rc.1";

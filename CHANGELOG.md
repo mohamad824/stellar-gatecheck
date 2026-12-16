@@ -2,8 +2,26 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (0.9.3 currently). Metrics below are
+`package.json` (1.0.0-rc.1 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 1.0.0-rc.1 — V4 Final Product Transformation, release candidate (2026-12-16)
+
+Consolidation, not speculative features. Honest session dashboard with empty
+states (no fabricated statistics), payment inspection hierarchy, risk report
+with GO/RISKY/BLOCKED/STALE display labels over the unchanged verdict schema,
+repair center, batch preview + cooperative cancel + partial reporting.
+New `src/policy.js` (AI-agent risk policies: per-transaction/daily spending
+limits with explicit host state, recipient allowlist/blocklist, asset
+code+issuer restrictions, approval thresholds, fail-closed, 20 reason codes)
+and `src/observability.js` (structured JSON logging with non-disableable
+secret redaction, correlation IDs, health checks, bounded metrics,
+privacy-conscious audit trail); REST correlation-id/observability summary,
+guardian reserved-parameter protection for policy keys. Docs: product
+overview, threat model, security model, deployment, troubleshooting, quality
+gates A–F, release-candidate readiness (conditionally ready as a
+self-hosted library/prototype; not ready hosted/npm/SDP production; pilot:
+none). Tests 223 → 257. Tag `v0.9.3` preserved. Not published/deployed.
 
 ## 0.9.3 — Dependency Security Patch (2026-12-16)
 

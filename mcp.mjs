@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 process.stdout.on("error", () => process.exit(0));
 // MCP server (stdio, JSON-RPC 2.0) so agents can call pre-flight before paying.
-// Tools: preflight_check, preflight_batch. No keys, read-only Horizon calls.
+// 16 tools (check/batch/repair/claimable/guardian/approval/intelligence). No keys, no signing.
 import { createInterface } from "node:readline";
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";

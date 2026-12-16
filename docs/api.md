@@ -72,3 +72,6 @@ the per-request rate limit. Non-loopback binds are fail-closed:
 without `opts.authToken` / `PREFLIGHT_AUTH_TOKEN` the server refuses
 to start; with a token, all routes except `GET /health` require
 `Authorization: Bearer <token>` (401 `unauthorized`).
+
+
+All package subpath exports (1.0.0-rc.1): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./observability`. Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`.

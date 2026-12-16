@@ -1,0 +1,248 @@
+# Gerbang Kualitas — Stellar Pre-Flight
+
+> Penilaian berbasis bukti repo pada versi **1.0.0-rc.1** (audit dokumentasi
+> V4). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
+> gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
+> ada celah yang diketahui), **not ready** (celah menghalangi klaim
+> gerbang ini), **not verified** (repo tidak memuat bukti untuk menilai).
+> Gerbang yang gagal dinyatakan gagal; tidak ada pembulatan ke atas.
+
+## Ringkasan
+
+| Gerbang | Status | Satu kalimat alasan |
+|---|---|---|
+| A. Functionality | **conditional** | 257 tes + ground truth 54/54 + benchmark per-tier, tetapi RPC parsial, registry 7 issuer, dan miss benchmark diterbitkan. |
+| B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat, tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track, dan batas identitas host tidak terpecahkan di modul. |
+| C. Reliability | **conditional** | Ketahanan provider teruji unit, tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
+| D. Performance | **conditional** | Perf batch mock dan latensi per-tier tercatat, tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted. |
+| E. Experience | **conditional** | Web/CLI/MCP/REST/SDK dan contoh ada, tetapi instalasi hanya dari clone, tipe TypeScript parsial, dan beberapa dokumen tertinggal versi. |
+| F. Adoption | **not ready** | Pilot nol, npm belum diterbitkan, CI belum berjalan dari repo, tidak ada bukti pengguna/integrasi eksternal di repo. |
+
+Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
+dijalankan sendiri; not ready sebagai layanan hosted atau rilis 1.0 yang
+mengklaim adopsi/produksi.** Rincian dan kriteria keluar ada di bawah;
+kerangka RC ada di `docs/release-candidate.md`.
+
+## Gerbang A — Functionality: conditional
+
+**Kriteria lulus penuh:** verdict/repair/claimable benar pada bukti
+independen yang representatif, semua permukaan setara, kapabilitas
+provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
+
+**Bukti:**
+
+- 257 tes lulus (`npm test` pada audit ini), mencakup verdict, repair,
+  claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
+  dan regresi hardening v0.8–v0.9.3.
+- Ground truth testnet seeded 54/54 (25 penerima + 5 pengirim + 12 repair
+  + 12 claimable, 15 Des 2026), verdict dihitung sebelum percobaan.
+- Benchmark per-tier: mock 128 baris akurasi 93,75%, recall 98,53%, FPR
+  11,67% (7 FP, 1 FN); testnet 26 baris akurasi 96,15%, recall 94,44%,
+  FPR 0/8. Miss diterbitkan di `docs/benchmark.md`.
+- Permukaan: web, CLI 11 perintah, MCP 16 tool, REST 10 route `rest@1`,
+  SDK root + 21 subpath ekspor, contoh integrasi.
+- Scan claimable mainnet dan sampel kegagalan historis tercatat dengan
+  provenance (`data/claimable-scan.json`, `data/failure-intelligence.json`).
+
+**Yang gagal/kurang (menghalangi ready):**
+
+- Fixture benchmark dan expected ditulis penulis yang sama dengan
+  detektor (risiko sirkularitas, dicatat `docs/security-v091.md`);
+  testnet n=26 kecil; bukan sampel akun liar.
+- RPC parsial: claimable listing, statistik aset, konfirmasi level
+  operasi tidak tersedia (501 bertipe). Horizon tetap jalur penuh.
+- Registry look-alike hanya 7 kode; kode tak terdaftar tanpa verdict.
+- Tidak ada pemeriksaan SAC/SEP-41, federation, path payment.
+- Baseline `rpc.preflightPayment` belum terukur (tidak diekspor SDK
+  17.5.0); perbandingan kelengkapan terhadap SDK resmi belum tuntas.
+- Simulasi penghematan dan intelijen kegagalan adalah model/observasi,
+  bukan fungsi pencegahan yang terbukti.
+
+**Kriteria keluar ke ready:** benchmark dengan fixture/expected yang
+ditinjau independen dan tier testnet/mainnet yang lebih besar, baseline
+RPC terukur atau dinyatakan tidak berlaku dengan bukti, dan keputusan
+eksplisit atas cakupan RPC/registry/SAC-federation untuk klaim 1.0.
+
+## Gerbang B — Security: conditional (supply chain: not verified)
+
+**Kriteria lulus penuh:** tidak ada bypass yang diketahui, rantai pasok
+terverifikasi, CI menegakkan tes, dan batas kepercayaan terdokumentasi
+serta dapat dioperasikan host.
+
+**Bukti:**
+
+- Invarian fail-closed dan kontrol Guardian/approval/XDR/provider dirinci
+  di `docs/security-model.md`; ancaman dan risiko sisa di
+  `docs/threat-model.md`.
+- Self-audit v0.9.1 (F1–F8) dan addendum v0.9.2 (H1–H5, M1–M6) diperbaiki
+  dengan tes regresi; override axios 1.22.0 di v0.9.3 menutup pin
+  transitif yang berada dalam rentang 16 advisory menurut cek manual.
+- Anti-replay persisten fail-closed, penolakan secret rekursif, parameter
+  reserved ditolak, REST non-loopback fail-closed, validator XDR menolak
+  envelope bertanda tangan/kedaluwarsa/asing.
+
+**Yang gagal/kurang:**
+
+- **Not verified:** `npm audit` tidak dapat dijalankan dari lingkungan
+  build (403 policy registry). Cek advisory manual bukan pengganti.
+- CI `.github/workflows/ci.yml` belum ter-track, jadi tidak ada CI yang
+  berjalan dari repo; action dipin tag mutable, belum ada blok
+  `permissions:`, belum ada Dependabot/Renovate (dicatat audit v0.9.1).
+- Tidak ada audit eksternal/penetration test pihak ketiga.
+- Batas identitas host: MCP stdio tidak dapat membuktikan manusia
+  menyetujui; keamanan alur agen bergantung konfigurasi host.
+- SDK web dari CDN jsDelivr tanpa SRI; REST HTTP polos tanpa TLS bawaan;
+  limit rate per-proses/per-IP.
+- Sisa audit yang terdokumentasi belum diperbaiki (M4, M7–M10 di
+  addendum v0.9.2, termasuk readiness signer/threshold).
+
+**Kriteria keluar ke ready:** `npm audit` bersih/tercatat dari jaringan
+tak terbatas, CI ter-track dan hijau dengan pin yang lebih kuat,
+keputusan audit eksternal (dilakukan atau risiko diterima tertulis), dan
+panduan host yang teruji untuk atestasi manusia.
+
+## Gerbang C — Reliability: conditional
+
+**Kriteria lulus penuh:** perilaku degradasi terbukti di bawah kegagalan
+provider dan beban berkelanjutan pada mode deployment yang diklaim.
+
+**Bukti:**
+
+- Provider: timeout mencakup body, retry backoff/jitter/`Retry-After`,
+  circuit breaker 5/30 dtk, cache LRU terbatas TTL 15 dtk, dedupe
+  in-flight dan per-chunk, snapshot ledger pembuka/penutup per chunk,
+  pembatalan batch via `AbortSignal`, concurrency di-clamp 1–32.
+- Tes mencakup outage/timeout/stale/malformed tidak pernah `GO`, body
+  REST/CSV berlebih ditolak, nonce store korup fail-closed.
+- Stress tercatat: 8 probe mainnet × 5 ronde verdict identik; batch 50
+  baris 0 `ERROR` (`data/stress.json`, 15 Des 2026).
+
+**Yang gagal/kurang:**
+
+- Tidak ada uji beban hosted, soak test, SLO, atau bukti ketersediaan;
+  stress di atas kecil dan bertanggal 15 Des 2026.
+- Satu provider adalah satu sumber kebenaran; tidak ada kuorum
+  multi-provider. Horizon menuju EOL upstream menurut README, migrasi
+  RPC belum lengkap.
+- Replika REST/MCP memecah cache, breaker, limit, dan (tanpa store host)
+  anti-replay; tidak ada panduan HA yang teruji.
+- Observabilitas bawaan minimal (log konsol, `statsSnapshot()`); tidak
+  ada endpoint metrik/alerting.
+
+**Kriteria keluar ke ready:** uji beban/soak pada mode deployment yang
+diklaim dengan target tertulis, perilaku multi-replika yang teruji
+(termasuk nonce store bersama), dan observabilitas minimum yang
+terdokumentasi.
+
+## Gerbang D — Performance: conditional
+
+**Kriteria lulus penuh:** latensi/throughput terukur pada beban dan
+provider yang diklaim, dengan batas yang dinyatakan ke pengguna.
+
+**Bukti (per-tier, tidak digabung):**
+
+- Benchmark mock: median 0,335 ms, p95 0,743 ms per baris (komputasi
+  lokal atas fixture, tanpa jaringan).
+- Benchmark testnet: median 664,684 ms, p95 2.784,72 ms per baris
+  termasuk pembacaan Horizon (run 15 Des 2026).
+- Perf batch mock deterministik (`data/perf-batch.json`): 500 baris unik
+  196,6 ms/513 upstream request; 1.000 baris 548,1 ms/1.023 request;
+  500 duplikat atas 50 tujuan 187,6 ms/63 request. Jumlah request
+  deterministik; waktu absolut bervariasi antar-sesi.
+- Render web dibatasi 100 kartu; pill freshness basi >60 dtk.
+
+**Yang gagal/kurang:**
+
+- Latensi live didominasi Horizon publik (README: sekitar 2–3
+  request/detik teramati; 500 tujuan unik bisa memakan menit). Tidak ada
+  angka throughput hosted yang dapat dijanjikan.
+- Jumlah request per-baris benchmark tidak tercatat (`null` di
+  `data/metrics.json`); throughput serial-equivalent bukan throughput
+  konkuren terukur.
+- Tidak ada uji beban REST/MCP, profil memori berkelanjutan, atau batas
+  latensi yang ditegakkan CI.
+
+**Kriteria keluar ke ready:** pengukuran beban pada provider nyata dengan
+ukuran batch representatif, anggaran request per baris tercatat, dan
+batas latensi/throughput yang dinyatakan sebagai hasil ukur bertanggal,
+bukan jaminan.
+
+## Gerbang E — Experience: conditional
+
+**Kriteria lulus penuh:** pengguna sasaran dapat memasang, memahami
+verdict, dan mengintegrasikan tanpa membaca sumber, dengan dokumen yang
+selaras versi.
+
+**Bukti:**
+
+- Permukaan lengkap untuk evaluasi: web statis, CLI dengan exit code,
+  MCP 16 tool, REST `rest@1` dengan skema mesin, SDK subpath, contoh
+  gateway/wallet/SDP/CI-CD/MCP/TypeScript, onboarding dan panduan
+  integrasi (`docs/developer-onboarding.md`, `docs/integration-guide.md`).
+- Kode error stabil dan terdokumentasi (`docs/error-codes.md`);
+  provenance dan peringatan GO-bukan-jaminan di semua permukaan.
+- Dokumen V4 ini menambah ringkasan produk, model ancaman/keamanan,
+  deployment, troubleshooting, gerbang kualitas, dan kerangka RC.
+
+**Yang gagal/kurang:**
+
+- Instalasi hanya dari clone; nama npm yang intuitif milik proyek lain —
+  gesekan dan risiko salah instal yang nyata.
+- Tipe TypeScript hanya untuk 6 dari 22 ekspor; embedder TS pada subpath
+  lain tanpa deklarasi.
+- Inkonsistensi dokumen yang ditemukan audit ini (belum diperbaiki di
+  luar cakupan V4): `docs/version-compatibility.md` berhenti di v0.9.0
+  dan menyatakan Node `>=20` padahal `engines` sekarang `>=22.12.0`;
+  `docs/security-reliability.md` kini menyatakan jumlah tes RC;
+  `docs/migration-guide.md`, `docs/error-codes.md`, dan
+  `docs/npm-publishing.md` berjudul/berhenti di v0.9.0;
+  `docs/api.md` daftar subpath dan ringkasan kode error REST tidak
+  lengkap terhadap `package.json`/`docs/error-codes.md`; bagian
+  Architecture/Integration README tidak mencantumkan semua modul,
+  perintah CLI, dan subpath; komentar kepala `mcp.mjs` menyebut 2 tool
+  padahal ada 16; `data/benchmark-v2.json` mencatat
+  `packageVersion: 0.9.2`; `docs/metrics.md` menampilkan baris gabungan
+  154 di tabel utama (berlabel, tetapi mudah salah kutip melawan aturan
+  per-tier).
+- Tidak ada bukti uji pengguna; pengalaman dinilai dari artefak, bukan
+  dari pengguna nyata.
+
+**Kriteria keluar ke ready:** keputusan distribusi (npm ber-scope atau
+clone-only yang dinyatakan sebagai keputusan 1.0), cakupan tipe yang
+diputuskan dan dilengkapi/dinyatakan, dokumen tertinggal di atas
+diselaraskan, dan minimal satu evaluasi pengembang eksternal tercatat.
+
+## Gerbang F — Adoption: not ready
+
+**Kriteria lulus penuh:** bukti pengguna/integrasi nyata yang
+terdokumentasi dengan persetujuan, dan jalur distribusi yang dapat
+diandalkan pengguna.
+
+**Bukti yang ada:** riset pasar dan perbandingan kompetitor di repo;
+desain program pilot etis dengan target 10 wawancara / 5 evaluasi
+pengembang / 3 batch pilot / 2 integrasi SDK / 1 pilot terdokumentasi
+(`docs/pilot-validation.md`); contoh integrasi yang dapat dijalankan.
+
+**Yang gagal (gerbang ini memang belum lulus):**
+
+- Pilot: **nol**. Target program adalah tujuan, bukan hasil.
+- npm: belum diterbitkan; nama ber-scope belum diputuskan/dimiliki
+  terverifikasi.
+- CI: belum ter-track/berjalan dari repo; tidak ada badge/status yang
+  dapat dirujuk pengguna.
+- Tidak ada integrasi eksternal, testimoni, atau data penggunaan yang
+  tercatat di repo. Simulasi penghematan bukan bukti adopsi/nilai.
+- Adapter SDP contoh, bukan plugin resmi; tidak ada akses instans SDP
+  produksi.
+
+**Kriteria keluar ke conditional/ready:** minimal satu pilot atau
+integrasi eksternal terdokumentasi dengan persetujuan (termasuk hasil
+negatif), distribusi yang diputuskan dan berfungsi, dan CI yang berjalan.
+Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
+
+## Cara membaca gerbang ini
+
+Status gerbang adalah penilaian pada 1.0.0-rc.1, bukan janji roadmap. Menaikkan
+status memerlukan bukti baru di repo (tes, data bertanggal, dokumen
+selaras), bukan sekadar perubahan kata. Setiap rilis berikutnya sebaiknya
+memperbarui tabel ringkasan dan menyebut bukti yang mengubah status.

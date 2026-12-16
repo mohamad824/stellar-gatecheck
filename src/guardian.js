@@ -203,7 +203,14 @@ const BOOLEAN_FIELDS = ["includeXdr", "preferClaimable"];
 const RESERVED_PARAMS = new Set(["now", "clockSkewSeconds", "allowedOpSources",
   "networkPassphrase", "trustedVerifier", "seenDigests", "nonceStore",
   "consumeReplay", "freshPreflight", "unsignedSteps", "provider",
-  "providerFactory", "authToken", "humanApproval"]);
+  "providerFactory", "authToken", "humanApproval",
+  // Agent risk policy is host configuration (src/policy.js): limits,
+  // lists, thresholds and spending state must never arrive through
+  // tool arguments, where the model could loosen its own limits.
+  "policy", "riskPolicy", "spendingState", "spentToday",
+  "spentTodayByAsset", "recipientAllowlist", "recipientBlocklist",
+  "allowedAssets", "blockedAssets", "spendingLimit", "spendingLimits",
+  "approvalThreshold", "approvalThresholds", "observability"]);
 const NUMERIC_BOUNDS = { claimableWindowDays: [0, 3650],
   paymentsPerBatch: [0, 1e7], batchesPerMonth: [0, 1e5],
   paymentsPerMonth: [0, 1e9], costPerFailureUsd: [0, 1e7],

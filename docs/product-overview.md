@@ -1,0 +1,157 @@
+# Ringkasan Produk — Stellar Pre-Flight
+
+> Status dokumen: audit dokumentasi V4 terhadap repo pada versi **1.0.0-rc.1**
+> (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
+> dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight adalah
+> proyek **pra-1.0**: belum diterbitkan ke npm, belum mempunyai pilot yang
+> terdokumentasi, dan tidak diklaim siap produksi sebagai layanan hosted.
+
+## 1. Apa produk ini
+
+Stellar Pre-Flight adalah lapisan pemeriksaan **sebelum pembayaran Stellar
+ditandatangani**. Pengguna memasukkan satu pembayaran atau batch CSV, lalu
+menerima verdict per baris:
+
+| Verdict | Arti |
+|---|---|
+| `GO` | Tidak ditemukan temuan gagal/risiko pada data ledger yang terbaca dan segar. **Bukan jaminan** pembayaran akan berhasil; periksa ulang tepat sebelum menandatangani. |
+| `RISKY` | Pembayaran mungkin berhasil tetapi ada bahaya (mis. issuer look-alike, clawback), atau data tidak cukup/basi untuk membuktikan `GO`. |
+| `WILL_FAIL` | Temuan ber-severity `fail` memprediksi operasi gagal, atau dana tiba tanpa kredit (memo-required tanpa memo/muxed id). |
+| `ERROR` | Pemeriksaan itu sendiri tidak selesai (mis. provider gagal, batch dibatalkan). Tidak boleh diperlakukan sebagai `GO`. |
+
+Untuk baris non-`GO`, Repair Plan Engine menyusun langkah perbaikan
+berurutan dan berlabel signer (pengirim, penerima, issuer, sponsor), dengan
+status kondisional `GO_AFTER_REPAIR`, `BLOCKED_ON_RECIPIENT`,
+`BLOCKED_ON_ISSUER`, atau `WILL_FAIL_NO_REPAIR`, serta XDR **unsigned** per
+langkah bila diminta. Produk ini tidak memegang kunci, tidak menandatangani,
+tidak menyimpan dana (no custody), dan tidak mengirim transaksi.
+
+Selain verdict pembayaran, repo memuat audit claimable balance yang
+terdampar (*stranded*), intelijen batch/aset/kegagalan historis, optimizer
+batch, simulasi penghematan berbasis asumsi, contoh adapter SDP, dan alur
+persetujuan manusia untuk agen MCP.
+
+## 2. Masalah yang ditangani
+
+Pemeriksaan kesiapan penerima/pengirim yang diimplementasikan di
+`src/core.js` dan `src/provider.js` meliputi, antara lain:
+
+- validasi lokal alamat G/M, jumlah desimal polos (maks. 7 digit pecahan,
+  dalam batas int64 stroops), kode aset 1–12 alfanumerik, issuer, dan memo
+  maks. 28 byte;
+- akun tujuan tidak ada (`op_no_destination`), trustline tidak ada
+  (`op_no_trust`), trustline belum diotorisasi (`op_not_authorized`), dan
+  jumlah melebihi sisa kapasitas trustline (`op_line_full`, dihitung persis
+  dalam stroops termasuk buying liabilities);
+- memo-required SEP-29 tanpa memo/muxed id (dana tiba tanpa kredit);
+- issuer look-alike terhadap registry issuer dikenal (7 kode: USDC, EURC,
+  PYUSD, AQUA, yXLM, BENJI, USDT0), termasuk varian huruf kecil dan aset
+  berkode `XLM` dengan issuer;
+- flag issuer clawback/freeze/auth-required, issuer tidak ditemukan, dan
+  flag yang tidak terbaca (tidak pernah menjadi `GO` diam-diam);
+- kesiapan pengirim bila `source` diberikan: akun ada, trustline pengirim,
+  otorisasi, saldo spendable setelah selling liabilities, reserve, dan fee;
+- agregasi batch: baris ke tujuan yang sama berbagi kapasitas trustline,
+  baris dari pengirim yang sama berbagi saldo dan fee kumulatif, duplikat
+  ditandai;
+- provenance pada setiap verdict (nomor ledger, waktu tutup ledger, waktu
+  pemeriksaan, sumber data, freshness/uncertainty, masa berlaku) dan receipt
+  digest SHA-256 atas JSON kanonik. Receipt adalah bukti anti-rusak
+  (*tamper-evident*) tentang apa yang diperiksa, bukan tanda tangan dan
+  bukan bukti pembayaran akan berhasil.
+
+Batas penting: isi memo tidak dapat dibuktikan benar dari ledger; registry
+7 issuer tidak lengkap (kode tak terdaftar tidak mendapat verdict look-alike
+ke arah mana pun); tanpa `source`, pengirim tidak diperiksa.
+
+## 3. Permukaan produk
+
+| Permukaan | Implementasi | Catatan jujur |
+|---|---|---|
+| Web statis | `index.html`, `app.js`, `styles.css`, modul `src/` | Browser memanggil Horizon langsung (keyless, CORS). XDR dibangun dengan SDK yang dimuat dari CDN jsDelivr versi 17.5.0 di `app.js`; tidak ada proxy/API key. Repo menyatakan demo di GitHub Pages; audit ini tidak memverifikasi ketersediaan live-nya. |
+| CLI | `cli.mjs` | Perintah: `check`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, plus `--version`/`--help`. Exit code 1 bila ada `WILL_FAIL`/`ERROR` pada batch; `demo` keluar 1 secara desain. |
+| SDK/library | `package.json` `exports` (root + 21 subpath) | Diimpor dari clone repo. **Belum diterbitkan ke npm**; nama tak ber-scope `stellar-preflight` di npm milik proyek lain — jangan diinstal mengharapkan proyek ini (lihat `docs/npm-publishing.md`). |
+| MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 16 tool; read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
+| REST | `src/rest.js`, skema `stellar-preflight/rest@1` | 10 route (`GET /health`, `GET /v1/schema`, 8 route `POST /v1/...`). Bind default loopback; bind non-loopback tanpa token ditolak. Ini server yang dijalankan operator sendiri, bukan layanan hosted yang disediakan proyek. |
+| Contoh integrasi | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Contoh SDP **bukan plugin resmi SDF** dan tidak mempunyai akses ke instans SDP produksi. |
+
+## 4. Kemampuan per modul
+
+Rincian lapisan dan modul ada di `docs/architecture.md`. Ringkasnya:
+
+- **Verdict & repair** — `src/core.js`, `src/repair.js`,
+  `src/repair-simulation.js`, `src/xdr.js`, `src/tracking.js`.
+- **Claimable audit** — `src/claimable.js`: klasifikasi konservatif
+  `PROVABLY_DEAD` hanya bila setiap predicate claimant terbukti tidak akan
+  pernah terpenuhi pada semua anchor waktu pembuatan yang konsisten dan
+  clawback nonaktif; selain itu label lebih lemah atau `UNKNOWN`.
+  `PROVABLY_DEAD`/`UNKNOWN` tidak pernah masuk rencana reclaim.
+- **Intelijen** — `src/intelligence.js`, `src/batch-optimizer.js`,
+  `src/asset.js`, `src/failure-intelligence.js`, `src/savings.js`,
+  `src/metrics.js`, `src/benchmark-v2.js`. Prediksi kegagalan secara
+  eksplisit tidak dimodelkan (`prediction.status: "not_modeled"`); simulasi
+  penghematan adalah model asumsi, bukan penghematan terbukti.
+- **Guardian & approval** — `src/guardian.js`, `src/approval.js`,
+  `src/nonce-store.js`, `src/concurrency.js`.
+- **Provider ledger** — `src/provider.js`: `HorizonProvider` (kapabilitas
+  penuh) dan `RpcProvider` (Stellar RPC via SDK yang diinjeksikan, celah
+  kapabilitas dinyatakan sebagai error bertipe, tidak pernah data parsial).
+  `HorizonClient` adalah alias kompatibilitas dari `HorizonProvider`.
+
+## 5. Bukti yang ada di repo
+
+Angka berikut hanya dari repo; benchmark **per-tier**, tidak digabung
+lintas provenance/tanggal.
+
+| Bukti | Hasil tercatat |
+|---|---|
+| Tes otomatis | **257 tes**, lulus pada audit ini (`npm test`, `node --test`). |
+| Ground truth testnet | **54/54**: 25 skenario penerima + 5 pengirim + 12 repair + 12 claimable (`data/validation.json`, `data/sender-validation.json`, `data/repair-validation.json`, `data/claimable-validation.json`, dijalankan 15 Des 2026). Skenario seeded, bukan akurasi akun liar. |
+| Benchmark mock | 128 baris fixture terdesain (run 16 Des 2026): akurasi 93,75%, detection/recall 98,53%, FPR 11,67% (7 FP, 1 FN); median latensi 0,335 ms, p95 0,743 ms (komputasi lokal atas fixture). |
+| Benchmark testnet | 26 baris percobaan nyata (run 15 Des 2026, dipertahankan verbatim): akurasi 96,15%, recall 94,44%, FPR 0/8 (n kecil, interval kepercayaan lebar); median 664,684 ms, p95 2.784,72 ms termasuk pembacaan Horizon. |
+| Baseline SDK | `sdkBuild` (konstruksi lokal saja) detection 19,12% mock / 16,67% testnet; `sdkMemoGuard` 22,22% pada baris testnet saja. `rpc.preflightPayment` terdokumentasi di SDK resmi tetapi tidak diekspor SDK 17.5.0, jadi belum menjadi baseline. |
+| Scan claimable mainnet | 5.000 entri tertua: 2.780 (55,6%) `PROVABLY_DEAD`, mengunci 1.889,5 XLM reserve sponsor; didominasi token airdrop lama bernilai kecil. 1.000 entri terbaru: 837 claimable now, 96 recoverable by sponsor, 0 provably dead (`data/claimable-scan.json`). |
+| Sampel kegagalan mainnet | 1.292 kegagalan operasi terklasifikasi dari 3.000 transaksi terpindai (702 gagal); 39,6% berkode yang dapat dideteksi pre-flight menurut klasifikasi repo. Observasional sesudah kejadian, bukan benchmark deteksi dan bukan bukti pencegahan. |
+| Perf batch (mock) | Provider mock deterministik: 500 baris unik 196,6 ms / 513 upstream request; 1.000 baris 548,1 ms / 1.023 request; 500 baris duplikat atas 50 tujuan 187,6 ms / 63 request (`data/perf-batch.json`). Waktu absolut bervariasi antar-sesi; bukan jaminan latensi. |
+
+Miss benchmark diterbitkan, bukan disembunyikan: lihat
+`docs/benchmark.md` dan `data/benchmark.json`.
+
+## 6. Pengguna sasaran dan bukan sasaran
+
+Sasaran yang didukung bukti repo adalah tim disbursement/payroll, operator
+batch, gateway/wallet yang menyematkan pemeriksaan, dan agen yang membayar
+dengan persetujuan manusia. Riset pasar di repo (`docs/market-research.md`,
+`docs/market-validation-report.md`) menyatakan permintaan terbukti untuk
+kapabilitas pre-flight di dalam alur payout, **belum** untuk produk mandiri
+berbayar. Jumlah pilot hari ini **nol** (`docs/pilot-validation.md` adalah
+desain program, bukan hasil).
+
+Bukan sasaran/bukan klaim:
+
+- bukan wallet, executor, atau penandatangan; tidak pernah memegang kunci;
+- bukan jaminan `GO` berhasil, bukan bukti aset `RISKY` adalah penipuan;
+- bukan plugin SDP resmi, bukan layanan hosted, bukan paket npm tersedia;
+- tidak memeriksa kesiapan SAC/SEP-41, federation, atau path payment
+  (tercatat sebagai pekerjaan masa depan di `docs/roadmap.md`);
+- registry issuer hanya 7 kode; Horizon adalah provider utama dan RPC
+  masih parsial (lihat `docs/provider-matrix.md`).
+
+## 7. Cara menjalankan (dari clone)
+
+Syarat: Node `>=22.12.0` (`engines` di `package.json`; selaras kebutuhan
+SDK). Satu-satunya dependensi runtime adalah `@stellar/stellar-sdk`
+`^17.5.0`, dengan `overrides` axios 1.22.0.
+
+```bash
+git clone https://github.com/mohamad824/stellar-preflight
+cd stellar-preflight
+npm install
+npm test
+node cli.mjs --version   # 1.0.0-rc.1
+npm run demo             # read-only mainnet; keluar 1 secara desain
+```
+
+Detail deployment per mode: `docs/deployment.md`. Pemecahan masalah:
+`docs/troubleshooting.md`. Gerbang kualitas: `docs/quality-gates.md`.
+Kerangka release candidate: `docs/release-candidate.md`.

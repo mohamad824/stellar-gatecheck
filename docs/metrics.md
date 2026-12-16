@@ -17,7 +17,7 @@ Mock run 2026-12-16T00:17:07.013Z; testnet rows preserved from
 
 | tier | rows | accuracy | FPR | FNR | latency median ms | p95 ms | throughput rows/s (serial-equiv.) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| overall | 154 | 94.16% | 10.29% | 2.33% | 0.35 | 2016.065 | 5.52 |
+| overall (combined, do not headline — use per-tier rows) | 154 | 94.16% | 10.29% | 2.33% | 0.35 | 2016.065 | 5.52 |
 | mock | 128 | 93.75% | 11.67% | 1.47% | 0.335 | 0.743 | 2574.47 |
 | testnet | 26 | 96.15% | 0.00% | 5.56% | 664.684 | 2784.72 | 0.93 |
 
