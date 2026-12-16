@@ -58,4 +58,4 @@ those mechanisms (its published numbers are unchanged).
 Gates unchanged: A–E conditional, F Adoption not ready (pilot zero,
 npm v2.1.0 published 2026-12-16, external review zero).
 
-Post-tag master: 517 tests (479 at v2.0.1, 516 at the v2.1.2 tag, +1 REST security-header regression from the OWASP ZAP baseline, 2026-12-16).
+Post-tag master: 517 at the validation re-run, 518 on master after the CodeQL test-alert split tests (479 at v2.0.1, 516 at the v2.1.2 tag, +1 REST security-header regression from the OWASP ZAP baseline, 2026-12-16).
