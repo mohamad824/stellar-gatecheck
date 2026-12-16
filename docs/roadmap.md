@@ -4,7 +4,8 @@
    federation readiness; archived-state warnings.
 3. Wider verified issuer registry with public verification method.
 4. Repair outcome analytics from pilot data (consented, aggregated).
-5. npm publish + CI badge; versioned docs site.
+5. npm publish (CI badge done: GitHub Actions live, typecheck + tests
+   + verify:benchmarks); versioned docs site.
 6. Path-payment quote as a repair option with slippage honesty.
 7. Soroban registry/attestation only if it enforces something real and is
    tested/deployed with evidence — never decorative.

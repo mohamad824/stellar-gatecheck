@@ -60,7 +60,7 @@ There is no bug-bounty program and no reward is promised.
 
 ## Supported versions
 
-Only the latest release (currently v2.0.1) / latest commit on the
+Only the latest release (currently v2.0.2) / latest commit on the
 default branch is supported. Pin a commit or tag if you embed the
 SDK, and re-run `npm test` after updating. The scoped npm name
 `@mohamad824/stellar-preflight` is integrated but not yet published;
@@ -91,6 +91,23 @@ host-provided `{has, consume}` store with atomic consume) to
 server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
+
+## v2.0.2
+
+Evaluation-fix release (494 tests; v2.0.1 tag carried 479): approval
+handoff validates TOTAL outflow against the approved amount (explicit
+`approvedTotalAmount` only, never derived), exclusive repair
+alternatives cannot be issued alongside primary material, claimable
+claimant / createAccount / sponsored co-signer / replace-issuer
+handoff paths validate against digest-bound params (legacy proposals
+without params fail closed), SDP verdicts bind to their row and must
+be fresh with a hashed, expiring manifest and filtered-payable-only
+allowance, REST concurrency slot is held until the handler finishes
+(not released by the 504), complete MIT LICENSE text, TypeScript
+typecheck (pinned 5.9.3) in CI. Self-approval remains a host boundary:
+the module binds approval to the proposal digest, it does not prove a
+human approved. Gates unchanged: A–E conditional, F Adoption not
+ready (pilot zero, npm not published, no external audit).
 
 ## v2.0.1
 

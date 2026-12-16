@@ -1,11 +1,54 @@
 # Release history — Stellar Pre-Flight
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.0.1 final packaging (adoption gate still not ready — see
+v2.0.2 evaluation fixes (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.0.1 currently). Metrics below are
+`package.json` (2.0.2 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 2.0.2 — evaluation fixes (2026-12-16)
+
+Fix release on top of v2.0.1 (tag preserved, 479 tests): master, tag
+`v2.0.2`, GitHub Release, and package metadata aligned at the 494-test
+state (15 new regressions in `test/v202-evaluation-fixes.test.mjs`).
+
+- LICENSE: complete MIT text (GitHub now recognises the licence).
+- Approval/handoff: TOTAL outflow across every payment/claimable/
+  createAccount operation is capped at the approved amount (split
+  10 + payment 25 and one XDR carrying 3x25 against a 25 approval are
+  rejected); an explicit host-set `approvedTotalAmount` is the only
+  way to approve a larger total, never derived from steps. Repair
+  alternatives (claimable fallback, split tranches) are exclusive
+  with the primary payment step — ambiguous material is refused and
+  CLI/MCP/batch withhold alternative XDR unless chosen explicitly.
+  Claimable claimant objects, createAccount `startingBalance`,
+  sponsored co-signer exact sequence, and replace-issuer against
+  digest-bound params validate; legacy proposals without params and
+  path payments spending another asset fail closed. `preferClaimable`
+  and other repair options are bound in `repairOptions` and reused on
+  handoff rebuild.
+- SDP gate: verdicts bind to their row (destination/amount/asset/
+  source/network) and must be fresh (300 s); manifest carries
+  asset/source/network, totals, hash, and expiry; middleware refuses
+  expired/hash-mismatched manifests and, when any row holds, allows
+  only a filtered disbursement of exactly `payableRows`
+  (`HOLD_ROWS_NOT_FILTERED` otherwise, including balanced).
+- REST: the concurrency slot is held until the handler finishes, not
+  released by the 504 deadline response.
+- Web/mobile: `WILL FAIL` label everywhere (was BLOCKED),
+  scroll-padding-top, pill wrap at <=520px, XDR built on the verdict's
+  network, run buttons locked during an active run.
+- Developer/TS: batch docs use `sample-payments.csv`, shell-safe
+  placeholders, pinned typescript 5.9.3 devDependency +
+  `npm run typecheck` in CI, stale partial-types docs aligned to
+  35/35, `Provenance.failover`/`notFoundReads` typed.
+- Docs: market-validation CI claim corrected (CI live on GitHub
+  Actions); master = tag claim restored by this release.
+
+Gates unchanged: A–E conditional, F Adoption not ready (pilot zero,
+npm scoped integrated NOT published, no demo video published, no
+external review; self-approval remains a host boundary).
 
 ## 2.0.1 — version alignment (2026-12-16)
 

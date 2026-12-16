@@ -16,7 +16,7 @@
 // proposal/payment/steps/network); they are not signatures and anyone can
 // recompute them, so they never substitute for host gating.
 // No custody, no secret: signing always happens in the human's wallet.
-import { canonicalJson, sha256Hex, sep7PayLink, toStroops, parseInputAmountStroops, canonicalInputAmount } from "./core.js";
+import { canonicalJson, sha256Hex, sep7PayLink, toStroops, parseInputAmountStroops, canonicalInputAmount, muxedBaseAccount, validateAddress, fmtStroops } from "./core.js";
 import { validateUnsignedXdr } from "./guardian.js";
 import { asProvider } from "./provider.js";
 
@@ -157,8 +157,49 @@ export async function createProposal(result, plan, network, opts = {}) {
     const xdr = s.xdr ?? s.unsignedXdr ?? boundXdr.get(s.id) ?? null;
     steps.push({ id: s.id, kind: s.kind, signerRole: s.signerRole, signer: s.signer,
       title: s.title, idempotencyKey: s.idempotencyKey,
+      // Step params + exclusive-execution model are digest-bound so
+      // the handoff can validate rebuilt XDR against the exact
+      // approved destination/asset/amount per step (replace-issuer
+      // target asset, memo-correction muxed destination, sponsored
+      // co-signer, claimable window) and can refuse material for
+      // both a primary step and its exclusive alternative.
+      params: s.params && typeof s.params === "object" && !Array.isArray(s.params)
+        ? s.params : {},
+      execution: s.execution === "alternative" ? "alternative" : "primary",
+      exclusiveGroup: typeof s.exclusiveGroup === "string" ? s.exclusiveGroup : null,
       xdrDigest: await xdrBytesDigest(xdr) });
   }
+  // Repair options that shaped the plan (preferClaimable, sponsor,
+  // correctedMemo, ...) are bound into the proposal so a handoff
+  // rebuild uses the same options instead of silently rebuilding a
+  // different plan. Whitelisted scalar fields only.
+  const repairOptions = {};
+  const rawRepairOptions = opts.repairOptions ?? plan?.repairOptions ?? {};
+  if (rawRepairOptions && typeof rawRepairOptions === "object" &&
+      !Array.isArray(rawRepairOptions)) {
+    for (const k of ["sponsor", "correctedMemo", "muxedDestination",
+        "trustlineLimit"])
+      if (nonBlank(rawRepairOptions[k])) repairOptions[k] = rawRepairOptions[k];
+    for (const k of ["claimableWindowDays", "claimableWindowSeconds"])
+      if (Number.isFinite(Number(rawRepairOptions[k])) &&
+          Number(rawRepairOptions[k]) > 0)
+        repairOptions[k] = Number(rawRepairOptions[k]);
+    if (rawRepairOptions.preferClaimable === true)
+      repairOptions.preferClaimable = true;
+    if (rawRepairOptions.maxLimit === true) repairOptions.maxLimit = true;
+  }
+  // Explicit approved TOTAL outflow cap, only when the host set it
+  // before human approval (e.g. create-account plans whose 1 XLM
+  // starting balance + remainder exceeds the payment amount). It is
+  // never derived from the step list: deriving it would legitimize
+  // primary+alternative double-pay material. Default cap is the
+  // approved payment amount itself.
+  const approvedTotalAmount = opts.approvedTotalAmount !== undefined
+    ? canonicalInputAmount(opts.approvedTotalAmount) : null;
+  if (opts.approvedTotalAmount !== undefined &&
+      (approvedTotalAmount === null ||
+       parseInputAmountStroops(approvedTotalAmount) <= 0n))
+    throw new Error("opts.approvedTotalAmount must be a positive Stellar amount");
   const payment = result ? result.input : null;
   const body = {
     v: 2, kind: "preflight_proposal", network, createdAt, expiresAt,
@@ -169,6 +210,8 @@ export async function createProposal(result, plan, network, opts = {}) {
     payment, verdictStatus: result ? result.status : null,
     verdictReceipt: result?.receipt || null, provenance: result?.provenance || null,
     planStatus: plan ? plan.status : null,
+    repairOptions,
+    ...(approvedTotalAmount !== null ? { approvedTotalAmount } : {}),
     steps,
     paymentDigest: await paymentDigestFor(network, payment),
     stepsDigest: await stepsDigestFor(steps),
@@ -212,7 +255,24 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
       else if (s.xdrDigest !== undefined && s.xdrDigest !== null &&
           !/^[0-9a-f]{64}$/.test(s.xdrDigest))
         errors.push(`proposal.steps[${i}].xdrDigest must be null or a SHA-256 hex digest`);
+      if (isRecord(s)) {
+        if (s.execution !== undefined &&
+            !["primary", "alternative"].includes(s.execution))
+          errors.push(`proposal.steps[${i}].execution must be primary|alternative`);
+        if (s.exclusiveGroup !== undefined && s.exclusiveGroup !== null &&
+            !nonBlank(s.exclusiveGroup))
+          errors.push(`proposal.steps[${i}].exclusiveGroup must be null or a non-blank string`);
+        if (s.params !== undefined && !isRecord(s.params))
+          errors.push(`proposal.steps[${i}].params must be a record`);
+      }
     });
+    if (proposal.repairOptions !== undefined &&
+        !isRecord(proposal.repairOptions))
+      errors.push("proposal.repairOptions must be a record");
+    if (proposal.approvedTotalAmount !== undefined &&
+        (canonicalInputAmount(proposal.approvedTotalAmount) === null ||
+         parseInputAmountStroops(proposal.approvedTotalAmount) <= 0n))
+      errors.push("proposal.approvedTotalAmount must be a positive Stellar amount");
     try {
       if (await sha256Hex(canonicalJson(body)) !== proposalDigest)
         errors.push("proposal digest mismatch: proposal was altered after creation");
@@ -431,18 +491,59 @@ export async function signingHandoff(proposal, approval, opts = {}) {
   }
   // XDR validation ALWAYS runs on any XDR handed off — not only when
   // a digest was bound at proposal time. Unsigned + allowlisted ops
-  // (guardian validator), and any payment-like operation must match
-  // the approved payment destination/amount/asset when a payment is
-  // bound. opts.sdk (@stellar/stellar-sdk) is required to validate;
-  // without it an XDR-bearing handoff fails closed. Steps with no XDR
-  // (instruction-only) carry nothing to validate.
+  // (guardian validator), operation types matching the approved step
+  // kind, and TOTAL fund movement across every payment-like
+  // operation in every step bounded by the approved total (the
+  // payment amount, or an explicit proposal.approvedTotalAmount the
+  // human approved). Per-operation caps alone allowed split 10 +
+  // payment 25 against a 25 approval, and one XDR carrying 3x25;
+  // the total cap rejects both. Exclusive alternative steps
+  // (claimable fallback / split tranches) must not carry material
+  // alongside the primary delivery step in the same group: signing
+  // both pays twice, so an ambiguous handoff fails closed even when
+  // each tranche is small. opts.sdk is required to validate;
+  // without it an XDR-bearing handoff fails closed. Steps with no
+  // XDR (instruction-only / withheld alternative) carry no material.
+  let handoffTotalStroops = 0n;
+  let approvedTotalStroops = null;
   if (Array.isArray(unsignedSteps)) {
     const payment = proposal?.payment && typeof proposal.payment === "object"
       ? proposal.payment : null;
     const payDest = payment ? String(payment.destination || "").trim() : "";
-    const payStroops = payment ? parseInputAmountStroops(payment.amount) : null;
+    const payDestBase = validateAddress(payDest).kind === "muxed"
+      ? muxedBaseAccount(payDest) : payDest;
+    const paySource = payment ? String(payment.source || "").trim() : "";
+    approvedTotalStroops = proposal?.approvedTotalAmount !== undefined
+      ? parseInputAmountStroops(proposal.approvedTotalAmount)
+      : payment ? parseInputAmountStroops(payment.amount) : null;
     const payCode = payment ? String(payment.assetCode || "XLM").trim() || "XLM" : null;
     const payIssuer = payment ? String(payment.assetIssuer || "").trim() : "";
+    const OPS_BY_KIND = {
+      create_account: ["createAccount"],
+      payment: ["payment"], memo_correction: ["payment"],
+      replace_issuer: ["payment"], split_payment: ["payment"],
+      fee_bump: ["payment"],
+      change_trust: ["changeTrust"], raise_limit: ["changeTrust"],
+      sponsored_create_trustline: ["beginSponsoringFutureReserves",
+        "createAccount", "changeTrust", "endSponsoringFutureReserves"],
+      issuer_authorize: ["setTrustLineFlags"],
+      claimable_fallback: ["createClaimableBalance"],
+      claim_balance: ["claimClaimableBalance"],
+      top_up_sender: [],
+    };
+    // Exclusive-group material tracking. Legacy proposals without
+    // execution fields infer alternatives from the step title the
+    // repair engine has always used ("Alternative: ...").
+    const executionOf = (st) => st?.execution === "alternative" ||
+        (st?.execution === undefined &&
+         typeof st?.title === "string" && st.title.startsWith("Alternative:"))
+      ? "alternative" : "primary";
+    const groupOf = (st) => nonBlank(st?.exclusiveGroup)
+      ? st.exclusiveGroup
+      : executionOf(st) === "alternative" ||
+          proposalSteps.some((x) => executionOf(x) === "alternative")
+        ? "payment-delivery" : null;
+    const materialByGroup = new Map();
     for (let i = 0; i < unsignedSteps.length; i++) {
       const want = proposalSteps[i], s = unsignedSteps[i];
       if (!s || typeof s !== "object") continue;
@@ -453,41 +554,153 @@ export async function signingHandoff(proposal, approval, opts = {}) {
           errors.push(`unsignedSteps[${i}] XDR does not match the exact XDR approved in the proposal (xdrDigest mismatch)`);
       }
       if (xdr === null || xdr === undefined || xdr === "") continue;
+      if (want && groupOf(want)) {
+        const g = groupOf(want);
+        if (!materialByGroup.has(g)) materialByGroup.set(g, []);
+        materialByGroup.get(g).push({ i, execution: executionOf(want),
+          kind: want.kind });
+      }
       if (!opts.sdk) {
         errors.push(`unsignedSteps[${i}] carries XDR but opts.sdk was not supplied: XDR cannot be validated (unsigned/allowlist/payment match), refusing handoff`);
         continue;
       }
-      const allowedOpSources = [...new Set(proposalSteps
-        .map((st) => st.signer).filter((v) => nonBlank(v)))];
+      const params = want?.params && typeof want.params === "object"
+        ? want.params : {};
+      // Sponsored co-sign: the new account (approved destination)
+      // legitimately sources changeTrust/endSponsoring ops. It is
+      // the ONLY extra op source allowed, and only for that kind;
+      // the exact op sequence is verified below.
+      const sponsoredDest = want?.kind === "sponsored_create_trustline"
+        ? String(params.destination || payDestBase || "").trim() : "";
+      const allowedOpSources = [...new Set([
+        ...proposalSteps.map((st) => st.signer).filter((v) => nonBlank(v)),
+        ...(sponsoredDest ? [sponsoredDest] : []),
+      ])];
       const check = validateUnsignedXdr(xdr, opts.sdk,
         proposal?.network || opts.network,
         { expectedSource: want?.signer || s.signer || undefined,
           allowedOpSources, now: now.getTime() });
       if (!check.valid)
         errors.push(`unsignedSteps[${i}] XDR failed validation: ${check.problems.join("; ")}`);
-      if (payment && check.summary) {
-        for (const op of check.summary.operations) {
-          const dests = op.type === "createClaimableBalance"
-            ? (op.claimants || []) : op.destination ? [op.destination] : [];
-          const paymentLike = ["payment", "createAccount",
-            "pathPaymentStrictReceive", "pathPaymentStrictSend",
-            "createClaimableBalance"].includes(op.type);
-          if (!paymentLike) continue;
-          if (payDest && dests.length && !dests.includes(payDest))
-            errors.push(`unsignedSteps[${i}] XDR ${op.type} destination ${dests.join(",")} does not match approved payment destination ${payDest}`);
-          if (payStroops !== null && op.amount !== null) {
-            const opStroops = toStroops(op.amount);
-            // A tranche/repair step may legitimately be smaller than
-            // the full payment, never larger.
-            if (opStroops === null || opStroops > payStroops)
-              errors.push(`unsignedSteps[${i}] XDR ${op.type} amount ${op.amount} exceeds approved payment amount ${payment.amount}`);
+      if (!check.summary) continue;
+      const ops = check.summary.operations;
+      const expectedOps = want ? OPS_BY_KIND[want.kind] : undefined;
+      if (expectedOps &&
+          JSON.stringify(ops.map((o) => o.type)) !== JSON.stringify(expectedOps))
+        errors.push(`unsignedSteps[${i}] XDR operations [${ops.map((o) => o.type).join(",")}] do not match approved step kind ${want.kind} (expected [${expectedOps.join(",")}])`);
+      if (!payment) continue;
+      // Expected destination/asset for THIS step: bound step params
+      // win (replace-issuer target asset, memo-correction muxed
+      // destination, claimable/split destination); otherwise the
+      // approved payment. A replace-issuer step without bound params
+      // (legacy proposal) cannot prove which issuer was approved,
+      // so its XDR asset will mismatch the look-alike payment asset
+      // and fail closed — re-propose with current createProposal.
+      const stepDest = String(params.destination || params.innerDestination ||
+        payDest).trim();
+      const stepDestBase = validateAddress(stepDest).kind === "muxed"
+        ? muxedBaseAccount(stepDest) : stepDest;
+      const stepCode = String(params.assetCode || payCode).trim() || payCode;
+      const stepIssuer = params.assetCode !== undefined
+        ? String(params.assetIssuer || "").trim() : payIssuer;
+      const assetMatches = (asset) => asset &&
+        asset.code === stepCode &&
+        (stepCode === "XLM" ? !asset.issuer : asset.issuer === stepIssuer);
+      const destMatches = (d) => d === stepDest || d === stepDestBase ||
+        d === payDest || d === payDestBase;
+      for (const op of ops) {
+        const label = `unsignedSteps[${i}] XDR ${op.type}`;
+        if (op.type === "payment" || op.type === "createClaimableBalance" ||
+            op.type === "createAccount") {
+          // Sponsored setup createAccount(0) inside the exact
+          // sponsored sequence is reserve setup, not payment
+          // outflow; it is validated structurally below and never
+          // counted (a non-zero one is rejected there).
+          const sponsoredSetup = want?.kind === "sponsored_create_trustline" &&
+            op.type === "createAccount";
+          if (op.type === "createClaimableBalance") {
+            const claimants = (op.claimants || []).map((c) =>
+              typeof c === "string" ? c : c?.destination);
+            if (!claimants.some((d) => destMatches(d)))
+              errors.push(`${label} claimants [${claimants.join(",")}] do not include approved destination ${stepDest}`);
+            // Only the recipient and the sender (reclaim after the
+            // window) may be claimants; a third-party claimant is
+            // an unapproved payee.
+            const allowedClaimants = new Set([stepDest, stepDestBase,
+              payDest, payDestBase, paySource, want?.signer].filter(Boolean));
+            for (const d of claimants)
+              if (!allowedClaimants.has(d))
+                errors.push(`${label} claimant ${d} is neither the approved destination nor the sender (unapproved payee)`);
+          } else if (!destMatches(op.destination)) {
+            errors.push(`${label} destination ${op.destination} does not match approved destination ${stepDest}`);
           }
-          if (op.asset && (op.asset.code !== payCode ||
-              (payCode !== "XLM" && op.asset.issuer !== payIssuer)))
-            errors.push(`unsignedSteps[${i}] XDR ${op.type} asset ${op.asset.code}:${op.asset.issuer} does not match approved payment asset ${payCode}:${payIssuer}`);
+          // createAccount carries startingBalance, not amount
+          // (reading op.amount made every create-account handoff
+          // fail on "amount undefined"); its asset is native XLM.
+          const amountValue = op.type === "createAccount"
+            ? op.startingBalance : op.amount;
+          const opStroops = toStroops(amountValue);
+          if (opStroops === null || opStroops < 0n)
+            errors.push(`${label} amount ${amountValue} is not a valid Stellar amount`);
+          else if (!sponsoredSetup) handoffTotalStroops += opStroops;
+          if (op.type === "createAccount") {
+            if (!sponsoredSetup && stepCode !== "XLM")
+              errors.push(`${label} creates a native-XLM account but the approved asset is ${stepCode}:${stepIssuer}`);
+          } else if (!assetMatches(op.asset)) {
+            errors.push(`${label} asset ${op.asset?.code}:${op.asset?.issuer} does not match approved asset ${stepCode}:${stepIssuer}`);
+          }
+        } else if (op.type === "pathPaymentStrictReceive" ||
+            op.type === "pathPaymentStrictSend") {
+          // Path payments spend a source asset to deliver a dest
+          // asset. Only the same-asset form is modelled against the
+          // approved total; spending a different asset than the one
+          // approved fails closed (advisory quotes never become
+          // handoff material without a bound approval for them).
+          if (!destMatches(op.destination))
+            errors.push(`${label} destination ${op.destination} does not match approved destination ${stepDest}`);
+          if (!assetMatches(op.destAsset))
+            errors.push(`${label} dest asset ${op.destAsset?.code}:${op.destAsset?.issuer} does not match approved asset ${stepCode}:${stepIssuer}`);
+          if (!assetMatches(op.sendAsset))
+            errors.push(`${label} spends ${op.sendAsset?.code}:${op.sendAsset?.issuer}, not the approved asset ${stepCode}:${stepIssuer}; path payments spending another asset are not modelled in handoff (fail-closed)`);
+          const bound = op.type === "pathPaymentStrictReceive"
+            ? op.sendMax : op.sendAmount;
+          const boundStroops = toStroops(bound);
+          if (boundStroops === null || boundStroops < 0n)
+            errors.push(`${label} send bound ${bound} is not a valid Stellar amount`);
+          else handoffTotalStroops += boundStroops;
+        } else if (op.type === "changeTrust") {
+          if (op.asset && !assetMatches(op.asset))
+            errors.push(`${label} asset ${op.asset.code}:${op.asset.issuer} does not match approved asset ${stepCode}:${stepIssuer}`);
+        } else if (op.type === "setTrustLineFlags") {
+          if (op.asset && !assetMatches(op.asset))
+            errors.push(`${label} asset ${op.asset.code}:${op.asset.issuer} does not match approved asset ${stepCode}:${stepIssuer}`);
+          const trustor = String(params.trustor || "").trim();
+          if (trustor && op.trustor !== trustor)
+            errors.push(`${label} trustor ${op.trustor} does not match approved trustor ${trustor}`);
         }
       }
+      if (want?.kind === "sponsored_create_trustline" && ops.length === 4) {
+        const [begin, create, trust, end] = ops;
+        if (begin.sponsoredId !== sponsoredDest ||
+            create.destination !== sponsoredDest ||
+            toStroops(create.startingBalance) !== 0n ||
+            trust.explicitSource !== sponsoredDest ||
+            end.explicitSource !== sponsoredDest)
+          errors.push(`unsignedSteps[${i}] sponsored sequence must be begin/create(0)/changeTrust/end for exactly the approved destination ${sponsoredDest}, co-signed by it`);
+      }
     }
+    for (const [group, material] of materialByGroup) {
+      const kinds = new Set(material.map((m) => m.execution));
+      if (material.length > 1 && kinds.size > 1)
+        errors.push(`ambiguous exclusive handoff: material for both primary and alternative steps in group "${group}" (${material.map((m) => `step ${m.i} ${m.kind}/${m.execution}`).join(", ")}); sign one delivery path only — withholding the alternative (or the primary) is required, signing both pays twice`);
+      else if (material.filter((m) => m.execution === "alternative").length > 1)
+        errors.push(`ambiguous exclusive handoff: material for multiple alternative steps in group "${group}"; choose exactly one delivery path`);
+    }
+    if (approvedTotalStroops !== null &&
+        handoffTotalStroops > approvedTotalStroops)
+      errors.push(`total payment-like outflow in handed-off XDR is ${fmtStroops(handoffTotalStroops)} ${payCode}, exceeding the approved total ${fmtStroops(approvedTotalStroops)} ${payCode} (sum of all payment/createAccount/claimable/path operations across all steps); refusing double-pay material`);
+    if (payment && approvedTotalStroops === null)
+      errors.push("approved payment amount is not parseable; cannot bound handoff total (fail-closed)");
   }
   if (errors.length)
     return { ok: false, status: "BLOCKED_NO_VALID_APPROVAL", errors, warnings: v.warnings,
@@ -525,6 +738,9 @@ export async function signingHandoff(proposal, approval, opts = {}) {
     stepsDigest: proposal.stepsDigest ?? await stepsDigestFor(proposal.steps),
     xdrDigest: proposal.xdrDigest ?? null,
     network: proposal.network, nonce: approval.nonce,
+    approvedTotalAmount: proposal.approvedTotalAmount ??
+      canonicalInputAmount(proposal.payment?.amount),
+    handoffTotalAmount: fmtStroops(handoffTotalStroops),
     approvedBy: approval.approvedBy, approvedAt: approval.approvedAt,
     warnings: v.warnings, hostIdentityBoundary: HOST_IDENTITY_BOUNDARY,
     sep7PayLink: proposal.verdictStatus === "GO" ? sep7PayLink(proposal.payment) : null,

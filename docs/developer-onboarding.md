@@ -18,8 +18,10 @@ npm run demo        # live mainnet read-only demo rows; exits 1 by design (inclu
 Check one payment from the CLI:
 
 ```bash
-node cli.mjs check <destination G...> 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from <sender G...>
-node cli.mjs batch payments.csv --json   # exit 1 if any row WILL FAIL
+DEST=GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH  # sample holder; replace with your destination
+SENDER=YOUR_SENDER_G_ADDRESS  # replace with your sender G address
+node cli.mjs check "$DEST" 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from "$SENDER"
+node cli.mjs batch sample-payments.csv --json   # exit 1 if any row WILL FAIL
 ```
 
 ## Pick your surface

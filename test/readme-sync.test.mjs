@@ -80,17 +80,15 @@ test("version/engine agree across package, lockfile, src, README, evidence", () 
       ...text.matchAll(/\b(\d{3})\/\1\b/g),
     ].map((m) => Number(m[1]));
     for (const n of stated)
-      assert.ok(n === declared || n === declared - 5,
-        `${rel} states ${n} tests, declared ${declared} (tag may lag by the 5 guard tests)`);
+      assert.ok(n === declared,
+        `${rel} states ${n} tests, declared ${declared} (master = tag)`);
     if (stated.length) assert.ok(stated.includes(declared), `${rel} states current count`);
-    if (text.includes(String(declared - 5)))
-      assert.ok(/tag[\s\S]{0,80}?\b474\b|\b474\b[\s\S]{0,80}?tag/.test(text),
-        `${rel} explains the tagged-release count`);
   }
-  // Historical records keep 474 but must carry the reconciliation note.
+  // Historical records keep the previous tag's count (479 at v2.0.1)
+  // and must carry the reconciliation to the current count.
   for (const rel of ["CHANGELOG.md", `docs/release-notes-${pkg.version}.md`]) {
     const text = read(rel);
-    assert.ok(text.includes("474") && text.includes(String(declared)),
+    assert.ok(text.includes("479") && text.includes(String(declared)),
       `${rel} reconciliation`);
   }
 });
@@ -112,13 +110,12 @@ test("README lists every MCP tool; CI workflow runs the full gate", () => {
   assert.ok(readme.includes(`${tools.length} tools`), "tool count");
   for (const t of tools) assert.ok(readme.includes(`\`${t}\``), t);
   assert.ok(evidence.includes(`(${tools.length} tools`), "evidence tool count");
-  // The workflow file is untracked until the maintainer pushes it with
-  // `workflow` scope, so a fresh clone may not have it; when present it
-  // must run exactly the documented gate.
+  // CI is live on GitHub Actions; the tracked workflow must run
+  // exactly the documented gate.
   const ciPath = new URL(".github/workflows/ci.yml", root);
   if (existsSync(ciPath)) {
     const ci = readFileSync(ciPath, "utf8");
-    for (const step of ["npm ci", "npm test", "npm run verify:benchmarks"])
+    for (const step of ["npm ci", "npm run typecheck", "npm test", "npm run verify:benchmarks"])
       assert.ok(ci.includes(`run: ${step}`), `CI step ${step}`);
     assert.ok(ci.includes("contents: read"), "CI least-privilege permissions");
     assert.ok(/node-version:\s*22\b/.test(ci), "CI Node 22 (engines >=22.12.0)");

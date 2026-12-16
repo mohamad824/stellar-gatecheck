@@ -1,22 +1,22 @@
-# Version compatibility matrix (through 2.0.1)
+# Version compatibility matrix (through 2.0.2)
 
-Pin a commit or tag if you embed the SDK (current: `v2.0.1`; the
+Pin a commit or tag if you embed the SDK (current: `v2.0.2`; the
 scoped npm name `@mohamad824/stellar-preflight` is integrated but not
 yet published). Verdict/finding codes and REST success bodies are
 additive within a minor version; breaking changes are listed in
 `CHANGELOG.md` + `docs/migration-guide.md`.
 
-| Surface | Version marker | v0.8.1 (tag `v0.8.1`, `de89fbd`) | v0.9.0 | 2.0.1 (current; rc.1–rc.8 tags preserved) |
+| Surface | Version marker | v0.8.1 (tag `v0.8.1`, `de89fbd`) | v0.9.0 | 2.0.2 (current; rc.1–rc.8 tags preserved) |
 |---|---|---|---|---|
-| Package | `package.json` / `src/version.js` `VERSION` | 0.8.1 | 0.9.0 | 2.0.1, scoped name `@mohamad824/stellar-preflight` integrated, not published (0.9.1–0.9.3, rc.1–rc.8 tags preserved) |
+| Package | `package.json` / `src/version.js` `VERSION` | 0.8.1 | 0.9.0 | 2.0.2, scoped name `@mohamad824/stellar-preflight` integrated, not published (0.9.1–0.9.3, rc.1–rc.8 tags preserved) |
 | REST schema | `stellar-preflight/rest@1`, `x-preflight-schema` header, `GET /v1/schema` | rest@1 | rest@1 (additive: reserved-parameter refusal) | rest@1 (additive: `/health` outside concurrency cap, byte-counted body cap, `504 deadline_exceeded`, generic `request_failed`; success bodies unchanged) |
-| MCP | protocol `2024-11-05`, `serverInfo.version`, 19 tools | 0.8.1 | 0.9.0, same 16 tools | 2.0.1, 19 tools (incl. read-only `receipt_anchor_status`), optional server-side policy gate (`PREFLIGHT_POLICY_PATH`) |
-| CLI | `node cli.mjs --version` | 0.8.1 | 0.9.0 | 2.0.1 (adds `path-quote`) |
+| MCP | protocol `2024-11-05`, `serverInfo.version`, 19 tools | 0.8.1 | 0.9.0, same 16 tools | 2.0.2, 19 tools (incl. read-only `receipt_anchor_status`), optional server-side policy gate (`PREFLIGHT_POLICY_PATH`) |
+| CLI | `node cli.mjs --version` | 0.8.1 | 0.9.0 | 2.0.2 (adds `path-quote`) |
 | Proposal format | `proposal.v` | v2 (v1 accepted) | v2 (v1 accepted, unchanged) | v2 (v1 accepted, unchanged) |
 | Approval payload | `approvalCanonicalPayload` `v: 1` | v1 | v1 (signatures remain valid across the upgrade) | v1 (unchanged) |
 | Receipt / diagnosis schemas | digest over canonical JSON; `stellar-preflight/diagnosis@1` | @1 | @1 | @1 |
 | Benchmark data | `stellar-preflight/benchmark@2` | @2 | @2 (sections keep original run dates) | @2; held-out #1/#2, wild-account (`stellar-preflight/wild-accounts@1`) and perf-live data are separate schemas, never merged with seeded/benchmark tiers; `npm run verify:benchmarks` recomputes stored numbers (68 checks) |
-| SDK subpaths | `package.json` `exports` | core/provider/repair/claimable/tracking/xdr + intelligence/asset/guardian/rest/batch-optimizer/metrics/csv/benchmark-v2/version/concurrency/nonce-store | same | additive `./policy`/`./observability` (rc.1) + `./webhooks`/`./anomaly`/`./fee-advice`/`./signer-readiness` (rc.3) + `./ssrf`/`./redact`/`./sep41`/`./anchor`/`./path-quote` (rc.6–rc.8), root + 34 subpaths; TypeScript declarations for core/provider/repair/claimable/tracking/xdr/sep41 only |
+| SDK subpaths | `package.json` `exports` | core/provider/repair/claimable/tracking/xdr + intelligence/asset/guardian/rest/batch-optimizer/metrics/csv/benchmark-v2/version/concurrency/nonce-store | same | additive `./policy`/`./observability` (rc.1) + `./webhooks`/`./anomaly`/`./fee-advice`/`./signer-readiness` (rc.3) + `./ssrf`/`./redact`/`./sep41`/`./anchor`/`./path-quote` (rc.6–rc.8), root + 34 subpaths; TypeScript declarations for all 35 exports (`npm run typecheck`, pinned typescript 5.9.3) |
 | Known-issuer registry | `KNOWN_ISSUERS` in `src/core.js` | 7 codes | 7 codes | 19 verified codes |
 | Node | `engines` | >=20 | >=20 (0.9.1+: >=22.12.0) | >=22.12.0 |
 | Runtime dependency | `@stellar/stellar-sdk` | ^17.5.0 | ^17.5.0 (only dependency) | ^17.5.0 (only dependency; axios override 1.22.0) |
@@ -25,7 +25,7 @@ additive within a minor version; breaking changes are listed in
 Compatibility rules:
 
 - A v0.8.1 proposal/approval pair verifies under v0.9.0 and
-  2.0.1 (same digest bindings and canonical payload); replay
+  2.0.2 (same digest bindings and canonical payload); replay
   state is the only new input — pass the same
   `seenDigests`/`nonceStore` you used before, or approvals consumed
   pre-upgrade are forgotten unless a persistent store was already in

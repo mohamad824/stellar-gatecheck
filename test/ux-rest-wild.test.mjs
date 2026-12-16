@@ -80,7 +80,7 @@ test("preview debounce coalesces bursts, cancel drops pending call", () => {
   assert.match(read("app.js"), /debounce\(updateBatchPreview, 250\)/);
 });
 
-test("GO/RISKY badge ages to STALE; BLOCKED never softens", () => {
+test("GO/RISKY badge ages to STALE; WILL FAIL never softens", () => {
   const t0 = Date.parse("2026-12-16T00:00:00Z");
   const iso = new Date(t0).toISOString();
   assert.equal(agedBadgeLabel("GO", iso, t0 + 59_000), null);

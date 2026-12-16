@@ -19,6 +19,17 @@ function step(kind, signerRole, signer, title, detail, extra = {}) {
     params: extra.params || {},
     warning: extra.warning || null,
     idempotencyKey: extra.idempotencyKey || null,
+    // Exclusive execution model: "primary" steps are the one path the
+    // plan issues signing material for by default. An "alternative"
+    // step (claimable fallback / split tranches) delivers the SAME
+    // payment by another route: it is mutually exclusive with the
+    // primary delivery step in its exclusiveGroup and must never be
+    // signed in addition to it (that would pay twice). Bulk material
+    // issuers (CLI/MCP handoff) withhold alternative XDR; choosing an
+    // alternative is an explicit operator decision (e.g.
+    // preferClaimable makes claimable the primary path).
+    execution: extra.execution || "primary",
+    exclusiveGroup: extra.exclusiveGroup || null,
   };
 }
 function idem(parts) { return parts.filter(Boolean).join("|"); }
@@ -49,8 +60,20 @@ export function buildRepairPlan(result, opts = {}) {
   const advisoryOptions = opts.pathQuote !== undefined
     ? [pathQuoteAdvisoryOption(opts.pathQuote, input, { now: opts.now })]
     : [];
+  // Repair options that shaped this plan, recorded so a proposal can
+  // bind them (digest) and a handoff rebuild uses the SAME options
+  // instead of silently rebuilding a different plan (preferClaimable
+  // was previously lost between propose and handoff).
+  const repairOptions = {};
+  for (const k of ["sponsor", "correctedMemo", "muxedDestination",
+      "claimableWindowDays", "claimableWindowSeconds", "trustlineLimit"])
+    if (opts[k] !== undefined && opts[k] !== null && opts[k] !== "")
+      repairOptions[k] = opts[k];
+  if (opts.preferClaimable === true) repairOptions.preferClaimable = true;
+  if (opts.maxLimit === true) repairOptions.maxLimit = true;
   const done = (status, note) =>
-    finish(result, status, steps, blockers, note, { advisoryOptions });
+    finish(result, status, steps, blockers, note,
+      { advisoryOptions, repairOptions });
   const windowDays = opts.claimableWindowDays || 30;
   // baseReserve null in context means the provider read failed: reserve
   // amounts in the plan are then explicitly unknown, never assumed 0.5.
@@ -123,7 +146,7 @@ export function buildRepairPlan(result, opts = {}) {
       steps.push(claimStep(destBase));
     } else {
       steps.push(changeTrustStep(destBase, code, issuer, opts.trustlineLimit ? (canonicalInputAmount(opts.trustlineLimit) ?? String(opts.trustlineLimit)) : amountStr, "Recipient opens trustline", baseReserve));
-      steps.push(paymentStep(source, input, amountStr, "Pay after trustline confirms"));
+      steps.push(paymentStep(source, input, amountStr, "Pay after trustline confirms", "payment-delivery"));
       steps.push(claimableStep(source, destBase, code, issuer, amountStr, windowDays, baseReserve, true, opts.claimableWindowSeconds));
     }
   }
@@ -146,10 +169,11 @@ export function buildRepairPlan(result, opts = {}) {
       steps.push(step("split_payment", "sender", source, "Alternative: split payment into tranches",
         `Split into ${tranches.length} tranches of at most ${fmtStroops(remaining)} ${code} (current remaining capacity). Splitting does not create capacity: each later tranche only succeeds after the recipient's balance drops (spend/forward) or the limit is raised.`,
         { params: { tranches, assetCode: code, assetIssuer: issuer, destination: dest, memo: input.memo || "" },
-          warning: "Tranches after the first are conditional on recipient balance reduction between tranches.",
+          warning: "Tranches after the first are conditional on recipient balance reduction between tranches. EXCLUSIVE alternative: sign the tranches INSTEAD of the full payment step, never in addition to it.",
+          execution: "alternative", exclusiveGroup: "payment-delivery",
           idempotencyKey: idem(["split", dest, code, issuer, amountStr]) }));
     }
-    steps.push(paymentStep(source, input, amountStr, "Pay after limit raise confirms"));
+    steps.push(paymentStep(source, input, amountStr, "Pay after limit raise confirms", "payment-delivery"));
   }
 
   // --- Unauthorized trustline: issuer must authorize ---
@@ -234,11 +258,12 @@ export function buildRepairPlan(result, opts = {}) {
     : "See blockers.");
 }
 
-function paymentStep(source, input, amount, title) {
+function paymentStep(source, input, amount, title, exclusiveGroup = null) {
   return step("payment", "sender", source, title,
     `Pay ${amount} ${input.assetCode || "XLM"} to ${input.destination} after prerequisites confirm.`,
     { params: { destination: input.destination, amount: String(amount), assetCode: input.assetCode || "XLM", assetIssuer: input.assetIssuer || "", memo: input.memo || "" },
       prerequisites: ["all prior repair steps confirmed on-chain", "re-pre-flight returns GO"],
+      exclusiveGroup,
       idempotencyKey: idem(["pay", source, input.destination, input.assetCode, input.assetIssuer, String(amount), input.memo || ""]) });
 }
 function changeTrustStep(destBase, code, issuer, limit, title, baseReserve = 0.5) {
@@ -253,7 +278,10 @@ function claimableStep(source, destBase, code, issuer, amount, windowDays, baseR
     `Sender creates a claimable balance of ${amount} ${code} for ${destBase}: recipient may claim for ${windowDays} days (after opening a trustline); after that only the sender may reclaim. Reserve locked: ${baseReserve == null ? "unverified (base reserve unreadable)" : (2 * baseReserve).toFixed(7) + " XLM"} until claimed/reclaimed. No design gives the recipient an eternal right and the sender an exclusive reclaim right — the window is the explicit tradeoff.`,
     { reserveLockedXlm: baseReserve == null ? null : (2 * baseReserve).toFixed(7),
       params: { destination: destBase, amount: String(amount), assetCode: code, assetIssuer: issuer, windowDays, windowSeconds },
-      warning: "Claimable balances are public on-chain; memo per row does not carry into a claimable balance.",
+      warning: "Claimable balances are public on-chain; memo per row does not carry into a claimable balance." +
+        (alternative ? " EXCLUSIVE alternative: sign this INSTEAD of the payment step, never in addition to it (signing both pays twice)." : ""),
+      execution: alternative ? "alternative" : "primary",
+      exclusiveGroup: alternative ? "payment-delivery" : null,
       idempotencyKey: idem(["claimable", source, destBase, code, issuer, String(amount)]) });
 }
 function claimStep(destBase) {
@@ -270,11 +298,19 @@ function finish(result, status, steps, blockers, note, extra = {}) {
     if (s.idempotencyKey) seen.add(s.idempotencyKey);
     deduped.push(s);
   }
+  const alternatives = deduped.filter((s) => s.execution === "alternative");
   return {
     status, // GO | GO_AFTER_REPAIR | BLOCKED_ON_RECIPIENT | BLOCKED_ON_ISSUER | WILL_FAIL_NO_REPAIR
     verdictStatus: result.status,
     input: result.input,
     steps: deduped, blockers, note,
+    // Alternative delivery steps, modelled exclusive: they remain in
+    // `steps` for display/back-compat, but signing material is issued
+    // for the primary path only unless the operator explicitly
+    // chooses an alternative instead (never in addition).
+    alternatives,
+    ...(alternatives.length ? { executionNote:
+      "Exclusive alternatives present: sign either the primary payment step or ONE alternative delivery step, never both — signing both pays the recipient twice. Bulk XDR issuance withholds alternative material by default." } : {}),
     signerSummary: summarizeSigners(deduped),
     verdictCheckedAt: result.checkedAt || null,
     verdictLedgerSequence: result.provenance ? result.provenance.ledgerSequence : null,
@@ -291,22 +327,31 @@ export function summarizeSigners(steps) {
 // Batch: dedupe identical repair steps across rows, group by signer.
 export function buildBatchRepairPlan(results, opts = {}) {
   const plans = results.map((r) => buildRepairPlan(r, opts));
-  const byKey = new Map(); const grouped = {};
+  const byKey = new Map(); const grouped = {}; const alternativeSteps = [];
   let dedupedCount = 0;
   for (const p of plans) for (const s of p.steps) {
+    // Alternative delivery steps are not grouped as signing material:
+    // grouping them beside the primary payment invites signing both.
+    if (s.execution === "alternative") { alternativeSteps.push(s); continue; }
     if (s.idempotencyKey && byKey.has(s.idempotencyKey)) { dedupedCount++; continue; }
     if (s.idempotencyKey) byKey.set(s.idempotencyKey, s);
     (grouped[s.signerRole] ||= []).push(s);
   }
   const counts = {};
   for (const p of plans) counts[p.status] = (counts[p.status] || 0) + 1;
-  return { plans, groupedBySigner: grouped, dedupedSteps: dedupedCount, counts,
-    summary: `${plans.length} rows: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ")}; ${byKey.size} unique repair steps (${dedupedCount} duplicates removed)` };
+  return { plans, groupedBySigner: grouped, alternativeSteps,
+    dedupedSteps: dedupedCount, counts,
+    summary: `${plans.length} rows: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ")}; ${byKey.size} unique primary repair steps (${dedupedCount} duplicates removed)` +
+      (alternativeSteps.length
+        ? `; ${alternativeSteps.length} exclusive alternative step(s) withheld from signing groups (sign instead of, never in addition to, the primary payment)` : "") };
 }
 
 export async function repairReceipt(plan, network) {
   const body = { v: 1, network, createdAt: plan.createdAt, status: plan.status, verdictStatus: plan.verdictStatus,
-    payment: plan.input, steps: plan.steps.map((s) => ({ kind: s.kind, signerRole: s.signerRole, signer: s.signer, idempotencyKey: s.idempotencyKey, params: s.params })),
+    payment: plan.input, steps: plan.steps.map((s) => ({ kind: s.kind, signerRole: s.signerRole, signer: s.signer, idempotencyKey: s.idempotencyKey, params: s.params,
+      execution: s.execution || "primary", exclusiveGroup: s.exclusiveGroup || null })),
+    ...(plan.repairOptions && Object.keys(plan.repairOptions).length
+      ? { repairOptions: plan.repairOptions } : {}),
     // Advisory options are digest-bound when present, so a quote
     // shown with the plan cannot be swapped after the fact; absent
     // (not empty) when none, keeping old receipts byte-identical.
@@ -316,10 +361,11 @@ export async function repairReceipt(plan, network) {
 }
 
 export function repairManifestCsv(batch) {
-  const lines = ["row,status,step,kind,signer_role,signer,reserve_locked_xlm,idempotency_key,title"];
+  const lines = ["row,status,step,kind,signer_role,signer,reserve_locked_xlm,idempotency_key,title,execution,exclusive_group"];
   batch.plans.forEach((p, i) => {
-    if (!p.steps.length) lines.push([i + 1, p.status, "", "", "", "", "", "", p.blockers.join(" ")].map((v) => csvEscape(v)).join(","));
-    p.steps.forEach((s, j) => lines.push([i + 1, p.status, j + 1, s.kind, s.signerRole, s.signer || "", s.reserveLockedXlm, s.idempotencyKey || "", s.title].map((v) => csvEscape(v)).join(",")));
+    if (!p.steps.length) lines.push([i + 1, p.status, "", "", "", "", "", "", p.blockers.join(" "), "", ""].map((v) => csvEscape(v)).join(","));
+    p.steps.forEach((s, j) => lines.push([i + 1, p.status, j + 1, s.kind, s.signerRole, s.signer || "", s.reserveLockedXlm, s.idempotencyKey || "", s.title,
+      s.execution || "primary", s.exclusiveGroup || ""].map((v) => csvEscape(v)).join(",")));
   });
   return lines.join("\n");
 }

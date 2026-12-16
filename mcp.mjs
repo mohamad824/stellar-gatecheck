@@ -135,6 +135,8 @@ const TOOLS = [
       destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string", default: "XLM" },
       assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" },
       sponsor: { type: "string", default: "" }, preferClaimable: { type: "boolean", default: false },
+      correctedMemo: { type: "string", default: "" }, muxedDestination: { type: "string", default: "" },
+      claimableWindowDays: { type: "number", default: 30 },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "preflight_signing_handoff", description: "Agent flow step 3-4: verify a HUMAN approval record {decision:'approved', approvedBy, approvedAt, proposalDigest, network, paymentDigest, stepsDigest, xdrDigest, nonce, hostAttestation:{method:'host_session'|'host_signature',attestedBy,attestedAt}} — a bare approvedBy label is refused; host must gate approval to an authenticated human against the proposal digest/expiry, then return SEP-7 link + unsigned XDR per repair step for the human's wallet to sign. Refuses without valid approval. Never signs; host must gate approval to a human.",
     inputSchema: { type: "object", required: ["proposal", "approval"], properties: {
@@ -260,6 +262,14 @@ async function dispatchTool(name, a) {
       const SDK = await import("@stellar/stellar-sdk");
       for (const st of plan.steps) {
         if (!st.signer || st.kind === "top_up_sender") continue;
+        if (st.execution === "alternative") {
+          // Exclusive alternative: withhold material beside the
+          // primary payment (signing both pays twice). Choosing the
+          // alternative is explicit (e.g. preferClaimable).
+          st.unsignedXdr = null;
+          st.xdrWithheld = "exclusive alternative step: material withheld beside the primary payment; choose this path explicitly (e.g. preferClaimable) to issue it instead";
+          continue;
+        }
         try { st.unsignedXdr = await buildStepXdr(st, result.input, client, SDK); }
         catch (e) { st.xdrError = String(e.message || e); }
       }
@@ -294,9 +304,14 @@ async function dispatchTool(name, a) {
     // Rebuild unsigned XDR for approved steps from the proposal payment.
     const unsignedSteps = [];
     const result = await preflightOne(proposal.payment, client, { includeContext: true });
-    const plan = buildRepairPlan(result, {});
+    // Rebuild with the repair options bound into the proposal at
+    // propose time (preferClaimable/sponsor/correctedMemo/...).
+    // Rebuilding with {} previously produced a different plan whose
+    // steps could never match the approved proposal.
+    const plan = buildRepairPlan(result, proposal.repairOptions || {});
     const SDK = await import("@stellar/stellar-sdk");
     for (const st of plan.steps) {
+      if (st.execution === "alternative") { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, signer: st.signer, unsignedXdr: null, note: "exclusive alternative withheld: sign the primary delivery path only (signing both pays twice); re-propose choosing this path to issue its material" }); continue; }
       if (!st.signer || st.kind === "top_up_sender") { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, unsignedXdr: null, note: "instruction only / signer unknown" }); continue; }
       try { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, signer: st.signer, unsignedXdr: await buildStepXdr(st, result.input, client, SDK) }); }
       catch (e) { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, unsignedXdr: null, xdrError: String(e.message || e) }); }

@@ -20,7 +20,9 @@ import { createTaskQueue, QueueFullError } from "../src/concurrency.js";
 const DEST = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const GO = { status: "GO", findings: [], provenance: null };
+const GO = { status: "GO", findings: [], checkedAt: new Date().toISOString(),
+  input: { destination: DEST, amount: "10", assetCode: "XLM", assetIssuer: "", source: "" },
+  provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } };
 
 // --- (1) docs snippets / author / canonical REST / evidence ---
 test("rc2-1: no bare stellar-preflight imports in docs/examples; HorizonProvider in examples", () => {
@@ -53,7 +55,7 @@ test("rc2-2: SDP decision never APPROVE with NEEDS_REGISTRATION/warning rows", (
   assert.equal(mixed.decision, "ALLOW_READY_WITH_WARNINGS");
   const risky = sdpGate(entriesOf(
     `id,amount,paymentID,walletAddress\n1,10,p1,${DEST}\n`),
-    [{ status: "RISKY", findings: [{ code: "x" }], provenance: null }]);
+    [{ status: "RISKY", findings: [{ code: "x" }], checkedAt: new Date().toISOString(), input: { destination: DEST, amount: "10", assetCode: "XLM", assetIssuer: "", source: "" }, provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } }]);
   assert.equal(risky.rows[0].gate, "READY_WITH_RISK"); // balanced default
   assert.equal(risky.decision, "ALLOW_READY_WITH_WARNINGS");
   const clean = sdpGate(entriesOf(
@@ -70,7 +72,7 @@ test("rc2-2: warn_only duplicate paymentID hard-blocks; malformed RISKY holds", 
   assert.equal(d.reason, "HOLD_DUPLICATE_PAYMENT_ID");
   const malformed = sdpGate(entriesOf(
     `id,amount,paymentID,walletAddress\n1,10,p1,${DEST}\n`),
-    [{ status: "RISKY", findings: [{ code: "provider_data_malformed" }], provenance: null }]);
+    [{ status: "RISKY", findings: [{ code: "provider_data_malformed" }], checkedAt: new Date().toISOString(), input: { destination: DEST, amount: "10", assetCode: "XLM", assetIssuer: "", source: "" }, provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } }]);
   assert.equal(malformed.rows[0].gate, "HOLD_PROVIDER_DATA_MALFORMED");
   assert.equal(malformed.decision, "HOLD_DO_NOT_APPROVE_YET");
 });

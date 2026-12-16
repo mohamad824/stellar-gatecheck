@@ -86,7 +86,16 @@ test("repair simulation: no-trustline plan simulates to GO, labelled local", () 
 test("SDP middleware policy + reconciliation drift", () => {
   const gate = { rows: [{ gate: "READY", paymentID: "p1" }, { gate: "HOLD_REPAIRABLE_OR_FIX_DATA", paymentID: "p2" }] };
   assert.equal(sdpMiddlewareDecision(gate, "strict").action, "HOLD_DO_NOT_CALL_READY");
-  assert.equal(sdpMiddlewareDecision(gate, "warn_only").action, "ALLOW_READY_WITH_WARNINGS");
+  // HOLD row without a filtered payable list: fail-closed even under
+  // warn_only (READY on the original batch would pay the held row).
+  const unfiltered = sdpMiddlewareDecision(gate, "warn_only");
+  assert.equal(unfiltered.action, "HOLD_DO_NOT_CALL_READY");
+  assert.equal(unfiltered.reason, "HOLD_ROWS_NOT_FILTERED");
+  const filtered = sdpMiddlewareDecision(
+    { ...gate, payableRows: gate.rows.filter((r) => r.gate === "READY") },
+    "warn_only");
+  assert.equal(filtered.action, "ALLOW_READY_WITH_WARNINGS");
+  assert.equal(filtered.scope, "filtered_payable_only");
   const rec = sdpReconcile(gate, [{ paymentID: "p1", status: "FAILED" }, { paymentID: "p2", status: "SUCCESS" }]);
   assert.equal(rec.driftCount, 2);
 });

@@ -58,7 +58,7 @@ export function debounce(fn, waitMs = 250, timers = {}) {
 }
 // A rendered GO/RISKY badge must age into STALE in place (not only
 // the freshness pill): returns the label the badge should show now,
-// or null when no change is needed. BLOCKED never softens.
+// or null when no change is needed. WILL FAIL never softens.
 export function agedBadgeLabel(currentLabel, checkedAt, nowMs = Date.now()) {
   if (currentLabel !== "GO" && currentLabel !== "RISKY") return null;
   return freshnessPillState(checkedAt, nowMs).stale ? "STALE" : null;
@@ -76,9 +76,11 @@ export function escapeHtml(s) {
 // carried alongside so nothing is hidden by the friendlier label.
 //   GO        fresh GO verdict
 //   RISKY     may succeed, but evidence says be careful
-//   BLOCKED   WILL_FAIL (would fail on-chain) or ERROR (no verdict)
+//   WILL FAIL WILL_FAIL (would fail on-chain) or ERROR (no verdict);
+//             the web label is the verdict name itself, never a
+//             softer synonym like BLOCKED
 //   STALE     evidence too old / ledger data stale: re-check first.
-//             A stale WILL_FAIL/ERROR stays BLOCKED (never softened),
+//             A stale WILL_FAIL/ERROR stays WILL FAIL (never softened),
 //             with stale:true so the UI can still say "re-check".
 const STALE_CODES = new Set(["stale_ledger_data", "stale_account_cache",
   "ledger_sequence_regression", "snapshot_inconsistent"]);
@@ -94,20 +96,22 @@ export function riskLabel(result, nowMs = Date.now()) {
   const staleData = freshnessState === "STALE" || codes.some((c) => STALE_CODES.has(c));
   const stale = aged || staleData;
   let label;
-  if (status === "WILL_FAIL" || status === "ERROR") label = "BLOCKED";
+  if (status === "WILL_FAIL" || status === "ERROR") label = "WILL FAIL";
   else if (stale) label = "STALE";
   else if (status === "RISKY") label = "RISKY";
   else if (status === "GO") label = "GO";
-  else label = "BLOCKED";
+  else label = "WILL FAIL";
   const plain = {
     GO: "Ready to send, based on ledger state at check time. Re-check right before signing — GO is not a guarantee.",
     RISKY: "Might succeed, but something needs your attention first. Read the warnings before sending.",
-    BLOCKED: status === "ERROR"
+    "WILL FAIL": status === "ERROR"
       ? "No verdict was reached, so do not send yet. Fix the error or retry the check."
       : "This payment would fail as-is. Fix the failed checks (see the repair center) before sending.",
     STALE: "This verdict is too old to rely on. Re-run the check to get a current answer before sending.",
   }[label];
-  return { label, underlying: status, stale, ageSeconds, freshnessState, plain,
+  // labelKey is the CSS/data-attribute-safe form of the label.
+  const labelKey = label.replaceAll(" ", "_");
+  return { label, labelKey, underlying: status, stale, ageSeconds, freshnessState, plain,
     technical: `verdict=${status}` +
       (freshnessState ? ` freshness=${freshnessState}` : "") +
       (ageSeconds === null ? "" : ` age=${ageSeconds}s`) };
@@ -365,7 +369,7 @@ export function summarizeSession(state, nowMs = Date.now()) {
   const s = state && typeof state === "object" ? state : createSessionActivity();
   const inspections = Array.isArray(s.inspections) ? s.inspections : [];
   const accounts = new Set();
-  const riskDistribution = { GO: 0, RISKY: 0, BLOCKED: 0, STALE: 0 };
+  const riskDistribution = { GO: 0, RISKY: 0, "WILL FAIL": 0, STALE: 0 };
   for (const r of inspections) {
     if (r.destination) accounts.add(r.destination);
     if (r.source) accounts.add(r.source);

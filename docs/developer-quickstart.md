@@ -4,7 +4,7 @@ Pre-Flight checks whether a Stellar payment **can** succeed
 (recipient + optional sender readiness) before anything is signed,
 and produces a **Repair Plan** (ordered, signer-labelled, unsigned
 XDR) for rows that would fail. It never holds keys, never signs,
-never submits. Current version: **v2.0.1** (final packaging; not yet on npm).
+never submits. Current version: **v2.0.2** (final packaging; not yet on npm).
 
 > ⚠️ **Install from source — npm is not published yet.**
 > Do **not** run `npm install stellar-preflight`: the unscoped name
@@ -37,15 +37,17 @@ validity), and a SHA-256 receipt digest. Nothing is signed or sent.
 ## Minute 1–2: CLI — check one payment, gate a batch
 
 ```bash
-# One payment (add --from <sender G...> to also check sender readiness)
-node cli.mjs check <destination G...> 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from <sender G...>
+# One payment (add --from "$SENDER" to also check sender readiness)
+DEST=GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH  # sample holder; replace with your destination
+SENDER=YOUR_SENDER_G_ADDRESS  # replace with your sender G address
+node cli.mjs check "$DEST" 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from "$SENDER"
 
 # A disbursement CSV (columns: destination,asset_code,asset_issuer,amount,memo,source)
-node cli.mjs batch payments.csv --json
+node cli.mjs batch sample-payments.csv --json
 # exit 1 if any row WILL FAIL — drop this into CI as a pre-send gate
 
 # Repair plans for non-GO rows, as a signer-grouped manifest
-node cli.mjs batch payments.csv --repair --manifest repair.csv
+node cli.mjs batch sample-payments.csv --repair --manifest repair.csv  # sample rows are GO; use your disbursement CSV for a real gate
 ```
 
 Verdicts are `GO` / `RISKY` / `WILL_FAIL` / `ERROR`. **GO is not a
@@ -99,7 +101,8 @@ console.log("batch summary:", summarize(batch));
 
 ```bash
 node quickstart.mjs
-node examples/js-sdk.mjs <destination> <amount> [CODE:ISSUER] [--from G...] [--testnet]
+DEST=GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH
+node examples/js-sdk.mjs "$DEST" 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from YOUR_SENDER_G_ADDRESS  # add --testnet for testnet
 ```
 
 `src/core.js` is dependency-free (Node + browser); all ledger reads

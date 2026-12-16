@@ -268,8 +268,12 @@ export function createRestServer(opts = {}) {
     }
     if (!isHealth) inFlight++;
     let released = false;
+    // The concurrency slot is held until the HANDLER finishes, not
+    // until the response finishes: a deadline 504 (or a client
+    // disconnect) ends the response while upstream work may still
+    // be running, and releasing then let unbounded slow work pile
+    // up behind repeated 504s. Released in the finally below.
     const release = () => { if (!released) { released = true; if (!isHealth) inFlight--; } };
-    res.on("finish", release); res.on("close", release);
     const correlationId = sanitizeCorrelationId(req.headers["x-correlation-id"])
       || generateCorrelationId();
     let routeLabel = "unknown", observed = false;
@@ -316,8 +320,9 @@ export function createRestServer(opts = {}) {
       res.on("close", () => {
         if (!res.writableEnded) deadline.abort(new Error("client_disconnected"));
       });
-      const clearDeadline = () => { if (deadlineTimer) clearTimeout(deadlineTimer); };
-      res.on("finish", clearDeadline); res.on("close", clearDeadline);
+      // Timer cleared when the handler finishes (finally below),
+      // not on response finish: after a 504 the handler may still
+      // be running and the (already fired) timer is inert.
     }
     try {
       const url = new URL(req.url, "http://localhost");
@@ -365,7 +370,7 @@ export function createRestServer(opts = {}) {
             maxConcurrentRequests: maxConcurrent,
             healthOutsideConcurrencyCap: true,
             requestTimeoutMs, headersTimeoutMs, deadlineMs,
-            deadlineNote: "work exceeding deadlineMs answers 504 deadline_exceeded and aborts cooperative batch work",
+            deadlineNote: "work exceeding deadlineMs answers 504 deadline_exceeded and aborts cooperative batch work; the concurrency slot is held until the handler actually finishes, not released by the 504 response",
             getRateLimitNote: "GET /health and /v1/schema share the per-IP rate limit; /health is outside the concurrency cap" },
           auth: { required: Boolean(authToken),
             scheme: authToken ? "Authorization: Bearer <token> (all routes except GET /health)" : null,
@@ -503,6 +508,9 @@ export function createRestServer(opts = {}) {
       return fail(400, "request_failed",
         "request failed; retry later or check server logs by correlation id",
         { correlationId });
+    } finally {
+      if (deadlineTimer) clearTimeout(deadlineTimer);
+      release();
     }
   });
   // Default loopback bind even for server.listen(port, cb) callers.

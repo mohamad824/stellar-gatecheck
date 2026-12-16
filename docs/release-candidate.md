@@ -1,17 +1,17 @@
 # Kerangka Release Candidate v1.0.0-rc — Stellar Pre-Flight
 
 > Dokumen ini adalah **kerangka** menuju calon rilis `v1.0.0-rc`, bukan
-> pengumuman bahwa RC itu ada. Versi repo saat ini **2.0.1** (final; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
+> pengumuman bahwa RC itu ada. Versi repo saat ini **2.0.2** (final; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
 > `v1.0.0-rc.4`/`v1.0.0-rc.3`/`v1.0.0-rc.2`/`v1.0.0-rc.1`/`v0.9.3` (semua preserved); tidak ada
 > publikasi npm, pilot, atau klaim siap produksi yang dibuat oleh
 > dokumen ini. Penilaian gerbang ada di
 > `docs/quality-gates.md`.
 
-## 1. Penilaian kesiapan produksi (jujur, pada 2.0.1)
+## 1. Penilaian kesiapan produksi (jujur, pada 2.0.2)
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
-| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 479 tes lulus di master dan tag v2.0.1, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1/#2 dengan miss diterbitkan, verify:benchmarks 68 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
+| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 494 tes lulus di master dan tag v2.0.2, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1/#2 dengan miss diterbitkan, verify:benchmarks 68 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
 | Distribusi npm | **Not ready** | Belum diterbitkan; nama tak ber-scope milik proyek lain; nama ber-scope `@mohamad824/stellar-preflight` terintegrasi tetapi kepemilikan scope belum terverifikasi (`docs/npm-publishing.md`). |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
@@ -44,12 +44,12 @@ mengusulkan pembekuan berikut untuk diputuskan maintainer:
 ## 3. Kriteria masuk RC (checklist)
 
 Semua item harus terbukti di repo pada pin RC, bukan sekadar direncanakan.
-Status saat ini terhadap 2.0.1 dinyatakan apa adanya.
+Status saat ini terhadap 2.0.2 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
-- [x] Tes penuh lulus pada pin dan hasilnya tercatat (479/479 pada
-  master dan tag rilis v2.0.1; ulangi pada pin berikutnya).
+- [x] Tes penuh lulus pada pin dan hasilnya tercatat (494/494 pada
+  master dan tag rilis v2.0.2; ulangi pada pin berikutnya).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   + `npm run verify:benchmarks`
   pada Node yang dinyatakan `engines` (saat ini: workflow belum
@@ -57,7 +57,7 @@ Status saat ini terhadap 2.0.1 dinyatakan apa adanya.
 - [ ] `npm audit` dijalankan dari jaringan tak terbatas dan hasilnya
   tercatat, termasuk disposisi setiap advisory (saat ini: belum
   terverifikasi, 403 policy).
-- [x] Dokumen tertinggal diselaraskan ke v2.0.1 (versi/angka
+- [x] Dokumen tertinggal diselaraskan ke v2.0.2 (versi/angka
   benchmark/held-out/wild/tools/tes disapu 16 Des 2026; dokumen
   historis bertanggal mempertahankan angka zamannya). Sisa yang
   diketahui: penyajian gabungan 154 di `docs/metrics.md` berlabel
@@ -66,9 +66,9 @@ Status saat ini terhadap 2.0.1 dinyatakan apa adanya.
   (dengan kepemilikan scope terverifikasi, `publishConfig`, 2FA,
   provenance) **atau** menyatakan clone-only sebagai keputusan 1.0 dan
   menyesuaikan semua petunjuk instalasi.
-- [ ] Keputusan cakupan tipe TypeScript: lengkapi `.d.ts` untuk subpath
-  yang diklaim, atau nyatakan batas 7 dari 35 ekspor secara eksplisit di
-  dokumen integrasi.
+- [x] Cakupan tipe TypeScript: `.d.ts` untuk 35/35 ekspor, diperiksa
+  `npm run typecheck` (typescript 5.9.3 ter-pin) di CI; API dinamis
+  permisif `any` dinyatakan apa adanya.
 - [x] Benchmark tier mock dijalankan ulang 16 Des 2026 pada kode rc.4
   per-tier (FPR 11,67%→6,67%; testnet preserved) + held-out #1/#2
   terkunci hash dengan miss diterbitkan. Baseline

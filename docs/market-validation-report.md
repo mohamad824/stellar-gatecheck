@@ -76,8 +76,10 @@ have happened yet.
 
 - Customer interviews, developer evaluations, pilots, external integrations:
   program and templates exist; **none completed**.
-- CI badge (workflow ready, blocked on GitHub token scope), npm publish
-  (package ready, needs maintainer account), demo video (script ready).
+- npm publish (package ready, needs maintainer account) and demo
+  video (script ready) remain planned. CI is live on GitHub Actions
+  with a README badge (npm ci + typecheck + npm test +
+  verify:benchmarks); that is engineering evidence, not adoption.
 - Broader SAC/SEP-41 asset coverage wired into verdicts (today: minimal opt-in verification + testnet transfer/admin ground truth), where the namesake competitor is ahead.
 - Any pricing or willingness-to-pay evidence.
 

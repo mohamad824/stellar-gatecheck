@@ -1,9 +1,9 @@
 # Ringkasan Produk — Stellar Pre-Flight
 
-> Status dokumen: disinkronkan terhadap repo pada versi **2.0.1**
+> Status dokumen: disinkronkan terhadap repo pada versi **2.0.2**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
 > dapat ditelusur ke kode, tes, atau data di repo. Stellar Pre-Flight
-> v2.0.1 adalah final packaging: belum diterbitkan ke npm (nama scoped
+> v2.0.2 adalah final packaging: belum diterbitkan ke npm (nama scoped
 > `@mohamad824/stellar-preflight` terintegrasi, publish menunggu
 > verifikasi akun/scope + persetujuan eksplisit), belum mempunyai pilot
 > yang terdokumentasi, dan tidak diklaim siap produksi sebagai layanan
@@ -109,7 +109,7 @@ lintas provenance/tanggal.
 
 | Bukti | Hasil tercatat |
 |---|---|
-| Tes otomatis | **479 tes**, lulus pada master dan tag rilis v2.0.1 (selaras) (`npm test`, `node --test`). |
+| Tes otomatis | **494 tes**, lulus pada master dan tag rilis v2.0.2 (selaras) (`npm test`, `node --test`). |
 | Signer readiness | Ground truth testnet 2-of-2 **3/3** (`data/signer-validation.json`), terpisah dari 54/54. |
 | Benchmark sebelum/sesudah rc.4 | Tier mock di-run ulang 16 Des 2026 pada kode rc.4: FPR 11,67%→6,67% (perbaikan akar sah), recall tetap 98,53%; testnet preserved verbatim, tidak di-run ulang. Verifikasi offline: `npm run verify:benchmarks` 68 checks, 0 gagal. |
 | Ground truth testnet | **54/54**: 25 skenario penerima + 5 pengirim + 12 repair + 12 claimable (`data/validation.json`, `data/sender-validation.json`, `data/repair-validation.json`, `data/claimable-validation.json`, dijalankan 15 Des 2026). Skenario seeded, bukan akurasi akun liar. |
@@ -161,7 +161,7 @@ git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
 npm test
-node cli.mjs --version   # 2.0.1
+node cli.mjs --version   # 2.0.2
 npm run demo             # read-only mainnet; keluar 1 secara desain
 ```
 

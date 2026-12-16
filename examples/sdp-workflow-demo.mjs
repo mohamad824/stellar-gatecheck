@@ -33,9 +33,10 @@ if (!SDP_POLICIES[policyName]) {
 }
 const rows = parseSdpCsv(readFileSync(file, "utf8"));
 if (!rows.length) { console.error("ERROR: empty disbursement CSV; failing closed."); process.exit(2); }
-const client = new HorizonProvider(args.includes("--testnet") ? "testnet" : "mainnet");
+const network = args.includes("--testnet") ? "testnet" : "mainnet";
+const client = new HorizonProvider(network);
 const out = await runSdpWorkflow({
-  rows, asset: { assetCode, assetIssuer: assetIssuer || "", source: opt("--source") },
+  rows, asset: { assetCode, assetIssuer: assetIssuer || "", source: opt("--source"), network },
   policyName,
   preflightFn: (payments) => preflightBatch(payments, client, { includeContext: true }),
   buildRepairFn: (results) => buildBatchRepairPlan(results, {}),

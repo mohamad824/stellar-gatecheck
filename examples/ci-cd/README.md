@@ -4,9 +4,11 @@ Gate a payout file before it reaches your signer. The CLI exits `1` if
 any row is `WILL FAIL`, so any CI system can enforce it:
 
 ```bash
-node cli.mjs batch payments.csv --json          # machine-readable verdicts
-node cli.mjs batch payments.csv --repair --manifest repair.csv
-node cli.mjs check <dest> 25 USDC:<issuer> --from <sender> --repair --xdr
+node cli.mjs batch sample-payments.csv --json          # machine-readable verdicts
+node cli.mjs batch sample-payments.csv --repair --manifest repair.csv  # sample rows are GO; use your disbursement CSV for a real gate
+DEST=GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH
+SENDER=YOUR_SENDER_G_ADDRESS
+node cli.mjs check "$DEST" 25 USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --from "$SENDER" --repair --xdr
 node cli.mjs simulate-savings --monthly-volume 10000 --payments 500 \
   --failure-rate 0.05 --cost-per-failure 12 --prevention 0.9
 ```

@@ -98,18 +98,23 @@ test("P2 REST: rate limit returns 429 with retry-after", async () => {
 test("P2 SDP workflow: batch->analysis->repair->review->revalidation", async () => {
   const rows = parseSdpCsv(
     `id,amount,walletAddress\n1,10,${DEST}\n2,5,\n`);
-  const goResult = { status: "GO", findings: [], input: {},
-    provenance: { ledgerSequence: 7, checkedAt: "2026-12-16T00:00:00Z" } };
+  const goResult = (payment) => ({ status: "GO", findings: [],
+    checkedAt: new Date().toISOString(),
+    input: { destination: payment.destination, amount: payment.amount,
+      assetCode: payment.assetCode || "XLM",
+      assetIssuer: payment.assetIssuer || "", source: payment.source || "" },
+    provenance: { ledgerSequence: 7, checkedAt: new Date().toISOString(),
+      network: "mainnet" } });
   let calls = 0;
   const held = await runSdpWorkflow({ rows, asset: { assetCode: "XLM" },
-    preflightFn: async (payments) => { calls++; return payments.map(() => goResult); },
+    preflightFn: async (payments) => { calls++; return payments.map(goResult); },
     buildRepairFn: () => ({ plans: [], groupedBySigner: {} }) });
   assert.equal(held.finalDecision, "HOLD_AWAITING_REVIEW");
   assert.equal(held.revalidated, false);
   assert.equal(calls, 1);
   const approved = await runSdpWorkflow({ rows, asset: { assetCode: "XLM" },
     policyName: "balanced",
-    preflightFn: async (payments) => payments.map(() => goResult),
+    preflightFn: async (payments) => payments.map(goResult),
     buildRepairFn: () => ({ plans: [], groupedBySigner: { recipient: [{}] } }),
     reviewFn: async (state) => { assert.equal(state.stage, "review");
       return { approved: true, reviewer: "operator-1" }; } });

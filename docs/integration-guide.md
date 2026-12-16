@@ -56,14 +56,47 @@ proposal → SEP-7 pay link for GO rows; on human approval,
 `signTransaction(xdr, { networkPassphrase })` (SEP-43-style). Signing and
 submission stay in the wallet. Never paste a secret key into Pre-Flight.
 
+Handoff validation (fail-closed): the **total** fund movement across
+every payment/claimable/createAccount operation in every step must not
+exceed the approved amount — or an explicit `approvedTotalAmount` the
+host set on the proposal *before* human approval (e.g. a 1 XLM
+create-account starting balance plus a 0.5 XLM payment needs
+`approvedTotalAmount: "1.5"` shown to the human; it is never derived
+from the step list). Repair alternatives (claimable fallback, split
+tranches) are exclusive with the primary payment step: material for
+both is refused as an ambiguous handoff, and CLI/MCP/batch surfaces
+withhold alternative XDR unless that path is chosen explicitly
+(`--claimable` / `preferClaimable`, which the proposal binds in
+`repairOptions` so a handoff rebuild uses the same options).
+Claimable claimants must include the approved destination (only the
+sender may be an extra reclaim claimant); sponsored create-trustline
+must match the exact begin/create(0)/changeTrust/end sequence with the
+destination as co-signer; replace-issuer validates against the
+digest-bound target asset in step `params` (legacy proposals without
+params fail closed — re-propose). Path payments spending a different
+asset than approved are refused. **Self-approval boundary:** the module
+binds approval to the exact proposal digest; it does not prove a human
+approved. The host must gate attestation to an authenticated human
+session/signature, or supply a `trustedVerifier` — an agent asserting
+its own approval is a host failure, not a module guarantee.
+
 ## Stellar Disbursement Platform (SDP) — example adapter
 
 `examples/sdp-gate.mjs` + `examples/sdp-disbursement-sample.csv`, or
-`node cli.mjs sdp-gate disbursement.csv USDC:<issuer> --source
-<distribution G...> --manifest out.csv`. Rows with a `walletAddress` are
+`SOURCE=YOUR_DISTRIBUTION_G_ADDRESS node cli.mjs sdp-gate examples/sdp-disbursement-sample.csv USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN --source "$SOURCE" --manifest out.csv`. Rows with a `walletAddress` are
 pre-flighted; rows without one are `NEEDS_REGISTRATION`; output is an
 `APPROVE_TO_SEND` / `HOLD_DO_NOT_APPROVE_YET` decision, repair steps
-grouped by signer, and an operator manifest CSV. **Honest boundary: an
+grouped by signer, and an operator manifest CSV. Each verdict must bind
+to its row (destination/amount/asset/source/network) and be fresh
+(`checkedAt` within 300 s by default), otherwise the row holds
+(`HOLD_VERDICT_MISMATCH` / `HOLD_VERDICT_STALE`). The manifest carries
+asset/source/network, batch and payable totals, `generatedAt`,
+`expiresAt`, and a SHA-256 `manifestHash`; middleware refuses expired
+or hash-mismatched manifests under every policy. When any row holds,
+allowance is only for a **filtered** disbursement containing exactly
+`payableRows` (`scope: "filtered_payable_only"`) — without that list
+the decision fails closed (`HOLD_ROWS_NOT_FILTERED`), because READY on
+the original batch would pay the held rows. **Honest boundary: an
 example adapter, not an official SDF plugin, with no access to any
 production SDP instance** — wiring it into SDP's approve/start flow is the
 operator's integration step.
@@ -71,8 +104,8 @@ operator's integration step.
 ## CLI / CI-CD
 
 ```bash
-node cli.mjs batch payments.csv --json   # exit 1 if any WILL FAIL
-node cli.mjs batch payments.csv --repair --manifest repair.csv
+node cli.mjs batch sample-payments.csv --json   # exit 1 if any WILL FAIL
+node cli.mjs batch sample-payments.csv --repair --manifest repair.csv  # sample rows are GO; use your disbursement CSV for a real gate
 node cli.mjs simulate-savings --monthly-volume 10000 --payments 500 \
   --failure-rate 0.05 --cost-per-failure 12 --prevention 0.9
 ```
@@ -104,7 +137,8 @@ prove who approved) are in `examples/mcp-agent/`.
 ## Claimable-balance audit
 
 ```bash
-node cli.mjs audit-claimable <sponsor G...> [--role claimant] [--xdr]
+SPONSOR=YOUR_SPONSOR_G_ADDRESS
+node cli.mjs audit-claimable "$SPONSOR" --xdr  # add --role claimant if needed
 ```
 
 Classifies balances `PROVABLY_DEAD` / `CLAIMABLE_NOW` /
@@ -141,6 +175,8 @@ reach the ledger).
 - Freshness: GO requires readable, fresh ledger data. Unreadable base
   reserve/fee/ledger or a stale ledger downgrades to RISKY with
   `provenance.freshness` / `provenance.uncertainty` stating why.
-- TypeScript: declarations ship for core, provider, repair, claimable,
-  tracking and xdr entries; other subpaths are plain ESM — see
+- TypeScript: declarations ship for all 35 exports (root + 34
+  subpaths; dynamic APIs are permissive `any`-typed by design).
+  `npm run typecheck` (pinned typescript 5.9.3) checks the consumer
+  project in `examples/typescript-consumer/`; see also
   `examples/typescript/`.

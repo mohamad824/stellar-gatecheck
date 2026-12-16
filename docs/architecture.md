@@ -1,6 +1,6 @@
 # Arsitektur — Stellar Pre-Flight
 
-> Konsolidasi dokumentasi V4, disinkronkan terhadap repo versi **2.0.1**. Lapisan A–F di
+> Konsolidasi dokumentasi V4, disinkronkan terhadap repo versi **2.0.2**. Lapisan A–F di
 > bawah adalah pengelompokan dokumentasi atas modul yang ada, bukan lapisan
 > kode baru: tidak ada modul yang dipindah atau diubah oleh dokumen ini.
 > Prinsip yang tidak berubah: mesin verdict murni, satu-satunya pembicara
@@ -21,7 +21,7 @@ D Provider       HorizonProvider (penuh) · RpcProvider (parsial bertipe) ·
                  Horizon / Stellar RPC  (tidak tepercaya, read-only)
 
 E Data & bukti   data/*.json ber-provenance · skrip validasi/benchmark · fixtures
-F Operasional    version.js · package.json/lockfile · SECURITY/docs · CI (belum ter-track) · web statis GitHub Pages yang dinyatakan README
+F Operasional    version.js · package.json/lockfile · SECURITY/docs · CI GitHub Actions (live, hijau) · web statis GitHub Pages yang dinyatakan README
 ```
 
 Arah dependensi: A → B → C → D → ledger. E berjalan offline terhadap C/D
@@ -37,7 +37,7 @@ validasi B untuk argumen tak tepercaya.
 | CLI | `cli.mjs` | `check`, `path-quote`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, `--version`/`--help`. Exit 1 untuk `WILL_FAIL`/`ERROR`, 2 untuk kesalahan penggunaan. |
 | MCP | `mcp.mjs` | Stdio JSON-RPC 2.0, protokol `2024-11-05`, 19 tool. Antrean terbatas, handoff diserialkan, klien provider bersama per network, policy gate server-side opt-in (`PREFLIGHT_POLICY_PATH`, fail-closed). |
 | REST | `src/rest.js` | Skema `stellar-preflight/rest@1`, 10 route. Bind loopback default, token Bearer untuk non-loopback, limit per-IP + budget upstream per-baris, 501 untuk kapabilitas provider yang tidak ada. |
-| SDK | `package.json` `exports` | Root + 34 subpath. Diimpor dari clone; nama scoped `@mohamad824/stellar-preflight` terintegrasi belum diterbitkan ke npm. Hanya core/provider/repair/claimable/tracking/xdr/sep41 ber-`.d.ts`. |
+| SDK | `package.json` `exports` | Root + 34 subpath. Diimpor dari clone; nama scoped `@mohamad824/stellar-preflight` terintegrasi belum diterbitkan ke npm. Seluruh 35 ekspor (root + 34 subpath) ber-`.d.ts`; `npm run typecheck` (typescript 5.9.3 ter-pin) memeriksa consumer project di CI. |
 | Contoh | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Bukan jalur produk dan bukan plugin SDP resmi. |
 
 ## Lapisan B — Guardian & persetujuan
@@ -161,7 +161,7 @@ validasi B untuk argumen tak tepercaya.
 
 ## Lapisan F — Operasional
 
-- `src/version.js` — sumber versi tunggal 2.0.1 untuk package, REST
+- `src/version.js` — sumber versi tunggal 2.0.2 untuk package, REST
   `/health`, MCP `serverInfo`, CLI `--version`; dijaga tes konsistensi.
 - `package.json`/`package-lock.json` — Node `>=22.12.0`, satu dependensi
   runtime `@stellar/stellar-sdk ^17.5.0`, override axios 1.22.0, allowlist
@@ -169,10 +169,9 @@ validasi B untuk argumen tak tepercaya.
 - `SECURITY.md`, `CHANGELOG.md`, `docs/` — kebijakan, riwayat, dan
   dokumentasi termasuk model ancaman/keamanan, deployment,
   troubleshooting, gerbang kualitas, dan kerangka RC.
-- `.github/workflows/ci.yml` ada di working tree (npm ci + npm test +
-  npm run verify:benchmarks,
-  permissions contents:read) tetapi belum ter-track: push ditolak
-  karena token tanpa scope `workflow`; CI belum berjalan dari repo. Tidak ada Dockerfile/manifest
+- `.github/workflows/ci.yml` ter-track dan berjalan di GitHub Actions
+  (npm ci + npm run typecheck + npm test + npm run verify:benchmarks,
+  permissions contents:read; badge di README). Tidak ada Dockerfile/manifest
   hosted. Deployment yang ada adalah mode operator-sendiri di
   `docs/deployment.md`.
 

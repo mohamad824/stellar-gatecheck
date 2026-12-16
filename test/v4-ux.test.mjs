@@ -21,25 +21,25 @@ const verdict = (status, findings = [], checkedAt = fresh, freshness = "FRESH") 
   provenance: { checkedAt, ledgerSequence: 123, freshness: { state: freshness } },
 });
 
-test("riskLabel maps GO/RISKY/BLOCKED/STALE honestly, underlying kept", () => {
+test("riskLabel maps GO/RISKY/WILL FAIL/STALE honestly, underlying kept", () => {
   assert.equal(riskLabel(verdict("GO"), NOW).label, "GO");
   assert.equal(riskLabel(verdict("RISKY", [{ severity: "risk", code: "lookalike_issuer" }]), NOW).label, "RISKY");
-  assert.equal(riskLabel(verdict("WILL_FAIL", [{ severity: "fail", code: "op_no_trust" }]), NOW).label, "BLOCKED");
-  assert.equal(riskLabel(verdict("ERROR", [{ severity: "fail", code: "horizon_error" }]), NOW).label, "BLOCKED");
-  // Aged GO/RISKY become STALE; aged WILL_FAIL stays BLOCKED (never softened).
+  assert.equal(riskLabel(verdict("WILL_FAIL", [{ severity: "fail", code: "op_no_trust" }]), NOW).label, "WILL FAIL");
+  assert.equal(riskLabel(verdict("ERROR", [{ severity: "fail", code: "horizon_error" }]), NOW).label, "WILL FAIL");
+  // Aged GO/RISKY become STALE; aged WILL_FAIL stays WILL FAIL (never softened).
   const staleGo = riskLabel(verdict("GO", [], old), NOW);
   assert.equal(staleGo.label, "STALE");
   assert.equal(staleGo.underlying, "GO");
   assert.equal(riskLabel(verdict("RISKY", [], old), NOW).label, "STALE");
   const staleFail = riskLabel(verdict("WILL_FAIL", [], old), NOW);
-  assert.equal(staleFail.label, "BLOCKED");
+  assert.equal(staleFail.label, "WILL FAIL");
   assert.equal(staleFail.stale, true);
   // Stale ledger data at check time is STALE even when just checked.
   assert.equal(riskLabel(verdict("RISKY",
     [{ severity: "risk", code: "stale_ledger_data" }], fresh, "STALE"), NOW).label, "STALE");
   // Unknown/garbage status never becomes GO.
-  assert.equal(riskLabel(null, NOW).label, "BLOCKED");
-  assert.equal(riskLabel({ status: "MAYBE" }, NOW).label, "BLOCKED");
+  assert.equal(riskLabel(null, NOW).label, "WILL FAIL");
+  assert.equal(riskLabel({ status: "MAYBE" }, NOW).label, "WILL FAIL");
   // Mapping is presentation only: input untouched.
   const v = verdict("WILL_FAIL");
   riskLabel(v, NOW);
@@ -117,7 +117,7 @@ test("session dashboard: empty stays empty, counts only recorded activity", () =
   assert.equal(empty.hasActivity, false);
   assert.equal(empty.accountsChecked, 0);
   assert.equal(empty.paymentsAnalyzed, 0);
-  assert.deepEqual(empty.riskDistribution, { GO: 0, RISKY: 0, BLOCKED: 0, STALE: 0 });
+  assert.deepEqual(empty.riskDistribution, { GO: 0, RISKY: 0, "WILL FAIL": 0, STALE: 0 });
   assert.equal(empty.providerHealth, null);
   assert.equal(empty.guardianActivity, null);
   assert.match(empty.systemStatus, /No activity yet/);
@@ -134,7 +134,7 @@ test("session dashboard: empty stays empty, counts only recorded activity", () =
   const d = summarizeSession(s, NOW);
   assert.equal(d.paymentsAnalyzed, 3);
   assert.equal(d.accountsChecked, 3); // GDEST, GOTHER, GSRC
-  assert.deepEqual(d.riskDistribution, { GO: 1, RISKY: 0, BLOCKED: 1, STALE: 1 });
+  assert.deepEqual(d.riskDistribution, { GO: 1, RISKY: 0, "WILL FAIL": 1, STALE: 1 });
   assert.equal(d.recentInspections.length, 3);
   assert.equal(d.batchActivity.runs, 1);
   assert.equal(d.batchActivity.partialRuns, 1);

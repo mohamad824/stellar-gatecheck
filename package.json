@@ -1,6 +1,6 @@
 {
   "name": "@mohamad824/stellar-preflight",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -32,7 +32,8 @@
     "heldout2-benchmark": "node scripts/heldout2-benchmark.mjs",
     "perf:live": "node scripts/perf-live.mjs",
     "validate-sep41": "node scripts/validate-sep41-testnet.mjs",
-    "verify:benchmarks": "node scripts/verify-benchmarks.mjs"
+    "verify:benchmarks": "node scripts/verify-benchmarks.mjs",
+    "typecheck": "tsc --noEmit -p examples/typescript-consumer/tsconfig.json"
   },
   "keywords": [
     "stellar",
@@ -297,5 +298,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
   }
 }

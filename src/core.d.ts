@@ -49,12 +49,47 @@ export interface SnapshotWindow {
   ledgerBefore: number | null; ledgerAfter: number | null;
   spanLedgers: number | null; consistent: boolean;
 }
+export interface ProvenanceFailoverProvider {
+  index: number; kind: string; base: string; source: string;
+  servedCalls: number; failedCalls: number;
+}
+export interface ProvenanceFailover {
+  /** Failover chain members and which served most recently. */
+  activeIndex: number;
+  providers: ProvenanceFailoverProvider[];
+  lastServed: { index: number; kind: string; base: string;
+    source: string; method: string; at: string } | null;
+  failovers: number; capabilityFallbacks: number;
+  /** Provider-wide served-call deltas over this verdict's window
+   * (upper bound, not exact per-read attribution). */
+  servedDuringVerdict: Array<{ index: number; kind: string;
+    source: string; calls: number }>;
+  note: string;
+  [key: string]: unknown;
+}
+export interface ProvenanceNotFoundRead {
+  role: "destination" | "issuer" | "source";
+  accountId: string;
+  /** true = cached 404, false = fresh 404, null = provenance unknown. */
+  cached: boolean | null;
+  cacheAgeMs: number | null;
+  ttlMs: number | null;
+  negativeCacheTtlMs: number | null;
+  fetchedAt: string | null;
+  cachedAtLedger: number | null;
+  source: string | null;
+}
 export interface Provenance {
   network: string; source: string; provider: string;
   ledgerSequence: number | null; ledgerClosedAt: string | null; checkedAt: string;
   freshness: Freshness; snapshot: SnapshotWindow | null;
   uncertainty: UncertaintyState[];
   validity: { basis: string; recommendedRecheckAfterSeconds: number; warning: string };
+  /** Present only when reads went through a FailoverProvider chain. */
+  failover?: ProvenanceFailover;
+  /** Present only when a role account read returned 404; states
+   * whether that 404 was fresh or served from the negative cache. */
+  notFoundReads?: ProvenanceNotFoundRead[];
 }
 export const GO_NOT_A_GUARANTEE: string;
 export function buildProvenance(args: {
@@ -62,7 +97,7 @@ export function buildProvenance(args: {
   ledger: { sequence: number; closedAt: string } | null;
   checkedAt: string; source?: string; provider?: string;
   freshness?: Freshness; snapshot?: SnapshotWindow | null;
-  uncertainty?: UncertaintyState[];
+  uncertainty?: UncertaintyState[]; failover?: ProvenanceFailover | null;
 }): Provenance;
 export type VerdictStatus = "GO" | "RISKY" | "WILL_FAIL" | "ERROR";
 export interface VerdictContext {

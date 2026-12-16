@@ -7,7 +7,14 @@ import { parseSdpCsv, sdpRowsToPayments, sdpGate, sdpManifestCsv,
   sdpMiddlewareDecision, runSdpWorkflow } from "../src/sdp.js";
 
 const DEST = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
-const GO = { status: "GO", findings: [], provenance: { ledgerSequence: 7, checkedAt: "2026-12-16T00:00:00Z" } };
+const goFor = (payment, status = "GO", findings = []) => ({
+  status, findings, checkedAt: new Date().toISOString(),
+  input: { destination: payment.destination, amount: payment.amount,
+    assetCode: payment.assetCode || "XLM",
+    assetIssuer: payment.assetIssuer || "", source: payment.source || "" },
+  provenance: { ledgerSequence: 7, checkedAt: new Date().toISOString(),
+    network: payment.network || "mainnet" } });
+const GO = goFor({ destination: DEST, amount: "10", assetCode: "XLM" });
 
 test("csv: quoted commas, escaped quotes, multiline, BOM, CRLF/LF, empty cells", () => {
   const text = "\uFEFFa,b\r\n" +
@@ -194,8 +201,9 @@ test("large file: 5000 SDP rows parse, gate and manifest correctly", () => {
   assert.equal(rows[4999].paymentID, "pay,5000");
   assert.equal(rows[4999].row, 5001);
   assert.equal(rows[0].amount, "1.0001"); assert.equal(rows[4999].amount, "1.5000");
-  const gate = sdpGate(sdpRowsToPayments(rows, { assetCode: "XLM" }),
-    rows.map(() => GO));
+  const entries5000 = sdpRowsToPayments(rows, { assetCode: "XLM" });
+  const gate = sdpGate(entries5000,
+    entries5000.map((e) => goFor(e.payment)));
   assert.equal(gate.decision, "APPROVE_TO_SEND");
   assert.deepEqual(gate.summary, { READY: 5000 });
   assert.equal(sdpManifestCsv(gate).trim().split("\n").length, 5001);

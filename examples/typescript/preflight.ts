@@ -1,15 +1,16 @@
-// TypeScript SDK example. Types ship for core, provider, repair,
-// claimable, tracking, xdr and sep41 entries (package "exports" types
-// conditions); remaining subpaths are plain ESM.
+// TypeScript SDK example. Types ship for all 35 exports (root + 34
+// subpaths, package "exports" types conditions; dynamic APIs are
+// permissive any-typed by design). npm run typecheck verifies the
+// consumer project importing every subpath.
 //   Do NOT npm install stellar-preflight: that unscoped npm name is a
 //   different project. Not published yet (scoped name integrated, publish pending):
 //   git clone this repo + npm install; imports below are relative
 //   clone paths (no bare "stellar-preflight" specifier until a scoped
 //   package is published).
-//   npx tsc examples/typescript/preflight.ts --module nodenext --target es2022
+//   npm run typecheck   (pinned typescript 5.9.3; checks all 35 exports)
 import { HorizonProvider, preflightOne, preflightBatch, summarize } from "../../src/core.js";
 import type { PaymentInput, Verdict } from "../../src/core.js";
-// Subpath imports (typed: repair/claimable/tracking/xdr/provider):
+// Subpath imports (all typed, e.g. repair/claimable/tracking/xdr/provider):
 // import { buildRepairPlanFresh } from "../../src/repair.js";
 // import { simulateSavings } from "../../src/savings.js";
 

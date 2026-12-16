@@ -46,7 +46,14 @@ const ctx = (account, extra = {}) => ({ account,
 const pay = (over = {}) => ({ destination: DEST, amount: "25",
   assetCode: "USDC", assetIssuer: USDC, memo: "", source: SRC, ...over });
 const codes = (r) => r.findings.map((f) => f.code);
-const GO = { status: "GO", findings: [], provenance: null };
+const goFor = (payment, status = "GO", findings = []) => ({
+  status, findings, checkedAt: new Date().toISOString(),
+  input: { destination: payment.destination, amount: payment.amount,
+    assetCode: payment.assetCode || "XLM",
+    assetIssuer: payment.assetIssuer || "", source: payment.source || "" },
+  provenance: { ledgerSequence: 7, checkedAt: new Date().toISOString(),
+    network: payment.network || "mainnet" } });
+const GO = goFor({ destination: DEST, amount: "10", assetCode: "XLM" });
 
 // --- (1) reserveUnits = 0 fully sponsored -----------------------------
 test("rc3-1: fully sponsored destination (units=0) is not malformed", () => {
@@ -263,6 +270,9 @@ test("rc3-5 S1: SDP ERROR / missing / unknown verdict holds, never warns through
     const gate = sdpGate(entries, [GO, bad]);
     assert.match(gate.rows[1].gate, /^HOLD_/, JSON.stringify(bad));
     assert.equal(gate.decision, "HOLD_DO_NOT_APPROVE_YET");
+    // ERROR/missing/unknown verdicts hard-block every policy, even
+    // warn_only with a filtered payable list: the row was never
+    // checked, so the pipeline must stop and re-check, not proceed.
     assert.equal(sdpMiddlewareDecision(gate, "warn_only").action,
       "HOLD_DO_NOT_CALL_READY");
   }
@@ -294,25 +304,35 @@ test("rc3-5 S2: hold share compared exactly, rounding cannot hide excess", () =>
   assert.equal(d.action, "HOLD_DO_NOT_CALL_READY");
   assert.equal(d.reason, "HOLD_SHARE_EXCEEDED");
   // Exactly at the cap (1/20 = 5%) still allows.
-  const atCap = sdpMiddlewareDecision({ rows: [
+  const atCapRows = [
     { row: 2, gate: "HOLD_RISKY", paymentID: "h", walletAddress: DEST, amount: "1" },
     ...Array.from({ length: 19 }, (_, i) => ({ row: 3 + i, gate: "READY",
       paymentID: `p${i}`, walletAddress: SRC, amount: String(i + 1) })),
-  ] }, "balanced");
+  ];
+  // At the cap but WITHOUT a filtered payable list: fail-closed,
+  // READY on the original batch would pay the held row.
+  const unfiltered = sdpMiddlewareDecision({ rows: atCapRows }, "balanced");
+  assert.equal(unfiltered.holdSharePct, 5);
+  assert.equal(unfiltered.action, "HOLD_DO_NOT_CALL_READY");
+  assert.equal(unfiltered.reason, "HOLD_ROWS_NOT_FILTERED");
+  const atCap = sdpMiddlewareDecision({ rows: atCapRows,
+    payableRows: atCapRows.filter((r) => r.gate === "READY") }, "balanced");
   assert.equal(atCap.holdSharePct, 5);
   assert.equal(atCap.action, "ALLOW_READY_WITH_WARNINGS");
+  assert.equal(atCap.scope, "filtered_payable_only");
 });
 
 test("rc3-5: duplicate wallet+amount warns (balanced) / holds (strict)", () => {
   const entries = sdpEntries(
     `id,amount,paymentID,walletAddress\n1,10.,p1,${DEST}\n2,+10.0,p2,${DEST}\n3,10,p3,${SRC}\n`);
   assert.equal(entries[0].payment.amount, "10"); // canonicalized
-  const balanced = sdpGate(entries, [GO, GO, GO]);
+  const verdicts = entries.map((e) => goFor(e.payment));
+  const balanced = sdpGate(entries, verdicts);
   assert.deepEqual(balanced.rows.map((r) => r.gate),
     ["READY", "READY_WITH_RISK", "READY"]);
   assert.ok(balanced.rows[1].codes.includes("duplicate_wallet_amount"));
   assert.equal(balanced.decision, "ALLOW_READY_WITH_WARNINGS");
-  const strict = sdpGate(entries, [GO, GO, GO], SDP_POLICIES.strict);
+  const strict = sdpGate(entries, verdicts, SDP_POLICIES.strict);
   assert.equal(strict.rows[1].gate, "HOLD_DUPLICATE_WALLET_AMOUNT");
   assert.equal(strict.decision, "HOLD_DO_NOT_APPROVE_YET");
   // Middleware re-checks hand-built gates under strict.
@@ -327,14 +347,14 @@ test("rc3-5: duplicate wallet+amount warns (balanced) / holds (strict)", () => {
   assert.equal(warn.action, "ALLOW_READY_WITH_WARNINGS");
   // A held first copy does not make the only payable copy a duplicate.
   const heldFirst = sdpGate(entries, [
-    { status: "WILL_FAIL", findings: [] }, GO, GO]);
+    goFor(entries[0].payment, "WILL_FAIL"), verdicts[1], verdicts[2]]);
   assert.equal(heldFirst.rows[1].gate, "READY");
 });
 
 test("rc3-5: strict booleans — review approval and gate opts", async () => {
   const entries = sdpEntries(
     `id,amount,paymentID,walletAddress\n1,10,p1,${DEST}\n`);
-  const risky = [{ status: "RISKY", findings: [{ code: "x" }] }];
+  const risky = [goFor(entries[0].payment, "RISKY", [{ code: "x" }])];
   // "false" string must not enable allowRisky.
   assert.equal(sdpGate(entries, risky, { allowRisky: "false" }).rows[0].gate,
     "HOLD_RISKY");
@@ -348,13 +368,13 @@ test("rc3-5: strict booleans — review approval and gate opts", async () => {
       async () => "approved",
       async () => null]) {
     const run = await runSdpWorkflow({ rows, asset: { assetCode: "XLM" },
-      preflightFn: async () => [GO], reviewFn });
+      preflightFn: async (payments) => payments.map((p) => goFor(p)), reviewFn });
     assert.equal(run.finalDecision, "HOLD_AWAITING_REVIEW");
     assert.equal(run.review.approved, false);
     assert.equal(run.revalidated, false);
   }
   const approved = await runSdpWorkflow({ rows, asset: { assetCode: "XLM" },
-    preflightFn: async () => [GO],
+    preflightFn: async (payments) => payments.map((p) => goFor(p)),
     reviewFn: async () => ({ approved: true, reviewer: "op" }) });
   assert.equal(approved.review.approved, true);
   assert.equal(approved.revalidated, true);

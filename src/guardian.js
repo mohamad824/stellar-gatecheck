@@ -252,7 +252,8 @@ const TOOL_ARG_KEYS = {
   preflight_repair: [...PAYMENT_FIELDS, "sponsor", "correctedMemo",
     "muxedDestination", "preferClaimable", "claimableWindowDays",
     "includeXdr", "includePathQuote", "pathSourceAsset", "slippageBps"],
-  preflight_propose: [...PAYMENT_FIELDS, "sponsor", "preferClaimable"],
+  preflight_propose: [...PAYMENT_FIELDS, "sponsor", "preferClaimable",
+    "correctedMemo", "muxedDestination", "claimableWindowDays"],
   preflight_batch: ["payments", "network"],
   preflight_batch_repair: ["payments", "sponsor", "preferClaimable",
     "network"],
@@ -279,12 +280,14 @@ const PAYMENT_ROW_KEYS = new Set(["destination", "amount", "assetCode",
 const PROPOSAL_KEYS = new Set(["v", "kind", "network", "createdAt",
   "expiresAt", "status", "nonce", "payment", "verdictStatus",
   "verdictReceipt", "provenance", "planStatus", "steps",
+  "repairOptions", "approvedTotalAmount",
   "paymentDigest", "stepsDigest", "xdrDigest", "proposalDigest"]);
 const PROPOSAL_PAYMENT_KEYS = new Set([...PAYMENT_ROW_KEYS, "sponsor",
   "correctedMemo", "muxedDestination", "preferClaimable",
   "claimableWindowDays", "includeXdr", "network"]);
 const PROPOSAL_STEP_KEYS = new Set(["id", "kind", "signerRole",
-  "signer", "title", "idempotencyKey", "xdrDigest"]);
+  "signer", "title", "idempotencyKey", "xdrDigest", "params",
+  "execution", "exclusiveGroup"]);
 const APPROVAL_KEYS = new Set(["decision", "approvedBy", "approvedAt",
   "proposalDigest", "network", "paymentDigest", "stepsDigest",
   "xdrDigest", "nonce", "hostAttestation"]);

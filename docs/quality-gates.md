@@ -1,7 +1,7 @@
 # Gerbang Kualitas — Stellar Pre-Flight
 
-> Penilaian berbasis bukti repo pada versi **2.0.1** (audit dokumentasi
-> V4, disegarkan untuk v2.0.1 final). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
+> Penilaian berbasis bukti repo pada versi **2.0.2** (audit dokumentasi
+> V4, disegarkan untuk v2.0.2 final). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
 > gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
 > ada celah yang diketahui), **not ready** (celah menghalangi klaim
 > gerbang ini), **not verified** (repo tidak memuat bukti untuk menilai).
@@ -11,16 +11,16 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 479 tes (master = tag v2.0.1) + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
+| A. Functionality | **conditional** | 494 tes (master = tag v2.0.2) + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI kini berjalan di GitHub Actions (hijau run 49726816183), tetapi batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
-| E. Experience | **conditional** | Quickstart 5 menit + dokumen lengkap; tetapi instalasi hanya dari clone (npm scoped terintegrasi belum publish), tipe TypeScript parsial (7 dari 35 ekspor), tanpa uji pengguna. |
+| E. Experience | **conditional** | Quickstart 5 menit + dokumen lengkap; tetapi instalasi hanya dari clone (npm scoped terintegrasi belum publish), deklarasi TypeScript 35/35 ekspor (sebagian permisif `any`), tanpa uji pengguna. |
 | F. Adoption | **not ready** | Pilot nol, npm belum diterbitkan, CI berjalan hijau di GitHub Actions, tetapi tidak ada bukti pengguna/integrasi eksternal di repo. |
 
 Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
 dijalankan sendiri; not ready sebagai layanan hosted atau klaim
-adopsi/produksi.** v2.0.1 adalah final packaging; gerbang F tetap gagal
+adopsi/produksi.** v2.0.2 adalah final packaging; gerbang F tetap gagal
 dan dinyatakan gagal. Rincian dan kriteria keluar ada di bawah;
 kerangka RC ada di `docs/release-candidate.md`.
 
@@ -32,7 +32,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 479 tes lulus (`npm test` pada master dan tag rilis v2.0.1 selaras; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm scoped), mencakup verdict, repair,
+- 494 tes lulus (`npm test` pada master dan tag rilis v2.0.2 selaras; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm scoped), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
   dan provider/registry rc.3.
@@ -247,12 +247,12 @@ selaras versi.
 
 - Instalasi hanya dari clone; nama npm yang intuitif milik proyek lain —
   gesekan dan risiko salah instal yang nyata.
-- Tipe TypeScript hanya untuk 7 dari 35 ekspor (root + provider/repair/
-  claimable/tracking/xdr/sep41); embedder TS pada subpath lain tanpa
-  deklarasi.
+- Deklarasi TypeScript mencakup 35/35 ekspor, tetapi API dinamis
+  dinyatakan permisif (`any`) — kontrak terdokumentasi tetap di
+  `docs/api.md`, bukan di tipe.
 - `docs/metrics.md` menampilkan baris gabungan 154 di tabel utama
   (berlabel jangan-headline, tetapi mudah salah kutip melawan aturan
-  per-tier). Dokumen versi/angka disapu sinkron ke v2.0.1 pada
+  per-tier). Dokumen versi/angka disapu sinkron ke v2.0.2 pada
   16 Des 2026 (benchmark/held-out/wild/tools/tes/versi); dokumen
   historis bertanggal (release notes lama, audit v0.9.1, master-upgrade)
   sengaja mempertahankan angka zamannya.
@@ -296,7 +296,7 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 ## Cara membaca gerbang ini
 
-Status gerbang adalah penilaian pada 2.0.1, bukan janji roadmap.
+Status gerbang adalah penilaian pada 2.0.2, bukan janji roadmap.
 Adoption (gerbang F) tetap **not ready**: pilot nol, npm belum
 diterbitkan — CI hijau dan deklarasi TypeScript 35/35 ekspor adalah
 bukti rekayasa, bukan bukti adopsi. Menaikkan

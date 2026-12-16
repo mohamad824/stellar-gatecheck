@@ -15,6 +15,13 @@ const $ = (id) => document.getElementById(id);
 let lastResults = [];
 let lastPlans = [];
 let trackers = {};
+// Network the displayed verdicts were checked on. XDR/tracker
+// actions must use the VERDICT's network, never the current select
+// value at click time (switching the select after a check would
+// otherwise build wrong-network XDR for a mainnet verdict).
+let lastNetwork = null;
+const verdictNetwork = (r) =>
+  r?.provenance?.network || lastNetwork || $("network").value;
 const repairOpts = () => ({ sponsor: $("sponsor").value.trim(), correctedMemo: $("correctedMemo").value.trim(), preferClaimable: $("preferClaimable").checked });
 
 const esc = escapeHtml; // one escaping rule for all interpolated HTML
@@ -22,6 +29,8 @@ function short(v, head = 10, tail = 6) { const s = String(v ?? ""); return s.len
 function truncCopy(v, label) { return `<span class="mono trunc" title="${esc(v)}">${esc(short(v))}</span><button type="button" class="btn btn-ghost btn-sm copy-val" data-copy="${esc(v)}" aria-label="Copy ${esc(label)}">Copy</button>`; }
 function shortenAddrs(s) { return String(s ?? "").replace(/\b[GM][A-Z2-7]{55}\b/g, (a) => short(a)); }
 function stepBuildNote(st) {
+  if (st.execution === "alternative")
+    return "Exclusive alternative: build/sign this INSTEAD of the primary payment step, never in addition (signing both pays twice).";
   if (st.kind === "top_up_sender") return "Instruction only — no XDR exists for funds that do not exist yet.";
   if (!st.signer) return st.signerRole.includes("sponsor")
     ? "Enter a sponsor address above and re-run to build this XDR."
@@ -66,23 +75,23 @@ function renderDashboard() {
     <div class="dash-stat"><strong>${d.accountsChecked}</strong><span>accounts checked (unique destinations + senders)</span></div>
     <div class="dash-stat"><strong>${d.paymentsAnalyzed}</strong><span>payments analyzed this session</span></div>
     <div class="dash-stat dash-dist"><span class="dash-dist-h">Risk distribution (live; verdicts age into STALE)</span>
-      ${d.paymentsAnalyzed ? bar("GO", dist.GO, "dist-go") + bar("RISKY", dist.RISKY, "dist-risk") + bar("BLOCKED", dist.BLOCKED, "dist-fail") + bar("STALE", dist.STALE, "dist-stale")
+      ${d.paymentsAnalyzed ? bar("GO", dist.GO, "dist-go") + bar("RISKY", dist.RISKY, "dist-risk") + bar("WILL FAIL", dist["WILL FAIL"], "dist-fail") + bar("STALE", dist.STALE, "dist-stale")
         : '<p class="sub dash-empty">No verdicts yet — distribution is empty, not estimated.</p>'}</div>
     <div class="dash-stat"><strong>${d.batchActivity.runs}</strong><span>batch runs · ${d.batchActivity.rows} rows · ${d.batchActivity.partialRuns} partial</span></div>
     <div class="dash-stat"><strong>${d.claimableAudits}</strong><span>claimable audits this session</span></div>`;
   $("dashRecent").innerHTML = d.recentInspections.length
     ? `<ul class="dash-list">${d.recentInspections.map((r) => {
-        const label = riskLabel({ status: r.status, checkedAt: r.checkedAt,
+        const risk = riskLabel({ status: r.status, checkedAt: r.checkedAt,
           findings: r.codes.map((code) => ({ code })),
-          provenance: r.freshnessState ? { freshness: { state: r.freshnessState } } : null }).label;
-        return `<li><span class="risk-chip risk-${label}">${label}</span>
+          provenance: r.freshnessState ? { freshness: { state: r.freshnessState } } : null });
+        return `<li><span class="risk-chip risk-${risk.labelKey}">${risk.label}</span>
           <span>${esc(r.amount)} ${esc(r.assetCode)} → <span class="mono" title="${esc(r.destination)}">${esc(short(r.destination))}</span></span>
           <span class="sub">${esc(r.kind)} · ${esc(r.network || "")} · ${esc(r.checkedAt)}</span></li>`;
       }).join("")}</ul>`
     : '<p class="sub dash-empty">No inspections yet this session.</p>';
   const ph = d.providerHealth;
   $("dashProvider").innerHTML = ph
-    ? `<p>${ph.ok ? '<span class="risk-chip risk-GO">REACHABLE</span>' : '<span class="risk-chip risk-BLOCKED">FAILED</span>'}
+    ? `<p>${ph.ok ? '<span class="risk-chip risk-GO">REACHABLE</span>' : '<span class="risk-chip risk-WILL_FAIL">FAILED</span>'}
        ${esc(ph.network || "")} · checked ${esc(ph.at)}${ph.latencyMs === null ? "" : ` · ${ph.latencyMs} ms`}
        ${ph.ledgerSequence === null || ph.ledgerSequence === undefined ? "" : ` · ledger ${esc(ph.ledgerSequence)}`}</p>
        <p class="sub">${ph.checks} provider check(s) this session, ${ph.failures} failed${ph.requests === null ? "" : ` · last client: ${ph.requests} requests, ${ph.errors} errors`}${ph.error ? ` · last error: ${esc(ph.error)}` : ""}</p>`
@@ -124,6 +133,23 @@ function setBusy(btn, busy, label) {
   }
 }
 
+// One active run at a time: every run button locks while any run
+// (single/demo/batch/audit/provider) is in flight, so overlapping
+// runs cannot interleave results, session records or renders.
+// The batch Cancel button is deliberately not locked.
+let activeRun = false;
+const RUN_BUTTON_IDS = ["singleBtn", "demoBtn", "heroDemo", "emptyDemo",
+  "batchBtn", "auditBtn", "providerCheckBtn"];
+function beginRun() {
+  if (activeRun) return false;
+  activeRun = true;
+  for (const id of RUN_BUTTON_IDS) { const b = $(id); if (b) b.disabled = true; }
+  return true;
+}
+function endRun() {
+  activeRun = false;
+  for (const id of RUN_BUTTON_IDS) { const b = $(id); if (b) b.disabled = false; }
+}
 function showError(id, message, retryFn) {
   const el = $(id);
   el.textContent = message || "";
@@ -149,7 +175,7 @@ function freshnessPill(r) {
 }
 // Pills AND verdict badges age in place: once a verdict is >60s old
 // it must stop reading FRESH/GO even if the user never re-runs the
-// check. A GO/RISKY badge becomes STALE; BLOCKED never softens.
+// check. A GO/RISKY badge becomes STALE; WILL FAIL never softens.
 setInterval(() => {
   document.querySelectorAll(".pill[data-checked-at]").forEach((el) => {
     const { stale, ageSeconds } = freshnessPillState(el.dataset.checkedAt);
@@ -216,6 +242,9 @@ function ensureAllPlans() {
 function render(results, { scroll = true, limit = RENDER_CAP, record = true, kind = "single", network = null, labels = null } = {}) {
   renderLimit = limit;
   lastResults = results;
+  lastNetwork = network ||
+    results.find((r) => r?.provenance?.network)?.provenance.network ||
+    lastNetwork;
   lastPlans = [];
   trackers = {};
   const shownCount = Math.min(results.length, limit);
@@ -228,13 +257,13 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
     renderDashboard();
   }
   const s = summarize(results);
-  const dist = { GO: 0, RISKY: 0, BLOCKED: 0, STALE: 0 };
+  const dist = { GO: 0, RISKY: 0, "WILL FAIL": 0, STALE: 0 };
   for (const r of results) dist[riskLabel(r).label]++;
   $("summary").innerHTML = [
     `<span class="stat"><span class="dot dot-muted"></span><strong>${s.total}</strong> checked</span>`,
     `<span class="stat"><span class="dot dot-go"></span><strong>${dist.GO}</strong> GO</span>`,
     `<span class="stat"><span class="dot dot-risk"></span><strong>${dist.RISKY}</strong> RISKY</span>`,
-    `<span class="stat"><span class="dot dot-fail"></span><strong>${dist.BLOCKED}</strong> BLOCKED</span>`,
+    `<span class="stat"><span class="dot dot-fail"></span><strong>${dist["WILL FAIL"]}</strong> WILL FAIL</span>`,
     dist.STALE ? `<span class="stat"><span class="dot dot-muted"></span><strong>${dist.STALE}</strong> STALE</span>` : "",
     `<span class="stat sub">underlying verdicts: ${s.GO} GO · ${s.RISKY} RISKY · ${s.WILL_FAIL} WILL FAIL${s.ERROR ? ` · ${s.ERROR} ERROR` : ""}</span>`,
   ].join("");
@@ -269,7 +298,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
       ? repairExplanation(r, lastPlans[i]) : null;
     const icon = risk.label === "GO" ? ICONS.GO : risk.label === "RISKY" || risk.label === "STALE" ? ICONS.RISKY : ICONS.WILL_FAIL;
     return `
-    <article class="verdict ${esc(r.status)} risk-${risk.label}" data-risk-label="${risk.label}" data-checked-at="${esc(r.checkedAt || (r.provenance && r.provenance.checkedAt) || "")}" aria-label="Payment ${i + 1}: ${risk.label}">
+    <article class="verdict ${esc(r.status)} risk-${risk.labelKey}" data-risk-label="${risk.label}" data-checked-at="${esc(r.checkedAt || (r.provenance && r.provenance.checkedAt) || "")}" aria-label="Payment ${i + 1}: ${risk.label}">
       <div class="verdict-top">
         <span class="badge">${icon}${risk.label}</span>
         ${labels && labels[i] ? `<span class="pill demo-label">${esc(labels[i])}</span>` : ""}
@@ -301,7 +330,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
             ${st.warning ? `<div class="fix"><strong>Warning:</strong> ${esc(st.warning)}</div>` : ""}
             <div class="verdict-actions">
               ${st.signer && st.kind !== "top_up_sender" ? `
-              <button type="button" class="btn btn-ghost btn-sm step-xdr" data-i="${i}" data-j="${j}">Build unsigned XDR</button>
+              <button type="button" class="btn btn-ghost btn-sm step-xdr" data-i="${i}" data-j="${j}">${st.execution === "alternative" ? "Build XDR (alternative — instead, not in addition)" : "Build unsigned XDR"}</button>
               <button type="button" class="btn btn-ghost btn-sm step-mark" data-i="${i}" data-j="${j}">Mark submitted (tx hash)</button>
               <button type="button" class="btn btn-ghost btn-sm step-check" data-i="${i}" data-j="${j}">Check confirmation</button>
               ${stepBuildNote(st) ? `<span class="step-note">${esc(stepBuildNote(st))}</span>` : ""}` : `
@@ -361,7 +390,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
     setBusy(btn, true, "Building…");
     out.textContent = "";
     try {
-      const xdr = await buildUnsignedXdr(lastResults[Number(btn.dataset.i)].input, $("network").value);
+      const xdr = await buildUnsignedXdr(lastResults[Number(btn.dataset.i)].input, verdictNetwork(lastResults[Number(btn.dataset.i)]));
       out.textContent = xdr;
       noteGuardian(true, "payment XDR built and round-trip validated");
     } catch (e) {
@@ -384,7 +413,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
       const step = lastPlans[i].steps[j];
       const opts = step.kind === "claim_balance" ? { balanceId: (prompt("Paste the claimable balance id from the confirmed create transaction:") || "").trim() } : {};
       if (step.kind === "claim_balance" && !opts.balanceId) throw new Error("balance id required — take it from the confirmed createClaimableBalance transaction");
-      out.textContent = await buildStepXdr(step, lastResults[i].input, new HorizonClient($("network").value), SDK, opts);
+      out.textContent = await buildStepXdr(step, lastResults[i].input, new HorizonClient(verdictNetwork(lastResults[i])), SDK, opts);
       btn.textContent = "Rebuild unsigned XDR";
       noteGuardian(true, `repair step XDR built (${step.kind})`);
     } catch (e) { out.textContent = `XDR build failed: ${e.message}`; noteGuardian(false, e.message); }
@@ -401,7 +430,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
     const i = Number(btn.dataset.i), j = Number(btn.dataset.j);
     setBusy(btn, true, "Checking…");
     try {
-      await refreshTracker(trackers[i], new HorizonClient($("network").value));
+      await refreshTracker(trackers[i], new HorizonClient(verdictNetwork(lastResults[i])));
       const s = trackerSummary(trackers[i]);
       $(`track-${i}-${j}`).textContent = trackers[i].steps[j].status + (s.allConfirmed ? " — all confirmed, re-run pre-flight" : "");
     } catch (e) { alert(e.message); }
@@ -437,20 +466,23 @@ $("single").addEventListener("submit", async (e) => {
   showError("singleError", "");
   const input = { destination: $("dest").value.trim(), amount: $("amount").value.trim(), assetCode: ($("code").value.trim() || "XLM"), assetIssuer: $("issuer").value.trim(), memo: $("memo").value.trim(), source: $("source").value.trim() };
   if (!input.destination || !input.amount) { showError("singleError", "Destination and amount are required."); return; }
+  if (!beginRun()) return;
+  const runNetwork = $("network").value;
   setBusy($("singleBtn"), true, "Checking…");
-  const client = new HorizonClient($("network").value);
+  const client = new HorizonClient(runNetwork);
   try {
     const result = await preflightOne(input, client, { includeContext: true });
-    noteProviderFromResults(client, $("network").value, [result]);
-    render([result], { kind: "single", network: $("network").value });
+    noteProviderFromResults(client, runNetwork, [result]);
+    render([result], { kind: "single", network: runNetwork });
   } catch (err) {
-    session = recordProviderCheck(session, { network: $("network").value, ok: false, error: err.message });
+    session = recordProviderCheck(session, { network: runNetwork, ok: false, error: err.message });
     renderDashboard();
     showError("singleError", `Check failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`, () => $("single").requestSubmit());
-  } finally { setBusy($("singleBtn"), false); }
+  } finally { setBusy($("singleBtn"), false); endRun(); }
 });
 
 async function runDemo(btn) {
+  if (!beginRun()) return;
   const usdc = KNOWN_ISSUERS.USDC.issuer;
   const holder = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
   const rows = [
@@ -478,7 +510,7 @@ async function runDemo(btn) {
     if (status) status.textContent = "";
     showError("singleError", `Demo failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
     $("singleError").scrollIntoView({ behavior: "smooth", block: "center" });
-  } finally { setBusy(btn, false); }
+  } finally { setBusy(btn, false); endRun(); }
 }
 $("demoBtn").addEventListener("click", (e) => runDemo(e.currentTarget));
 $("heroDemo").addEventListener("click", (e) => runDemo(e.currentTarget));
@@ -539,6 +571,8 @@ $("batchBtn").addEventListener("click", async () => {
   if (!inputs.length) { showError("batchError", "No rows parsed. Expected columns: destination,asset_code,asset_issuer,amount,memo — or download the sample CSV."); return; }
   const capState = batchCapState(inputs.length);
   if (capState.overCap) { showError("batchError", capState.warning); return; }
+  if (!beginRun()) return;
+  const runNetwork = $("network").value;
   setBusy($("batchBtn"), true, "Checking batch…");
   const controller = new AbortController();
   const cancelBtn = $("batchCancelBtn");
@@ -554,7 +588,7 @@ $("batchBtn").addEventListener("click", async () => {
     $("progress").textContent = `Checked ${d} of ${t} rows…`;
   };
   setProgress(0, inputs.length);
-  const client = new HorizonClient($("network").value);
+  const client = new HorizonClient(runNetwork);
   try {
     const results = await preflightBatch(inputs, client,
       { onProgress: setProgress, includeContext: true, signal: controller.signal });
@@ -564,17 +598,18 @@ $("batchBtn").addEventListener("click", async () => {
     $("progressPartial").textContent = partial
       ? `Partial results: ${inputs.length - cancelled} of ${inputs.length} rows checked; ${cancelled} cancelled before checking. Exports include the cancelled rows, marked ERROR/cancelled.`
       : `All ${inputs.length} rows checked. Exports (JSON/CSV/repair manifest) cover every row.`;
-    noteProviderFromResults(client, $("network").value, results);
+    noteProviderFromResults(client, runNetwork, results);
     session = recordBatch(session, { total: inputs.length,
       completed: inputs.length - cancelled, cancelled, partial,
-      network: $("network").value, counts: summarize(results) });
-    render(results, { kind: "batch", network: $("network").value });
+      network: runNetwork, counts: summarize(results) });
+    render(results, { kind: "batch", network: runNetwork });
   } catch (err) {
-    session = recordProviderCheck(session, { network: $("network").value, ok: false, error: err.message });
+    session = recordProviderCheck(session, { network: runNetwork, ok: false, error: err.message });
     renderDashboard();
     showError("batchError", `Batch failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`, () => $("batchBtn").click());
   } finally {
     setBusy($("batchBtn"), false);
+    endRun();
     cancelBtn.hidden = true;
     setTimeout(() => { $("progressWrap").hidden = true; }, 4000);
   }
@@ -594,18 +629,22 @@ $("exportCsv").addEventListener("click", () => {
 });
 
 let lastAudit = null;
+let lastAuditNetwork = null;
 $("claimableForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("auditError", "");
   const address = $("auditAddress").value.trim();
   if (!address) { showError("auditError", "Address is required."); return; }
+  if (!beginRun()) return;
+  const runNetwork = $("auditNetwork").value;
   setBusy($("auditBtn"), true, "Auditing…");
   try {
-    const client = new HorizonClient($("auditNetwork").value);
+    const client = new HorizonClient(runNetwork);
+    lastAuditNetwork = runNetwork;
     lastAudit = await auditClaimable(client, { [$("auditRole").value]: address, limit: 200 });
     session = { ...session, claimableAudits: session.claimableAudits + 1 };
     const auditStats = typeof client.statsSnapshot === "function" ? client.statsSnapshot() : null;
-    session = recordProviderCheck(session, { network: $("auditNetwork").value, ok: true,
+    session = recordProviderCheck(session, { network: runNetwork, ok: true,
       requests: auditStats ? auditStats.requests : null, errors: auditStats ? auditStats.errors : null });
     renderDashboard();
     const plan = buildReclaimPlan(lastAudit.rows, address);
@@ -637,7 +676,7 @@ $("claimableForm").addEventListener("submit", async (e) => {
     }));
   } catch (err) {
     showError("auditError", `Audit failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
-  } finally { setBusy($("auditBtn"), false); }
+  } finally { setBusy($("auditBtn"), false); endRun(); }
 });
 $("auditXdrBtn").addEventListener("click", async () => {
   if (!lastAudit) return;
@@ -646,13 +685,14 @@ $("auditXdrBtn").addEventListener("click", async () => {
   setBusy($("auditXdrBtn"), true, "Building…");
   try {
     const SDK = await import("https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm");
-    $("auditXdrOut").textContent = await buildReclaimXdr(plan.chunks[0], address, new HorizonClient($("auditNetwork").value), SDK);
+    $("auditXdrOut").textContent = await buildReclaimXdr(plan.chunks[0], address, new HorizonClient(lastAuditNetwork || $("auditNetwork").value), SDK);
   } catch (err) { $("auditXdrOut").textContent = `XDR build failed: ${err.message}`; }
   finally { setBusy($("auditXdrBtn"), false); }
 });
 
 $("providerCheckBtn").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
+  if (!beginRun()) return;
   const network = $("network").value;
   setBusy(btn, true, "Checking provider…");
   const started = performance.now();
@@ -668,7 +708,7 @@ $("providerCheckBtn").addEventListener("click", async (e) => {
   } catch (err) {
     session = recordProviderCheck(session, { network, ok: false,
       latencyMs: performance.now() - started, error: err.message });
-  } finally { setBusy(btn, false); renderDashboard(); }
+  } finally { setBusy(btn, false); endRun(); renderDashboard(); }
 });
 renderDashboard();
 

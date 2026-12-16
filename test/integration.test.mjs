@@ -85,12 +85,18 @@ test("SDP adapter: parse documented columns, registration rows held apart, gate 
   assert.equal(rows.length, 2); assert.equal(rows[0].walletAddress, DEST);
   const entries = sdpRowsToPayments(rows, { assetCode: "USDC", assetIssuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN", source: DEST });
   assert.equal(entries[1].gate, "NEEDS_REGISTRATION");
-  const fake = { status: "WILL_FAIL", findings: [{ code: "op_no_trust" }], provenance: { ledgerSequence: 66015530, checkedAt: "2026-12-16T00:00:00Z" } };
+  const boundInput = { destination: DEST, amount: "25", assetCode: "USDC",
+    assetIssuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN", source: DEST };
+  const fake = { status: "WILL_FAIL", findings: [{ code: "op_no_trust" }],
+    checkedAt: new Date().toISOString(), input: boundInput,
+    provenance: { ledgerSequence: 66015530, checkedAt: new Date().toISOString(), network: "mainnet" } };
   const gate = sdpGate(entries, [fake, null]);
   assert.equal(gate.decision, "HOLD_DO_NOT_APPROVE_YET");
   assert.equal(gate.rows[0].gate, "HOLD_REPAIRABLE_OR_FIX_DATA");
   assert.match(sdpManifestCsv(gate), /NEEDS_REGISTRATION/);
-  const go = sdpGate(entries, [{ status: "GO", findings: [], provenance: fake.provenance }, null]);
+  const go = sdpGate(entries, [{ status: "GO", findings: [],
+    checkedAt: new Date().toISOString(), input: boundInput,
+    provenance: fake.provenance }, null]);
   // rc.2: a NEEDS_REGISTRATION row means never a clean APPROVE label.
   assert.equal(go.decision, "ALLOW_READY_WITH_WARNINGS");
 });

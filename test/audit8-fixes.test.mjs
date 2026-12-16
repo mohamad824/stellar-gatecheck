@@ -24,7 +24,9 @@ const USDC = KNOWN_ISSUERS.USDC.issuer;
 const FLAGS = { auth_required: false, auth_revocable: false,
   auth_immutable: false, auth_clawback_enabled: false };
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const GO = { status: "GO", findings: [], provenance: { ledgerSequence: 1, checkedAt: "2026-12-16T00:00:00Z" } };
+const GO = { status: "GO", findings: [], checkedAt: new Date().toISOString(),
+  input: { destination: DEST, amount: "10", assetCode: "XLM", assetIssuer: "", source: "" },
+  provenance: { ledgerSequence: 1, checkedAt: new Date().toISOString(), network: "mainnet" } };
 
 test("audit8-1: npm name collision warning, no install instruction for other project", () => {
   for (const f of ["README.md", "docs/integration-guide.md", "examples/README.md",

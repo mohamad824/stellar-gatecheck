@@ -12,7 +12,7 @@
 - rc.3: host-only signed webhooks (anti-SSRF, no MCP/REST trigger),
   MCP server-side policy gate fail-closed, explicit pagination
   truncation, cached-404 provenance, Horizon/RPC error parity.
-- Tests: 479/479 unit/integration (master and tagged v2.0.1 release
+- Tests: 494/494 unit/integration (master and tagged v2.0.2 release
   aligned), ground truth
   54/54 + signer readiness 3/3 + SEP-41 transfer/admin 23/23
   (separate), benchmark per-tier with published misses (mock 128 rows
@@ -26,7 +26,7 @@
   mock-tested only, not wired into core verdicts), SEP-2
   federation read-only (domain-server claim); webhook has no persistent
   outbox; anomaly thresholds are labelled assumptions; pilot zero;
-  CI untracked pending workflow-scope authorization; npm not published.
+  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm not published.
 - Master Upgrade P0/P1: provider retry = exponential backoff + full
   jitter + Retry-After floor (capped 30s); circuit breaker (5 final
   failures → 30s fail-fast, half-open probe); LRU-bounded cache;

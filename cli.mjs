@@ -41,13 +41,19 @@ async function printPlan(result, plan) {
   for (const [j, st] of plan.steps.entries()) {
     console.log(`  ${j + 1}. [${st.signerRole}] ${st.title}\n     ${st.detail}`);
     if (st.warning) console.log(`     warning: ${st.warning}`);
-    if (args.includes("--xdr") && st.signer && st.kind !== "top_up_sender") {
+    if (args.includes("--xdr") && st.execution === "alternative") {
+      // Exclusive alternative: never print its XDR beside the primary
+      // payment material (signing both pays twice). Choose it
+      // explicitly instead (e.g. --claimable makes claimable primary).
+      console.log("     unsigned XDR withheld: exclusive alternative step (sign instead of the primary payment, never in addition; re-run choosing this path to issue its material)");
+    } else if (args.includes("--xdr") && st.signer && st.kind !== "top_up_sender") {
       try {
         SDK ||= await import("@stellar/stellar-sdk");
         console.log(`     unsigned XDR: ${await buildStepXdr(st, result.input, client, SDK)}`);
       } catch (e) { console.log(`     XDR unavailable: ${e.message}`); }
     }
   }
+  if (plan.executionNote) console.log(`  ${plan.executionNote}`);
   for (const o of plan.advisoryOptions || []) {
     const q = o.quote || {};
     console.log(`  advisory option [${o.kind}] accepted=${o.accepted}${o.rejectionReason ? ` (${o.rejectionReason})` : ""}: ${o.label}`);
@@ -196,10 +202,10 @@ if (cmd === "check") {
   if (!SDP_POLICIES[policyName]) { console.error(`ERROR: unknown --policy "${policyName}" (strict|balanced|warn_only); failing closed.`); process.exit(2); }
   const sdpRows = parseSdpCsv(readFileSync(file, "utf8"));
   if (!sdpRows.length) { console.error("ERROR: empty disbursement CSV; failing closed (HOLD_EMPTY_BATCH)."); process.exit(2); }
-  const entries = sdpRowsToPayments(sdpRows, { assetCode, assetIssuer: assetIssuer || "", source: opt("--source") });
+  const entries = sdpRowsToPayments(sdpRows, { assetCode, assetIssuer: assetIssuer || "", source: opt("--source"), network: testnet ? "testnet" : "mainnet" });
   const payable = entries.filter((e) => e.payment);
   const results = await preflightBatch(payable.map((e) => e.payment), client, { includeContext: true });
-  let i = 0; const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null), { ...SDP_POLICIES[policyName], holdOnNeedsRegistration: args.includes("--hold-unregistered") || SDP_POLICIES[policyName].holdOnNeedsRegistration });
+  let i = 0; const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null), { ...SDP_POLICIES[policyName], network: testnet ? "testnet" : "mainnet", holdOnNeedsRegistration: args.includes("--hold-unregistered") || SDP_POLICIES[policyName].holdOnNeedsRegistration });
   const repair = buildBatchRepairPlan(results, repairOpts());
   if (opt("--manifest")) { const { writeFileSync } = await import("node:fs"); writeFileSync(opt("--manifest"), sdpManifestCsv(gate)); console.error(`manifest written: ${opt("--manifest")}`); }
   const workflow = sdpWorkflowState(entries, gate,
@@ -213,7 +219,7 @@ if (cmd === "check") {
   console.log(JSON.stringify({ decision: policyDecision.action === "HOLD_DO_NOT_CALL_READY" ? "HOLD_DO_NOT_APPROVE_YET"
       : gate.rows.every((r) => r.gate === "READY") ? "APPROVE_TO_SEND"
       : "ALLOW_READY_WITH_WARNINGS",
-    policyDecision, summary: gate.summary, rows: gate.rows, workflow,
+    policyDecision, summary: gate.summary, rows: gate.rows, payableRows: gate.payableRows, heldRows: gate.heldRows, binding: gate.binding, manifestHash: gate.manifestHash, generatedAt: gate.generatedAt, expiresAt: gate.expiresAt, workflow,
     repairGroupedBySigner: Object.fromEntries(Object.entries(repair.groupedBySigner).map(([k, v]) => [k, v.length])), operatorNote: gate.operatorNote }, null, 2));
   process.exitCode = policyDecision.action.startsWith("HOLD") ? 1 : 0;
 } else if (cmd === "asset") {

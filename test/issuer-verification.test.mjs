@@ -15,7 +15,7 @@ import { validateToolArguments } from "../src/guardian.js";
 const USDC = KNOWN_ISSUERS.USDC.issuer;
 const OTHER = "GA2226DVH7XAGTRL7LELZ35V5QEAJDVQZLZOEKEIMXBGHB3CB5FCYYPH";
 const TOML_MATCH = [
-  'VERSION="2.0.1"',
+  'VERSION="2.0.2"',
   'NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015"',
   "[DOCUMENTATION]",
   'ORG_NAME="Example Issuer"',

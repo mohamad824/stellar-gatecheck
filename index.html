@@ -47,7 +47,7 @@
     fixed in advance, not discovered after the money should have moved.</p>
     <ol class="flow-strip" aria-label="How Pre-Flight works in three steps">
       <li><strong>1 · Check</strong><span>Recipient, trustline, limit, memo, issuer — read-only, no keys</span></li>
-      <li><strong>2 · Verdict</strong><span><span class="tag-go">GO</span> · <span class="tag-risk">RISKY</span> · <span class="tag-fail">BLOCKED</span>, with the evidence</span></li>
+      <li><strong>2 · Verdict</strong><span><span class="tag-go">GO</span> · <span class="tag-risk">RISKY</span> · <span class="tag-fail">WILL FAIL</span>, with the evidence</span></li>
       <li><strong>3 · Repair</strong><span>Ordered fix steps with unsigned XDR per signer</span></li>
     </ol>
     <div class="hero-actions">
@@ -55,7 +55,7 @@
       <a class="btn btn-ghost" href="#checker">Check my own payment</a>
     </div>
     <p class="demo-preview">The demo checks 3 real mainnet payments: genuine Circle USDC (expect GO), the same
-    payment in a look-alike “USDC” from another issuer (expect BLOCKED, with a repair plan), and native XLM
+    payment in a look-alike “USDC” from another issuer (expect WILL FAIL, with a repair plan), and native XLM
     (expect GO). Live data — verdicts can change if the accounts do.</p>
     <p class="demo-status" id="demoStatus" role="status" aria-live="polite"></p>
     <ul class="trust-strip" aria-label="Safety properties">
@@ -242,7 +242,7 @@
     <h2 id="how-h">How it works</h2>
     <ol class="steps">
       <li><strong>Check.</strong> Paste one destination or upload a CSV of hundreds. Nothing leaves your browser except read-only Horizon lookups — no wallet connect, no keys.</li>
-      <li><strong>Verdict.</strong> We verify the recipient: account exists, trustline present, remaining limit covers the amount, issuer authorization, memo-required flag (SEP-29), look-alike issuer, freeze/clawback flags. You get <span class="tag-go">GO</span>, <span class="tag-risk">RISKY</span>, or <span class="tag-fail">BLOCKED</span> per row, each finding with its source and timestamp.</li>
+      <li><strong>Verdict.</strong> We verify the recipient: account exists, trustline present, remaining limit covers the amount, issuer authorization, memo-required flag (SEP-29), look-alike issuer, freeze/clawback flags. You get <span class="tag-go">GO</span>, <span class="tag-risk">RISKY</span>, or <span class="tag-fail">WILL FAIL</span> per row, each finding with its source and timestamp.</li>
       <li><strong>Repair.</strong> Non-GO rows get an ordered, signer-labelled Repair Plan (claimable fallback, trustline/limit, sponsored setup, issuer authorization, memo correction, look-alike replacement, split, fee-bump) with unsigned XDR per signer. GO rows include a SEP-7 link and an unsigned XDR your wallet can sign. Pre-Flight never signs or submits.</li>
     </ol>
     <p class="sub">Built for disbursement teams, payroll, NGOs, treasuries — and agents that pay: the same engine ships as a CLI and an MCP server in the repo.</p>

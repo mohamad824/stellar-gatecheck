@@ -10,7 +10,7 @@ the package surface too.
 Verified 16 Dec 2026 with TypeScript 5.9.3:
 
 ```bash
-npx tsc --noEmit -p examples/typescript-consumer/tsconfig.json
+npm run typecheck   # pinned typescript 5.9.3 devDependency; also a CI step
 # (no output = pass)
 ```
 

@@ -6,7 +6,7 @@
 // walletAddress cannot be pre-flighted: SDP invites the receiver to
 // register a wallet first. Rows with one are gated BEFORE approve/send.
 import { parseCsvRows, csvEscape } from "./csv.js";
-import { parseInputAmountStroops, canonicalInputAmount } from "./core.js";
+import { parseInputAmountStroops, canonicalInputAmount, fmtStroops, canonicalJson } from "./core.js";
 
 // RFC 4180 parsing via src/csv.js: quoted commas/quotes, multiline fields,
 // BOM, CRLF/LF and ";"-delimited files (auto-detected from the header) all
@@ -16,6 +16,82 @@ import { parseInputAmountStroops, canonicalInputAmount } from "./core.js";
 // quoted field spans lines. All-empty rows are skipped; a row with extra
 // non-empty cells beyond the header throws instead of silently shifting
 // payment data, while missing trailing cells read as "".
+// Synchronous SHA-256 (FIPS 180-4) for the manifest hash: sdpGate /
+// sdpManifestCsv are sync APIs and the manifest must carry a
+// tamper-evident hash without forcing every caller async. Verified
+// against WebCrypto sha256Hex in the regression tests.
+const SHA256_K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+export function sha256HexSync(text) {
+  const bytes = new TextEncoder().encode(String(text));
+  const bitLen = bytes.length * 8;
+  const padded = new Uint8Array(((bytes.length + 9 + 63) >> 6) << 6);
+  padded.set(bytes); padded[bytes.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 4, bitLen >>> 0);
+  view.setUint32(padded.length - 8, Math.floor(bitLen / 0x100000000));
+  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,
+      h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+  const w = new Uint32Array(64);
+  const rotr = (x,n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i-15],7) ^ rotr(w[i-15],18) ^ (w[i-15] >>> 3);
+      const s1 = rotr(w[i-2],17) ^ rotr(w[i-2],19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;
+    }
+    let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + SHA256_K[i] + w[i]) | 0;
+      const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) | 0;
+      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
+    }
+    h0=(h0+a)|0; h1=(h1+b)|0; h2=(h2+c)|0; h3=(h3+d)|0;
+    h4=(h4+e)|0; h5=(h5+f)|0; h6=(h6+g)|0; h7=(h7+h)|0;
+  }
+  return [h0,h1,h2,h3,h4,h5,h6,h7]
+    .map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+// Manifest hash over the canonical manifest body (binding + rows).
+// Anyone holding the gate/manifest can recompute it; a row, gate,
+// total, asset, source, network or expiry edited after gating
+// changes the hash and the middleware refuses (fail-closed).
+export function sdpManifestHash(gate) {
+  const rows = (gate && Array.isArray(gate.rows)) ? gate.rows : [];
+  const b = (gate && gate.binding) || {};
+  return sha256HexSync(canonicalJson({
+    kind: "stellar-preflight/sdp-manifest@1",
+    assetCode: b.assetCode ?? gate?.assetCode ?? null,
+    assetIssuer: b.assetIssuer ?? gate?.assetIssuer ?? null,
+    source: b.source ?? gate?.source ?? null,
+    network: b.network ?? gate?.network ?? null,
+    totalAmount: b.totalAmount ?? gate?.totalAmount ?? null,
+    payableTotalAmount: b.payableTotalAmount ??
+      gate?.payableTotalAmount ?? null,
+    generatedAt: gate?.generatedAt ?? null,
+    expiresAt: gate?.expiresAt ?? null,
+    rows: rows.map((r) => ({ row: r.row ?? null, id: r.id ?? null,
+      paymentID: r.paymentID ?? null, amount: r.amount ?? null,
+      walletAddress: r.walletAddress ?? null, gate: r.gate ?? null,
+      verdict: r.verdict ?? null, codes: r.codes ?? [],
+      assetCode: r.assetCode ?? null, assetIssuer: r.assetIssuer ?? null,
+      source: r.source ?? null, network: r.network ?? null,
+      checkedAt: r.provenance?.checkedAt ?? r.checkedAt ?? null })),
+  }));
+}
+export const SDP_MAX_VERDICT_AGE_SECONDS = 300;
 const SDP_COLUMN_ALIASES = { phone: "phone", phone_number: "phone", email: "email",
   id: "id", amount: "amount", verification: "verification",
   paymentid: "paymentID", payment_id: "paymentID",
@@ -57,15 +133,19 @@ export function parseSdpCsv(text) {
   });
   return rows;
 }
-// asset: {assetCode, assetIssuer, source} = SDP distribution account + asset.
+// asset: {assetCode, assetIssuer, source, network} = SDP distribution
+// account + asset + network the verdicts must be bound to.
 export function sdpRowsToPayments(rows, asset = {}) {
   return rows.map((r) => r.walletAddress
-    ? { sdp: r, payment: { destination: r.walletAddress,
+    ? { sdp: r, network: asset.network || null,
+        payment: { destination: r.walletAddress,
         // Canonical input amount ("5."/"+5" -> "5"); the SDP row keeps
         // the operator's original spelling for reconciliation.
         amount: canonicalInputAmount(r.amount) ?? r.amount, assetCode: asset.assetCode || "XLM",
-        assetIssuer: asset.assetIssuer || "", memo: "", source: asset.source || "" } }
-    : { sdp: r, payment: null, gate: "NEEDS_REGISTRATION",
+        assetIssuer: asset.assetIssuer || "", memo: "", source: asset.source || "",
+        ...(asset.network ? { network: asset.network } : {}) } }
+    : { sdp: r, network: asset.network || null, payment: null,
+        gate: "NEEDS_REGISTRATION",
         note: "No walletAddress yet: SDP must invite/register the receiver first; pre-flight runs once a wallet address exists." });
 }
 // Gate decision for the operator BEFORE approving/starting the disbursement.
@@ -81,6 +161,64 @@ export function sdpGate(entries, results, opts = {}) {
   const allowRisky = merged.allowRisky === true;
   const holdOnNeedsRegistration = merged.holdOnNeedsRegistration === true;
   const list = entries || [], res = results || [];
+  // Verdict binding + freshness: a verdict is only evidence for the
+  // exact row it checked. Positional trust let a GO verdict for
+  // another destination/amount/asset/source/network mark this row
+  // READY, and an hours-old verdict ride along as fresh. Both now
+  // HOLD (fail-closed): destination, amount (stroops), asset
+  // code+issuer, source and network must match the row payment, and
+  // checkedAt must be present and within maxVerdictAgeSeconds
+  // (default SDP_MAX_VERDICT_AGE_SECONDS; opts.now injectable).
+  const nowMs = merged.now instanceof Date ? merged.now.getTime()
+    : Number.isFinite(Number(merged.now)) && merged.now !== undefined
+      ? Number(merged.now) : Date.now();
+  const maxAgeSeconds = Number.isFinite(Number(merged.maxVerdictAgeSeconds)) &&
+      Number(merged.maxVerdictAgeSeconds) > 0
+    ? Number(merged.maxVerdictAgeSeconds) : SDP_MAX_VERDICT_AGE_SECONDS;
+  const expectedNetwork = merged.network ||
+    list.find((e) => e?.payment?.network || e?.network)?.payment?.network ||
+    list.find((e) => e?.network)?.network || null;
+  const verdictBinding = (e, r) => {
+    const problems = [], stale = [];
+    const pay = e.payment;
+    const input = r && typeof r.input === "object" && r.input !== null &&
+      !Array.isArray(r.input) ? r.input : null;
+    if (!input) problems.push("verdict carries no input binding");
+    else {
+      if (String(input.destination || "").trim() !==
+          String(pay.destination || "").trim())
+        problems.push(`destination ${input.destination} != row walletAddress ${pay.destination}`);
+      const wantAmt = parseInputAmountStroops(pay.amount);
+      const gotAmt = parseInputAmountStroops(input.amount);
+      if (wantAmt === null || gotAmt === null || wantAmt !== gotAmt)
+        problems.push(`amount ${input.amount} != row amount ${pay.amount}`);
+      const wantCode = String(pay.assetCode || "XLM").trim() || "XLM";
+      const gotCode = String(input.assetCode || "XLM").trim() || "XLM";
+      if (gotCode !== wantCode ||
+          String(input.assetIssuer || "").trim() !==
+            String(pay.assetIssuer || "").trim())
+        problems.push(`asset ${gotCode}:${input.assetIssuer || ""} != row asset ${wantCode}:${pay.assetIssuer || ""}`);
+      if (String(input.source || "").trim() !==
+          String(pay.source || "").trim())
+        problems.push(`source ${input.source || "(none)"} != distribution source ${pay.source || "(none)"}`);
+    }
+    const verdictNetwork = r?.provenance?.network || r?.network || null;
+    if (expectedNetwork && verdictNetwork !== expectedNetwork)
+      problems.push(`network ${verdictNetwork || "(none)"} != expected ${expectedNetwork}`);
+    else if (!expectedNetwork && !verdictNetwork)
+      problems.push("verdict carries no network binding");
+    const checkedAt = r?.checkedAt || r?.provenance?.checkedAt || null;
+    const checkedMs = typeof checkedAt === "string"
+      ? Date.parse(checkedAt) : NaN;
+    if (Number.isNaN(checkedMs))
+      stale.push("verdict checkedAt missing or invalid");
+    else if (checkedMs > nowMs + 30_000)
+      stale.push(`verdict checkedAt ${checkedAt} is in the future`);
+    else if (nowMs - checkedMs > maxAgeSeconds * 1000)
+      stale.push(`verdict is ${Math.round((nowMs - checkedMs) / 1000)}s old (max ${maxAgeSeconds}s); re-run pre-flight immediately before approving`);
+    return { problems, stale, checkedAt,
+      network: verdictNetwork || expectedNetwork };
+  };
   // paymentID integrity: a duplicated non-empty paymentID can double-pay
   // or mis-reconcile in SDP; an empty one (when the column exists) cannot
   // be reconciled at all. Both are HOLD rows regardless of verdict.
@@ -97,10 +235,22 @@ export function sdpGate(entries, results, opts = {}) {
   };
   const rows = list.map((e, i) => {
     const hold = pidHold(e.sdp);
-    if (!e.payment) return { ...pick(e.sdp), gate: hold || "NEEDS_REGISTRATION",
+    const rowBinding = { assetCode: e.payment?.assetCode ||
+        merged.assetCode || "XLM",
+      assetIssuer: e.payment?.assetIssuer ?? merged.assetIssuer ?? "",
+      source: e.payment?.source ?? merged.source ?? "",
+      network: e.payment?.network || e.network || expectedNetwork || null };
+    if (!e.payment) return { ...pick(e.sdp), ...rowBinding,
+      gate: hold || "NEEDS_REGISTRATION", verdict: null, codes: [],
+      provenance: null,
       note: hold ? `paymentID integrity: ${hold}; fix the disbursement file before approving. ${e.note || ""}`.trim() : e.note };
     const r = res[i];
-    const codes = r && Array.isArray(r.findings) ? r.findings.map((f) => f.code) : [];
+    const binding = r ? verdictBinding(e, r)
+      : { problems: [], stale: [], checkedAt: null, network: rowBinding.network };
+    const codes = [...(r && Array.isArray(r.findings)
+        ? r.findings.map((f) => f.code) : []),
+      ...(binding.problems.length ? ["verdict_mismatch"] : []),
+      ...(binding.stale.length ? ["verdict_stale"] : [])];
     // provider_data_malformed means the verdict rests on unreadable
     // provider data: never READY_WITH_RISK under balanced (or any
     // allowRisky policy) — hold until a healthy provider re-checks.
@@ -109,22 +259,34 @@ export function sdpGate(entries, results, opts = {}) {
     // HOLD: a row nobody checked (or checked into a state this gate
     // does not understand) must never ride along as a mere warning
     // under ALLOW_READY_WITH_WARNINGS.
-    const gate = hold || (malformed ? "HOLD_PROVIDER_DATA_MALFORMED"
-      : !r ? "HOLD_ERROR"
+    // ERROR / missing / unknown verdicts keep their hard-block gate
+    // names even when they also fail binding: middleware hard-blocks
+    // HOLD_ERROR/HOLD_UNKNOWN_VERDICT under every policy.
+    const gate = hold || (!r || r.status === "ERROR" ? "HOLD_ERROR"
+      : !["GO", "RISKY", "WILL_FAIL"].includes(r.status)
+        ? "HOLD_UNKNOWN_VERDICT"
+      : binding.problems.length ? "HOLD_VERDICT_MISMATCH"
+      : binding.stale.length ? "HOLD_VERDICT_STALE"
+      : malformed ? "HOLD_PROVIDER_DATA_MALFORMED"
       : r.status === "GO" ? "READY"
       : r.status === "RISKY" ? (allowRisky ? "READY_WITH_RISK" : "HOLD_RISKY")
-      : r.status === "WILL_FAIL" ? "HOLD_REPAIRABLE_OR_FIX_DATA"
-      : r.status === "ERROR" ? "HOLD_ERROR"
-      : "HOLD_UNKNOWN_VERDICT");
+      : "HOLD_REPAIRABLE_OR_FIX_DATA");
     const note = !r ? "No pre-flight verdict for this row; held until it is checked."
+      : binding.problems.length && gate === "HOLD_VERDICT_MISMATCH"
+        ? `Verdict is not bound to this row (${binding.problems.join("; ")}); held fail-closed until this exact row is checked.`
+      : binding.stale.length && gate === "HOLD_VERDICT_STALE"
+        ? `Verdict freshness: ${binding.stale.join("; ")}.`
       : gate === "HOLD_UNKNOWN_VERDICT"
         ? `Unknown verdict status ${JSON.stringify(r.status ?? null)}; held fail-closed.`
         : gate === "HOLD_ERROR" && !hold
           ? "Pre-flight reached no verdict (ERROR); held until a healthy provider re-checks."
           : undefined;
-    return { ...pick(e.sdp), gate, verdict: r ? r.status ?? null : null, codes,
+    return { ...pick(e.sdp), ...rowBinding,
+      network: binding.network || rowBinding.network,
+      gate, verdict: r ? r.status ?? null : null, codes,
       ...(note ? { note } : {}),
-      provenance: r && r.provenance ? { ledgerSequence: r.provenance.ledgerSequence, checkedAt: r.provenance.checkedAt } : null };
+      provenance: r && r.provenance ? { ledgerSequence: r.provenance.ledgerSequence,
+        checkedAt: binding.checkedAt, network: binding.network } : null };
   });
   // Duplicate wallet+amount among PAYABLE rows: the same wallet paid
   // the same amount twice in one disbursement is the classic paste /
@@ -155,27 +317,91 @@ export function sdpGate(entries, results, opts = {}) {
   // operator must see, never a clean approval label. ERROR/unknown
   // rows are HOLD above, so they block outright.
   const warnings = rows.filter((r) => r.gate !== "READY");
-  return {
+  // Manifest binding: asset/source/network/total/hash/expiry travel
+  // with the gate and the CSV manifest, so an approver can see (and
+  // the middleware can verify) exactly which disbursement, on which
+  // network, for how much, this gate decision covers — and until
+  // when. Mixed asset/source/network across rows is itself a
+  // binding failure recorded here (rows already HOLD on mismatch
+  // against the expected network; totals still sum per-row amounts).
+  const payableRows = rows.filter((r) =>
+    r.gate === "READY" || r.gate === "READY_WITH_RISK");
+  const heldRows = rows.filter((r) => r.gate.startsWith("HOLD"));
+  const sumRows = (rs) => {
+    let total = 0n;
+    for (const r of rs) {
+      const v = parseInputAmountStroops(r.amount);
+      if (v === null) return null;
+      total += v;
+    }
+    return fmtStroops(total);
+  };
+  const firstPayable = list.find((e) => e?.payment)?.payment;
+  const checkedTimes = rows.map((r) => Date.parse(r.provenance?.checkedAt || ""))
+    .filter((t) => Number.isFinite(t));
+  const generatedAt = new Date(nowMs).toISOString();
+  const expiresMs = Math.min(nowMs + maxAgeSeconds * 1000,
+    ...(checkedTimes.length
+      ? [Math.min(...checkedTimes) + maxAgeSeconds * 1000] : []));
+  const binding = {
+    assetCode: firstPayable?.assetCode || merged.assetCode || "XLM",
+    assetIssuer: firstPayable?.assetIssuer ?? merged.assetIssuer ?? "",
+    source: firstPayable?.source ?? merged.source ?? "",
+    network: expectedNetwork ||
+      rows.find((r) => r.network)?.network || null,
+    totalAmount: sumRows(rows),
+    payableTotalAmount: sumRows(payableRows),
+    maxVerdictAgeSeconds: maxAgeSeconds,
+  };
+  const gateOut = {
     decision: empty ? "HOLD_EMPTY_BATCH" : holds.length ? "HOLD_DO_NOT_APPROVE_YET"
       : warnings.length ? "ALLOW_READY_WITH_WARNINGS" : "APPROVE_TO_SEND",
     summary: rows.reduce((m, r) => ((m[r.gate] = (m[r.gate] || 0) + 1), m), {}),
     rows,
+    // Filtered payable list: the ONLY rows a READY call may cover
+    // when HOLD rows exist (see sdpMiddlewareDecision). Held rows
+    // must be excluded into a separate disbursement, never paid by
+    // calling READY on the original batch.
+    payableRows, heldRows,
+    binding,
+    assetCode: binding.assetCode, assetIssuer: binding.assetIssuer,
+    source: binding.source, network: binding.network,
+    totalAmount: binding.totalAmount,
+    payableTotalAmount: binding.payableTotalAmount,
+    generatedAt, expiresAt: new Date(expiresMs).toISOString(),
     operatorNote: empty
       ? "Empty batch: no disbursement rows were parsed, so there is nothing to approve. Check the file and its header, then re-run. Example adapter gate, not an official SDP plugin."
-      : "Example adapter gate, not an official SDP plugin. HOLD rows: fix data, run the repair grouping per signer, or let SDP registration complete, then re-run pre-flight immediately before approving (ledger state changes).",
+      : "Example adapter gate, not an official SDP plugin. HOLD rows: fix data, run the repair grouping per signer, or let SDP registration complete, then re-run pre-flight immediately before approving (ledger state changes). When HOLD rows exist, a READY call may cover only the filtered payableRows in a separate disbursement — never the original batch containing held rows.",
   };
+  gateOut.manifestHash = sdpManifestHash(gateOut);
+  return gateOut;
 }
 function pick(r) { return { row: r.row, id: r.id, paymentID: r.paymentID, email: r.email, phone: r.phone, amount: r.amount, walletAddress: r.walletAddress, hasPaymentIdColumn: r.hasPaymentIdColumn === true }; }
 export function sdpManifestCsv(gate) {
-  const head = "row,id,paymentID,email,phone,amount,walletAddress,gate,verdict,codes,ledgerSequence,checkedAt";
+  // Manifest columns carry the gate binding on every row (asset,
+  // source, network, totals, generated/expiry, manifest hash) so the
+  // CSV alone identifies which disbursement it covers and until
+  // when; sdpManifestHash(gate) recomputes the hash from the
+  // canonical manifest body for tamper checks.
+  const head = "row,id,paymentID,email,phone,amount,walletAddress,gate,verdict,codes,ledgerSequence,checkedAt,assetCode,assetIssuer,source,network,totalAmount,payableTotalAmount,generatedAt,expiresAt,manifestHash";
   // csvEscape (src/csv.js): RFC 4180 quoting plus formula-injection defence —
   // a receiver-controlled id/email/paymentID starting with = + - @ (or tab/CR)
   // is apostrophe-prefixed so opening the manifest in a spreadsheet can never
   // execute it as a formula. Legit "+62..." phones gain the apostrophe too;
   // spreadsheets hide it and show the number as text.
   const rows = (gate && gate.rows) || [];
+  const b = (gate && gate.binding) || {};
+  const manifestHash = gate?.manifestHash || sdpManifestHash(gate);
   return [head, ...rows.map((r) => [r.row, r.id, r.paymentID, r.email, r.phone, r.amount, r.walletAddress, r.gate, r.verdict || "", (r.codes || []).join(";"),
-    r.provenance ? r.provenance.ledgerSequence : "", r.provenance ? r.provenance.checkedAt : ""].map((v) => csvEscape(v)).join(","))].join("\n") + "\n";
+    r.provenance ? r.provenance.ledgerSequence : "", r.provenance ? r.provenance.checkedAt : "",
+    r.assetCode ?? b.assetCode ?? gate?.assetCode ?? "",
+    r.assetIssuer ?? b.assetIssuer ?? gate?.assetIssuer ?? "",
+    r.source ?? b.source ?? gate?.source ?? "",
+    r.network ?? b.network ?? gate?.network ?? "",
+    b.totalAmount ?? gate?.totalAmount ?? "",
+    b.payableTotalAmount ?? gate?.payableTotalAmount ?? "",
+    gate?.generatedAt ?? "", gate?.expiresAt ?? "", manifestHash]
+    .map((v) => csvEscape(v)).join(","))].join("\n") + "\n";
 }
 
 // --- SDP middleware prototype (operator-side wrapper, NOT an SDP plugin) ---
@@ -196,7 +422,7 @@ function sdpPolicy(policyName) {
       `${Object.keys(SDP_POLICIES).join(", ")} (fail-closed: refusing to fall back to "balanced")`);
   return policy;
 }
-export function sdpMiddlewareDecision(gate, policyName = SDP_DEFAULT_POLICY) {
+export function sdpMiddlewareDecision(gate, policyName = SDP_DEFAULT_POLICY, opts = {}) {
   const policy = sdpPolicy(policyName);
   const gateRows = (gate && Array.isArray(gate.rows)) ? gate.rows : [];
   const total = gateRows.length;
@@ -260,30 +486,77 @@ export function sdpMiddlewareDecision(gate, policyName = SDP_DEFAULT_POLICY) {
   }
   const duplicateWalletBlocked = duplicateWalletAmountRows.length > 0 &&
     policy.allowRisky !== true;
+  // Manifest expiry + hash: a gate decision is evidence about a
+  // specific batch until expiresAt. An expired manifest, or one
+  // whose rows/binding were edited after gating (hash mismatch),
+  // must not authorize READY under any policy.
+  const nowMs = opts.now instanceof Date ? opts.now.getTime()
+    : Number.isFinite(Number(opts.now)) && opts.now !== undefined
+      ? Number(opts.now) : Date.now();
+  const expiresMs = gate?.expiresAt ? Date.parse(gate.expiresAt) : NaN;
+  const manifestExpired = Number.isFinite(expiresMs) && expiresMs <= nowMs;
+  const manifestHashMismatch = Boolean(gate?.manifestHash) &&
+    gate.manifestHash !== sdpManifestHash(gate);
+  // Filtered payable list: calling READY on the ORIGINAL SDP
+  // disbursement pays its HOLD rows too. Balanced previously allowed
+  // READY with up to 5% holds and no filtered list — that would pay
+  // the held rows. Now any HOLD row requires a filtered payable
+  // list (gate.payableRows from sdpGate) that exactly matches the
+  // READY rows, and the allowance covers ONLY a separate
+  // disbursement containing those rows. Without it: fail-closed.
+  const payableGateRows = gateRows.filter(isPayable);
+  const filtered = gate?.payableRows || gate?.filteredPayableRows || null;
+  const rowKey = (r) => `${r?.row ?? ""}|${r?.paymentID ?? ""}`;
+  const filteredValid = Array.isArray(filtered) &&
+    filtered.length === payableGateRows.length &&
+    filtered.every((r) => isPayable(r)) &&
+    JSON.stringify(filtered.map(rowKey).sort()) ===
+      JSON.stringify(payableGateRows.map(rowKey).sort());
+  const holdsPresent = gateRows.some((r) => isHold(r) || isUnknownGate(r));
+  const unfilteredHolds = holdsPresent && !filteredValid;
   const blocked = empty || unknownGateRows.length > 0 ||
     errorGateRows.length > 0 || noPayable || pidBlocked ||
-    duplicateWalletBlocked ||
+    duplicateWalletBlocked || manifestExpired ||
+    manifestHashMismatch || unfilteredHolds ||
     (policyName !== "warn_only" && shareExceeded);
   const reason = empty ? "EMPTY_BATCH"
+    : manifestHashMismatch ? "HOLD_MANIFEST_HASH_MISMATCH"
+    : manifestExpired ? "HOLD_MANIFEST_EXPIRED"
     : unknownGateRows.length ? "HOLD_UNKNOWN_GATE"
     : errorGateRows.length ? "HOLD_ERROR"
     : noPayable ? "HOLD_NO_PAYABLE_ROWS"
     : pidBlocked ? (duplicatePaymentIds.length
         ? "HOLD_DUPLICATE_PAYMENT_ID" : "HOLD_MISSING_PAYMENT_ID")
     : duplicateWalletBlocked ? "HOLD_DUPLICATE_WALLET_AMOUNT"
+    : policyName !== "warn_only" && shareExceeded ? "HOLD_SHARE_EXCEEDED"
+    : unfilteredHolds ? "HOLD_ROWS_NOT_FILTERED"
     : blocked ? "HOLD_SHARE_EXCEEDED" : null;
   return { policy: policyName, holds, total, holdSharePct, payable,
+    // Scope of any allowance: with HOLD rows present it covers only
+    // the filtered payableRows in a separate disbursement, never
+    // READY on the original batch.
+    scope: holdsPresent ? "filtered_payable_only" : "full_batch",
+    payableRows: filteredValid ? filtered : payableGateRows,
+    ...(gate?.manifestHash ? { manifestHash: gate.manifestHash } : {}),
+    ...(gate?.expiresAt ? { expiresAt: gate.expiresAt } : {}),
+    ...(gate?.binding ? { binding: gate.binding } : {}),
     ...(duplicatePaymentIds.length ? { duplicatePaymentIds } : {}),
     ...(duplicateWalletAmountRows.length ? { duplicateWalletAmountRows } : {}),
     ...(unknownGateRows.length ? { unknownGateRows } : {}),
     ...(errorGateRows.length ? { errorGateRows } : {}),
     ...(reason ? { reason } : {}),
     action: blocked ? "HOLD_DO_NOT_CALL_READY" : "ALLOW_READY_WITH_WARNINGS",
-    nextSdpCall: blocked ? null : "PATCH /disbursements/{id}/status (operator wrapper, after re-pre-flight)",
+    nextSdpCall: blocked ? null
+      : holdsPresent
+        ? "Create a SEPARATE disbursement containing only payableRows, then PATCH /disbursements/{filteredId}/status (operator wrapper, after re-pre-flight); do NOT call READY on the original batch containing HOLD rows"
+        : "PATCH /disbursements/{id}/status (operator wrapper, after re-pre-flight)",
     auditNote: (empty ? "Empty batch: no rows were gated; do not call READY. "
       : unknownGateRows.length ? `Unknown gate on row(s) ${unknownGateRows.join(", ")}; held fail-closed, do not call READY. `
       : errorGateRows.length ? `ERROR/unknown verdict on row(s) ${errorGateRows.join(", ")}: the row was never checked; held under every policy, do not call READY. `
       : noPayable ? "No payable (READY) rows: nothing can be paid yet; do not call READY. "
+      : manifestHashMismatch ? "Manifest hash mismatch: gate rows/binding were edited after gating; re-run the gate. "
+      : manifestExpired ? "Gate manifest expired; re-run pre-flight and the gate immediately before approving. "
+      : unfilteredHolds ? "HOLD rows present without a valid filtered payableRows list: calling READY on the original disbursement would pay held rows; held fail-closed. "
       : pidBlocked ? "paymentID integrity failure (duplicate or missing paymentID); fix the file and re-run. "
       : duplicateWalletAmountRows.length ? `Duplicate wallet+amount on payable row(s) ${duplicateWalletAmountRows.join(", ")}: confirm the repeat is intended before approving. ` : "") +
       "Attach gate manifest + verdict receipts to the Approver review package; SDP does not store Pre-Flight receipts.",
@@ -330,7 +603,7 @@ export function sdpWorkflowState(entries, gate, repairSummary, policyName = SDP_
 // (results) -> {plans, groupedBySigner}; reviewFn(state) -> {approved,
 // reviewer} (human/operator decision, never auto-approved here).
 export async function runSdpWorkflow({ rows, asset, policyName = SDP_DEFAULT_POLICY,
-    preflightFn, buildRepairFn, reviewFn }) {
+    preflightFn, buildRepairFn, reviewFn, now, maxVerdictAgeSeconds }) {
   const policy = sdpPolicy(policyName); // typo throws before any preflight runs
   const entries = sdpRowsToPayments(rows, asset);
   const payable = entries.filter((e) => e.payment);
@@ -338,7 +611,7 @@ export async function runSdpWorkflow({ rows, asset, policyName = SDP_DEFAULT_POL
     const results = await preflightFn(payable.map((e) => e.payment));
     let i = 0;
     const gate = sdpGate(entries, entries.map((e) => e.payment ? results[i++] : null),
-      policy);
+      { ...policy, network: asset?.network, now, maxVerdictAgeSeconds });
     return { results, gate };
   };
   const first = await runGate();
@@ -360,11 +633,14 @@ export async function runSdpWorkflow({ rows, asset, policyName = SDP_DEFAULT_POL
     finalDecision: "HOLD_AWAITING_REVIEW", revalidated: false };
   // Revalidation: fresh preflight immediately before the READY decision.
   const second = await runGate();
-  const decision = sdpMiddlewareDecision(second.gate, policyName);
+  const decision = sdpMiddlewareDecision(second.gate, policyName, { now });
   return { ...state, stage: "decision", review, revalidated: true,
     revalidationGateSummary: second.gate.summary,
     drift: sdpReconcile(first.gate, second.gate.rows.map((r) => ({
       paymentID: r.paymentID, status: r.gate.startsWith("READY") ? "SUCCESS" : "FAILED" }))),
     finalDecision: decision.action, decision,
+    payableRows: second.gate.payableRows, heldRows: second.gate.heldRows,
+    binding: second.gate.binding, manifestHash: second.gate.manifestHash,
+    expiresAt: second.gate.expiresAt,
     manifestCsv: sdpManifestCsv(second.gate) };
 }

@@ -1,4 +1,4 @@
-# npm scoped package — integrated in v2.0.1, NOT published
+# npm scoped package — integrated since v2.0.1, NOT published (current v2.0.2)
 
 First checked at v0.9.0, re-verified against the npm registry on
 16 Dec 2026 for rc.8 and integrated into master at v2.0.1; no publish performed:
@@ -15,13 +15,13 @@ npm as that user/org.
 
 ## State of this branch
 
-Master at v2.0.1 carries the scoped rename so the package is ready to
+Master at v2.0.2 carries the scoped rename so the package is ready to
 publish without further edits:
 
 - `package.json` / `package-lock.json` name:
-  `@mohamad824/stellar-preflight`, version `2.0.1`.
+  `@mohamad824/stellar-preflight`, version `2.0.2`.
 - `"publishConfig": {"access": "public"}` — public access is required
-  for a first scoped publish; v2.0.1 is the final release, so it takes
+  for a first scoped publish; v2.0.2 is the current release, so it takes
   the `latest` dist-tag when published.
 - The `bin` name stays `stellar-preflight` (binary names are
   independent of package scope).
@@ -56,7 +56,7 @@ proven after step 5–6 below.
    store it as a CI secret, never in this repo. Local publish with
    2FA needs no token.
 3. **Check out this branch** and re-verify:
-   `npm ci && npm test` (on master / tag v2.0.1)
+   `npm ci && npm run typecheck && npm test` (on master / tag v2.0.2)
    then `npm pack --dry-run` and inspect the file list.
 4. **Dry-run publish** (no upload):
    `npm publish --dry-run --access public`

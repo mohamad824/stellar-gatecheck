@@ -2,7 +2,7 @@
 
 > Pasangan `docs/threat-model.md` (ancaman) — dokumen ini menyatakan
 > prinsip, invarian, dan kontrol yang diimplementasikan repo pada versi
-> **2.0.1**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
+> **2.0.2**, plus tanggung jawab operator/host. Kebijakan pelaporan ada di
 > `SECURITY.md`; laporan audit self-audit ada di `docs/security-v091.md`
 > dan `docs/security-audit.md`. Tidak ada klaim audit eksternal atau
 > siap produksi hosted.
@@ -78,9 +78,9 @@ Pemetaan lapisan A–F didefinisikan di `docs/architecture.md`.
   ber-kredensial tidak pernah dipantulkan (lihat
   `docs/error-codes.md`). Transport HTTP polos — TLS adalah tanggung
   jawab proxy operator.
-- **SDK**: ekspor subpath di `package.json` (root + 34 subpath); hanya
-  7 dari 35 ekspor mempunyai deklarasi TypeScript (`.d.ts` untuk core,
-  provider, repair, claimable, tracking, xdr, sep41).
+- **SDK**: ekspor subpath di `package.json` (root + 34 subpath);
+  seluruh 35 ekspor mempunyai deklarasi TypeScript (API dinamis
+  permisif `any`; `npm run typecheck` di CI).
 
 ### Lapisan B — Guardian & persetujuan
 
@@ -169,7 +169,7 @@ record yang diterbitkan host.
 
 ### Lapisan F — Operasional & rantai pasok
 
-- Versi tunggal di `src/version.js` (2.0.1), dibaca REST `/health`, MCP
+- Versi tunggal di `src/version.js` (2.0.2), dibaca REST `/health`, MCP
   `serverInfo`, CLI `--version`, dan dijaga tes konsistensi terhadap
   `package.json`/lockfile.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0`; override axios
@@ -179,9 +179,10 @@ record yang diterbitkan host.
   terverifikasi**, bukan "bersih".
 - Node `>=22.12.0`. `.gitignore` mencakup `.env*`, `*.pem`, `*.key`, dan
   file nonce store.
-- Belum ada: CI yang ter-track/berjalan dari repo
-  (`.github/workflows/ci.yml` ada di working tree tetapi belum ter-track),
-  Dependabot/Renovate, publikasi npm dengan provenance, audit eksternal.
+- CI ter-track dan berjalan hijau di GitHub Actions
+  (`.github/workflows/ci.yml`: typecheck + tes + verify:benchmarks).
+  Belum ada: Dependabot/Renovate, publikasi npm dengan provenance,
+  audit eksternal.
 
 ## 4. Tanggung jawab operator/host
 

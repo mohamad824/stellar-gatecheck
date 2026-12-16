@@ -102,13 +102,13 @@
   <section id="compatibility"><h2>SDK compatibility</h2>
   <p class="sub">Node ≥22.12; core is dependency-free ESM and also runs in the browser. Only runtime
   dependency: <code>@stellar/stellar-sdk</code> ^17.5.0 (unsigned-XDR building, injected). TypeScript
-  declarations ship for the core entry and the <code>/provider</code>, <code>/repair</code>,
-  <code>/claimable</code>, <code>/tracking</code>, <code>/xdr</code> and <code>/sep41</code> subpaths (package
-  <code>exports</code> types conditions); remaining subpaths are plain ESM. Networks: Stellar mainnet +
+  declarations ship for all 35 exports (root + 34 subpaths, package
+  <code>exports</code> types conditions; dynamic APIs permissive
+  <code>any</code> by design, checked by <code>npm run typecheck</code>). Networks: Stellar mainnet +
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
   degraded). Not published to npm yet: the unscoped npm name <code>stellar-preflight</code> is a
-  different project — clone the repo. Package version 2.0.1 (final; pin a commit or tag).</p></section>
+  different project — clone the repo. Package version 2.0.2 (final; pin a commit or tag).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -116,7 +116,7 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (479 unit tests, offline, all passing on master and at the tagged v2.0.1 release) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (494 unit tests, offline, all passing on master and at the tagged v2.0.2 release) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
@@ -128,7 +128,7 @@
   Benchmark mock tier re-run on rc.4 code 2026-12-16: mock FPR 11.7% → 6.7% after root-cause
   fixes (sequential batch aggregation, amount canonicalisation), recall unchanged 98.5%;
   testnet rows preserved, not re-run. Wild-account mainnet measurement is separate
-  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm not published, CI untracked. Only metrics recorded in
+  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm not published; CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
   <code>data/*.json</code> are quoted here.</p></section>
   <section id="releases"><h2>Release history &amp; security</h2>
   <p class="sub">See <a href="CHANGELOG.md">CHANGELOG.md</a> for milestones grouped from git history and
