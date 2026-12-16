@@ -7,9 +7,8 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.0.1** (final release packaging of the rc.1–rc.8
-line plus RC.9 security/reliability and RC.10 adoption/DX; not yet
-published to npm — see below). Release history lives in
+no execution. Current version: **v2.0.1** (not yet published to npm —
+see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-preflight/ ·
