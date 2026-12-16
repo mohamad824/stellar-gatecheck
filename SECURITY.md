@@ -130,6 +130,14 @@ sticky per cooldown so one verdict never mixes two providers'
 snapshots. Still not production-ready as a hosted service; see
 `docs/quality-gates.md`.
 
+## v2.0.0
+
+Approval tamper + security regression suite (18 tests) added; malformed
+or reforged proposals, circular receipts, and hostile getters in
+redaction/guardian fail closed instead of throwing or passing. Benchmark
+evidence is verifiable offline (`npm run verify:benchmarks`). Scoped npm
+name integrated, not published. Self-audit only; no external audit.
+
 ## v1.0.0-rc.8
 
 Path quotes are advisory only (slippage bound + TTL, fail-closed

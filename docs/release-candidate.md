@@ -1,7 +1,7 @@
 # Kerangka Release Candidate v1.0.0-rc — Stellar Pre-Flight
 
 > Dokumen ini adalah **kerangka** menuju calon rilis `v1.0.0-rc`, bukan
-> pengumuman bahwa RC itu ada. Versi repo saat ini **1.0.0-rc.8**; tag `v1.0.0-rc.8` terpisah dari
+> pengumuman bahwa RC itu ada. Versi repo saat ini **2.0.0** (final; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
 > `v1.0.0-rc.4`/`v1.0.0-rc.3`/`v1.0.0-rc.2`/`v1.0.0-rc.1`/`v0.9.3` (semua preserved); tidak ada
 > publikasi npm, pilot, atau klaim siap produksi yang dibuat oleh
 > dokumen ini. Penilaian gerbang ada di

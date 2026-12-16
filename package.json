@@ -1,6 +1,6 @@
 {
-  "name": "stellar-preflight",
-  "version": "1.0.0-rc.8",
+  "name": "@mohamad824/stellar-preflight",
+  "version": "2.0.0",
   "description": "Stellar payment pre-flight + Repair Plan Engine + claimable stranded audit: verdicts, ordered repair plans, unsigned XDR per signer, batch manifest, execution tracking, conservative PROVABLY_DEAD classification (web, CLI, MCP)",
   "main": "src/core.js",
   "directories": {
@@ -31,7 +31,8 @@
     "deploy-anchor": "node scripts/deploy-anchor.mjs",
     "heldout2-benchmark": "node scripts/heldout2-benchmark.mjs",
     "perf:live": "node scripts/perf-live.mjs",
-    "validate-sep41": "node scripts/validate-sep41-testnet.mjs"
+    "validate-sep41": "node scripts/validate-sep41-testnet.mjs",
+    "verify:benchmarks": "node scripts/verify-benchmarks.mjs"
   },
   "keywords": [
     "stellar",
@@ -163,7 +164,12 @@
     "data/anchor.json",
     "contracts/receipt-anchor/src/lib.rs",
     "contracts/receipt-anchor/Cargo.toml",
-    "src/path-quote.js"
+    "src/path-quote.js",
+    "docs/developer-quickstart.md",
+    "docs/pilot-program.md",
+    "docs/video-demo-script.md",
+    "docs/benchmark-reproducibility.md",
+    "scripts/verify-benchmarks.mjs"
   ],
   "engines": {
     "node": ">=22.12.0"
@@ -178,5 +184,8 @@
   },
   "overrides": {
     "axios": "1.22.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

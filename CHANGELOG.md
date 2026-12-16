@@ -2,8 +2,31 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (1.0.0-rc.8 currently). Metrics below are
+`package.json` (2.0.0 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 2.0.0 — final packaging: RC.9 security/reliability + RC.10 adoption/DX (2026-12-16)
+
+Final release on top of rc.8; tag `v1.0.0-rc.8` preserved. Package name
+integrated as scoped `@mohamad824/stellar-preflight`, ready to publish
+but **NOT published** (maintainer npm account/scope + explicit go-ahead
+pending). Pilot: none. CI workflow prepared locally, still untracked
+(push needs `workflow` scope). 474 tests.
+
+- RC.9 Security & Reliability: approval tamper + security regression
+  suite (18 tests, `test/v2-security-regression.test.mjs`) found and
+  fixed fail-open/throw paths — malformed/reforged proposals, circular
+  receipts, hostile getters in redaction/guardian now fail closed.
+  Benchmark reproducibility verifier (`npm run verify:benchmarks`, 68
+  checks, offline) recomputes metrics from raw rows and verifies
+  held-out hash locks; tamper cases exit 1. CI workflow adds the
+  verifier step (prepared, not yet tracked).
+- RC.10 Adoption & DX: developer quickstart (5-minute SDK/MCP/CLI),
+  pilot program with honest 0-achieved funnel, final 85-second video
+  demo script, scoped npm name integrated with publish checklist.
+- Quality gates assessed honestly at 2.0.0: A–E conditional, F Adoption
+  not ready (pilot zero, npm unpublished, CI untracked). "Final" means
+  release packaging is complete, not that adoption/production gates pass.
 
 ## 1.0.0-rc.8 — path quote advisory, MCP anchor status, SEP-41 transfer/admin testnet, held-out #2, live throughput (2026-12-16)
 

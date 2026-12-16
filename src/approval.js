@@ -74,8 +74,13 @@ export async function stepsDigestFor(steps) {
 // wanting exact-byte approval must pass opts.unsignedSteps to
 // createProposal so the digests are bound before approval).
 export async function xdrDigestFor(steps) {
-  return sha256Hex(canonicalJson((steps ?? []).map((s) =>
-    ({ id: s.id, xdrDigest: s.xdrDigest ?? null }))));
+  // Defensive: malformed steps (non-array, null/non-object entries)
+  // digest as empty/null fields instead of throwing; verifyApproval
+  // rejects such proposals structurally below.
+  const list = Array.isArray(steps) ? steps : [];
+  return sha256Hex(canonicalJson(list.map((s) =>
+    ({ id: s && typeof s === "object" ? s.id ?? null : null,
+       xdrDigest: s && typeof s === "object" ? s.xdrDigest ?? null : null }))));
 }
 export async function xdrBytesDigest(xdr) {
   return typeof xdr === "string" && xdr ? sha256Hex(xdr) : null;
@@ -182,11 +187,36 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
   const opts = nowOrOpts instanceof Date ? { now: nowOrOpts } : (nowOrOpts || {});
   const now = toNow(opts.now);
   const errors = [], warnings = [];
-  if (!proposal || typeof proposal !== "object" || !proposal.proposalDigest) errors.push("proposal missing digest");
+  const isRecord = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+  if (!isRecord(proposal) || !proposal.proposalDigest) errors.push("proposal missing digest");
   else {
     const { proposalDigest, ...body } = proposal;
-    if (await sha256Hex(canonicalJson(body)) !== proposalDigest)
-      errors.push("proposal digest mismatch: proposal was altered after creation");
+    // Structural shape (fail-closed, never throws): a reforged
+    // proposal with recomputed digests but a malformed body — steps
+    // not an array of step records, payment not a record, wrong
+    // kind/status/verdict — is not a proposal createProposal issued.
+    if (proposal.kind !== "preflight_proposal")
+      errors.push("proposal.kind must be preflight_proposal");
+    if (proposal.status !== "PENDING_HUMAN_APPROVAL")
+      errors.push("proposal.status must be PENDING_HUMAN_APPROVAL");
+    if (proposal.verdictStatus !== undefined && proposal.verdictStatus !== null &&
+        !(proposal.verdictStatus in STATUS_RANK))
+      errors.push(`proposal.verdictStatus must be GO|RISKY|WILL_FAIL, got ${proposal.verdictStatus}`);
+    if (!isRecord(proposal.payment))
+      errors.push("proposal.payment must be a payment record");
+    if (!Array.isArray(proposal.steps))
+      errors.push("proposal.steps must be an array of step records");
+    else proposal.steps.forEach((s, i) => {
+      if (!isRecord(s) || !nonBlank(s.id) || !nonBlank(s.kind))
+        errors.push(`proposal.steps[${i}] must be a step record with non-blank id and kind`);
+      else if (s.xdrDigest !== undefined && s.xdrDigest !== null &&
+          !/^[0-9a-f]{64}$/.test(s.xdrDigest))
+        errors.push(`proposal.steps[${i}].xdrDigest must be null or a SHA-256 hex digest`);
+    });
+    try {
+      if (await sha256Hex(canonicalJson(body)) !== proposalDigest)
+        errors.push("proposal digest mismatch: proposal was altered after creation");
+    } catch { errors.push("proposal body is not canonicalizable (circular or unreadable)"); }
     if (![1, 2].includes(proposal.v)) errors.push(`unsupported proposal version ${proposal.v}`);
     if (!nonBlank(proposal.network)) errors.push("proposal.network required");
     const created = parseTime(proposal.createdAt), expires = parseTime(proposal.expiresAt);
@@ -199,18 +229,20 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
       errors.push(`proposal TTL exceeds ${MAX_PROPOSAL_TTL_SECONDS / 60} minutes: re-run pre-flight and create a fresh proposal`);
     if (proposal.v === 2) {
       if (!nonBlank(proposal.nonce)) errors.push("proposal v2 missing nonce");
-      if (proposal.paymentDigest !== await paymentDigestFor(proposal.network, proposal.payment))
-        errors.push("proposal paymentDigest mismatch: payment/network altered after creation");
-      if (proposal.stepsDigest !== await stepsDigestFor(proposal.steps))
-        errors.push("proposal stepsDigest mismatch: steps altered after creation");
-      if (proposal.xdrDigest !== undefined &&
-          proposal.xdrDigest !== await xdrDigestFor(proposal.steps))
-        errors.push("proposal xdrDigest mismatch: bound XDR altered after creation");
+      try {
+        if (proposal.paymentDigest !== await paymentDigestFor(proposal.network, proposal.payment))
+          errors.push("proposal paymentDigest mismatch: payment/network altered after creation");
+        if (proposal.stepsDigest !== await stepsDigestFor(proposal.steps))
+          errors.push("proposal stepsDigest mismatch: steps altered after creation");
+        if (proposal.xdrDigest !== undefined &&
+            proposal.xdrDigest !== await xdrDigestFor(proposal.steps))
+          errors.push("proposal xdrDigest mismatch: bound XDR altered after creation");
+      } catch { errors.push("proposal payment/steps are not canonicalizable (circular or unreadable)"); }
     }
     if (!Number.isNaN(expires) && expires < now.getTime())
       errors.push("proposal expired: re-run pre-flight and create a fresh proposal");
   }
-  if (!approval || typeof approval !== "object") errors.push("human approval record missing");
+  if (!isRecord(approval)) errors.push("human approval record missing");
   else {
     if (approval.decision !== "approved") errors.push("approval decision is not 'approved'");
     if (!nonBlank(approval.approvedBy)) errors.push("approval.approvedBy (human identity label) must be a non-blank string");
@@ -218,8 +250,11 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
     if (approval.proposalDigest !== (proposal && proposal.proposalDigest))
       errors.push("approval does not reference this proposal digest");
     // Binding: network + payment digest + steps digest.
-    const expectedPaymentDigest = proposal ? await paymentDigestFor(proposal.network, proposal.payment) : null;
-    const expectedStepsDigest = proposal ? await stepsDigestFor(proposal.steps) : null;
+    let expectedPaymentDigest = null, expectedStepsDigest = null;
+    try {
+      expectedPaymentDigest = proposal ? await paymentDigestFor(proposal.network, proposal.payment) : null;
+      expectedStepsDigest = proposal ? await stepsDigestFor(proposal.steps) : null;
+    } catch { errors.push("proposal payment/steps are not canonicalizable (circular or unreadable)"); }
     const bind = (field, expected) => {
       if (proposal?.v === 2 && approval[field] === undefined)
         errors.push(`approval.${field} required for v2 proposal (approval must bind ${field})`);
@@ -274,7 +309,7 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
     // host_signature attestation must actually carry a signature.
     {
       const att = approval.hostAttestation;
-      if (att && typeof att === "object") {
+      if (att && typeof att === "object" && !Array.isArray(att)) {
         if (nonBlank(att.attestedBy) && nonBlank(approval.approvedBy) &&
             att.attestedBy.trim() !== approval.approvedBy.trim())
           errors.push("hostAttestation.attestedBy does not match approvedBy");
@@ -297,7 +332,7 @@ export async function verifyApproval(proposal, approval, nowOrOpts = {}) {
       }
     } else {
       const att = approval.hostAttestation;
-      if (!att || typeof att !== "object")
+      if (!att || typeof att !== "object" || Array.isArray(att))
         errors.push("approval.hostAttestation required: an approvedBy label alone is not accepted " +
           "(provide hostAttestation {method, attestedBy, attestedAt} or opts.trustedVerifier)");
       else {
@@ -382,7 +417,11 @@ export async function signingHandoff(proposal, approval, opts = {}) {
     if (unsignedSteps.length !== proposalSteps.length)
       errors.push(`unsignedSteps (${unsignedSteps.length}) must match proposal steps (${proposalSteps.length}) one-for-one`);
     unsignedSteps.forEach((s, i) => {
-      const want = proposalSteps[i]; if (!want || !s || typeof s !== "object") return;
+      const want = proposalSteps[i];
+      if (!s || typeof s !== "object" || Array.isArray(s)) {
+        errors.push(`unsignedSteps[${i}] must be a step record`); return;
+      }
+      if (!want) return;
       const id = s.step ?? s.id;
       if (id !== want.id) errors.push(`unsignedSteps[${i}] id ${id} != proposal step id ${want.id}`);
       if (s.kind !== want.kind) errors.push(`unsignedSteps[${i}] kind ${s.kind} != proposal step kind ${want.kind}`);

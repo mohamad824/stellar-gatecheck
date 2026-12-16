@@ -147,21 +147,34 @@ export function redactSecrets(value, _seen = new WeakSet(), _depth = 0,
       return [...value].slice(0, 1000).map(
         (v) => redactSecrets(v, _seen, _depth + 1, _budget));
     const out = {};
-    for (const [k, v] of Object.entries(value)) {
+    // Object.keys + per-key read: Object.entries would invoke a
+    // hostile getter before the try/catch below could contain it.
+    for (const k of Object.keys(value)) {
       let child;
-      try { child = v; } catch { out[redactSecretString(k)] = "[UNREADABLE]"; continue; }
-      out[redactSecretString(k)] = isSecretFieldName(k) ? REDACTED
+      try { child = value[k]; }
+      catch { out[redactSecretString(k)] = "[UNREADABLE]"; continue; }
+      const redacted = isSecretFieldName(k) ? REDACTED
         : redactSecrets(child, _seen, _depth + 1, _budget);
+      // "__proto__" must land as an own property, not mutate out's
+      // prototype (and never Object.prototype).
+      if (k === "__proto__")
+        Object.defineProperty(out, k, { value: redacted,
+          enumerable: true, writable: true, configurable: true });
+      else out[redactSecretString(k)] = redacted;
     }
     return out;
   } finally { _seen.delete(value); }
 }
 
 export async function verifyReceipt(receipt) {
-  if (!receipt || typeof receipt !== "object" || !receipt.digest)
+  if (!receipt || typeof receipt !== "object" || Array.isArray(receipt) ||
+      !receipt.digest)
     return { valid: false, reason: "receipt or digest missing" };
   const { digest, ...body } = receipt;
-  const recomputed = await sha256Hex(canonicalJson(body));
+  let recomputed;
+  try { recomputed = await sha256Hex(canonicalJson(body)); }
+  catch { return { valid: false, digest,
+    reason: "receipt body is not canonicalizable (circular or unreadable)" }; }
   return { valid: recomputed === digest, digest, recomputed,
     reason: recomputed === digest ? "digest matches canonical receipt body" : "digest mismatch: receipt was altered or built by another version" };
 }
@@ -354,10 +367,15 @@ function scanArguments(value, path, problems, limits,
         depth + 1, budget));
     return;
   }
-  const entries = Object.entries(value);
-  if (entries.length > limits.maxObjectKeys)
+  // Object.keys + per-key read: a hostile getter must be refused,
+  // not throw out of the validator (Object.entries would invoke it).
+  const keys = Object.keys(value);
+  if (keys.length > limits.maxObjectKeys)
     problems.push(`argument ${path} exceeds ${limits.maxObjectKeys} keys`);
-  for (const [k, v] of entries.slice(0, limits.maxObjectKeys)) {
+  for (const k of keys.slice(0, limits.maxObjectKeys)) {
+    let v;
+    try { v = value[k]; }
+    catch { problems.push(`argument ${path}.${k} is unreadable`); continue; }
     if (k.length > limits.maxKeyLength)
       problems.push(`argument ${path} has an overlong key`);
     const provenanceProviderLabel = path === "args.proposal.provenance" &&

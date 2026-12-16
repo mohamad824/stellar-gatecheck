@@ -7,8 +7,9 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v1.0.0-rc.8** (release candidate, not a
-stable 1.0, not published to npm). Release history lives in
+no execution. Current version: **v2.0.0** (final release packaging of the rc.1–rc.8
+line plus RC.9 security/reliability and RC.10 adoption/DX; not yet
+published to npm — see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-preflight/ ·
@@ -62,10 +63,14 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 
 **Do not `npm install stellar-preflight`**: the unscoped name on npm
 belongs to a different project, not this one. This project is not
-published to npm yet (a scoped publish name is undecided; the prepared
-candidate and the exact publish steps are documented in
-[docs/npm-publishing.md](docs/npm-publishing.md)) — install from source
-as above and import from clone paths.
+published to npm yet. The scoped name
+`@mohamad824/stellar-preflight` is integrated in `package.json` and
+ready to publish, but publishing waits for the maintainer's npm
+account/scope verification and explicit go-ahead
+([docs/npm-publishing.md](docs/npm-publishing.md)) — until then install
+from source as above. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
+pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
+video script: [docs/video-demo-script.md](docs/video-demo-script.md).
 
 ## What it checks
 
