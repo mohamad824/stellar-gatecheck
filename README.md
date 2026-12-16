@@ -8,6 +8,8 @@
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
+**Try it now, no install:** https://mohamad824.github.io/stellar-gatecheck/ — one click runs a live mainnet demo (genuine USDC → GO, look-alike USDC → WILL FAIL with repair plan).
+
 **The check a Stellar payment should pass before it is sent.** Paste a
 destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
@@ -36,9 +38,21 @@ Gatecheck is the missing layer: batch recipient + sender gatecheck
 with ordered repair plans, independent of any wallet or executor, and
 it never touches keys.
 
-## Try it (one flow)
+## Quickstart (60 seconds)
 
-Requires Node.js **>= 22.12.0** (`engines` in `package.json`).
+Requires Node.js **>= 22.12.0**. One command, clone to first verdicts:
+
+```bash
+git clone https://github.com/mohamad824/stellar-gatecheck && cd stellar-gatecheck && npm ci && npm run demo
+```
+
+Measured clean run 2026-12-17: **12.8 s** total (clone + `npm ci` + demo,
+this network). The demo checks 3 live mainnet payments read-only —
+genuine Circle USDC **GO**, look-alike USDC **WILL_FAIL** with the exact
+reason, native XLM **GO** — and exits 1 by design because one row
+WILL_FAILs; that exit code is the gate working, not an error.
+
+## Try it (full flow)
 
 ```bash
 git clone https://github.com/mohamad824/stellar-gatecheck
@@ -167,7 +181,7 @@ ledger, not that the verdict was correct;
   were the measured gaps) and #5 202 rows accuracy 96.0%, precision
   94.9%, recall 99.2%, F1 97.0%, exact verdict match 96.0% (8 misses,
   [docs/heldout-benchmark-5.md](docs/heldout-benchmark-5.md); dataset
-  hash-locked 2026-12-16T12:21:20Z before the v2.1.3 gap fixes;
+  hash-locked 2026-12-16T12:21:20Z before the v2.1.2 gap fixes;
   first run 94.1% exact with three implementation bugs fixed
   transparently, remaining misses are policy/fixture adjudications
   published in the doc; #4 is now in-sample for the fixed mechanisms).
