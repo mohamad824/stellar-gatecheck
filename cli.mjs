@@ -48,6 +48,13 @@ async function printPlan(result, plan) {
       } catch (e) { console.log(`     XDR unavailable: ${e.message}`); }
     }
   }
+  for (const o of plan.advisoryOptions || []) {
+    const q = o.quote || {};
+    console.log(`  advisory option [${o.kind}] accepted=${o.accepted}${o.rejectionReason ? ` (${o.rejectionReason})` : ""}: ${o.label}`);
+    if (q.state === "QUOTED")
+      console.log(`     ${q.mode} spend ${q.sourceAmount} ${q.sourceAsset.code} -> receive ${q.destinationAmount} ${q.destinationAsset.code}; bound ${q.bound.kind}=${q.bound.amount} (slippage ${q.bound.slippageBps}bps); path ${q.path.map((h) => h.code).join(" -> ") || "(direct)"}; quoted ${q.quotedAt} expires ${q.expiresAt} @ ledger ${q.provenance?.ledgerSequence}`);
+    else console.log(`     quote UNKNOWN (${q.reason || "missing"}): no advisory route claimed`);
+  }
   console.log(`  plan receipt: sha256:${(await repairReceipt(plan, client.network)).digest}`);
 }
 const cmd = args[0];
@@ -64,8 +71,18 @@ if (cmd === "check") {
     const { context, ...pub } = results[0];
     if (args.includes("--repair")) {
       // Revalidate against fresh ledger state immediately before planning.
-      const plan = await buildRepairPlanFresh(results[0], client, repairOpts());
-      const { freshResult, ...planPub } = plan;
+      let plan = await buildRepairPlanFresh(results[0], client, repairOpts());
+      const { freshResult } = plan;
+      if (opt("--path-from-asset")) {
+        const { quotePathForRepair, attachPathQuoteOption } =
+          await import("./src/path-quote.js");
+        const quote = await quotePathForRepair(freshResult, client,
+          { sourceAsset: opt("--path-from-asset"),
+            slippageBps: opt("--slippage-bps")
+              ? Number(opt("--slippage-bps")) : undefined });
+        plan = attachPathQuoteOption(plan, quote);
+      }
+      const { freshResult: _fr, ...planPub } = plan;
       if (json) console.log(JSON.stringify({ result: pub, plan: planPub, planReceipt: await repairReceipt(plan, client.network) }, null, 2));
       else { print([pub]); await printPlan(freshResult, plan); }
     } else print([pub]);
@@ -121,6 +138,38 @@ if (cmd === "check") {
   const demoResults = await preflightBatch(rows, new HorizonClient("mainnet"));
   print(demoResults);
   process.exitCode = demoResults.some((r) => r.status === "WILL_FAIL" || r.status === "ERROR") ? 1 : 0;
+} else if (cmd === "path-quote") {
+  // Advisory Horizon path payment quote (strict-receive default:
+  // --amount is what the recipient receives; strict-send: --amount
+  // is what the sender spends). Exit 0 QUOTED, 1 UNKNOWN, 2 usage.
+  const { quotePathPayment } = await import("./src/path-quote.js");
+  const fromAsset = opt("--from-asset"), toAsset = opt("--to-asset");
+  const amount = opt("--amount");
+  const mode = (opt("--mode") || "strict-receive").replace("-", "_");
+  if (!fromAsset || !toAsset || !amount ||
+      !["strict_receive", "strict_send"].includes(mode)) {
+    console.error("usage: node cli.mjs path-quote --from-asset XLM|CODE:ISSUER --to-asset CODE:ISSUER --amount N [--mode strict-receive|strict-send] [--source G...] [--destination G...] [--slippage-bps 50] [--ttl-seconds 30] [--testnet] [--json]");
+    process.exit(2);
+  }
+  const quote = await quotePathPayment(client, {
+    mode, sourceAsset: fromAsset, destinationAsset: toAsset,
+    sourceAccount: opt("--source") || undefined,
+    destinationAccount: opt("--destination") || undefined,
+    destinationAmount: mode === "strict_receive" ? amount : undefined,
+    sourceAmount: mode === "strict_send" ? amount : undefined,
+    slippageBps: opt("--slippage-bps")
+      ? Number(opt("--slippage-bps")) : undefined,
+  }, { ttlSeconds: opt("--ttl-seconds")
+    ? Number(opt("--ttl-seconds")) : undefined });
+  if (json) console.log(JSON.stringify(quote, null, 2));
+  else if (quote.state === "QUOTED") {
+    console.log(`QUOTED (advisory, not an execution guarantee) ${quote.mode}: spend ${quote.sourceAmount} ${quote.sourceAsset.code} -> receive ${quote.destinationAmount} ${quote.destinationAsset.code}`);
+    console.log(`  bound: ${quote.bound.kind} = ${quote.bound.amount} (slippage ${quote.bound.slippageBps}bps) — ${quote.bound.meaning}`);
+    console.log(`  path: ${quote.path.map((h) => h.code).join(" -> ") || "(direct)"}; alternatives considered ${quote.alternativesConsidered}`);
+    console.log(`  quoted ${quote.quotedAt} @ ledger ${quote.provenance.ledgerSequence}, expires ${quote.expiresAt} (${quote.ttlSeconds}s TTL) — re-quote after expiry`);
+    for (const p of quote.prerequisites) console.log(`  prerequisite: ${p}`);
+  } else console.log(`UNKNOWN (${quote.reason}): no advisory route claimed. ${quote.detail || (quote.problems || []).join("; ")}`);
+  process.exitCode = quote.state === "QUOTED" ? 0 : 1;
 } else if (cmd === "simulate-savings") {
   const { simulateSavings } = await import("./src/savings.js");
   console.log(JSON.stringify(simulateSavings({ paymentsPerBatch: Number(opt("--payments")) || 100, batchesPerMonth: Number(opt("--batches")) || 4,
@@ -212,7 +261,8 @@ if (cmd === "check") {
 } else {
   console.log(`Stellar Pre-Flight — check a payment before you send it.
 
-  node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet] [--repair] [--xdr] [--sponsor G...] [--corrected-memo TEXT] [--muxed M...] [--claimable] [--claimable-days N] [--max-limit]
+  node cli.mjs check <destination> <amount> [CODE:ISSUER] [--memo TEXT] [--from G...] [--testnet] [--repair] [--xdr] [--sponsor G...] [--corrected-memo TEXT] [--muxed M...] [--claimable] [--claimable-days N] [--max-limit] [--path-from-asset XLM|CODE:ISSUER] [--slippage-bps N]
+  node cli.mjs path-quote --from-asset XLM|CODE:ISSUER --to-asset CODE:ISSUER --amount N [--mode strict-receive|strict-send] [--source G...] [--destination G...] [--slippage-bps 50] [--ttl-seconds 30] [--testnet] [--json]
   node cli.mjs batch payments.csv [--testnet] [--json] [--repair] [--manifest repair.json|repair.csv]
   node cli.mjs audit-claimable <G...> [--role sponsor|claimant] [--limit N] [--xdr] [--json] [--testnet]
   node cli.mjs demo

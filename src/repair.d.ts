@@ -12,6 +12,10 @@ export interface RepairPlan {
   status: RepairStatus; verdictStatus: string; input: PaymentInput;
   steps: RepairStep[]; blockers: string[]; note: string;
   signerSummary: Record<string, number>; createdAt: string;
+  advisoryOptions: Array<{ kind: string; advisory: true;
+    executionGuaranteed: false; accepted: boolean;
+    rejectionReason: string | null; quote: unknown;
+    prerequisites: string[]; nextStep: string }>;
   verdictCheckedAt: string | null; verdictLedgerSequence: number | null;
   revalidation?: { revalidated: boolean; previousStatus: string | null; freshStatus: string;
     ledgerSequence: number | null; freshness: unknown; checkedAt: string };
@@ -23,6 +27,7 @@ export interface RepairOpts {
   trustlineLimit?: string; maxLimit?: boolean; aggregateExtraStroops?: string | bigint;
   registry?: Record<string, { issuer: string; name: string }>;
   maxVerdictAgeSeconds?: number; allowStaleVerdict?: boolean;
+  pathQuote?: unknown; now?: Date | number | string;
 }
 export function buildRepairPlan(result: Verdict, opts?: RepairOpts): RepairPlan;
 export function buildRepairPlanFresh(resultOrInput: Verdict | PaymentInput, client: LedgerProvider | Record<string, unknown>, opts?: RepairOpts): Promise<RepairPlan>;

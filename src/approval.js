@@ -489,6 +489,10 @@ export async function signingHandoff(proposal, approval, opts = {}) {
     approvedBy: approval.approvedBy, approvedAt: approval.approvedAt,
     warnings: v.warnings, hostIdentityBoundary: HOST_IDENTITY_BOUNDARY,
     sep7PayLink: proposal.verdictStatus === "GO" ? sep7PayLink(proposal.payment) : null,
+    // Present only when the host asked for it (opts.anchorInfo):
+    // read-only receipt-anchor status, sanitized; never auto-anchoring.
+    ...(opts.anchorInfo !== undefined
+      ? { anchorInfo: sanitizeAnchorInfo(opts.anchorInfo) } : {}),
     unsignedSteps,
     instructions: [
       "Sign in your own wallet (SEP-7 link or unsigned XDR per step, in order). Pre-Flight never holds keys and never signs or submits.",
@@ -497,6 +501,32 @@ export async function signingHandoff(proposal, approval, opts = {}) {
     ],
   };
 }
+// Optional anchor info for the handoff (host-fetched, read-only:
+// src/anchor.js receiptAnchorStatus). Only whitelisted fields are
+// carried, safetyLabel is forced null, and a malformed value becomes
+// an explicit UNKNOWN instead of blocking or silently vanishing —
+// anchoring is evidence about a digest's existence, never a gate on
+// signing and never a correctness/safety claim. Nothing here builds,
+// signs, or submits an anchor transaction.
+const ANCHOR_INFO_FIELDS = ["state", "reason", "detail", "digest",
+  "anchorNetwork", "contractId", "configured", "anchorer", "verdict",
+  "verdictCode", "ledger", "timestamp", "anchoredAt", "note"];
+export function sanitizeAnchorInfo(info) {
+  if (!info || typeof info !== "object" || Array.isArray(info) ||
+      !["ANCHORED", "NOT_ANCHORED", "UNKNOWN"].includes(info.state))
+    return { state: "UNKNOWN", reason: "malformed_anchor_info",
+      safetyLabel: null,
+      note: "host supplied malformed anchor info; treated as UNKNOWN, handoff unaffected" };
+  const out = {};
+  for (const k of ANCHOR_INFO_FIELDS)
+    if (info[k] !== undefined &&
+        (typeof info[k] === "string" || typeof info[k] === "number" ||
+         typeof info[k] === "boolean" || info[k] === null))
+      out[k] = typeof info[k] === "string" ? info[k].slice(0, 512) : info[k];
+  return { ...out, safetyLabel: null,
+    signing: "none: anchor info is read-only status; no anchor transaction was built, signed, or submitted" };
+}
+
 export async function confirmTransaction(client, txHash) {
   if (!/^[0-9a-fA-F]{64}$/.test(txHash || "")) return { status: "INVALID_HASH" };
   const provider = asProvider(client);

@@ -1,6 +1,6 @@
 # Gerbang Kualitas — Stellar Pre-Flight
 
-> Penilaian berbasis bukti repo pada versi **1.0.0-rc.7** (audit dokumentasi
+> Penilaian berbasis bukti repo pada versi **1.0.0-rc.8** (audit dokumentasi
 > V4, disegarkan untuk rc.3). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
 > gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
 > ada celah yang diketahui), **not ready** (celah menghalangi klaim
@@ -11,7 +11,7 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 426 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 belum diuji, dan miss benchmark diterbitkan. |
+| A. Functionality | **conditional** | 454 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track (push workflow ditolak tanpa scope `workflow`), dan batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock dan latensi per-tier tercatat; benchmark mock di-run ulang pada kode rc.3 dengan hasil per-tier tak berubah, tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted. |
@@ -31,7 +31,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 426 tes lulus (`npm test` pada rc.7), mencakup verdict, repair,
+- 454 tes lulus (`npm test` pada rc.8), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
   dan provider/registry rc.3.
@@ -284,7 +284,7 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 ## Cara membaca gerbang ini
 
-Status gerbang adalah penilaian pada 1.0.0-rc.7, bukan janji roadmap.
+Status gerbang adalah penilaian pada 1.0.0-rc.8, bukan janji roadmap.
 Adoption (gerbang F) tetap **not ready**: pilot nol, npm belum
 diterbitkan, CI belum ter-track — rc.3 tidak mengubah bukti adopsi. Menaikkan
 status memerlukan bukti baru di repo (tes, data bertanggal, dokumen

@@ -396,7 +396,7 @@ test("mcp: policy tools + persistent reservation store wiring", async () => {
   ]);
   const replies = out.trim().split("\n").map((l) => JSON.parse(l));
   const byId = Object.fromEntries(replies.map((r) => [r.id, r]));
-  assert.equal(byId[0].result.tools.length, 18);
+  assert.equal(byId[0].result.tools.length, 19);
   assert.ok(byId[0].result.tools.some((t) => t.name === "policy_status"));
   assert.ok(byId[0].result.tools.some(
     (t) => t.name === "policy_reserve_preview"));

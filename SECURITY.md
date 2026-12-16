@@ -130,6 +130,15 @@ sticky per cooldown so one verdict never mixes two providers'
 snapshots. Still not production-ready as a hosted service; see
 `docs/quality-gates.md`.
 
+## v1.0.0-rc.8
+
+Path quotes are advisory only (slippage bound + TTL, fail-closed
+UNKNOWN, never an execution guarantee). MCP `receipt_anchor_status`
+is read-only against a host-configured contract; handoff anchor info
+never triggers anchoring or signing. SEP-41 transfer/admin checks are
+simulation-only and unsigned; testnet ground truth does not imply
+mainnet safety.
+
 ## v1.0.0-rc.7
 
 Receipt Anchor contract stores only receipt digests + verdict codes;

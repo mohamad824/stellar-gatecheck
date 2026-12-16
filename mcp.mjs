@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 process.stdout.on("error", () => process.exit(0));
 // MCP server (stdio, JSON-RPC 2.0) so agents can call pre-flight before paying.
-// 18 tools (check/batch/repair/claimable/guardian/approval/intelligence/policy). No keys, no signing.
+// 19 tools (check/batch/repair/claimable/guardian/approval/intelligence/policy/anchor). No keys, no signing.
 import { HorizonClient, preflightOne, preflightBatch, summarize } from "./src/core.js";
 import { buildRepairPlan, buildRepairPlanFresh, buildBatchRepairPlan, repairReceipt } from "./src/repair.js";
 import { buildStepXdr } from "./src/xdr.js";
@@ -18,6 +18,8 @@ import { readFileSync } from "node:fs";
 import { VERSION } from "./src/version.js";
 import { createTaskQueue, createMutex } from "./src/concurrency.js";
 import { createFileSpendingReservationStore, createMemorySpendingReservationStore } from "./src/spending-reservations.js";
+import { quotePathForRepair, attachPathQuoteOption } from "./src/path-quote.js";
+import { receiptAnchorStatus, resolveAnchorConfig } from "./src/anchor.js";
 
 const HANDOFF_SEEN = new Set(); // anti-replay within this MCP process
 // Persistent anti-replay across restarts (optional): set
@@ -110,7 +112,11 @@ const TOOLS = [
       assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" },
       sponsor: { type: "string", default: "" }, correctedMemo: { type: "string", default: "" }, muxedDestination: { type: "string", default: "" },
       preferClaimable: { type: "boolean", default: false }, claimableWindowDays: { type: "number", default: 30 },
-      includeXdr: { type: "boolean", default: false }, network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+      includeXdr: { type: "boolean", default: false },
+      includePathQuote: { type: "boolean", default: false, description: "Attach an advisory Horizon path-payment quote (strict-receive, spending pathSourceAsset) as plan.advisoryOptions; advisory only, expiring, never an execution guarantee and never a repair step" },
+      pathSourceAsset: { type: "string", default: "XLM", description: "Asset the sender would spend in the path quote: XLM or CODE:ISSUER" },
+      slippageBps: { type: "number", default: 50, description: "Slippage bound for the path quote in basis points (integer 0..5000)" },
+      network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "preflight_batch_repair", description: "Pre-flight a batch with shared-capacity aggregation (rows to one destination share trustline capacity) and return deduped repair steps grouped by signer plus per-row plans.",
     inputSchema: { type: "object", required: ["payments"], properties: {
       payments: { type: "array", items: { type: "object", required: ["destination", "amount"], properties: {
@@ -133,6 +139,7 @@ const TOOLS = [
   { name: "preflight_signing_handoff", description: "Agent flow step 3-4: verify a HUMAN approval record {decision:'approved', approvedBy, approvedAt, proposalDigest, network, paymentDigest, stepsDigest, xdrDigest, nonce, hostAttestation:{method:'host_session'|'host_signature',attestedBy,attestedAt}} — a bare approvedBy label is refused; host must gate approval to an authenticated human against the proposal digest/expiry, then return SEP-7 link + unsigned XDR per repair step for the human's wallet to sign. Refuses without valid approval. Never signs; host must gate approval to a human.",
     inputSchema: { type: "object", required: ["proposal", "approval"], properties: {
       proposal: { type: "object" }, approval: { type: "object" },
+      includeAnchorInfo: { type: "boolean", default: false, description: "Attach read-only receipt-anchor status for the proposal verdict receipt digest (host-configured contract/RPC; simulation only, no automatic anchoring or signing)" },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
   { name: "preflight_confirm", description: "Agent flow step 5: confirm a submitted tx hash on Horizon (CONFIRMED / FAILED_ON_CHAIN / NOT_IN_LEDGER / UNKNOWN) with ledger sequence.",
     inputSchema: { type: "object", required: ["txHash"], properties: {
@@ -169,6 +176,9 @@ const TOOLS = [
       destination: { type: "string" }, amount: { type: "string" }, assetCode: { type: "string", default: "XLM" },
       assetIssuer: { type: "string", default: "" }, memo: { type: "string", default: "" }, source: { type: "string", default: "" },
       network: { type: "string", enum: ["mainnet", "testnet"], default: "mainnet" } } } },
+  { name: "receipt_anchor_status", description: "Read-only Receipt Anchor status for a verdict receipt digest (64-hex SHA-256): ANCHORED with anchorer/verdict/ledger, NOT_ANCHORED, or UNKNOWN fail-closed. The contract, RPC endpoint, network and simulation source are HOST-configured (PREFLIGHT_ANCHOR_* env; default is the testnet deployment in data/anchor.json, no mainnet contract is claimed) and cannot be supplied as tool arguments. Simulation only: no anchor transaction is built, signed, or submitted, and ANCHORED proves the digest existed by the anchor ledger, not that the verdict was correct.",
+    inputSchema: { type: "object", required: ["digest"], properties: {
+      digest: { type: "string", description: "64-hex receipt digest (proposal.verdictReceipt.digest)" } } } },
 ];
 const rateLimiter = createRateLimiter();
 const upstreamLimiter = createRateLimiter({
@@ -189,6 +199,17 @@ const clientFor = (network) => {
   if (!clients.has(network)) clients.set(network, new HorizonClient(network));
   return clients.get(network);
 };
+
+// Read-only anchor status with host-only configuration. The SDK is
+// imported only when a well-formed digest meets a configured anchor;
+// anything else resolves UNKNOWN without touching the network.
+async function anchorStatusFor(digest) {
+  const config = resolveAnchorConfig(process.env);
+  if (!config.configured || !/^[0-9a-f]{64}$/.test(String(digest || "")))
+    return receiptAnchorStatus(digest, { config });
+  const SDK = await import("@stellar/stellar-sdk");
+  return receiptAnchorStatus(digest, { config, sdk: SDK });
+}
 
 async function dispatchTool(name, a) {
   const auth = authorizeTool(name, { humanApproval: a.approval });
@@ -218,13 +239,23 @@ async function dispatchTool(name, a) {
     return POLICY_GATE ? POLICY_GATE.policyReservePreview(a)
       : { configured: false, reservationCreated: false, wouldReserve: false,
           note: "no host agent risk policy configured (PREFLIGHT_POLICY_PATH unset); nothing to preview or reserve" };
+  if (name === "receipt_anchor_status") return anchorStatusFor(a.digest);
   const client = clientFor(a.network || "mainnet");
   if (name === "preflight_check") return preflightOne(a, client);
   if (name === "preflight_repair") {
     const initial = await preflightOne(a, client, { includeContext: true });
     // Revalidate immediately before planning (fresh ledger state).
-    const plan = await buildRepairPlanFresh(initial, client, a);
+    let plan = await buildRepairPlanFresh(initial, client, a);
     const result = plan.freshResult; delete plan.freshResult;
+    if (a.includePathQuote) {
+      // Advisory only: an expiring strict-receive quote attached as
+      // plan.advisoryOptions (accepted or rejected with reason). It
+      // is not a step, changes no status/signer, and produces no XDR.
+      const quote = await quotePathForRepair(result, client,
+        { sourceAsset: a.pathSourceAsset || "XLM",
+          slippageBps: a.slippageBps });
+      plan = attachPathQuoteOption(plan, quote);
+    }
     if (a.includeXdr) {
       const SDK = await import("@stellar/stellar-sdk");
       for (const st of plan.steps) {
@@ -270,12 +301,26 @@ async function dispatchTool(name, a) {
       try { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, signer: st.signer, unsignedXdr: await buildStepXdr(st, result.input, client, SDK) }); }
       catch (e) { unsignedSteps.push({ step: st.id, kind: st.kind, signerRole: st.signerRole, unsignedXdr: null, xdrError: String(e.message || e) }); }
     }
-    return signingHandoff(proposal, a.approval, { unsignedSteps, network: client.network,
+    const handed = await signingHandoff(proposal, a.approval, { unsignedSteps, network: client.network,
       sdk: SDK,
       freshPreflight: { status: result.status, checkedAt: new Date().toISOString(),
         paymentDigest: await paymentDigestFor(client.network, proposal.payment) },
       seenDigests: HANDOFF_SEEN,
       ...(HANDOFF_STORE ? { nonceStore: HANDOFF_STORE } : {}) });
+    if (a.includeAnchorInfo) {
+      // Optional, read-only, and only after a completed handoff:
+      // status of the proposal's verdict receipt digest from the
+      // host-configured anchor. No automatic anchoring/signing.
+      const digest = proposal.verdictReceipt?.digest;
+      handed.anchorInfo = handed.ok && digest
+        ? await anchorStatusFor(digest)
+        : { state: "UNKNOWN",
+            reason: handed.ok ? "proposal_has_no_verdict_receipt_digest"
+              : "handoff_not_completed",
+            safetyLabel: null,
+            signing: "none: read-only simulation only; no anchor transaction was built, signed, or submitted" };
+    }
+    return handed;
   }
   if (name === "preflight_confirm") return confirmTransaction(client, a.txHash);
   if (name === "savings_simulation") return simulateSavings(a);

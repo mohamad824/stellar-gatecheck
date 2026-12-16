@@ -2,8 +2,33 @@
 
 Pre-1.0, built during Stellar Hacks: Full Orbit (Dec 2026). Entries are
 grouped from the public git history; package version is in
-`package.json` (1.0.0-rc.7 currently). Metrics below are
+`package.json` (1.0.0-rc.8 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 1.0.0-rc.8 — path quote advisory, MCP anchor status, SEP-41 transfer/admin testnet, held-out #2, live throughput (2026-12-16)
+
+Separate release candidate on top of rc.7; tag `v1.0.0-rc.7` preserved.
+Not published to npm; pilot: none; CI workflow still untracked. 454 tests.
+
+- Path payment quote (`src/path-quote.js`, CLI `path-quote`, MCP repair
+  option): Horizon strict-send/strict-receive, exact BigInt slippage
+  bound, TTL + staleness, fail-closed UNKNOWN, advisory only — never a
+  repair step, never an execution guarantee; re-quote + re-preflight
+  before signing.
+- MCP 19 tools: read-only `receipt_anchor_status` (host-configured
+  contract only, fail-closed) + optional `anchorInfo` on signing
+  handoff. No automatic anchoring or signing anywhere.
+- SEP-41 transfer/admin ground truth on testnet: 23/23 steps correct
+  (deploy SAC, mint, transfer, approve, transfer_from, burn, clawback,
+  freeze/unfreeze, set_admin; simulations correctly predicted two
+  failures) — `data/sep41-testnet-validation.json`. Testnet only;
+  generic Wasm SEP-41 tokens mock-tested only.
+- Held-out benchmark #2: 198 rows hash-locked before first run, no rule
+  tuning: accuracy 89.9%, precision 88.1%, recall 91.8%, F1 89.9%,
+  21 misses published (`docs/heldout-benchmark-2.md`).
+- Live Horizon throughput, one measured run: 500-row batch 27.31 s
+  (18.3 rows/s) under a self-imposed 20 req/s pacing cap, zero errors
+  (`docs/perf-live.md`) — a floor under that cap, not an SLA.
 
 ## 1.0.0-rc.7 — Soroban receipt anchor, SEP-41/SAC minimal, held-out benchmark, mainnet case study (2026-12-16)
 

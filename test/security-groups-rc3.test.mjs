@@ -557,5 +557,5 @@ test("mcp server: oversize line refused, later requests still served",
     assert.ok(lines.some((l) => l.error?.code === -32600 &&
       /exceeds 65536 bytes/.test(l.error.message)));
     assert.ok(lines.some((l) => l.id === 7 &&
-      l.result.tools.length === 18));
+      l.result.tools.length === 19));
   });

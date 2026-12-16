@@ -1,6 +1,6 @@
 # MCP Guardian
 
-Server: `npm run mcp` (stdio JSON-RPC 2.0). 18 tools, read-only by
+Server: `npm run mcp` (stdio JSON-RPC 2.0). 19 tools, read-only by
 default. No tool signs, submits, or holds keys; secret-looking
 arguments are rejected before any ledger read.
 

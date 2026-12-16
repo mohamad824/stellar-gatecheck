@@ -4,6 +4,7 @@
 // explicit instruction when no transaction can fix it.
 import { KNOWN_ISSUERS, lookupKnownIssuer, toStroops, parseInputAmountStroops, canonicalInputAmount, fmtStroops, validateAddress, muxedBaseAccount, canonicalJson, sha256Hex, preflightOne } from "./core.js";
 import { csvEscape } from "./csv.js";
+import { pathQuoteAdvisoryOption } from "./path-quote.js";
 
 const MAX_LIMIT = "922337203685.4775807";
 let seq = 0;
@@ -40,6 +41,16 @@ export function buildRepairPlan(result, opts = {}) {
   const codes = new Set(result.findings.map((f) => f.code));
   const steps = [];
   const blockers = [];
+  // Advisory path payment option (opts.pathQuote, pre-fetched via
+  // src/path-quote.js quotePathForRepair): labelled advisory, never
+  // a step — it changes no signer, status, or XDR, and an expired /
+  // UNKNOWN / mismatched quote is carried as a rejected option with
+  // its reason instead of being silently dropped or upgraded.
+  const advisoryOptions = opts.pathQuote !== undefined
+    ? [pathQuoteAdvisoryOption(opts.pathQuote, input, { now: opts.now })]
+    : [];
+  const done = (status, note) =>
+    finish(result, status, steps, blockers, note, { advisoryOptions });
   const windowDays = opts.claimableWindowDays || 30;
   // baseReserve null in context means the provider read failed: reserve
   // amounts in the plan are then explicitly unknown, never assumed 0.5.
@@ -59,24 +70,24 @@ export function buildRepairPlan(result, opts = {}) {
     result.provenance.freshness.state !== "FRESH" && result.status !== "ERROR";
   if (!opts.allowStaleVerdict && result.provenance && (declaredStale || (verdictAgeSeconds !== null && verdictAgeSeconds > maxAge))) {
     blockers.push(`Verdict is stale or insufficient (freshness ${result.provenance.freshness ? result.provenance.freshness.state : "unknown"}, age ${verdictAgeSeconds === null ? "unknown" : Math.round(verdictAgeSeconds) + "s"} > ${maxAge}s limit): re-run pre-flight (buildRepairPlanFresh) before building a repair plan.`);
-    return finish(result, "WILL_FAIL_NO_REPAIR", steps, blockers, "Stale verdict: revalidate before repair.");
+    return done("WILL_FAIL_NO_REPAIR", "Stale verdict: revalidate before repair.");
   }
   if (result.status === "GO") {
-    return finish(result, "GO", steps, blockers, "Payment is ready; no repair needed.");
+    return done("GO", "Payment is ready; no repair needed.");
   }
   if (result.status === "ERROR") {
     blockers.push("No verdict was reached (provider unavailable): retry pre-flight; there is nothing to repair yet.");
-    return finish(result, "WILL_FAIL_NO_REPAIR", steps, blockers, "Provider unavailable: retry pre-flight.");
+    return done("WILL_FAIL_NO_REPAIR", "Provider unavailable: retry pre-flight.");
   }
   // Locally invalid input can never be repaired by a transaction.
   const localBad = ["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"].filter((c) => codes.has(c));
   if (localBad.length) {
     blockers.push(`Input itself is invalid (${localBad.join(", ")}); fix the data first — no repair transaction exists.`);
-    return finish(result, "WILL_FAIL_NO_REPAIR", steps, blockers, "Unrepairable input.");
+    return done("WILL_FAIL_NO_REPAIR", "Unrepairable input.");
   }
   if (codes.has("issuer_not_found")) {
     blockers.push("Issuer account does not exist on this network; check issuer/network. No transaction can create another issuer's asset.");
-    return finish(result, "WILL_FAIL_NO_REPAIR", steps, blockers, "Issuer does not exist.");
+    return done("WILL_FAIL_NO_REPAIR", "Issuer does not exist.");
   }
 
   const acct = ctx.account;
@@ -217,7 +228,7 @@ export function buildRepairPlan(result, opts = {}) {
   else if ([...signerRoles].some((r) => r.includes("recipient"))) status = "BLOCKED_ON_RECIPIENT";
   else if (steps.length) status = "GO_AFTER_REPAIR";
   else status = blockers.length ? "WILL_FAIL_NO_REPAIR" : "GO";
-  return finish(result, status, steps, blockers,
+  return done(status,
     status === "GO_AFTER_REPAIR" ? "GO only after every repair step is confirmed on-chain and re-pre-flight passes."
     : status.startsWith("BLOCKED") ? "Conditional: blocked on the named signer; not GO until their step confirms and re-pre-flight passes."
     : "See blockers.");
@@ -295,7 +306,12 @@ export function buildBatchRepairPlan(results, opts = {}) {
 
 export async function repairReceipt(plan, network) {
   const body = { v: 1, network, createdAt: plan.createdAt, status: plan.status, verdictStatus: plan.verdictStatus,
-    payment: plan.input, steps: plan.steps.map((s) => ({ kind: s.kind, signerRole: s.signerRole, signer: s.signer, idempotencyKey: s.idempotencyKey, params: s.params })) };
+    payment: plan.input, steps: plan.steps.map((s) => ({ kind: s.kind, signerRole: s.signerRole, signer: s.signer, idempotencyKey: s.idempotencyKey, params: s.params })),
+    // Advisory options are digest-bound when present, so a quote
+    // shown with the plan cannot be swapped after the fact; absent
+    // (not empty) when none, keeping old receipts byte-identical.
+    ...(plan.advisoryOptions?.length
+      ? { advisoryOptions: plan.advisoryOptions } : {}) };
   return { ...body, digest: await sha256Hex(canonicalJson(body)) };
 }
 

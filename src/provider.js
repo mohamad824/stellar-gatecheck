@@ -613,6 +613,7 @@ export const PROVIDER_CAPABILITIES = {
     transaction: true, transactionOperations: true,
     claimableListBySponsorOrClaimant: true, claimableById: true,
     assetStats: true, assetIssuersByCode: true,
+    pathFinding: "Horizon /paths strict-send + strict-receive, read fresh (cache bypassed); a quote is advisory, never an execution guarantee",
     federationLookup: "SEP-2 read-only via domain stellar.toml; result is the domain server's claim, not on-chain proof",
     sacContractId: "only with an injected SDK (deriveSacContractId); SEP-41 on-chain behaviour unverified",
   },
@@ -629,6 +630,7 @@ export const PROVIDER_CAPABILITIES = {
     claimableById: "via injected SDK getClaimableBalance",
     assetStats: false,
     assetIssuersByCode: false,
+    pathFinding: false,
     federationLookup: "SEP-2 read-only via domain stellar.toml (not an RPC call); result is the domain server's claim, not on-chain proof",
     sacContractId: "via injected SDK Asset.contractId; SEP-41 on-chain behaviour unverified (no simulation)",
   },
@@ -1097,7 +1099,64 @@ export class HorizonProvider {
       "/assets", { limit, pageSize });
     return attachPagination(records, meta);
   }
+  // Horizon path finding (strict-send / strict-receive). The query is
+  // the normalized shape src/path-quote.js validates; this is the
+  // only place the /paths URL is built. Always read FRESH: a cached
+  // quote served as current would misstate its own expiry. Returns
+  // the raw path records array, or null on a Horizon 404 (no path /
+  // account not found — the caller must not guess which). A malformed
+  // envelope throws PROVIDER_UNAVAILABLE, never an empty list posing
+  // as "no path exists".
+  async findPaths(query, opts = {}) {
+    const path = buildPathsPath(query);
+    const d = await this.get(path, { ...opts, fresh: true });
+    if (d === null) return null;
+    const recs = pageRecords(d);
+    if (recs === null) throw new ProviderError("PROVIDER_UNAVAILABLE",
+      "Horizon returned a malformed /paths page; refusing to treat it as no-path",
+      null, { provider: "horizon", operation: "GET /paths" });
+    return recs;
+  }
   describeSource() { return `Horizon ${this.network} (${this.base})`; }
+}
+
+// Normalized path query -> Horizon /paths path. Assets are
+// {code, issuer}; native is code "XLM" with an empty issuer (an
+// issued asset also coded XLM keeps its issuer and is NOT native).
+export function buildPathsPath(query = {}) {
+  const assetParams = (prefix, asset) => {
+    const code = String(asset?.code || "").trim();
+    const issuer = String(asset?.issuer || "").trim();
+    if (code === "XLM" && !issuer)
+      return [[`${prefix}_asset_type`, "native"]];
+    return [[`${prefix}_asset_type`,
+        code.length <= 4 ? "credit_alphanum4" : "credit_alphanum12"],
+      [`${prefix}_asset_code`, code],
+      [`${prefix}_asset_issuer`, issuer]];
+  };
+  const assetSpec = (asset) => {
+    const code = String(asset?.code || "").trim();
+    const issuer = String(asset?.issuer || "").trim();
+    return code === "XLM" && !issuer ? "native" : `${code}:${issuer}`;
+  };
+  const q = new URLSearchParams();
+  if (query.mode === "strict_send") {
+    for (const [k, v] of assetParams("source", query.sourceAsset)) q.set(k, v);
+    q.set("source_amount", String(query.sourceAmount));
+    if (query.destinationAccount)
+      q.set("destination_account", String(query.destinationAccount));
+    else q.set("destination_assets", assetSpec(query.destinationAsset));
+    return `/paths/strict-send?${q.toString()}`;
+  }
+  if (query.mode === "strict_receive") {
+    for (const [k, v] of assetParams("destination", query.destinationAsset))
+      q.set(k, v);
+    q.set("destination_amount", String(query.destinationAmount));
+    q.set("source_account", String(query.sourceAccount));
+    return `/paths/strict-receive?${q.toString()}`;
+  }
+  throw new ProviderError("CAPABILITY_UNAVAILABLE",
+    `unknown path-finding mode "${query.mode}" (use strict_send or strict_receive)`);
 }
 
 // ---------------------------------------------------------------------
@@ -1511,6 +1570,10 @@ export class RpcProvider {
     throw new ProviderError("CAPABILITY_UNAVAILABLE",
       "Stellar RPC cannot enumerate issuers by asset code; use HorizonProvider for asset intelligence");
   }
+  async findPaths() {
+    throw new ProviderError("CAPABILITY_UNAVAILABLE",
+      "Stellar RPC has no path-finding endpoint; use HorizonProvider for path payment quotes");
+  }
   // Official SDK payment preflight, when the injected SDK provides it
   // (rpc.preflightPayment in current SDK docs; absent in 17.5.0).
   // Advisory cross-check only — never a substitute for our verdict.
@@ -1673,6 +1736,7 @@ export class FailoverProvider {
   getClaimableBalance(id) { return this.call("getClaimableBalance", id); }
   getAssetStats(code, issuer) { return this.call("getAssetStats", code, issuer); }
   listAssetsByCode(code, limit) { return this.call("listAssetsByCode", code, limit); }
+  findPaths(query, opts) { return this.call("findPaths", query, opts); }
 }
 
 export function createProvider(opts = {}) {
@@ -1845,6 +1909,18 @@ export function asProvider(client) {
         `/assets?asset_code=${encodeURIComponent(code)}&limit=${pageSize}`,
         "/assets", { limit, pageSize });
       return attachPagination(records, meta);
+    },
+    findPaths: async (query) => {
+      if (legacy.findPaths) return legacy.findPaths(query);
+      if (!legacy.get) throw new ProviderError("CAPABILITY_UNAVAILABLE",
+        "legacy client cannot find payment paths");
+      const d = await legacy.get(buildPathsPath(query));
+      if (d === null) return null;
+      const recs = pageRecords(d);
+      if (recs === null) throw new ProviderError("PROVIDER_UNAVAILABLE",
+        "legacy client returned a malformed /paths page",
+        null, { provider: "horizon", operation: "GET /paths" });
+      return recs;
     },
     get: legacy.get ? legacy.get.bind(legacy) : undefined,
   };

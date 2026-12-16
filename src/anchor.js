@@ -13,6 +13,70 @@
 // - Dependency-free: the caller injects @stellar/stellar-sdk (opts.sdk)
 //   or a prebuilt rpc.Server (opts.rpcServer), mirroring provider.js.
 
+// Deployed Receipt Anchor (testnet only; recorded in
+// data/anchor.json, which the regression test cross-checks). There
+// is NO mainnet deployment claimed: a mainnet status request without
+// a host-configured contract is UNKNOWN, never silently redirected
+// to the testnet contract.
+export const DEFAULT_ANCHOR = Object.freeze({
+  network: "testnet",
+  contractId: "CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC",
+  // Simulation source only (never charged, never signs): the
+  // deployer account recorded in data/anchor.json.
+  sourceAccount: "GDC7SZZBCCFMVMAX34WZE27GQFKZNSFESRTG4CFSMMK3IRBQHSZF5QKB",
+  rpcUrl: "https://soroban-testnet.stellar.org",
+  networkPassphrase: "Test SDF Network ; September 2015",
+});
+const ANCHOR_NETWORKS = {
+  testnet: { rpcUrl: "https://soroban-testnet.stellar.org",
+    networkPassphrase: "Test SDF Network ; September 2015" },
+  mainnet: { rpcUrl: "https://mainnet.sorobanrpc.com",
+    networkPassphrase: "Public Global Stellar Network ; September 2015" },
+};
+
+// Host-only anchor configuration. Contract id, RPC URL, network and
+// simulation source come from the HOST environment, never from tool
+// arguments (the guardian refuses those keys): a caller who could
+// point verification at their own contract/RPC could fabricate an
+// ANCHORED answer. Env: PREFLIGHT_ANCHOR_NETWORK (testnet|mainnet),
+// PREFLIGHT_ANCHOR_CONTRACT_ID, PREFLIGHT_ANCHOR_RPC_URL,
+// PREFLIGHT_ANCHOR_SOURCE_ACCOUNT. Any invalid host value fails
+// closed (configured:false with a reason) instead of falling back.
+export function resolveAnchorConfig(env = {}) {
+  const network = String(env.PREFLIGHT_ANCHOR_NETWORK ||
+    DEFAULT_ANCHOR.network).trim();
+  if (!ANCHOR_NETWORKS[network])
+    return { configured: false, network,
+      reason: "anchor_network_invalid",
+      detail: `PREFLIGHT_ANCHOR_NETWORK must be testnet|mainnet, got "${network}"` };
+  const contractId = String(env.PREFLIGHT_ANCHOR_CONTRACT_ID ||
+    (network === "testnet" ? DEFAULT_ANCHOR.contractId : "")).trim();
+  if (!contractId)
+    return { configured: false, network,
+      reason: "anchor_not_configured_for_network",
+      detail: `no Receipt Anchor contract is configured for ${network} (testnet deployment only; set PREFLIGHT_ANCHOR_CONTRACT_ID host-side for another deployment)` };
+  if (!/^C[A-Z2-7]{55}$/.test(contractId))
+    return { configured: false, network,
+      reason: "anchor_contract_id_invalid",
+      detail: "PREFLIGHT_ANCHOR_CONTRACT_ID is not a valid C... contract id" };
+  const rpcUrl = String(env.PREFLIGHT_ANCHOR_RPC_URL ||
+    ANCHOR_NETWORKS[network].rpcUrl).trim();
+  if (!/^https:\/\//.test(rpcUrl) &&
+      !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(rpcUrl))
+    return { configured: false, network,
+      reason: "anchor_rpc_url_invalid",
+      detail: "PREFLIGHT_ANCHOR_RPC_URL must be https (http only for loopback)" };
+  const sourceAccount = String(env.PREFLIGHT_ANCHOR_SOURCE_ACCOUNT ||
+    (network === "testnet" ? DEFAULT_ANCHOR.sourceAccount : "")).trim();
+  if (sourceAccount && !/^G[A-Z2-7]{55}$/.test(sourceAccount))
+    return { configured: false, network,
+      reason: "anchor_source_account_invalid",
+      detail: "PREFLIGHT_ANCHOR_SOURCE_ACCOUNT is not a valid G... account" };
+  return { configured: true, network, contractId, rpcUrl,
+    sourceAccount: sourceAccount || null,
+    networkPassphrase: ANCHOR_NETWORKS[network].networkPassphrase };
+}
+
 export const VERDICT_CODES = { GO: 0, RISKY: 1, WILL_FAIL: 2, ERROR: 3 };
 export const VERDICT_BY_CODE = ["GO", "RISKY", "WILL_FAIL", "ERROR"];
 
@@ -137,4 +201,42 @@ export async function verifyAnchor(opts = {}) {
   } catch (e) {
     return unknown("rpc_failure", { detail: String(e && e.message || e).slice(0, 200) });
   }
+}
+
+// Read-only anchor status for one receipt digest, using HOST
+// configuration only (resolveAnchorConfig). This is the MCP
+// receipt_anchor_status backend: it simulates `get(digest)` and
+// nothing else — no anchor transaction is built, signed, or
+// submitted here, and there is no automatic anchoring anywhere in
+// the MCP flow. opts: { env, config, sdk, rpcServer, verifyFn }
+// (sdk/rpcServer/verifyFn are host/test injection, mirroring
+// verifyAnchor). Never throws; every failure is UNKNOWN.
+export async function receiptAnchorStatus(digest, opts = {}) {
+  const config = opts.config || resolveAnchorConfig(opts.env || {});
+  const signing = "none: read-only simulation only; no anchor " +
+    "transaction was built, signed, or submitted";
+  if (!config.configured)
+    return { state: "UNKNOWN", reason: config.reason,
+      detail: config.detail || null, digest: digest ?? null,
+      anchorNetwork: config.network ?? null, contractId: null,
+      configured: false, safetyLabel: null, signing,
+      note: "Anchor status is UNKNOWN, not NOT_ANCHORED: absence of " +
+        "configuration proves nothing about the receipt." };
+  const verify = opts.verifyFn || verifyAnchor;
+  let result;
+  try {
+    result = await verify({ sdk: opts.sdk, rpcServer: opts.rpcServer,
+      rpcUrl: config.rpcUrl, contractId: config.contractId, digest,
+      networkPassphrase: config.networkPassphrase,
+      sourceAccount: config.sourceAccount });
+  } catch (e) {
+    result = unknown("rpc_failure",
+      { detail: String(e && e.message || e).slice(0, 200) });
+  }
+  if (!result || typeof result !== "object" ||
+      !["ANCHORED", "NOT_ANCHORED", "UNKNOWN"].includes(result.state))
+    result = unknown("malformed_anchor_result");
+  return { ...result, digest: digest ?? null,
+    anchorNetwork: config.network, contractId: config.contractId,
+    configured: true, safetyLabel: null, signing };
 }

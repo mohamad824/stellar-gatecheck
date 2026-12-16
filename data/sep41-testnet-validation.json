@@ -1,0 +1,380 @@
+{
+  "schema": "stellar-preflight/sep41-testnet-validation@1",
+  "generatedAt": "2026-12-16T03:59:00.564Z",
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "horizonUrl": "https://horizon-testnet.stellar.org",
+  "asset": {
+    "code": "PF41",
+    "issuer": "GCXZLRSZJAWVKJ7PJZ6NRLOEIDLYSPZBRCUTGS6XQJBC2RTZC2B5TTYB",
+    "sacContractId": "CCWN37XWSWAUN36LINYQ26PZO3BBB6ME4WZEUQXX56CPCVJMJWCQPPOQ",
+    "decimals": 7,
+    "issuerFlags": [
+      "auth_revocable",
+      "auth_clawback_enabled"
+    ]
+  },
+  "nativeSacContractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "accounts": {
+    "issuer": "GCXZLRSZJAWVKJ7PJZ6NRLOEIDLYSPZBRCUTGS6XQJBC2RTZC2B5TTYB",
+    "alice": "GCWEQJC4G5IG3KBYXGS4ZOIDOUIQDHQUKB5OZDDUSR57PQ6KACOK7D2X",
+    "bob": "GAIRQVOOBNJSONJKBZHHOUJPADFDHVYBPTMYSYGDE3M3N3BEK3O6CUX6"
+  },
+  "setupTx": {
+    "issuerFlags": "8370021ca9733b972c0f0273afcf318972e3a706de74228aa63e1a416328013c"
+  },
+  "note": "Ephemeral testnet accounts created and friendbot-funded by this script; secret keys in memory only. Library simulation prediction recorded before each real submission. Amounts raw i128 (1 token = 10000000 raw).",
+  "steps": [
+    {
+      "step": "deploy SAC for PF41 test asset",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "ad21b7c0e3cac107c8e9b57f497e3ab9003c9831330b7a3fdd705a52a9b06297",
+      "ledger": 6273962
+    },
+    {
+      "step": "verifySep41Sac PF41 SAC",
+      "prediction": "INTERFACE_VERIFIED_MINIMAL",
+      "actual": "INTERFACE_VERIFIED_MINIMAL",
+      "correct": true,
+      "detail": {
+        "metadata": {
+          "decimals": 7,
+          "name": "PF41:GCXZLRSZJAWVKJ7PJZ6NRLOEIDLYSPZBRCUTGS6XQJBC2RTZC2B5TTYB",
+          "symbol": "PF41",
+          "balance": {
+            "address": "GCWEQJC4G5IG3KBYXGS4ZOIDOUIQDHQUKB5OZDDUSR57PQ6KACOK7D2X",
+            "amountRaw": "0",
+            "decimals": 7
+          }
+        },
+        "ledger": 6273962
+      }
+    },
+    {
+      "step": "simulate transfer 250 before mint (balance 0)",
+      "prediction": "TRANSFER_SIMULATION_FAILED",
+      "actual": "TRANSFER_SIMULATION_FAILED",
+      "correct": true,
+      "detail": {
+        "balances": {
+          "from": "0",
+          "to": "0"
+        },
+        "allowanceRaw": "0",
+        "admin": {
+          "present": true,
+          "address": "GCXZLRSZJAWVKJ7PJZ6NRLOEIDLYSPZBRCUTGS6XQJBC2RTZC2B5TTYB",
+          "authorizedFrom": true,
+          "authorizedTo": true,
+          "mintSimulated": true,
+          "clawbackSimulated": false,
+          "setAuthorizedSimulated": true,
+          "setAdminSimulated": true
+        }
+      }
+    },
+    {
+      "step": "SAC mint 1000 PF41 to alice (admin issuer)",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "94d07520a64a33567f5ff295d5af8292f6a9e210774e4f640958941246e07d9a",
+      "ledger": 6273963
+    },
+    {
+      "step": "simulate transfer 250 alice->bob",
+      "prediction": "TRANSFER_SIMULATED",
+      "actual": "TRANSFER_SIMULATED",
+      "correct": true,
+      "detail": {
+        "balances": {
+          "from": "10000000000",
+          "to": "0"
+        },
+        "allowanceRaw": "0",
+        "simulations": [
+          {
+            "method": "balance_from",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "balance_to",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "allowance",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "transfer",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "transfer_from",
+            "outcome": "simulated_error"
+          },
+          {
+            "method": "approve",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "burn",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "burn_from",
+            "outcome": "simulated_error"
+          },
+          {
+            "method": "admin",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "authorized_from",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "authorized_to",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "mint",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "clawback",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "set_authorized",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "set_admin",
+            "outcome": "simulated_ok"
+          }
+        ]
+      }
+    },
+    {
+      "step": "transfer 250 alice->bob",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "1ac2f93fe3f054c5f0e156c016e8f0e3d4bc21764671ad52f0cf8ea0e4553432",
+      "ledger": 6273964
+    },
+    {
+      "step": "approve spender bob 100 PF41",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "815828c31d03c65ef603fe246e8b5a51c527f0e12ab88ad22ef63d253fe6d369",
+      "ledger": 6273965,
+      "expirationLedger": 6283964
+    },
+    {
+      "step": "simulate transfer 40 (allowance 100)",
+      "prediction": "TRANSFER_SIMULATED",
+      "actual": "TRANSFER_SIMULATED",
+      "correct": true,
+      "detail": {
+        "allowanceRaw": "1000000000"
+      }
+    },
+    {
+      "step": "transfer_from 40 by spender bob",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "e7393210b0145b2b52ec6dc6ceea43754febd1bdf77e3404eff44c679dbf57e5",
+      "ledger": 6273966
+    },
+    {
+      "step": "burn 10 PF41 from alice",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "575a601ad3774150e50286013faad5184fd5953b025805dd660be144ffd93cbd",
+      "ledger": 6273967
+    },
+    {
+      "step": "burn_from 5 PF41 by spender bob",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "192262ee3da6da07bd56f1ebae15834577af73c5906d99bc889d3e16e20a62af",
+      "ledger": 6273968
+    },
+    {
+      "step": "clawback 15 PF41 from alice (admin issuer)",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "43f64f618004159358905f6f9e414fc4722c5ac960366257a85dc315dc10a002",
+      "ledger": 6273969
+    },
+    {
+      "step": "set_authorized bob=false (freeze)",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "00dccceaac86a7ede1879d59935f81b8fe90c2d8549aa8e228b69b7091912f31",
+      "ledger": 6273970
+    },
+    {
+      "step": "simulate transfer 1 to frozen bob",
+      "prediction": "TRANSFER_SIMULATION_FAILED",
+      "actual": "TRANSFER_SIMULATION_FAILED",
+      "correct": true,
+      "detail": {
+        "admin": {
+          "present": true,
+          "address": "GCXZLRSZJAWVKJ7PJZ6NRLOEIDLYSPZBRCUTGS6XQJBC2RTZC2B5TTYB",
+          "authorizedFrom": true,
+          "authorizedTo": false,
+          "mintSimulated": false,
+          "clawbackSimulated": true,
+          "setAuthorizedSimulated": true,
+          "setAdminSimulated": true
+        }
+      }
+    },
+    {
+      "step": "submit pre-assembled transfer 1 to frozen bob",
+      "prediction": "FAILED",
+      "actual": "FAILED",
+      "correct": true,
+      "txHash": "1d9c19d5f0a5da50747c3d7609212bc59953823d6d9ab037ab4c862b9189eca0",
+      "ledger": 6273971
+    },
+    {
+      "step": "set_authorized bob=true (unfreeze)",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "22904fc9de28ad5b2af38700b472c328ea2b2053977b35f8fca606cb9996aa41",
+      "ledger": 6273972
+    },
+    {
+      "step": "transfer 1 alice->bob after unfreeze",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "0a2dfaf1f0afdb9722d549b013aa911362e596ec8c2d4300664f3db71f7d3453",
+      "ledger": 6273973
+    },
+    {
+      "step": "set_admin issuer->bob",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "5391c61fba3c145340244080873eb4651470c934db678f4c936359dc43416984",
+      "ledger": 6273974
+    },
+    {
+      "step": "mint 7 PF41 to alice by new admin bob",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "f8d5da7473e8d28413409ac4bca6cca57237708fdf9b74c3007eea9b24d0de9b",
+      "ledger": 6273975
+    },
+    {
+      "step": "set_admin bob->issuer (restore)",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "a07f1b5088b2a2e3ae2bc067c0c4c4bee7e72760092aaa8b3f6d9363f8e6e24e",
+      "ledger": 6273976
+    },
+    {
+      "step": "simulate native SAC transfer 1 XLM alice->bob",
+      "prediction": "TRANSFER_SIMULATED",
+      "actual": "TRANSFER_SIMULATED",
+      "correct": true,
+      "detail": {
+        "balances": {
+          "from": "99999963472",
+          "to": "99999975433"
+        },
+        "admin": {
+          "present": null,
+          "address": null,
+          "authorizedFrom": null,
+          "authorizedTo": null,
+          "mintSimulated": null,
+          "clawbackSimulated": null,
+          "setAuthorizedSimulated": null,
+          "setAdminSimulated": null
+        },
+        "simulations": [
+          {
+            "method": "balance_from",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "balance_to",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "allowance",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "transfer",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "transfer_from",
+            "outcome": "simulated_error"
+          },
+          {
+            "method": "approve",
+            "outcome": "simulated_ok"
+          },
+          {
+            "method": "burn",
+            "outcome": "simulated_error"
+          },
+          {
+            "method": "burn_from",
+            "outcome": "simulated_error"
+          },
+          {
+            "method": "admin",
+            "outcome": "simulated_error"
+          }
+        ]
+      }
+    },
+    {
+      "step": "native SAC transfer 1 XLM alice->bob",
+      "prediction": "SUCCESS",
+      "actual": "SUCCESS",
+      "correct": true,
+      "txHash": "73f83ae62ccbd0d44e1534b1c12be843c4093fecb6a51cffd3d2ae56dd6cc56b",
+      "ledger": 6273977
+    },
+    {
+      "step": "final PF41 balances SAC vs Horizon classic",
+      "prediction": "686/291 tokens, allowance 55",
+      "actual": "6860000000/2910000000 raw, allowance 550000000 raw",
+      "correct": true,
+      "detail": {
+        "horizonAlice": "686.0000000",
+        "horizonBob": "291.0000000",
+        "aliceClawbackEnabled": true
+      }
+    }
+  ],
+  "correct": 23,
+  "total": 23,
+  "limitations": [
+    "Testnet only, one freshly deployed SAC for a classic test asset plus the native SAC; generic Wasm SEP-41 tokens were not ground-truthed on-chain (mock-tested only).",
+    "Simulation assumes authorization; real submissions here used tx source = authorizing actor. Third-party-source auth-entry signing was not exercised.",
+    "A simulated_ok admin call (mint/clawback/set_authorized/set_admin) proves call shape with admin auth recorded, not that an arbitrary caller holds admin rights; the real admin steps above were signed by the actual admin."
+  ]
+}

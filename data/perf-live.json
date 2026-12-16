@@ -1,0 +1,368 @@
+{
+  "schema": "stellar-preflight/perf-live@1",
+  "generatedAt": "2026-12-16T03:52:42.057Z",
+  "finishedAt": "2026-12-16T03:53:25.314Z",
+  "network": "mainnet",
+  "kind": "live_horizon_throughput_measurement_not_sla",
+  "packageVersion": "1.0.0-rc.7",
+  "node": "v24.22.1",
+  "config": {
+    "horizonBase": "https://horizon.stellar.org",
+    "sizes": [
+      50,
+      100,
+      500
+    ],
+    "concurrency": 8,
+    "maxRps": 20,
+    "snapshotChunkSize": 100,
+    "cooldownMs": 2000,
+    "providerTimeoutMs": 30000,
+    "assetCode": "USDC",
+    "assetIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+    "amountPerRow": "1",
+    "batchShape": "one sampled source, distinct sampled destinations, normal batch semantics (aggregation on)"
+  },
+  "methodology": {
+    "sampling": "Distinct destination accounts from most recent successful classic payment operations, paged sequentially.",
+    "batches": "Nested destination prefixes, ascending sizes, fresh provider (cold cache) per size, sequential execution.",
+    "rateLimit": "Pacing gate on every HTTP request start; 429 pauses for Retry-After (cap 30s, longer aborts) and halves the pacing rate; provider retry/backoff product defaults.",
+    "latency": "Per HTTP attempt, fetch start to full body read; median/p95 nearest-rank. Row completion times from batch progress callbacks, relative to batch start.",
+    "errorRate": "HTTP attempts ending 429/5xx/other-4xx/network divided by all attempts in the phase; 404 excluded and counted separately. Verdict ERROR rate reported separately."
+  },
+  "limitations": [
+    "Single run: each batch size was measured once, in ascending order, at one time of day. No repeat, no confidence interval, and no SLA is claimed or implied.",
+    "Network-bound: numbers describe this machine's network path (VM egress) to the public SDF Horizon instance (horizon.stellar.org, no API key, shared with every other public client) at that moment. A different region, a private Horizon, or a busier hour will differ.",
+    "Self-imposed caps may bind: row concurrency and the request-start pacing cap are deliberate politeness limits, so measured throughput is a floor under those caps, not Horizon's maximum. The achieved request rate vs the cap is recorded per size so a pacing-bound run is visible.",
+    "Nested subsets: the 50- and 100-row batches are prefixes of the 500 destinations and run first, so the 500-row run re-reads accounts already read minutes earlier. The provider cache is cold per size; the TCP/TLS connection and any upstream caching are warm.",
+    "Convenience destinations: destinations are distinct accounts seen receiving recent successful payments (bot- and pooled-account-heavy, survivorship-biased). They are real accounts with real trustline state, not a representative disbursement list.",
+    "Synthetic amount and borrowed source: every row pays exactly 1 USDC from one sampled public source account (selected for a sufficient USDC balance, read-only; no payment is attempted). A real file with varied amounts/assets/sources changes the request pattern: unique sources or issuers per row multiply upstream reads (see the wild-account measurement for that shape).",
+    "Verdict mix is context, not accuracy: no payment is attempted and no outcome is observed. Memo-required destinations flag on missing memo input, and a chunk whose ledger span exceeds the snapshot limit is downgraded by design, so slow batches can show fewer GO verdicts for timing reasons alone.",
+    "Provider timeout is raised to 30 s for this measurement (product default 10 s) so pacing-gate queueing after a 429 does not manufacture timeouts; retry/backoff behaviour is otherwise the product default."
+  ],
+  "sampling": {
+    "sampling": {
+      "endpoint": "GET https://horizon.stellar.org/payments?order=desc&limit=200",
+      "pagesFetched": 4,
+      "pageCap": 60,
+      "recordsScanned": 800,
+      "successfulPaymentOps": 589,
+      "distinctDestinations": 500,
+      "sampledAtRange": {
+        "newest": "2026-12-16T03:52:36Z",
+        "oldest": "2026-12-16T03:52:21Z"
+      }
+    },
+    "elapsedMs": 1356,
+    "requests": {
+      "httpAttempts": 4,
+      "statusCounts": {
+        "200": 4
+      },
+      "notFound404": 0,
+      "rateLimited429": 0,
+      "serverErrors5xx": 0,
+      "otherClientErrors": 0,
+      "networkErrors": 0,
+      "errorRate": 0,
+      "requestLatency": {
+        "n": 4,
+        "medianMs": 192.8,
+        "p95Ms": 817.6,
+        "meanMs": 338.5,
+        "minMs": 145.1,
+        "maxMs": 817.6
+      }
+    }
+  },
+  "sourceSelection": {
+    "selected": {
+      "source": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+      "sampledPayments": 38,
+      "usdcBalanceApprox": 1164666.9626002,
+      "nativeBalanceApprox": 2453251.7992472
+    },
+    "checked": [
+      {
+        "source": "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU",
+        "sampledPayments": 38,
+        "usdcBalanceApprox": 1164666.9626002,
+        "nativeBalanceApprox": 2453251.7992472
+      }
+    ],
+    "rule": "first sampled USDC source with USDC >= 600 and native >= 10 XLM"
+  },
+  "overheadRequests": {
+    "httpAttempts": 7,
+    "statusCounts": {
+      "200": 7
+    },
+    "notFound404": 0,
+    "rateLimited429": 0,
+    "serverErrors5xx": 0,
+    "otherClientErrors": 0,
+    "networkErrors": 0,
+    "errorRate": 0,
+    "requestLatency": {
+      "n": 7,
+      "medianMs": 60.6,
+      "p95Ms": 90.5,
+      "meanMs": 67.4,
+      "minMs": 58,
+      "maxMs": 90.5
+    }
+  },
+  "runs": [
+    {
+      "rows": 50,
+      "startedAt": "2026-12-16T03:52:43.648Z",
+      "wallMs": 4834,
+      "wallSeconds": 4.83,
+      "rowsPerSec": 10.3,
+      "requestsPerSec": 11.2,
+      "pacingCapRpsAtStart": 20,
+      "requests": {
+        "httpAttempts": 54,
+        "statusCounts": {
+          "200": 54
+        },
+        "notFound404": 0,
+        "rateLimited429": 0,
+        "serverErrors5xx": 0,
+        "otherClientErrors": 0,
+        "networkErrors": 0,
+        "errorRate": 0,
+        "requestLatency": {
+          "n": 54,
+          "medianMs": 80.5,
+          "p95Ms": 2417.4,
+          "meanMs": 346.1,
+          "minMs": 57.7,
+          "maxMs": 2662
+        }
+      },
+      "providerStats": {
+        "requests": 54,
+        "cacheHits": 0,
+        "retries": 0,
+        "errors": 0,
+        "circuitOpenRejections": 0,
+        "dedupedInFlight": 0,
+        "negativeResponses": 0,
+        "negativeCacheHits": 0,
+        "cacheEntries": 53,
+        "circuitBreaker": {
+          "state": "closed",
+          "consecutiveFailures": 0,
+          "threshold": 5,
+          "resetMs": 30000
+        }
+      },
+      "verdicts": {
+        "total": 50,
+        "GO": 9,
+        "RISKY": 0,
+        "WILL_FAIL": 41,
+        "ERROR": 0
+      },
+      "errorVerdictRate": 0,
+      "ledgerBefore": {
+        "sequence": 66020371,
+        "closedAt": "2026-12-16T03:52:41Z"
+      },
+      "ledgerAfter": {
+        "sequence": 66020372,
+        "closedAt": "2026-12-16T03:52:46Z"
+      },
+      "ledgerRange": {
+        "min": 66020371,
+        "max": 66020371
+      },
+      "rowCompletionMs": {
+        "n": 50,
+        "medianMs": 3515.1,
+        "p95Ms": 4696.1,
+        "meanMs": 3591.8,
+        "minMs": 2634.8,
+        "maxMs": 4774
+      }
+    },
+    {
+      "rows": 100,
+      "startedAt": "2026-12-16T03:52:50.603Z",
+      "wallMs": 5270,
+      "wallSeconds": 5.27,
+      "rowsPerSec": 19,
+      "requestsPerSec": 19.7,
+      "pacingCapRpsAtStart": 20,
+      "requests": {
+        "httpAttempts": 104,
+        "statusCounts": {
+          "200": 104
+        },
+        "notFound404": 0,
+        "rateLimited429": 0,
+        "serverErrors5xx": 0,
+        "otherClientErrors": 0,
+        "networkErrors": 0,
+        "errorRate": 0,
+        "requestLatency": {
+          "n": 104,
+          "medianMs": 75.6,
+          "p95Ms": 126.5,
+          "meanMs": 86.2,
+          "minMs": 57.7,
+          "maxMs": 827.2
+        }
+      },
+      "providerStats": {
+        "requests": 104,
+        "cacheHits": 0,
+        "retries": 0,
+        "errors": 0,
+        "circuitOpenRejections": 0,
+        "dedupedInFlight": 0,
+        "negativeResponses": 0,
+        "negativeCacheHits": 0,
+        "cacheEntries": 103,
+        "circuitBreaker": {
+          "state": "closed",
+          "consecutiveFailures": 0,
+          "threshold": 5,
+          "resetMs": 30000
+        }
+      },
+      "verdicts": {
+        "total": 100,
+        "GO": 11,
+        "RISKY": 0,
+        "WILL_FAIL": 89,
+        "ERROR": 0
+      },
+      "errorVerdictRate": 0,
+      "ledgerBefore": {
+        "sequence": 66020372,
+        "closedAt": "2026-12-16T03:52:46Z"
+      },
+      "ledgerAfter": {
+        "sequence": 66020373,
+        "closedAt": "2026-12-16T03:52:51Z"
+      },
+      "ledgerRange": {
+        "min": 66020372,
+        "max": 66020372
+      },
+      "rowCompletionMs": {
+        "n": 100,
+        "medianMs": 2718.2,
+        "p95Ms": 4969.5,
+        "meanMs": 2738.3,
+        "minMs": 222,
+        "maxMs": 5207.5
+      }
+    },
+    {
+      "rows": 500,
+      "startedAt": "2026-12-16T03:52:57.995Z",
+      "wallMs": 27312,
+      "wallSeconds": 27.31,
+      "rowsPerSec": 18.3,
+      "requestsPerSec": 18.9,
+      "pacingCapRpsAtStart": 20,
+      "requests": {
+        "httpAttempts": 517,
+        "statusCounts": {
+          "200": 517
+        },
+        "notFound404": 0,
+        "rateLimited429": 0,
+        "serverErrors5xx": 0,
+        "otherClientErrors": 0,
+        "networkErrors": 0,
+        "errorRate": 0,
+        "requestLatency": {
+          "n": 517,
+          "medianMs": 76.7,
+          "p95Ms": 134.5,
+          "meanMs": 93.9,
+          "minMs": 57.1,
+          "maxMs": 1347.3
+        }
+      },
+      "providerStats": {
+        "requests": 517,
+        "cacheHits": 7,
+        "retries": 0,
+        "errors": 0,
+        "circuitOpenRejections": 0,
+        "dedupedInFlight": 0,
+        "negativeResponses": 0,
+        "negativeCacheHits": 0,
+        "cacheEntries": 503,
+        "circuitBreaker": {
+          "state": "closed",
+          "consecutiveFailures": 0,
+          "threshold": 5,
+          "resetMs": 30000
+        }
+      },
+      "verdicts": {
+        "total": 500,
+        "GO": 134,
+        "RISKY": 0,
+        "WILL_FAIL": 366,
+        "ERROR": 0
+      },
+      "errorVerdictRate": 0,
+      "ledgerBefore": {
+        "sequence": 66020373,
+        "closedAt": "2026-12-16T03:52:51Z"
+      },
+      "ledgerAfter": {
+        "sequence": 66020379,
+        "closedAt": "2026-12-16T03:53:21Z"
+      },
+      "ledgerRange": {
+        "min": 66020373,
+        "max": 66020377
+      },
+      "rowCompletionMs": {
+        "n": 500,
+        "medianMs": 14000.6,
+        "p95Ms": 26041.9,
+        "meanMs": 13956,
+        "minMs": 218.3,
+        "maxMs": 27246
+      }
+    }
+  ],
+  "totals": {
+    "wallMs": 43258,
+    "requests": {
+      "httpAttempts": 686,
+      "statusCounts": {
+        "200": 686
+      },
+      "notFound404": 0,
+      "rateLimited429": 0,
+      "serverErrors5xx": 0,
+      "otherClientErrors": 0,
+      "networkErrors": 0,
+      "errorRate": 0,
+      "requestLatency": {
+        "n": 686,
+        "medianMs": 76.6,
+        "p95Ms": 139.7,
+        "meanMs": 113.7,
+        "minMs": 57.1,
+        "maxMs": 2662
+      }
+    },
+    "pacingGate": {
+      "initialMaxRps": 20,
+      "finalMaxRps": 20,
+      "totalWaitMs": 32304,
+      "events": []
+    }
+  }
+}

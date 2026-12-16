@@ -115,3 +115,85 @@ export function parseSep41ContractInstance(
   | { ok: true; executableType: "stellar_asset" | "wasm";
       wasmHash: string | null; contractId: string }
   | { ok: false; reason: string; contractId?: string };
+
+// --- Transfer / allowance / admin simulation extension ---
+export type Sep41TransferStatus =
+  | "TRANSFER_SIMULATED"
+  | "TRANSFER_SIMULATION_FAILED"
+  | "INTERFACE_MISMATCH"
+  | "NOT_DEPLOYED"
+  | "UNKNOWN";
+
+export const SEP41_TRANSFER_STATUSES: readonly Sep41TransferStatus[];
+export const SEP41_TRANSFER_METHODS: readonly string[];
+export const SEP41_ADMIN_METHODS: readonly string[];
+
+export interface Sep41SimulationRecord {
+  method: string;
+  outcome: "simulated_ok" | "simulated_error" | "unknown";
+  returnType: string | null;
+  returnValue: unknown;
+  authRequired: boolean | null;
+  authAddresses: (string | null)[];
+  error: string | null;
+  transportError: boolean;
+  ledgerSequence: number | null;
+}
+
+export interface Sep41TransferResult {
+  status: Sep41TransferStatus;
+  reason: string;
+  explanation: string;
+  verifiedTransferSimulation: boolean;
+  confidence: "high" | "medium" | "none";
+  /** Always null: no status here is a safety label. */
+  safetyLabel: null;
+  contractId: string | null;
+  assetCode: string | null;
+  assetIssuer: string | null;
+  from: string | null;
+  to: string | null;
+  spender: string | null;
+  amountRaw: string | null;
+  approveAmountRaw: string | null;
+  expirationLedger: number | null;
+  balances: { from: string | null; to: string | null } | null;
+  allowanceRaw: string | null;
+  admin: {
+    present: boolean | null;
+    address: string | null;
+    authorizedFrom: boolean | null;
+    authorizedTo: boolean | null;
+    mintSimulated: boolean | null;
+    clawbackSimulated: boolean | null;
+    setAuthorizedSimulated: boolean | null;
+    setAdminSimulated: boolean | null;
+  };
+  simulations: Sep41SimulationRecord[];
+  minimalVerification: Sep41VerificationResult | null;
+  note: string;
+  limitations: string[];
+  timestamp: string;
+}
+
+export interface Sep41TransferInput extends Sep41Input {
+  from: string;
+  to: string;
+  spender?: string;
+  /** Raw i128 units (decimals-scaled by caller). */
+  amountRaw: string | bigint | number;
+  approveAmountRaw?: string | bigint | number;
+  expirationLedger?: number;
+  expectedAdmin?: string;
+}
+
+export interface Sep41TransferOptions extends Sep41Options {
+  probeApprove?: boolean;
+  probeBurn?: boolean;
+  probeAdmin?: boolean;
+}
+
+export function simulateSep41TransferAdmin(
+  input: Sep41TransferInput,
+  opts?: Sep41TransferOptions,
+): Promise<Sep41TransferResult>;

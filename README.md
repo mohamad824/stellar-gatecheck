@@ -7,7 +7,7 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v1.0.0-rc.7** (release candidate, not a
+no execution. Current version: **v1.0.0-rc.8** (release candidate, not a
 stable 1.0, not published to npm). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
@@ -49,13 +49,13 @@ time, checked-at, source, 60 s re-check validity, SHA-256 receipt).
 
 Other surfaces, same engines: web UI (static `index.html` + `app.js`,
 browser talks to Horizon directly, batch cap 500 rows / 1 MB per run),
-MCP server for agents (`npm run mcp`, 18 tools: `preflight_check`,
+MCP server for agents (`npm run mcp`, 19 tools: `preflight_check`,
 `preflight_batch`, `preflight_repair`, `preflight_batch_repair`,
 `preflight_propose`, `preflight_signing_handoff`, `preflight_confirm`,
 `savings_simulation`, `claimable_audit`, `asset_verify`, `failure_risk`,
 `batch_intelligence`, `validate_xdr`, `verify_receipt`,
 `batch_optimize`, `diagnose_payment`, `policy_status`,
-`policy_reserve_preview`), REST (`node cli.mjs rest`,
+`policy_reserve_preview`, `receipt_anchor_status`), REST (`node cli.mjs rest`,
 `stellar-preflight/rest@1`, loopback by default), and SDK subpath
 imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 `src/claimable.js`, …; full list in [docs/api.md](docs/api.md)).

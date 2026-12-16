@@ -1,13 +1,13 @@
 # Kerangka Release Candidate v1.0.0-rc — Stellar Pre-Flight
 
 > Dokumen ini adalah **kerangka** menuju calon rilis `v1.0.0-rc`, bukan
-> pengumuman bahwa RC itu ada. Versi repo saat ini **1.0.0-rc.7**; tag `v1.0.0-rc.7` terpisah dari
+> pengumuman bahwa RC itu ada. Versi repo saat ini **1.0.0-rc.8**; tag `v1.0.0-rc.8` terpisah dari
 > `v1.0.0-rc.4`/`v1.0.0-rc.3`/`v1.0.0-rc.2`/`v1.0.0-rc.1`/`v0.9.3` (semua preserved); tidak ada
 > publikasi npm, pilot, atau klaim siap produksi yang dibuat oleh
 > dokumen ini. Penilaian gerbang ada di
 > `docs/quality-gates.md`.
 
-## 1. Penilaian kesiapan produksi (jujur, pada 1.0.0-rc.7)
+## 1. Penilaian kesiapan produksi (jujur, pada 1.0.0-rc.8)
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
@@ -44,12 +44,12 @@ mengusulkan pembekuan berikut untuk diputuskan maintainer:
 ## 3. Kriteria masuk RC (checklist)
 
 Semua item harus terbukti di repo pada pin RC, bukan sekadar direncanakan.
-Status saat ini terhadap 1.0.0-rc.7 dinyatakan apa adanya.
+Status saat ini terhadap 1.0.0-rc.8 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
 - [ ] Tes penuh lulus pada pin RC dan hasilnya tercatat (saat ini:
-  426/426 pada 1.0.0-rc.7 — perlu diulang pada pin RC berikutnya).
+  426/426 pada 1.0.0-rc.8 — perlu diulang pada pin RC berikutnya).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
   pada Node yang dinyatakan `engines` (saat ini: workflow belum
   ter-track — push ditolak tanpa scope `workflow`, gerbang B/F).

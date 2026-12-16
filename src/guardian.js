@@ -198,6 +198,9 @@ export const TOOL_POLICY = {
   // reservations are created only by preflight_propose (and direct
   // repair XDR) inside the gate, committed at handoff.
   policy_status: "read_only", policy_reserve_preview: "read_only",
+  // Read-only receipt-anchor status (simulation of get(digest));
+  // contract/RPC/network/source are host-configured, never tool args.
+  receipt_anchor_status: "read_only",
 };
 export function authorizeTool(name, context = {}) {
   const policy = TOOL_POLICY[name];
@@ -235,14 +238,15 @@ const TOOL_ARG_KEYS = {
   diagnose_payment: PAYMENT_FIELDS,
   preflight_repair: [...PAYMENT_FIELDS, "sponsor", "correctedMemo",
     "muxedDestination", "preferClaimable", "claimableWindowDays",
-    "includeXdr"],
+    "includeXdr", "includePathQuote", "pathSourceAsset", "slippageBps"],
   preflight_propose: [...PAYMENT_FIELDS, "sponsor", "preferClaimable"],
   preflight_batch: ["payments", "network"],
   preflight_batch_repair: ["payments", "sponsor", "preferClaimable",
     "network"],
   batch_intelligence: ["payments", "network"],
   batch_optimize: ["payments", "sponsor", "network"],
-  preflight_signing_handoff: ["proposal", "approval", "network"],
+  preflight_signing_handoff: ["proposal", "approval", "network",
+    "includeAnchorInfo"],
   preflight_confirm: ["txHash", "network"],
   savings_simulation: ["paymentsPerBatch", "batchesPerMonth",
     "paymentsPerMonth", "costPerFailureUsd", "preset", "failureRate",
@@ -255,6 +259,7 @@ const TOOL_ARG_KEYS = {
   verify_receipt: ["receipt"],
   policy_status: [],
   policy_reserve_preview: PAYMENT_FIELDS,
+  receipt_anchor_status: ["digest"],
 };
 const PAYMENT_ROW_KEYS = new Set(["destination", "amount", "assetCode",
   "assetIssuer", "memo", "source"]);
@@ -274,8 +279,9 @@ const ATTESTATION_KEYS = new Set(["method", "attestedBy", "attestedAt",
   "signature"]);
 const STRING_FIELDS = ["destination", "amount", "assetCode", "assetIssuer", "memo",
   "source", "sponsor", "correctedMemo", "muxedDestination", "address", "code",
-  "txHash", "expectedSource", "preset"];
-const BOOLEAN_FIELDS = ["includeXdr", "preferClaimable", "verifyIssuer"];
+  "txHash", "expectedSource", "preset", "digest", "pathSourceAsset"];
+const BOOLEAN_FIELDS = ["includeXdr", "preferClaimable", "verifyIssuer",
+  "includePathQuote", "includeAnchorInfo"];
 // Host-only knobs an untrusted caller must never inject through tool
 // arguments: each would weaken a check (timebounds, op sources,
 // freshness, replay, approval verification) if a surface ever passed
@@ -298,8 +304,15 @@ const RESERVED_PARAMS = new Set(["now", "clockSkewSeconds", "allowedOpSources",
   "approved", "bypass", "override", "ignorePolicy", "force",
   // Webhook delivery is host-configured opt-in (src/webhooks.js);
   // a tool caller must never inject a callback target or secret.
-  "webhook", "webhookUrl", "webhookSecret", "callbackUrl"]);
+  "webhook", "webhookUrl", "webhookSecret", "callbackUrl",
+  // Receipt-anchor verification target is host configuration
+  // (src/anchor.js resolveAnchorConfig): a caller-supplied contract,
+  // RPC endpoint, or simulation source could fabricate ANCHORED.
+  "contractId", "anchorContractId", "rpcUrl", "anchorRpcUrl",
+  "rpcServer", "sourceAccount", "anchorSourceAccount", "anchorer",
+  "anchorConfig", "anchorInfo"]);
 const NUMERIC_BOUNDS = { claimableWindowDays: [0, 3650],
+  slippageBps: [0, 5000],
   paymentsPerBatch: [0, 1e7], batchesPerMonth: [0, 1e5],
   paymentsPerMonth: [0, 1e9], costPerFailureUsd: [0, 1e7],
   failureRate: [0, 1], preventionRate: [0, 1],
@@ -416,6 +429,8 @@ export function validateToolArguments(name, args = {}, limits = RESOURCE_LIMITS)
         (typeof args[k] !== "number" || !Number.isFinite(args[k]) ||
          args[k] < lo || args[k] > hi))
       problems.push(`${k} must be a finite number in ${lo}..${hi}`);
+  if (args.slippageBps !== undefined && !Number.isInteger(args.slippageBps))
+    problems.push("slippageBps must be an integer in 0..5000");
   if (args.role !== undefined && !["sponsor", "claimant"].includes(args.role))
     problems.push("role must be sponsor|claimant");
   // Unknown keys inside the structured handoff bodies are refused
