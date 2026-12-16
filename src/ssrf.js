@@ -45,7 +45,7 @@ function ipv6Hextets(ip) {
   const raw = String(ip);
   if (raw.includes("%")) return null;
   let s = raw.toLowerCase();
-  const v4 = /(\d+\.\d+\.\d+\.\d+)$/.exec(s);
+  const v4 = /(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(s);
   if (v4) {
     const o = ipv4Octets(v4[1]);
     if (!o) return null;

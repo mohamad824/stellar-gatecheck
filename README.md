@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 499](https://img.shields.io/badge/tests-499%2F499-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 501](https://img.shields.io/badge/tests-501%2F501-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -135,7 +135,7 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 499/499 unit tests pass (`npm test`) on master (v2.1.1 accuracy
+  mock-tested only). 501/501 unit tests pass (`npm test`) on master (v2.1.1 accuracy
   fixes: clawback trustline-only, muxed source decoded to the base
   account, self-payment netting and batch fee-pool aggregation with
   the protocol minimum fee as certain and the p90 estimate as

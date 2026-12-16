@@ -172,9 +172,11 @@ function isPlausibleValue(value) {
     return end !== -1 && /^\s*(?:#.*)?$/.test(v.slice(end + 3));
   }
   if (v[0] === '"' || v[0] === "'") return parseStringValue(v) !== null;
-  if (v[0] === "[") return /^\[[\s\S]*\]\s*(?:#.*)?$/.test(v);
-  if (v[0] === "{") return /^\{[\s\S]*\}\s*(?:#.*)?$/.test(v);
-  return /^[^\s#[\]{}"',=]+(?:\s*(?:#.*)?)?$/.test(v);
+  if (v[0] === "[" || v[0] === "{") {
+    const end = v.lastIndexOf(v[0] === "[" ? "]" : "}");
+    return end > 0 && /^\s*(?:#.*)?$/.test(v.slice(end + 1));
+  }
+  return /^[^\s#[\]{}"',=]+$/.test(v.split("#")[0].trimEnd());
 }
 
 const HEADER_RE =

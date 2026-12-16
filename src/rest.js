@@ -81,12 +81,12 @@ export function isLoopbackHost(host) {
 // credential-looking query parameters from any URL in a message.
 export function redactUrlCredentials(text) {
   return String(text ?? "")
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, "$1[redacted]@")
-    .replace(/([?&](?:api[-_]?key|access[-_]?token|token|secret|password|auth)=)[^&\s"']+/gi,
+    .replace(/([a-z][a-z0-9+.-]{0,31}:\/\/)[^/@\s]{1,512}@/gi, "$1[redacted]@")
+    .replace(/([?&](?:api[-_]?key|access[-_]?token|token|secret|password|auth)=)[^&\s"']{1,512}/gi,
       "$1[redacted]");
 }
 function tokenMatches(header, token) {
-  const m = /^Bearer\s+(.+)$/i.exec(String(header || ""));
+  const m = /^Bearer[ \t]+(\S+)$/i.exec(String(header || ""));
   if (!m) return false;
   const a = Buffer.from(m[1]), b = Buffer.from(token);
   return a.length === b.length && timingSafeEqual(a, b);
