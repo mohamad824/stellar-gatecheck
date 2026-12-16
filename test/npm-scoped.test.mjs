@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const pkg = JSON.parse(read("package.json"));
@@ -25,4 +25,19 @@ test("npm scoped: docs say prepared, not published", () => {
   assert.match(doc, /npm publish --access public/);
   assert.match(doc, /npm whoami/);
   assert.doesNotMatch(read("README.md"), /scoped publish name is undecided/);
+  // TS consumer project imports every export; paths point at real declarations.
+  const consumer = read("examples/typescript-consumer/consumer.ts");
+  const tsconfig = JSON.parse(read("examples/typescript-consumer/tsconfig.json"));
+  const entries = Object.entries(pkg.exports);
+  assert.equal(entries.length, 35);
+  for (const [key, value] of entries) {
+    const name = key === "." ? pkg.name : pkg.name + key.slice(1);
+    assert.ok(consumer.includes(`from "${name}"`), `consumer imports ${name}`);
+    assert.ok(value.types, `${key} has types`);
+    assert.ok(existsSync(new URL(`../${value.types.replace("./", "")}`, import.meta.url)), value.types);
+    const mapped = tsconfig.compilerOptions.paths[name];
+    assert.ok(mapped?.[0]?.endsWith(value.types.replace("./", "")), `${name} paths -> ${value.types}`);
+  }
+  assert.equal(tsconfig.compilerOptions.strict, true);
+  assert.equal(tsconfig.compilerOptions.skipLibCheck, false);
 });

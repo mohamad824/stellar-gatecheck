@@ -34,6 +34,14 @@ verified from a clean directory, install from source
 (`git clone` + `npm install`) and do not tell users to install the
 scoped name yet.
 
+Pre-publish evidence (16 Dec 2026): registry still 404 and
+`npm whoami` unauthenticated on the build machine, so publish waits
+on the maintainer account. The TypeScript consumer project in
+`examples/typescript-consumer/` imports all 35 export subpaths and
+passes `tsc --noEmit` (TypeScript 5.9.3, `strict`,
+`skipLibCheck: false`); clean-install from the registry can only be
+proven after step 5–6 below.
+
 ## Checklist for the maintainer (Zul)
 
 1. **npm account + scope.** Create/log in to the npm account whose

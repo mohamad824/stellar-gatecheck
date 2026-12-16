@@ -1,0 +1,121 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "baseUrl": ".",
+    "paths": {
+      "@mohamad824/stellar-preflight": [
+        "../../src/core.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/provider": [
+        "../../src/provider.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/repair": [
+        "../../src/repair.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/claimable": [
+        "../../src/claimable.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/savings": [
+        "../../src/savings.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/approval": [
+        "../../src/approval.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/sdp": [
+        "../../src/sdp.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/tracking": [
+        "../../src/tracking.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/xdr": [
+        "../../src/xdr.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/intelligence": [
+        "../../src/intelligence.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/asset": [
+        "../../src/asset.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/issuer-verification": [
+        "../../src/issuer-verification.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/failure-intelligence": [
+        "../../src/failure-intelligence.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/guardian": [
+        "../../src/guardian.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/repair-simulation": [
+        "../../src/repair-simulation.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/rest": [
+        "../../src/rest.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/batch-optimizer": [
+        "../../src/batch-optimizer.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/metrics": [
+        "../../src/metrics.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/csv": [
+        "../../src/csv.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/benchmark-v2": [
+        "../../src/benchmark-v2.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/version": [
+        "../../src/version.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/concurrency": [
+        "../../src/concurrency.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/nonce-store": [
+        "../../src/nonce-store.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/policy": [
+        "../../src/policy.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/spending-reservations": [
+        "../../src/spending-reservations.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/observability": [
+        "../../src/observability.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/webhooks": [
+        "../../src/webhooks.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/anomaly": [
+        "../../src/anomaly.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/fee-advice": [
+        "../../src/fee-advice.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/signer-readiness": [
+        "../../src/signer-readiness.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/ssrf": [
+        "../../src/ssrf.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/redact": [
+        "../../src/redact.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/sep41": [
+        "../../src/sep41.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/anchor": [
+        "../../src/anchor.d.ts"
+      ],
+      "@mohamad824/stellar-preflight/path-quote": [
+        "../../src/path-quote.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "consumer.ts"
+  ]
+}
