@@ -12,7 +12,7 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 516 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, held-out #3 208 baris akurasi 95,2%, precision 96,4%, recall 94,7%, F1 95,5%, exact 93,8% (13 miss diterbitkan), held-out #4 blind 192 baris exact 73,4% (51 miss, celah signer/batch-chain/provider-format), held-out #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan), path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
+| A. Functionality | **conditional** | 517 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, held-out #3 208 baris akurasi 95,2%, precision 96,4%, recall 94,7%, F1 95,5%, exact 93,8% (13 miss diterbitkan), held-out #4 blind 192 baris exact 73,4% (51 miss, celah signer/batch-chain/provider-format), held-out #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan), path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit manusia eksternal (`npm audit` resmi 0 kerentanan via Actions 16 Des 2026, CodeQL produk 0 alert tersisa, Scorecard 3,7/10 — paket lengkap `INDEPENDENT-VALIDATION.md`), CI berjalan di GitHub Actions, tetapi batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
@@ -33,7 +33,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 516 tes lulus (`npm test` pada master v2.1.2; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm unscoped + 4 regresi akurasi v2.1.1 + 15 regresi celah v2.1.2), mencakup verdict, repair,
+- 517 tes lulus (`npm test` pada master v2.1.2; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm unscoped + 4 regresi akurasi v2.1.1 + 15 regresi celah v2.1.2), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
   dan provider/registry rc.3.

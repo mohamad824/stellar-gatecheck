@@ -94,7 +94,7 @@ as "not replayed". Full audit: `docs/security-audit.md`.
 
 ## v2.1.2
 
-Gap-fix release (516 tests): signer/threshold readiness in the
+Gap-fix release (517 tests): signer/threshold readiness in the
 verdict, sequential batch chain-state simulation, provider format
 strictness, impossible-ledger-state detection, input-type and
 fee/reserve edges; held-out #5 202 rows exact 96.0% hash-locked

@@ -248,3 +248,15 @@ test("wild sampling: extraction, per-source cap, honest summary shape", () => {
   assert.match(data.seededGroundTruthSeparate.note, /do not combine/);
   assert.ok(data.measured.rows > 0);
 });
+
+test("REST responses carry ZAP-baseline security headers", async () => {
+  await withServer({ maxPerMinute: 100 }, async (base) => {
+    for (const path of ["/health", "/v1/schema", "/nope"]) {
+      const res = await fetch(`${base}${path}`);
+      assert.equal(res.headers.get("x-content-type-options"), "nosniff", path);
+      assert.equal(res.headers.get("cross-origin-resource-policy"), "same-origin", path);
+      assert.equal(res.headers.get("cache-control"), "no-store", path);
+      await res.text();
+    }
+  });
+});

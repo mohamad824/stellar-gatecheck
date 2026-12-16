@@ -61,6 +61,14 @@ import { sanitizeCorrelationId, generateCorrelationId }
   from "./observability.js";
 
 export const REST_SCHEMA = "stellar-gatecheck/rest@1";
+// Security headers on every REST response (OWASP ZAP baseline
+// 2026-12-16: X-Content-Type-Options and Cross-Origin-Resource-Policy
+// were missing; verdicts must also never be cached by intermediaries).
+const SECURITY_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "cross-origin-resource-policy": "same-origin",
+  "cache-control": "no-store",
+};
 // Loopback hosts need no auth token; anything else is fail-closed
 // (see createRestServer): a non-loopback bind without opts.authToken
 // throws unless the operator explicitly passes
@@ -261,6 +269,7 @@ export function createRestServer(opts = {}) {
     const isHealth = req.method === "GET" && pathname === "/health";
     if (!isHealth && inFlight >= maxConcurrent) {
       res.writeHead(503, { "content-type": "application/json",
+        ...SECURITY_HEADERS,
         "x-gatecheck-schema": REST_SCHEMA, "retry-after": "1" });
       res.end(JSON.stringify({ error: `too many concurrent requests (cap ${maxConcurrent}); retry later`,
         code: "too_many_concurrent_requests", schema: REST_SCHEMA }));
@@ -280,6 +289,7 @@ export function createRestServer(opts = {}) {
     const send = (code, obj, headers = {}) => {
       if (res.writableEnded || res.headersSent) return;
       res.writeHead(code, { "content-type": "application/json",
+        ...SECURITY_HEADERS,
         "x-gatecheck-schema": REST_SCHEMA,
         "x-correlation-id": correlationId, ...headers });
       res.end(JSON.stringify(obj));
