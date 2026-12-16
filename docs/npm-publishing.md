@@ -1,18 +1,19 @@
-# npm unscoped package — prepared, NOT published (current v2.1.0)
+# npm unscoped package — published v2.1.0 (2026-12-16)
 
 Maintainer decision 2026-12-16: publish the **unscoped** name
 `stellar-gatecheck` (short, matches the product and repo name).
 First checked at v0.9.0, re-verified against the npm registry on
-2026-12-16 after the Gatecheck rename; no publish performed yet:
+2026-12-16 after the Gatecheck rename. Published 2026-12-16 by
+maintainer mzul7734: `stellar-gatecheck@2.1.0`, latest dist-tag,
+tarball shasum `a224494d64df5101e8bddc520d04da1c899e25ef`
+(verified against the registry after publish).
 
 | Name | Registry state |
 |---|---|
-| `stellar-gatecheck` (unscoped, chosen) | **Not published (404)** at verification time (2026-12-16). |
+| `stellar-gatecheck` (unscoped, chosen) | **Published v2.1.0** on 2026-12-16. |
 | `@mohamad824/stellar-gatecheck` (scoped, not chosen) | **Not published (404)** at verification time. Kept only as a future option. |
 
-A 404 proves only that the name is not published. It does not reserve
-the name: anyone could publish `stellar-gatecheck` first, so publish
-promptly once the maintainer login below is verified.
+The name is now registered to maintainer mzul7734.
 
 ## State of the repo
 
@@ -30,19 +31,12 @@ publish without further edits:
   data JSON — no tests, no `.github/`.
 - Repository: https://github.com/mohamad824/stellar-gatecheck
   (homepage/demo: https://mohamad824.github.io/stellar-gatecheck/).
-- After publish, the package page will be
-  https://www.npmjs.com/package/stellar-gatecheck — that URL is not
-  live until the publish below succeeds; do not link it as live yet.
+- Package page: https://www.npmjs.com/package/stellar-gatecheck
 
-**Nothing has been published.** Until the publish below is done and
-verified from a clean directory, install from source
-(`git clone https://github.com/mohamad824/stellar-gatecheck` +
-`npm install`) and do not tell users to
-`npm install stellar-gatecheck` yet.
+**Published.** `npm install stellar-gatecheck` installs v2.1.0;
+install from source also works.
 
-Pre-publish evidence (16 Dec 2026): registry still 404 and
-`npm whoami` unauthenticated on the build machine, so publish waits
-on the maintainer account. The TypeScript consumer project in
+Pre-publish evidence (16 Dec 2026): The TypeScript consumer project in
 `examples/typescript-consumer/` imports all 35 export subpaths under
 the unscoped name and passes `tsc --noEmit` (TypeScript 5.9.3,
 `strict`, `skipLibCheck: false`); clean-install from the registry

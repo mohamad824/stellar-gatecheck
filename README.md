@@ -72,12 +72,9 @@ MCP server for agents (`npm run mcp`, 19 tools: `gatecheck_check`,
 imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 `src/claimable.js`, …; full list in [docs/api.md](docs/api.md)).
 
-This project is not published to npm yet (checked 2026-12-16: `stellar-gatecheck` returns 404 on
-the npm registry). The unscoped name
-`stellar-gatecheck` is integrated in `package.json` and
-ready to publish; the maintainer npm account (mzul7734, 2FA active) is ready, and publishing waits only for the explicit final go-ahead
-([docs/npm-publishing.md](docs/npm-publishing.md)) — until then install
-from source as above. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
+Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
+(maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`).
+Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
 
@@ -171,7 +168,7 @@ ledger, not that the verdict was correct;
 - Full claim → evidence mapping, testnet tx hashes, limitations and
   reproduction commands: [evidence.html](evidence.html) and
   [docs/quality-gates.md](docs/quality-gates.md). Adoption is honestly
-  not ready: zero pilots, npm not published. CI runs on GitHub Actions
+  not ready: zero pilots (npm package published 2026-12-16). CI runs on GitHub Actions
   (badge above; `npm ci` + `npm test` + `npm run verify:benchmarks`), and
   all 35 exports (root + 34 subpaths) carry TypeScript declarations.
 

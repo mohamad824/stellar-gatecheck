@@ -4,18 +4,11 @@ Gatecheck checks whether a Stellar payment **can** succeed
 (recipient + optional sender readiness) before anything is signed,
 and produces a **Repair Plan** (ordered, signer-labelled, unsigned
 XDR) for rows that would fail. It never holds keys, never signs,
-never submits. Current version: **v2.1.0** (final packaging; not yet on npm).
+never submits. Current version: **v2.1.0** (published on npm 2026-12-16).
 
-> ⚠️ **Install from source — npm is not published yet.**
-> Do **not** run `npm install stellar-gatecheck` yet: nothing is
-> published under that name (registry 404, checked 2026-12-16). The prepared unscoped
-> name is `stellar-gatecheck`, but it is **not
-> published** yet (registry 404 — see
-> [npm-publishing.md](npm-publishing.md)), so
-> `npm install stellar-gatecheck` will not work yet.
-> Until publish is announced, clone this repo and import
-> from clone paths, exactly as below. Do not use bare
-> `"stellar-gatecheck"` import specifiers.
+> **Install:** `npm install stellar-gatecheck` (v2.1.0, published
+> 2026-12-16 — see [npm-publishing.md](npm-publishing.md)), or clone
+> this repo and import from clone paths exactly as below; both work.
 
 Prerequisite: Node.js **>= 22.12.0** (`engines` in `package.json`).
 

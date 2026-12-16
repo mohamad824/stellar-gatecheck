@@ -6,11 +6,10 @@ rejected by validation).
 
 ## SDK (package exports)
 
-> Not published to npm yet (registry 404 for both names, checked
-> 2026-12-16). Clone this repo
-> and import from its paths (unscoped name
-> `stellar-gatecheck` is integrated in `package.json`, not
-> yet published); the specifiers below show the package-export shape.
+> Published on npm as `stellar-gatecheck@2.1.0` (2026-12-16):
+> `npm install stellar-gatecheck`. The examples below import from
+> clone paths so they also run from a source checkout; the same
+> specifiers work as package subpaths after install.
 
 ```js
 import { gatecheckOne, gatecheckBatch, HorizonProvider } from "../src/core.js";
