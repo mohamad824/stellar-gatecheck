@@ -181,7 +181,10 @@ ledger, not that the verdict was correct;
   zero HTTP errors; [docs/perf-live.md](docs/perf-live.md)).
 - Full claim → evidence mapping, testnet tx hashes, limitations and
   reproduction commands: [evidence.html](evidence.html) and
-  [docs/quality-gates.md](docs/quality-gates.md). Adoption is honestly
+  [docs/quality-gates.md](docs/quality-gates.md). Automated validation
+  package (CodeQL, npm audit, OpenSSF Scorecard, blind benchmark,
+  OWASP ZAP, reproducible tarball — explicitly not a human audit):
+  [INDEPENDENT-VALIDATION.md](INDEPENDENT-VALIDATION.md). Adoption is honestly
   not ready: zero pilots (npm package published 2026-12-16). CI runs on GitHub Actions
   (badge above; `npm ci` + `npm test` + `npm run verify:benchmarks`), and
   all 35 exports (root + 34 subpaths) carry TypeScript declarations.
