@@ -1,7 +1,7 @@
-# TypeScript consumer check (35/35 exports)
+# TypeScript consumer check (36/36 exports)
 
 `consumer.ts` imports every published export subpath of
-`stellar-gatecheck` (root + 34 subpaths) exactly as a
+`stellar-gatecheck` (root + 35 subpaths) exactly as a
 consumer project would. `tsconfig.json` maps each specifier to the
 declaration file the package `exports` map points at, with
 `strict: true` and `skipLibCheck: false`, so declaration errors inside

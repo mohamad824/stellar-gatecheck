@@ -78,13 +78,13 @@ Related: [independent validation](INDEPENDENT-VALIDATION.md),
 
 | Version | Supported |
 |---|---|
-| 2.1.x (latest: v2.1.3) | Yes |
+| 2.1.x (latest: v2.1.4) | Yes |
 | < 2.1.0 | No |
 
 Only the latest 2.1.x release / latest commit on the default branch
 is supported. Pin a commit or tag if you embed the SDK, and re-run
 `npm test` after updating. npm serves `stellar-gatecheck@2.1.0`
-(published 2026-12-16, maintainer mzul7734); v2.1.3 is not published
+(published 2026-12-16, maintainer mzul7734); v2.1.4 is not published
 to npm yet.
 
 ## Approval & host identity (v0.8.1)
@@ -113,9 +113,22 @@ server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
 
+## v2.1.4
+
+Tech-hardening release (568 declared tests; 597 in the runner total
+including subtests): property-based invariants (5,276 generated
+evaluations), Horizon resilience scenarios (all fail-closed), SEP
+coverage matrix + fail-closed SEP-7 pay-URI parser
+(`stellar-gatecheck/sep7`), and three bug fixes the new tests found
+(thrown fee read downgrading recipient-only verdicts, truncated
+full-envelope Horizon records marked malformed — records without
+`account_id` keep legacy/mock tolerance — and split-payment repair
+withheld when the tranche cap would underpay). Not published to npm
+yet (npm serves v2.1.0).
+
 ## v2.1.3
 
-Scorecard-hardening release (519 tests): ClusterFuzzLite fuzz
+Scorecard-hardening release (519 declared tests at that release): ClusterFuzzLite fuzz
 target for parser surfaces, SLSA-signed release workflow,
 soroban-sdk 26 (both Rust Dependabot alerts cleared), tighter
 branch protection. No verdict-behaviour change. Not published to

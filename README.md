@@ -1,10 +1,10 @@
 # Stellar Gatecheck
 
 [![CI](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.3)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.4)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 519](https://img.shields.io/badge/tests-519%2F519-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 568](https://img.shields.io/badge/tests-568%2F568-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -15,14 +15,17 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.1.3** (Scorecard hardening: fuzzing, signed releases, Rust deps; v2.1.2 held-out #4 gap fixes; npm still serves
-`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.3 is not
+no execution. Current version: **v2.1.4** (tech hardening: property
+invariants, Horizon resilience, SEP coverage matrix + SEP-7 pay-URI
+parser, three fail-closed bug fixes; v2.1.3 Scorecard hardening;
+v2.1.2 held-out #4 gap fixes; npm still serves
+`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.4 is not
 published to npm yet, pending maintainer go-ahead; see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
 Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
-Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.3
+Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.4
 
 ## The problem (30 seconds)
 
@@ -88,7 +91,7 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 
 Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
 (maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`
-installs v2.1.0 — v2.1.3 in this repo is not published to npm yet).
+installs v2.1.0 — v2.1.4 in this repo is not published to npm yet).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
@@ -149,7 +152,8 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 519/519 unit tests pass (`npm test`) on master (v2.1.3; v2.1.2 held-out #4
+  mock-tested only). 568/568 unit tests pass (`npm test`) on master
+  (v2.1.4; 519 at v2.1.3; v2.1.2 held-out #4
   gap fixes: signer/threshold readiness wired into the verdict,
   sequential batch chain-state simulation, provider format
   strictness, impossible-ledger-state detection, input-type and
@@ -199,6 +203,28 @@ ledger, not that the verdict was correct;
   live-Horizon throughput run (disbursement shape, self-imposed
   20 req/s pacing cap, not an SLA): 500 rows in 27.31 s (18.3 rows/s,
   zero HTTP errors; [docs/perf-live.md](docs/perf-live.md)).
+- **Tech hardening (v2.1.4)**: property-based invariants over 5,276
+  generated evaluations (insufficient spendable/capacity is never GO,
+  verdict monotonicity, amount roundtrip within int64, receipt
+  determinism, repair preserves amount + destination;
+  `test/property-invariants.test.mjs`, fixed seed); Horizon resilience
+  scenarios (timeout/abort, 429 with capped Retry-After, transient vs
+  permanent 500, broken JSON, 404 semantics, partial data, circuit
+  breaker, failover) all fail closed — a failed read downgrades to
+  RISKY/ERROR, never GO (`test/horizon-resilience.test.mjs`); and an
+  honest SEP coverage matrix ([docs/sep-coverage.md](docs/sep-coverage.md):
+  SEP-29 supported reader-side, SEP-1/2/7/41 partial, SEP-10/24/31/45
+  not supported by design) with a new fail-closed SEP-7 pay-URI
+  parser/validator (`stellar-gatecheck/sep7`; `web+stellar:tx`
+  rejected as out of scope, callback/origin_domain reported, never
+  trusted). The new tests found and fixed three bugs: a thrown fee
+  read no longer lets recipient-only verdicts reach GO
+  (`fee_estimate_unavailable`); a truncated full-envelope Horizon
+  account record (with `account_id` but missing verdict-feeding
+  fields) is now `provider_data_malformed` RISKY instead of being
+  defaulted — records without `account_id` keep the documented
+  legacy/mock tolerance; and the split-payment repair alternative is
+  withheld when the 100-tranche cap would underpay the amount.
 - Full claim → evidence mapping, testnet tx hashes, limitations and
   reproduction commands: [evidence.html](evidence.html) and
   [docs/quality-gates.md](docs/quality-gates.md). Automated validation
@@ -207,7 +233,7 @@ ledger, not that the verdict was correct;
   [INDEPENDENT-VALIDATION.md](INDEPENDENT-VALIDATION.md). Adoption is honestly
   not ready: zero pilots (npm package published 2026-12-16). CI runs on GitHub Actions
   (badge above; `npm ci` + `npm test` + `npm run verify:benchmarks`), and
-  all 35 exports (root + 34 subpaths) carry TypeScript declarations.
+  all 36 exports (root + 35 subpaths) carry TypeScript declarations.
 
 ## Honest limitations
 
@@ -246,9 +272,11 @@ simulation, not proven savings; measure your own failure rate first.
   [pilot program](docs/pilot-program.md) (targets, zero completed) ·
   [receipt anchor](docs/receipt-anchor.md) ·
   [SEP-41/SAC verification](docs/sep41-sac-verification.md) ·
+  [SEP coverage matrix](docs/sep-coverage.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.1.3](docs/release-notes-2.1.3.md) · [v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
+  [release notes v2.1.4](docs/release-notes-2.1.4.md) ·
+  [v2.1.3](docs/release-notes-2.1.3.md) · [v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·
   [held-out #3](docs/heldout-benchmark-3.md) ·

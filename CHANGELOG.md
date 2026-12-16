@@ -1,14 +1,49 @@
 # Release history — Stellar Gatecheck
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.1.3 Scorecard hardening (v2.1.2 held-out #4 gap fixes) (adoption gate still not ready — see
+v2.1.4 tech hardening (v2.1.3 Scorecard hardening; v2.1.2 held-out #4 gap fixes) (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.1.3 currently; npm serves 2.1.0, published
-2026-12-16 — 2.1.3 is not published to npm yet). Metrics below are
+`package.json` (2.1.4 currently; npm serves 2.1.0, published
+2026-12-16 — 2.1.4 is not published to npm yet). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
-495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression.
+495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression, 568 at v2.1.4 after the tech-hardening tests (597 in the runner total including subtests).
+
+## 2.1.4 — Tech hardening (2026-12-17)
+
+Behaviour changes (fail-closed fixes) plus new evidence and surface.
+**v2.1.4 is not published to npm yet** — npm still serves 2.1.0;
+publish waits for explicit maintainer go-ahead.
+568 tests. See `docs/release-notes-2.1.4.md`.
+
+- Property-based invariants (`test/property-invariants.test.mjs`,
+  fixed seed): 5,276 generated evaluations, five invariants
+  (insufficient spendable/capacity never GO, verdict monotonicity,
+  amount roundtrip within int64, receipt determinism, repair
+  preserves amount + destination), zero violations.
+- Horizon resilience (`test/horizon-resilience.test.mjs`):
+  timeout/abort, 429 + capped Retry-After, transient/permanent 500
+  per role, broken JSON, 404 semantics, partial data, circuit
+  breaker, failover — every failure fails closed (RISKY/ERROR,
+  never GO) with bounded retries.
+- Three bugs found by the new tests and fixed: (1) a thrown fee
+  read downgrades recipient-only verdicts to RISKY
+  `fee_estimate_unavailable` (no-estimate providers keep legacy
+  fee-absent behaviour); (2) a truncated full-envelope Horizon
+  account record (`account_id` present, verdict-feeding fields
+  missing) is `provider_data_malformed` RISKY instead of defaulted
+  — records without `account_id` keep the documented legacy/mock
+  tolerance; (3) the split-payment repair alternative is withheld
+  when the 100-tranche cap would underpay.
+- SEP coverage matrix (`docs/sep-coverage.md`): SEP-29 supported
+  reader-side, SEP-1/2/7/41 partial, SEP-10/24/31/45 not supported
+  by design. New `stellar-gatecheck/sep7` subpath: fail-closed
+  SEP-7 pay-URI parser/validator (`parseSep7PayUri`,
+  `validateSep7Payment`); `web+stellar:tx` rejected as out of
+  scope, callback/origin_domain/signature reported, never trusted.
+- Exports: root + 35 subpaths (36 exports, all TypeScript
+  declarations, typecheck green).
 
 ## 2.1.3 — Scorecard hardening (2026-12-17)
 

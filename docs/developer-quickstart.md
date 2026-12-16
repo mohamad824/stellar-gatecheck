@@ -4,8 +4,8 @@ Gatecheck checks whether a Stellar payment **can** succeed
 (recipient + optional sender readiness) before anything is signed,
 and produces a **Repair Plan** (ordered, signer-labelled, unsigned
 XDR) for rows that would fail. It never holds keys, never signs,
-never submits. Current version: **v2.1.3** (npm still serves v2.1.0,
-published 2026-12-16; v2.1.3 not published to npm yet).
+never submits. Current version: **v2.1.4** (npm still serves v2.1.0,
+published 2026-12-16; v2.1.4 not published to npm yet).
 
 > **Install:** `npm install stellar-gatecheck` (installs v2.1.0, published
 > 2026-12-16 — see [npm-publishing.md](npm-publishing.md)), or clone

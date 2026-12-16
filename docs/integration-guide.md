@@ -4,7 +4,7 @@ One rule for every surface: **gatecheck before signing, re-check if time
 passes, never treat `ERROR` as GO, and keep signing in your own wallet /
 signer.** Gatecheck holds no keys and submits nothing.
 
-Install: `npm install stellar-gatecheck` (installs v2.1.0, published 2026-12-16; repo v2.1.3 not on npm yet), or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone. Import from the repo paths (examples use
+Install: `npm install stellar-gatecheck` (installs v2.1.0, published 2026-12-16; repo v2.1.4 not on npm yet), or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone. Import from the repo paths (examples use
 relative imports so they run from a clone unchanged).
 
 ## JavaScript / TypeScript SDK
@@ -175,7 +175,7 @@ reach the ledger).
 - Freshness: GO requires readable, fresh ledger data. Unreadable base
   reserve/fee/ledger or a stale ledger downgrades to RISKY with
   `provenance.freshness` / `provenance.uncertainty` stating why.
-- TypeScript: declarations ship for all 35 exports (root + 34
+- TypeScript: declarations ship for all 36 exports (root + 35
   subpaths; dynamic APIs are permissive `any`-typed by design).
   `npm run typecheck` (pinned typescript 5.9.3) checks the consumer
   project in `examples/typescript-consumer/`; see also

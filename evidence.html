@@ -95,7 +95,7 @@
   provenance, Horizon/RPC error parity, SAC derivation via injected SDK + minimal SEP-41/SAC verification live (native + USDC mainnet, fail-closed UNKNOWN) and SEP-41 transfer/admin ground truth on testnet 23/23 (data/sep41-testnet-validation.json; generic Wasm SEP-41 tokens mock-tested only); path payment quote advisory (slippage bound + TTL, fail-closed UNKNOWN, never a repair step); Receipt Anchor Soroban contract on testnet (CDOVYVW5…2KC) binding receipt digests, first anchor wins, SEP-2 federation read-only resolution. Surfaces: web UI, CLI, MCP server,
   REST, JS/TS SDK (subpath exports incl. <code>/provider</code> <code>/repair</code> <code>/claimable</code>
   <code>/savings</code> <code>/approval</code> <code>/sdp</code> <code>/tracking</code> <code>/xdr</code>
-  <code>/guardian</code> <code>/csv</code> <code>/policy</code> <code>/observability</code> <code>/webhooks</code> <code>/anomaly</code> <code>/fee-advice</code> <code>/signer-readiness</code> <code>/sep41</code> <code>/anchor</code> <code>/path-quote</code> and the remaining subpaths in docs/api.md — root + 34 subpath exports). No keys, no custody, never signs.</p></section>
+  <code>/guardian</code> <code>/csv</code> <code>/policy</code> <code>/observability</code> <code>/webhooks</code> <code>/anomaly</code> <code>/fee-advice</code> <code>/signer-readiness</code> <code>/sep41</code> <code>/sep7</code> <code>/anchor</code> <code>/path-quote</code> and the remaining subpaths in docs/api.md — root + 35 subpath exports). No keys, no custody, never signs.</p></section>
   <section id="limitations"><h2>Limitations</h2>
   <p class="sub">Seeded testnet ground truth, not wild-account accuracy. A separate wild-account
   measurement (<code>npm run wild-accounts</code>, <a href="docs/wild-accounts.md">docs/wild-accounts.md</a>,
@@ -115,12 +115,12 @@
   <section id="compatibility"><h2>SDK compatibility</h2>
   <p class="sub">Node ≥22.12; core is dependency-free ESM and also runs in the browser. Only runtime
   dependency: <code>@stellar/stellar-sdk</code> ^17.5.0 (unsigned-XDR building, injected). TypeScript
-  declarations ship for all 35 exports (root + 34 subpaths, package
+  declarations ship for all 36 exports (root + 35 subpaths, package
   <code>exports</code> types conditions; dynamic APIs permissive
   <code>any</code> by design, checked by <code>npm run typecheck</code>). Networks: Stellar mainnet +
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
-  degraded). Published on npm as <code>stellar-gatecheck@2.1.0</code> (2026-12-16, maintainer mzul7734); v2.1.3 in this repo is not published to npm yet (pending maintainer go-ahead) — clone the repo for v2.1.3. Package version 2.1.3 (pin a commit or tag).</p></section>
+  degraded). Published on npm as <code>stellar-gatecheck@2.1.0</code> (2026-12-16, maintainer mzul7734); v2.1.4 in this repo is not published to npm yet (pending maintainer go-ahead) — clone the repo for v2.1.4. Package version 2.1.4 (pin a commit or tag).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -128,7 +128,7 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (519 unit tests, offline, all passing on master at v2.1.3; 495 at the tagged v2.1.0 rename release) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (568 unit tests, offline, all passing on master at v2.1.4; 519 at v2.1.3, 495 at the tagged v2.1.0 rename release) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
@@ -140,12 +140,19 @@
   Benchmark mock tier re-run on rc.4 code 2026-12-16: mock FPR 11.7% → 6.7% after root-cause
   fixes (sequential batch aggregation, amount canonicalisation), recall unchanged 98.5%;
   testnet rows preserved, not re-run. Wild-account mainnet measurement is separate
-  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm v2.1.0 published 2026-12-16 (v2.1.3 not yet); CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
+  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm v2.1.0 published 2026-12-16 (v2.1.4 not yet); CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
   <code>data/*.json</code> are quoted here.</p></section>
   <section id="validation"><h2>Automated validation package</h2>
   <p class="sub">Free automated validation, re-run 2026-12-16/17 — explicitly
   <strong>not</strong> an independent human audit; pilot users are still zero.
-  <strong>519/519</strong> unit tests in clean GitHub Actions CI ·
+  <strong>568/568</strong> unit tests in clean GitHub Actions CI ·
+  v2.1.4 tech hardening: property invariants over 5,276 generated
+  evaluations, Horizon resilience scenarios (timeout/429/500/broken
+  JSON/404/partial data/circuit breaker/failover, all fail-closed),
+  honest SEP coverage matrix (<a href="docs/sep-coverage.md">docs/sep-coverage.md</a>)
+  + fail-closed SEP-7 pay-URI parser (<code>stellar-gatecheck/sep7</code>),
+  three bugs found by the new tests and fixed (thrown fee read,
+  truncated Horizon envelope, split-payment underpay) ·
   <strong>CodeQL</strong> (security-extended): 0 open alerts after fixes ·
   <strong>npm audit</strong>: 0 vulnerabilities ·
   <strong>OpenSSF Scorecard 6.3/10</strong> (Fuzzing 10, SAST 10, CI-Tests 10,

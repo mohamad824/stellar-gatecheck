@@ -130,3 +130,58 @@ v2.1.3 (tag `v2.1.3`, master `da70d0b` after Dependabot merges;
   maintainer, no second reviewer — self-merge is not review),
   CII-Best-Practices (badge not registered), Vulnerabilities (OSV
   count above). 8.5 is not reachable honestly today.
+
+## Tech-hardening addendum (2026-12-17, v2.1.4)
+
+v2.1.4 (568 declared tests, 519 at v2.1.3; the `node --test` runner
+reports 597 including 29 subtests). Behaviour changes, stated
+plainly; npm still serves 2.1.0 — v2.1.4 is not published to npm.
+
+- **Property-based invariants** (`test/property-invariants.test.mjs`,
+  deterministic mulberry32 seed `20261217`, overridable via
+  `GATECHECK_PROPERTY_SEED`): 5,276 generated evaluations across five
+  invariants — insufficient spendable/capacity is never GO, decreasing
+  balance/limit never raises the verdict (over possible ledger states
+  only; impossible states are malformed provider data by design),
+  amount parse/format roundtrip within int64, receipt + canonicalJson
+  determinism, repair steps preserve amount and destination. Zero
+  violations at the fixed seed; this is generated-case evidence, not
+  a proof.
+- **Horizon resilience** (`test/horizon-resilience.test.mjs`):
+  timeout/abort (including a body that never settles), 429 with
+  Retry-After as backoff floor and hostile Retry-After capped,
+  transient vs permanent 500 per role (destination/ledger/issuer/
+  source/fee), network throw, broken JSON, 400 not retried, 404
+  semantics per role, partial/truncated data, circuit breaker
+  open/half-open, and failover to a secondary endpoint. Every
+  failure mode fails closed: RISKY or ERROR, never GO, with bounded
+  retries.
+- **Three bugs found by the new tests and fixed.** (1) A fee read
+  that threw (500/timeout/broken JSON) could still let a
+  recipient-only verdict reach GO; it now downgrades to RISKY
+  `fee_estimate_unavailable`, while a provider returning no estimate
+  keeps the legacy fee-absent behaviour. (2) A truncated
+  full-envelope Horizon account record (`account_id` present but
+  verdict-feeding fields missing) was defaulted (liabilities 0,
+  counts 0, signers unflagged); it is now marked
+  `provider_data_malformed` and downgrades to RISKY for
+  destination/issuer/source alike. Bound: records without
+  `account_id` keep the documented legacy/mock tolerance unchanged —
+  the strict envelope check only applies to records claiming the
+  full Horizon shape. (3) The split-payment repair alternative could
+  underpay when `ceil(amount/remaining)` exceeded the 100-tranche
+  cap; it is now withheld in that case (the primary raise-limit +
+  full-payment path still stands).
+- **SEP coverage matrix** (`docs/sep-coverage.md`, guarded by
+  `test/sep-coverage.test.mjs`): SEP-29 supported reader-side;
+  SEP-1/2/7/41 partial with the exact side and bound stated;
+  SEP-10/24/31/45 not supported by design (signed auth / anchor
+  flows are outside the keyless, non-custodial scope). New
+  `stellar-gatecheck/sep7` subpath (`parseSep7PayUri`,
+  `validateSep7Payment`): fail-closed pay-URI parsing/validation,
+  `web+stellar:tx` rejected explicitly as out of scope,
+  callback/origin_domain/signature reported but never executed,
+  trusted, or verified. A structurally valid URI is not a safe
+  payment — the gatecheck verdict is still required before signing.
+- **Exports:** root + 35 subpaths (36 exports, all with TypeScript
+  declarations, `npm run typecheck` green).

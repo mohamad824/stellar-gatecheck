@@ -1,6 +1,6 @@
 // Types for src/sep7.js — SEP-7 pay-URI parsing/validation (the
 // read side; generation is sep7PayLink in src/core.js). Isolated
-// module; package-export wiring is the coordinator's step.
+// module; exported as the `stellar-gatecheck/sep7` subpath.
 
 export const SEP7_PAY_SCHEME: "web+stellar:pay";
 export const SEP7_MEMO_TYPES: readonly (
