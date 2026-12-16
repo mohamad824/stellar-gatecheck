@@ -119,4 +119,4 @@ people choose to show) — stated with their source.
   feedback form.
 - `docs/templates/interview-notes.md` — discovery interview notes.
 - `docs/templates/issue-templates/` — GitHub issue-template examples
-  (copy into `.github/ISSUE_TEMPLATE/` to activate; not active as shipped).
+  (prepared in `.github/ISSUE_TEMPLATE/`; active on GitHub once pushed).

@@ -12,7 +12,9 @@
 - rc.3: host-only signed webhooks (anti-SSRF, no MCP/REST trigger),
   MCP server-side policy gate fail-closed, explicit pagination
   truncation, cached-404 provenance, Horizon/RPC error parity.
-- Tests: 474/474 unit/integration (v2.0.0), ground truth
+- Tests: 479/479 unit/integration (master v2.0.0; tagged release
+  v2.0.0 carries 474 — the difference is 5 post-release docs-sync
+  guard tests), ground truth
   54/54 + signer readiness 3/3 + SEP-41 transfer/admin 23/23
   (separate), benchmark per-tier with published misses (mock 128 rows
   96.09% re-run 2026-12-16; testnet 26 rows 96.15% preserved),

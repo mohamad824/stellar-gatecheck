@@ -28,5 +28,10 @@ Honest gates: A–E conditional, F Adoption **not ready** (pilot zero, npm
 unpublished, CI untracked). "Final" = release packaging complete, not a
 claim of adoption or hosted production readiness.
 
+Note: figures above describe the tagged v2.0.0 release (474 tests).
+Master after the release adds 5 docs-sync guard tests (479 total, no
+product-code change); aligning the tag/GitHub Release with master
+requires a maintainer decision (re-tag/re-release vs a new version).
+
 Demo: https://mohamad824.github.io/stellar-preflight/
 Evidence: https://mohamad824.github.io/stellar-preflight/evidence.html

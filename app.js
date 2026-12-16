@@ -213,7 +213,7 @@ function ensureAllPlans() {
   for (let i = 0; i < lastResults.length; i++) planFor(i);
   return lastPlans;
 }
-function render(results, { scroll = true, limit = RENDER_CAP, record = true, kind = "single", network = null } = {}) {
+function render(results, { scroll = true, limit = RENDER_CAP, record = true, kind = "single", network = null, labels = null } = {}) {
   renderLimit = limit;
   lastResults = results;
   lastPlans = [];
@@ -272,6 +272,7 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
     <article class="verdict ${esc(r.status)} risk-${risk.label}" data-risk-label="${risk.label}" data-checked-at="${esc(r.checkedAt || (r.provenance && r.provenance.checkedAt) || "")}" aria-label="Payment ${i + 1}: ${risk.label}">
       <div class="verdict-top">
         <span class="badge">${icon}${risk.label}</span>
+        ${labels && labels[i] ? `<span class="pill demo-label">${esc(labels[i])}</span>` : ""}
         <span class="pill resp" title="Original verdict status; presentation label never replaces it">verdict: ${esc(r.status.replace("_", " "))}</span>
         <span class="verdict-amount">${esc(r.input.amount)} ${esc(r.input.assetCode)}</span>
         <span class="verdict-dest">→ ${truncCopy(r.input.destination, "destination")}</span>
@@ -279,20 +280,6 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
       </div>
       <p class="risk-plain">${esc(risk.plain)}</p>
       <p class="source">Technical: ${esc(risk.technical)}${r.input.assetIssuer ? ` · issuer ${esc(short(r.input.assetIssuer))}` : ""}${r.input.source ? ` · sender ${esc(short(r.input.source))}` : ""}${r.input.memo ? ` · memo “${esc(r.input.memo)}”` : ""}</p>
-      ${verdictSection("Failed checks", groups.failed, r, "No failed checks.")}
-      ${verdictSection("Warnings", groups.warnings, r, "No warnings.")}
-      <section class="verdict-section" aria-label="Evidence">
-        <h3>Evidence <span class="sub">(${groups.evidence.length})</span></h3>
-        ${groups.evidence.length ? groups.evidence.map((e) => findingHtml(e, r)).join("") : '<p class="sub">No supporting evidence findings.</p>'}
-        ${r.feeEstimate ? `<div class="source">Fee estimate: mode ${esc(r.feeEstimate.modeXlm)} XLM · p90 ${esc(r.feeEstimate.p90Xlm)} XLM</div>` : ""}
-        ${r.provenance ? `<div class="source">Provenance: ledger ${esc(r.provenance.ledgerSequence ?? "n/a (local)")} closed ${esc(r.provenance.ledgerClosedAt ?? "-")} · checked ${esc(r.provenance.checkedAt)} · ${esc(r.provenance.source)}</div>
-        <div class="source">Validity: re-check after ${esc(r.provenance.validity.recommendedRecheckAfterSeconds)}s. ${esc(r.provenance.validity.warning)}</div>` : ""}
-        ${r.receipt ? `<div class="source">Receipt sha256: ${truncCopy(r.receipt.digest, "receipt digest")}</div>` : ""}
-      </section>
-      <section class="verdict-section" aria-label="Recommended actions">
-        <h3>Recommended actions</h3>
-        ${actions.length ? `<ol class="action-list">${actions.map((a) => `<li>${esc(a)}</li>`).join("")}</ol>` : '<p class="sub">No action needed beyond re-checking before signing.</p>'}
-      </section>
       ${repair ? `
       <div class="repair">
         <div class="repair-head"><strong>Repair center: ${esc(repair.status.replaceAll("_", " "))}</strong><span>${esc(repair.note || "")}</span></div>
@@ -333,6 +320,22 @@ function render(results, { scroll = true, limit = RENDER_CAP, record = true, kin
         <span class="sep7 mono trunc" title="${esc(sep7PayLink(r.input))}">${esc(short(sep7PayLink(r.input), 72, 10))}</span>
       </div>
       <div class="mono xdrOut" aria-live="polite"></div>` : ""}
+      <details class="verdict-details"><summary>Why — failed checks (${groups.failed.length}), warnings (${groups.warnings.length}), evidence (${groups.evidence.length}) &amp; recommended actions</summary>
+      ${verdictSection("Failed checks", groups.failed, r, "No failed checks.")}
+      ${verdictSection("Warnings", groups.warnings, r, "No warnings.")}
+      <section class="verdict-section" aria-label="Evidence">
+        <h3>Evidence <span class="sub">(${groups.evidence.length})</span></h3>
+        ${groups.evidence.length ? groups.evidence.map((e) => findingHtml(e, r)).join("") : '<p class="sub">No supporting evidence findings.</p>'}
+        ${r.feeEstimate ? `<div class="source">Fee estimate: mode ${esc(r.feeEstimate.modeXlm)} XLM · p90 ${esc(r.feeEstimate.p90Xlm)} XLM</div>` : ""}
+        ${r.provenance ? `<div class="source">Provenance: ledger ${esc(r.provenance.ledgerSequence ?? "n/a (local)")} closed ${esc(r.provenance.ledgerClosedAt ?? "-")} · checked ${esc(r.provenance.checkedAt)} · ${esc(r.provenance.source)}</div>
+        <div class="source">Validity: re-check after ${esc(r.provenance.validity.recommendedRecheckAfterSeconds)}s. ${esc(r.provenance.validity.warning)}</div>` : ""}
+        ${r.receipt ? `<div class="source">Receipt sha256: ${truncCopy(r.receipt.digest, "receipt digest")}</div>` : ""}
+      </section>
+      <section class="verdict-section" aria-label="Recommended actions">
+        <h3>Recommended actions</h3>
+        ${actions.length ? `<ol class="action-list">${actions.map((a) => `<li>${esc(a)}</li>`).join("")}</ol>` : '<p class="sub">No action needed beyond re-checking before signing.</p>'}
+      </section>
+      </details>
     </article>`;
   }).join("")
     : `<div class="empty"><p><strong>No rows to check.</strong></p><p class="sub">Add a destination or paste CSV rows, then run again.</p></div>`;
@@ -455,17 +458,24 @@ async function runDemo(btn) {
     { destination: holder, amount: "25", assetCode: "USDC", assetIssuer: "GAVU7F5JQFKGWNJXAEML466TBS6J6APVWRWOVN5KWOTPBPMRFJF2NX5Y", memo: "" },
     { destination: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "5", assetCode: "XLM", assetIssuer: "", memo: "" },
   ];
+  const labels = ["Demo 1 of 3 · Genuine Circle USDC",
+    "Demo 2 of 3 · Look-alike “USDC”, wrong issuer",
+    "Demo 3 of 3 · Native XLM"];
   $("network").value = "mainnet";
   showError("singleError", "");
+  const status = $("demoStatus");
+  if (status) status.textContent = "Checking 3 live mainnet payments (read-only)…";
   setBusy(btn, true, "Checking live mainnet…");
   const client = new HorizonClient("mainnet");
   try {
     const results = await preflightBatch(rows, client, { includeContext: true });
     noteProviderFromResults(client, "mainnet", results);
-    render(results, { kind: "demo", network: "mainnet" });
+    if (status) status.textContent = "Demo done — verdicts and repair plan below.";
+    render(results, { kind: "demo", network: "mainnet", labels });
   } catch (err) {
     session = recordProviderCheck(session, { network: "mainnet", ok: false, error: err.message });
     renderDashboard();
+    if (status) status.textContent = "";
     showError("singleError", `Demo failed: ${err.message}. Horizon may be rate-limiting — wait a moment and retry.`);
     $("singleError").scrollIntoView({ behavior: "smooth", block: "center" });
   } finally { setBusy(btn, false); }

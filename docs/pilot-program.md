@@ -83,10 +83,10 @@ reported as missing, not rounded up.
 3. Send it via a GitHub issue on
    https://github.com/mohamad824/stellar-preflight with private
    details removed, or through a channel agreed with the maintainers
-   first if your form contains anything sensitive. (Example issue
-   templates are in `templates/issue-templates/`; they are not active
-   on the repo as shipped, so a plain issue with the filled form is
-   the reliable route today.)
+   first if your form contains anything sensitive. Issue templates
+   ("Pilot request" and "Pilot feedback") are prepared in
+   `.github/ISSUE_TEMPLATE/` (copies in `templates/issue-templates/`);
+   they take effect on GitHub once pushed with the repo.
 4. We reply with the smallest next step for your track and agree what
    may be recorded before anything runs.
 

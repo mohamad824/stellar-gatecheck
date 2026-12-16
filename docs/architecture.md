@@ -169,7 +169,8 @@ validasi B untuk argumen tak tepercaya.
 - `SECURITY.md`, `CHANGELOG.md`, `docs/` — kebijakan, riwayat, dan
   dokumentasi termasuk model ancaman/keamanan, deployment,
   troubleshooting, gerbang kualitas, dan kerangka RC.
-- `.github/workflows/ci.yml` ada di working tree (npm ci + npm test,
+- `.github/workflows/ci.yml` ada di working tree (npm ci + npm test +
+  npm run verify:benchmarks,
   permissions contents:read) tetapi belum ter-track: push ditolak
   karena token tanpa scope `workflow`; CI belum berjalan dari repo. Tidak ada Dockerfile/manifest
   hosted. Deployment yang ada adalah mode operator-sendiri di

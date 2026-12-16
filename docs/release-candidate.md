@@ -11,7 +11,7 @@
 
 | Bentuk pemakaian | Penilaian | Dasar bukti repo |
 |---|---|---|
-| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 474 tes lulus, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1/#2 dengan miss diterbitkan, verify:benchmarks 68 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
+| Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 479 tes lulus di master (474 di tag v2.0.0), ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 96,09%/testnet 96,15%) + held-out #1/#2 dengan miss diterbitkan, verify:benchmarks 68 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
 | Distribusi npm | **Not ready** | Belum diterbitkan; nama tak ber-scope milik proyek lain; nama ber-scope `@mohamad824/stellar-preflight` terintegrasi tetapi kepemilikan scope belum terverifikasi (`docs/npm-publishing.md`). |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
@@ -48,9 +48,10 @@ Status saat ini terhadap 2.0.0 dinyatakan apa adanya.
 
 ### Wajib untuk RC library/prototipe
 
-- [x] Tes penuh lulus pada pin dan hasilnya tercatat (474/474 pada
-  v2.0.0; ulangi pada pin berikutnya).
+- [x] Tes penuh lulus pada pin dan hasilnya tercatat (479/479 pada
+  master v2.0.0, 474/474 pada tag rilis v2.0.0; ulangi pada pin berikutnya).
 - [ ] CI ter-track dan hijau dari repo, termasuk `npm ci` + `npm test`
+  + `npm run verify:benchmarks`
   pada Node yang dinyatakan `engines` (saat ini: workflow belum
   ter-track — push ditolak tanpa scope `workflow`, gerbang B/F).
 - [ ] `npm audit` dijalankan dari jaringan tak terbatas dan hasilnya

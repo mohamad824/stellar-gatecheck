@@ -13,7 +13,11 @@ Final release on top of rc.8; tag `v1.0.0-rc.8` preserved. Package name
 integrated as scoped `@mohamad824/stellar-preflight`, ready to publish
 but **NOT published** (maintainer npm account/scope + explicit go-ahead
 pending). Pilot: none. CI workflow prepared locally, still untracked
-(push needs `workflow` scope). 474 tests.
+(push needs `workflow` scope). 474 tests at the `v2.0.0` tag.
+Post-release master adds 5 docs-sync guard tests (479 total, no
+product-code change); tag and GitHub Release still point at the
+474-test commit until the maintainer decides to re-tag/re-release
+or cut a new version.
 
 - RC.9 Security & Reliability: approval tamper + security regression
   suite (18 tests, `test/v2-security-regression.test.mjs`) found and

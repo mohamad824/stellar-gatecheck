@@ -35,7 +35,7 @@
 git clone https://github.com/mohamad824/stellar-preflight
 cd stellar-preflight
 npm install
-npm test                 # 474 tes
+npm test                 # 479 tes (master; tag v2.0.0: 474)
 node cli.mjs --version   # 2.0.0
 ```
 
@@ -88,7 +88,7 @@ npm run demo                                  # exit 1 secara desain
 Contoh workflow GitHub Actions untuk gate batch ada di
 `examples/ci-cd/` — itu contoh untuk disalin ke repo pengguna, bukan CI
 aktif proyek ini. Workflow CI proyek sendiri (`.github/workflows/ci.yml`,
-`npm ci` + `npm test` di Node 22) ada di working tree tetapi **belum
+`npm ci` + `npm test` + `npm run verify:benchmarks` di Node 22) ada di working tree tetapi **belum
 ter-track**, sehingga tidak berjalan dari repo hari ini.
 
 ### MCP
@@ -178,7 +178,7 @@ persetujuan v1 dinyatakan kompatibel lintas versi di
 
 1. `node cli.mjs --version` mencetak versi yang dipin (2.0.0 untuk repo
    ini).
-2. `npm test` lulus 474/474 pada pin tersebut.
+2. `npm test` lulus 479/479 pada master (474/474 pada pin tag `v2.0.0`).
 3. REST: `GET /health` mengembalikan versi; `GET /v1/schema` (dengan
    token bila diatur) mencantumkan route `rest@1`; request tanpa token ke
    route terlindungi mengembalikan 401.

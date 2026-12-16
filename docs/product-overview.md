@@ -109,7 +109,7 @@ lintas provenance/tanggal.
 
 | Bukti | Hasil tercatat |
 |---|---|
-| Tes otomatis | **474 tes**, lulus pada v2.0.0 (`npm test`, `node --test`). |
+| Tes otomatis | **479 tes**, lulus pada master v2.0.0 (tag rilis v2.0.0: 474 tes; +5 tes guard sinkronisasi dokumen pasca-rilis) (`npm test`, `node --test`). |
 | Signer readiness | Ground truth testnet 2-of-2 **3/3** (`data/signer-validation.json`), terpisah dari 54/54. |
 | Benchmark sebelum/sesudah rc.4 | Tier mock di-run ulang 16 Des 2026 pada kode rc.4: FPR 11,67%→6,67% (perbaikan akar sah), recall tetap 98,53%; testnet preserved verbatim, tidak di-run ulang. Verifikasi offline: `npm run verify:benchmarks` 68 checks, 0 gagal. |
 | Ground truth testnet | **54/54**: 25 skenario penerima + 5 pengirim + 12 repair + 12 claimable (`data/validation.json`, `data/sender-validation.json`, `data/repair-validation.json`, `data/claimable-validation.json`, dijalankan 15 Des 2026). Skenario seeded, bukan akurasi akun liar. |

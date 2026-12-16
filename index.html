@@ -13,7 +13,7 @@
 .trust-strip{list-style:none;padding:0}.hero-stats strong{display:block}
 .footer-in{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
 </style>
-<link rel="stylesheet" href="styles.css?v=20261216rc3">
+<link rel="stylesheet" href="styles.css?v=20261216demo">
 </head>
 <body>
 <a class="skip" href="#checker">Skip to checker</a>
@@ -25,11 +25,12 @@
       <span>Stellar <strong>Pre-Flight</strong></span>
     </a>
     <nav class="topnav" aria-label="Primary">
-      <a href="#dashboard">Dashboard</a>
       <a href="#checker">Checker</a>
-      <a href="#claimable">Claimable audit</a>
+      <a href="#resultsCard">Verdicts &amp; repair</a>
       <a href="#how">How it works</a>
-      <a href="#why">Why it exists</a>
+      <a href="#pilot">Pilot</a>
+      <a href="#claimable">Claimable audit</a>
+      <a href="#dashboard">Dashboard</a>
       <a href="evidence.html">Evidence</a>
       <a class="nav-cta" href="https://github.com/mohamad824/stellar-preflight" rel="noopener">GitHub</a>
     </nav>
@@ -40,13 +41,23 @@
   <div class="wrap hero-in">
     <p class="eyebrow">Recipient-readiness checks · Stellar mainnet &amp; testnet</p>
     <h1>The check a payment must pass <em>before</em> it is sent.</h1>
-    <p class="lede">Every non-XLM Stellar payment can fail at the recipient: no trustline, a full limit, a missing memo,
-    or a look-alike asset from the wrong issuer. Pre-Flight verifies each destination first — one payment or a whole
-    disbursement batch — and returns a clear verdict with the exact fix. In the 2026 agent-payments stack, this is the mandatory check an agent must pass before it pays.</p>
+    <p class="lede">A Stellar payment can be perfectly formed and still fail at the recipient: no trustline, a full
+    limit, a missing memo, or a look-alike asset from the wrong issuer. Pre-Flight checks the recipient
+    <strong>before you sign</strong> — one payment or a whole disbursement batch — so failures are caught and
+    fixed in advance, not discovered after the money should have moved.</p>
+    <ol class="flow-strip" aria-label="How Pre-Flight works in three steps">
+      <li><strong>1 · Check</strong><span>Recipient, trustline, limit, memo, issuer — read-only, no keys</span></li>
+      <li><strong>2 · Verdict</strong><span><span class="tag-go">GO</span> · <span class="tag-risk">RISKY</span> · <span class="tag-fail">BLOCKED</span>, with the evidence</span></li>
+      <li><strong>3 · Repair</strong><span>Ordered fix steps with unsigned XDR per signer</span></li>
+    </ol>
     <div class="hero-actions">
-      <button type="button" id="heroDemo" class="btn btn-primary">Run the live mainnet demo</button>
-      <a class="btn btn-ghost" href="#checker">Check a payment</a>
+      <button type="button" id="heroDemo" class="btn btn-primary">See it catch a look-alike USDC — live mainnet demo</button>
+      <a class="btn btn-ghost" href="#checker">Check my own payment</a>
     </div>
+    <p class="demo-preview">The demo checks 3 real mainnet payments: genuine Circle USDC (expect GO), the same
+    payment in a look-alike “USDC” from another issuer (expect BLOCKED, with a repair plan), and native XLM
+    (expect GO). Live data — verdicts can change if the accounts do.</p>
+    <p class="demo-status" id="demoStatus" role="status" aria-live="polite"></p>
     <ul class="trust-strip" aria-label="Safety properties">
       <li>Read-only Horizon calls</li>
       <li>No wallet connect</li>
@@ -62,39 +73,13 @@
 </section>
 
 <main class="wrap" id="checker">
-  <section class="card dashboard-card dashboard-empty" id="dashboard" aria-labelledby="dashboard-h">
-    <div class="card-head">
-      <h2 id="dashboard-h">Session dashboard</h2>
-      <span class="pill session-pill">This browser session only</span>
-    </div>
-    <p class="sub">Counted only from checks you actually run here, in memory — nothing is stored,
-    sent, or seeded. Empty means empty: run a check and this fills in.</p>
-    <p class="system-status" id="systemStatus" role="status">No activity yet this session — run a check to populate this dashboard.</p>
-    <div class="dash-grid" id="dashGrid" aria-live="polite"></div>
-    <div class="dash-cols">
-      <section aria-labelledby="dash-recent-h">
-        <h3 id="dash-recent-h">Recent inspections</h3>
-        <div id="dashRecent"><p class="sub dash-empty">No inspections yet this session.</p></div>
-      </section>
-      <section aria-labelledby="dash-provider-h">
-        <h3 id="dash-provider-h">Provider health</h3>
-        <div id="dashProvider"><p class="sub dash-empty">Provider not checked yet this session.</p></div>
-        <div class="actions compact">
-          <button type="button" id="providerCheckBtn" class="btn btn-ghost btn-sm">Check provider now</button>
-        </div>
-      </section>
-      <section aria-labelledby="dash-batch-h">
-        <h3 id="dash-batch-h">Batch &amp; guardian activity</h3>
-        <div id="dashBatchGuardian"><p class="sub dash-empty">No batch or guardian activity yet this session.</p></div>
-      </section>
-    </div>
-  </section>
   <div class="grid">
     <section class="card" aria-labelledby="single-h">
       <div class="card-head">
         <h2 id="single-h">Single payment</h2>
         <span class="pill">Instant</span>
       </div>
+      <p class="sub">Destination, amount, and asset are enough — everything else is optional.</p>
       <form id="single" novalidate>
         <label for="dest">Destination <span class="hint">G or M address</span></label>
         <input id="dest" required placeholder="G…" autocomplete="off" spellcheck="false">
@@ -114,6 +99,8 @@
         </div>
         <label for="issuer">Asset issuer <span class="hint">blank for XLM</span></label>
         <input id="issuer" placeholder="GA5ZSEJY… (Circle USDC)" autocomplete="off" spellcheck="false">
+        <details class="advanced">
+          <summary>Optional: sender, memo, sponsor &amp; repair options</summary>
         <label for="source">Sender <span class="hint">optional — adds sender-readiness + fee check</span></label>
         <input id="source" placeholder="G… (sender account)" autocomplete="off" spellcheck="false">
         <label for="memo">Memo <span class="hint">optional</span></label>
@@ -123,6 +110,7 @@
         <label for="correctedMemo">Corrected memo <span class="hint">optional — for memo-required repair</span></label>
         <input id="correctedMemo" autocomplete="off">
         <label class="check"><input type="checkbox" id="preferClaimable"> Prefer claimable-balance fallback</label>
+        </details>
         <p class="form-error" id="singleError" role="alert" hidden></p>
         <div class="actions">
           <button type="submit" class="btn btn-primary" id="singleBtn">Run pre-flight</button>
@@ -166,26 +154,55 @@
 
   <section class="card results-card" id="resultsCard" aria-labelledby="results-h">
     <div class="card-head">
-      <h2 id="results-h">Verdicts</h2>
+      <h2 id="results-h">Verdicts — and the fix</h2>
       <div class="actions compact">
         <button type="button" id="exportJson" class="btn btn-ghost btn-sm" disabled>Export JSON</button>
         <button type="button" id="exportCsv" class="btn btn-ghost btn-sm" disabled>Export CSV</button>
         <button type="button" id="exportManifest" class="btn btn-ghost btn-sm" disabled>Repair manifest</button>
       </div>
     </div>
-    <p class="sub">Each verdict reads top-down: risk label first, then failed checks, warnings, evidence, recommended actions, and the repair center.</p>
+    <p class="sub">Read each card top-down: verdict first, then the repair plan (or the sign-ready actions for GO).
+    The full evidence — failed checks, warnings, provenance — is one click below it.</p>
     <div id="summary" class="summary" aria-live="polite"></div>
     <div id="results">
       <div class="empty" id="emptyState">
         <svg width="52" height="52" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 24.5l6 6 12-13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <p><strong>No checks yet.</strong></p>
-        <p class="sub">Run a single payment, upload a batch, or try the live mainnet demo —
-        one genuine Circle USDC payment, one look-alike issuer, one native XLM payment. Non-GO rows get an ordered Repair Plan with unsigned XDR per signer.</p>
+        <p class="sub">Fastest way to see the point: run the live demo. Genuine Circle USDC passes, a look-alike
+        “USDC” is blocked with a repair plan, native XLM passes — all against real mainnet accounts, read-only.</p>
         <button type="button" id="emptyDemo" class="btn btn-primary">Run the live demo</button>
       </div>
     </div>
   </section>
 
+
+  <section class="card dashboard-card dashboard-empty" id="dashboard" aria-labelledby="dashboard-h">
+    <div class="card-head">
+      <h2 id="dashboard-h">Session dashboard</h2>
+      <span class="pill session-pill">This browser session only</span>
+    </div>
+    <p class="sub">Counted only from checks you actually run here, in memory — nothing is stored,
+    sent, or seeded. Empty means empty: run a check and this fills in.</p>
+    <p class="system-status" id="systemStatus" role="status">No activity yet this session — run a check to populate this dashboard.</p>
+    <div class="dash-grid" id="dashGrid" aria-live="polite"></div>
+    <div class="dash-cols">
+      <section aria-labelledby="dash-recent-h">
+        <h3 id="dash-recent-h">Recent inspections</h3>
+        <div id="dashRecent"><p class="sub dash-empty">No inspections yet this session.</p></div>
+      </section>
+      <section aria-labelledby="dash-provider-h">
+        <h3 id="dash-provider-h">Provider health</h3>
+        <div id="dashProvider"><p class="sub dash-empty">Provider not checked yet this session.</p></div>
+        <div class="actions compact">
+          <button type="button" id="providerCheckBtn" class="btn btn-ghost btn-sm">Check provider now</button>
+        </div>
+      </section>
+      <section aria-labelledby="dash-batch-h">
+        <h3 id="dash-batch-h">Batch &amp; guardian activity</h3>
+        <div id="dashBatchGuardian"><p class="sub dash-empty">No batch or guardian activity yet this session.</p></div>
+      </section>
+    </div>
+  </section>
 
   <section class="card" id="claimable" aria-labelledby="claimable-h">
     <div class="card-head">
@@ -224,10 +241,9 @@
   <section class="card" id="how" aria-labelledby="how-h">
     <h2 id="how-h">How it works</h2>
     <ol class="steps">
-      <li><strong>Paste or upload.</strong> One destination, or a CSV of hundreds. Nothing leaves your browser except read-only Horizon lookups.</li>
-      <li><strong>We verify the recipient.</strong> Account exists, trustline present, remaining limit covers the amount, issuer authorization, memo-required flag (SEP-29), look-alike issuer, freeze/clawback flags.</li>
-      <li><strong>Repair Plan.</strong> Non-GO rows get ordered, signer-labelled repair steps (claimable fallback, trustline/limit, sponsored setup, issuer authorization, memo correction, look-alike replacement, split, fee-bump) with unsigned XDR and execution tracking. Conditional labels: GO AFTER REPAIR / BLOCKED ON RECIPIENT / BLOCKED ON ISSUER.</li>
-      <li><strong>You get a verdict per row.</strong> <span class="tag-go">GO</span>, <span class="tag-risk">RISKY</span>, or <span class="tag-fail">WILL FAIL</span> — each finding with its source, timestamp, and the exact fix. GO rows include a SEP-7 link and an unsigned XDR your wallet can sign.</li>
+      <li><strong>Check.</strong> Paste one destination or upload a CSV of hundreds. Nothing leaves your browser except read-only Horizon lookups — no wallet connect, no keys.</li>
+      <li><strong>Verdict.</strong> We verify the recipient: account exists, trustline present, remaining limit covers the amount, issuer authorization, memo-required flag (SEP-29), look-alike issuer, freeze/clawback flags. You get <span class="tag-go">GO</span>, <span class="tag-risk">RISKY</span>, or <span class="tag-fail">BLOCKED</span> per row, each finding with its source and timestamp.</li>
+      <li><strong>Repair.</strong> Non-GO rows get an ordered, signer-labelled Repair Plan (claimable fallback, trustline/limit, sponsored setup, issuer authorization, memo correction, look-alike replacement, split, fee-bump) with unsigned XDR per signer. GO rows include a SEP-7 link and an unsigned XDR your wallet can sign. Pre-Flight never signs or submits.</li>
     </ol>
     <p class="sub">Built for disbursement teams, payroll, NGOs, treasuries — and agents that pay: the same engine ships as a CLI and an MCP server in the repo.</p>
   </section>
@@ -240,6 +256,27 @@
     <p class="sub">Honest limits: memo <em>content</em> correctness cannot be proven on-chain; a RISKY verdict flags
     evidence, it does not prove a destination wrong; large unique batches take minutes at public Horizon rates.</p>
   </section>
+  <section class="card" id="pilot" aria-labelledby="pilot-h">
+    <div class="card-head">
+      <h2 id="pilot-h">Pilot program — first pilot wanted</h2>
+      <span class="pill">Honest status: 0 pilots yet</span>
+    </div>
+    <p class="sub">No customers, testimonials, or adoption numbers exist yet, and none are claimed. What exists is
+    seeded testnet ground truth, read-only mainnet measurement, and this demo. If you disburse on Stellar
+    (SDP, payroll, NGO/aid, gateway) or build wallets/agents that pay, the smallest useful step is one of:</p>
+    <ol class="steps">
+      <li><strong>30-minute interview</strong> — how you disburse today and which recipient failures actually cost you time.</li>
+      <li><strong>1-hour developer evaluation</strong> — run Pre-Flight on your own test data and return the feedback form, including “this would not work for us because…”.</li>
+      <li><strong>Shadow pilot batch</strong> — pre-flight one real batch read-only beside your existing process; compare predicted vs actual failures. Nothing changes what you sign or send.</li>
+    </ol>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/mohamad824/stellar-preflight/issues/new/choose" rel="noopener">Request a pilot on GitHub</a>
+      <a class="btn btn-ghost" href="docs/pilot-program.md">Read the pilot program</a>
+    </div>
+    <p class="sub">Consent-based, anonymity by default, aggregates only. Never send secret keys or recipient
+    personal data — a pilot never needs them.</p>
+  </section>
+
 <section class="panel" id="savings"><h2>Cost-saving simulation (honest model)</h2>
 <p class="sub">Simulation on stated assumptions — not proven savings. Measured anchor: 0.161% of sampled mainnet Payment ops failed recipient-readiness codes (bot-dominated floor); SDP operators retry failures manually.</p>
 <label>Monthly payment volume (optional; overrides batch × batches) <input id="savMonthly" type="number" min="0" placeholder="e.g. 10000"></label>
@@ -265,6 +302,6 @@
   </div>
 </footer>
 
-<script type="module" src="app.js?v=20261216rc3"></script>
+<script type="module" src="app.js?v=20261216demo"></script>
 </body>
 </html>

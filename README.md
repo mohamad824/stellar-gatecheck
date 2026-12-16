@@ -133,7 +133,9 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 479/479 unit tests pass (`npm test`).
+  mock-tested only). 479/479 unit tests pass on master (`npm test`;
+  the tagged v2.0.0 release carries 474 — master adds 5 post-release
+  docs-sync guard tests, no product-code change).
 - **Benchmark, per tier** ([docs/benchmark.md](docs/benchmark.md)):
   mock 128 rows accuracy 96.1%, recall 98.5%, FPR 6.7% (re-run
   2026-12-16); preserved testnet 26 rows accuracy 96.2%, recall 94.4%,

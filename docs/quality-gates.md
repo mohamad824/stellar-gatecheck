@@ -11,7 +11,7 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 474 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
+| A. Functionality | **conditional** | 479 tes (master; tag v2.0.0: 474) + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit eksternal, `npm audit` belum terverifikasi, CI belum ter-track (push workflow ditolak tanpa scope `workflow`), dan batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
@@ -32,7 +32,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 474 tes lulus (`npm test` pada v2.0.0, termasuk 18 tes regresi keamanan RC.9 + 2 tes npm scoped), mencakup verdict, repair,
+- 479 tes lulus (`npm test` pada master v2.0.0 — tag rilis v2.0.0 memuat 474; selisihnya 5 tes guard sinkronisasi dokumen pasca-rilis; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm scoped), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
   dan provider/registry rc.3.
@@ -118,7 +118,8 @@ serta dapat dioperasikan host.
   build (403 policy registry). Cek advisory manual bukan pengganti.
 - CI `.github/workflows/ci.yml` belum ter-track: push workflow ditolak
   GitHub karena token tanpa scope `workflow` (file siap di working
-  tree dengan `permissions: contents: read`). Action dipin tag mutable,
+  tree: `npm ci` + `npm test` + `npm run verify:benchmarks`, Node 22,
+  `permissions: contents: read`; ketiga langkah terverifikasi lokal). Action dipin tag mutable,
   belum ada Dependabot/Renovate (dicatat audit v0.9.1).
 - Tidak ada audit eksternal/penetration test pihak ketiga.
 - Batas identitas host: MCP stdio tidak dapat membuktikan manusia
