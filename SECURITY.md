@@ -60,7 +60,7 @@ There is no bug-bounty program and no reward is promised.
 
 ## Supported versions
 
-Only the latest release (currently v2.0.0) / latest commit on the
+Only the latest release (currently v2.0.1) / latest commit on the
 default branch is supported. Pin a commit or tag if you embed the
 SDK, and re-run `npm test` after updating. The scoped npm name
 `@mohamad824/stellar-preflight` is integrated but not yet published;
@@ -91,6 +91,13 @@ host-provided `{has, consume}` store with atomic consume) to
 server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
+
+## v2.0.1
+
+Version-alignment release: master, tag, GitHub Release, and package
+metadata aligned at the 479-test state (docs-sync guard tests +
+documentation/demo sync from after v2.0.0; no product-code change).
+Gates unchanged: A–E conditional, F Adoption not ready.
 
 ## v2.0.0
 

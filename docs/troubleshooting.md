@@ -1,6 +1,6 @@
 # Pemecahan Masalah — Stellar Pre-Flight
 
-> Berlaku untuk repo versi **2.0.0**. Aturan pertama: verdict `ERROR`
+> Berlaku untuk repo versi **2.0.1**. Aturan pertama: verdict `ERROR`
 > berarti pemeriksaan tidak selesai — **jangan mengirim pembayaran
 > berdasarkan hasil itu**. `RISKY` berarti berhenti dan tinjau, bukan
 > lanjut diam-diam. Kode finding dan kode error dirinci di
@@ -11,7 +11,7 @@
 | Gejala | Penyebab yang mungkin | Tindakan |
 |---|---|---|
 | `npm install stellar-preflight` menghasilkan paket yang tidak dikenal | Nama tak ber-scope di npm milik proyek lain; proyek ini belum diterbitkan ke npm. | Hapus paket itu. Instal dari clone: `git clone https://github.com/mohamad824/stellar-preflight && cd stellar-preflight && npm install`. Lihat `docs/npm-publishing.md`. |
-| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (479 tes di master; 474 di tag v2.0.0). |
+| Error Node/engine saat instal atau jalan | Node di bawah syarat `engines >=22.12.0` (selaras kebutuhan SDK). | Pakai Node 22.12+; verifikasi `node --version`, lalu `npm install` ulang dan `npm test` (479 tes di master = tag v2.0.1). |
 | `npm run demo` keluar dengan kode 1 | Secara desain: demo memuat baris look-alike `WILL_FAIL`. | Bukan kegagalan instalasi. Periksa output verdict-nya; exit 1 adalah perilaku CI-gate yang benar. |
 | `node cli.mjs` tanpa perintah mencetak bantuan, perintah salah keluar 2 | Kesalahan penggunaan (usage). | Ikuti format di bantuan/`README.md`. Exit 2 = argumen salah; exit 1 = ada `WILL_FAIL`/`ERROR` atau pemeriksaan gagal. |
 | Web: verdict jalan tetapi tombol XDR gagal | SDK browser dimuat dari CDN jsDelivr; CDN terblokir/gagal. | Gunakan link SEP-7, atau bangun XDR lewat CLI (`--repair --xdr`). Periksa konsol browser untuk error muat modul. |

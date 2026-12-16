@@ -2,7 +2,7 @@
 
 Stellar Pre-Flight: recipient-readiness checks before Stellar payments.
 
-- Current: v2.0.0 final, master (479 tests; tag/GitHub Release v2.0.0 still at the 474-test commit — master adds only 5 docs-sync guard tests + docs, re-tag/re-release is Zul's decision; MCP 19 tools, root + 34 subpath exports, registry 19 codes); benchmark per-tier mock 128 rows 96.09% / testnet 26 rows 96.15%, held-out #1 93 rows 90.32% / #2 198 rows 89.9% misses published, wild mainnet 500 rows GO295/RISKY37/WILL_FAIL168 (not accuracy), SEP-41 testnet 23/23, `npm run verify:benchmarks` 68 checks. Pilot zero, npm scoped integrated NOT published, CI untracked — jangan publish/submit tanpa otorisasi Zul.
+- Current: v2.0.1 final, master = tag/GitHub Release/package (479 tests selaras; v2.0.1 = penyelarasan versi atas docs-sync guard tests + docs/demo sync pasca-v2.0.0, tanpa perubahan kode produk); MCP 19 tools, root + 34 subpath exports, registry 19 codes); benchmark per-tier mock 128 rows 96.09% / testnet 26 rows 96.15%, held-out #1 93 rows 90.32% / #2 198 rows 89.9% misses published, wild mainnet 500 rows GO295/RISKY37/WILL_FAIL168 (not accuracy), SEP-41 testnet 23/23, `npm run verify:benchmarks` 68 checks. Pilot zero, npm scoped integrated NOT published, CI untracked — jangan publish/submit tanpa otorisasi Zul.
 - Run demo: `npm install && npm run demo` (exits 1 by design: demo includes a WILL_FAIL look-alike row)
 - Tests: `npm test`
 - Batch: `node cli.mjs batch payments.csv --json` (exit 1 if any WILL FAIL)

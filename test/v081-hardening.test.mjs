@@ -22,7 +22,7 @@ const USDC = KNOWN_ISSUERS.USDC.issuer;
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 test("v081 version consistency: package, lock, REST, MCP, CLI, docs", () => {
-  assert.equal(VERSION, "2.0.0");
+  assert.equal(VERSION, "2.0.1");
   assert.equal(JSON.parse(read("package.json")).version, VERSION);
   assert.equal(JSON.parse(read("package-lock.json")).version, VERSION);
   assert.equal(REST_DEFAULT_VERSION, VERSION);

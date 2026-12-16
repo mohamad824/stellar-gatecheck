@@ -1,11 +1,21 @@
 # Release history — Stellar Pre-Flight
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.0.0 final packaging (adoption gate still not ready — see
+v2.0.1 final packaging (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.0.0 currently). Metrics below are
+`package.json` (2.0.1 currently). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
+
+## 2.0.1 — version alignment (2026-12-16)
+
+Alignment release on top of v2.0.0 (tag preserved): master, tag
+`v2.0.1`, GitHub Release, and package metadata aligned at the
+479-test state. Contents since the v2.0.0 tag: 5 docs-sync guard
+tests, README/evidence/benchmark/documentation number sync, demo
+60–90s judge flow, pilot issue templates. No product-code change.
+Gates unchanged: A–E conditional, F Adoption not ready (pilot zero,
+npm scoped integrated NOT published, CI untracked).
 
 ## 2.0.0 — final packaging: RC.9 security/reliability + RC.10 adoption/DX (2026-12-16)
 
@@ -14,10 +24,8 @@ integrated as scoped `@mohamad824/stellar-preflight`, ready to publish
 but **NOT published** (maintainer npm account/scope + explicit go-ahead
 pending). Pilot: none. CI workflow prepared locally, still untracked
 (push needs `workflow` scope). 474 tests at the `v2.0.0` tag.
-Post-release master adds 5 docs-sync guard tests (479 total, no
-product-code change); tag and GitHub Release still point at the
-474-test commit until the maintainer decides to re-tag/re-release
-or cut a new version.
+Post-release master added 5 docs-sync guard tests (479 total, no
+product-code change); aligned and re-released as v2.0.1 above.
 
 - RC.9 Security & Reliability: approval tamper + security regression
   suite (18 tests, `test/v2-security-regression.test.mjs`) found and
