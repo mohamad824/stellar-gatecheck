@@ -182,7 +182,7 @@ function isPlausibleValue(value) {
 const HEADER_RE =
   /^(\[\[|\[)\s*([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*)\s*(\]\]|\])\s*(?:#.*)?$/;
 const KEY_VALUE_RE =
-  /^([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*|"[^"]*"|'[^']*')\s*=\s*([\s\S]+)$/;
+  /^([A-Za-z0-9_-]{1,64}(?:\s*\.\s*[A-Za-z0-9_-]{1,64}){0,8}|"[^"]{0,128}"|'[^']{0,128}')\s*=\s*([\s\S]+)$/;
 const ASSET_CODE_RE = /^[A-Za-z0-9]{1,12}$/;
 const ISSUER_RE = /^G[A-Z2-7]{55}$/;
 
