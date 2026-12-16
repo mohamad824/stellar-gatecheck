@@ -1,5 +1,7 @@
 # Stellar Pre-Flight
 
+**Security Infrastructure for AI-Powered Stellar Payments.**
+
 **The check a Stellar payment should pass before it is sent — a pre-flight layer for disbursements and agents that pay.**
 
 Paste a destination + asset + amount, or upload a disbursement CSV, and get a
@@ -384,9 +386,9 @@ roadmap (in `docs/`).
   "safe" label.
 - **MCP Guardian** — 16 tools, read-only by default, argument
   validation, resource limits (batch ≤500, 120 calls/min),
-  `diagnose_payment` workflow with no fund control. See `docs/mcp.md`.
+  `diagnose_payment` workflow with no fund control. See `docs/mcp.md`, `docs/security-audit.md`.
 - **REST/SDK** — stable `stellar-preflight/rest@1` schema
-  (`GET /v1/schema`), validation, per-IP rate limit. See `docs/api.md`.
+  (`GET /v1/schema`), validation, per-IP rate limit. See `docs/api.md`, `docs/error-codes.md`.
 - **SDP prototype** — batch→analysis→repair→review→revalidation→
   decision workflow (example adapter, not an official SDF plugin).
 - **Benchmark publication** — `npm run metrics` recomputes
