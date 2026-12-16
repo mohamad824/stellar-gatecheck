@@ -21,6 +21,8 @@ jobs:
         with:
           language: javascript
           sanitizer: coverage
+      - name: Drop spurious honggfuzz helpers from build output
+        run: rm -rf build-out/src/honggfuzz
       - name: Run fuzzers
         env:
           GITHUB_TOKEN: ${{ github.token }}
