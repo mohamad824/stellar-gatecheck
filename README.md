@@ -6,6 +6,22 @@
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
 [![Tests 613](https://img.shields.io/badge/tests-613%2F613-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
+## For judges — Stellar Hacks Full Orbit
+
+- **Built during Stellar Hacks Full Orbit** — repo created 2026-12-15,
+  first commit is the Full Orbit rules research; proof in
+  [CLAIMS.md](CLAIMS.md).
+- **Focus:** security infrastructure for AI agent payments on Stellar.
+- **Core:** **GO / RISKY / WILL FAIL** verdicts with exact reasons +
+  **Repair Plan** — ordered steps with unsigned XDR per signer, human
+  approval before anything is signed.
+- **Surfaces:** [live demo](https://mohamad824.github.io/stellar-gatecheck/)
+  (no install), CLI, **MCP 19 tools**, REST, SDK, batch CSV.
+- **No keys, no custody, no execution.**
+- **On-chain proof:** testnet contract
+  `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC` —
+  verify, don't trust: [CLAIMS.md](CLAIMS.md).
+
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
 **Try it now, no install:** https://mohamad824.github.io/stellar-gatecheck/ — one click runs a live mainnet demo (genuine USDC → GO, look-alike USDC → WILL FAIL with repair plan).
