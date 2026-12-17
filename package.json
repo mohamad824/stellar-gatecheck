@@ -33,6 +33,7 @@
     "heldout3-benchmark": "node scripts/heldout3-benchmark.mjs",
     "heldout4-benchmark": "node scripts/heldout4-benchmark.mjs",
     "heldout5-benchmark": "node scripts/heldout5-benchmark.mjs",
+    "heldout6-benchmark": "node scripts/heldout6-benchmark.mjs",
     "perf:live": "node scripts/perf-live.mjs",
     "validate-sep41": "node scripts/validate-sep41-testnet.mjs",
     "verify:benchmarks": "node scripts/verify-benchmarks.mjs",

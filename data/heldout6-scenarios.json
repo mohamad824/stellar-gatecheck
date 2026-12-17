@@ -1,0 +1,5401 @@
+{
+ "addressSeedNamespace": "stellar-gatecheck-heldout-v6:",
+ "defaults": {
+  "accountShapeNote": "Same materialization contract as held-out #1-#5 plus held-out-6 extensions: home_domain passthrough, symbolic C:LABEL and WUX:LABEL:id addresses, sep8 toml spec, allowance and claimable scenario kinds. data values plaintext; runner base64-encodes. Symbolic addresses: bare label, MUX:LABEL:id, C:LABEL, WUX:LABEL:id, empty string = absent.",
+  "accounts": {
+   "DEST": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     },
+     {
+      "auth": true,
+      "balance": "12.2500000",
+      "claw": false,
+      "code": "USDC",
+      "issuer": "ISS",
+      "limit": "250.0000000"
+     }
+    ],
+    "sub": 1
+   },
+   "DEST2": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     },
+     {
+      "auth": true,
+      "balance": "12.2500000",
+      "claw": false,
+      "code": "USDC",
+      "issuer": "ISS",
+      "limit": "250.0000000"
+     }
+    ],
+    "sub": 1
+   },
+   "DEST3": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     },
+     {
+      "auth": true,
+      "balance": "12.2500000",
+      "claw": false,
+      "code": "USDC",
+      "issuer": "ISS",
+      "limit": "250.0000000"
+     }
+    ],
+    "sub": 1
+   },
+   "EISS": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     }
+    ],
+    "home_domain": "example.com",
+    "sub": 0
+   },
+   "FAKE": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     }
+    ],
+    "sub": 0
+   },
+   "GHOST": null,
+   "ISS": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     }
+    ],
+    "home_domain": "example.com",
+    "sub": 0
+   },
+   "SENDER": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     },
+     {
+      "auth": true,
+      "balance": "180.0000000",
+      "claw": false,
+      "code": "USDC",
+      "issuer": "ISS",
+      "limit": "50000.0000000"
+     }
+    ],
+    "sub": 1
+   },
+   "SENDER2": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     },
+     {
+      "auth": true,
+      "balance": "180.0000000",
+      "claw": false,
+      "code": "USDC",
+      "issuer": "ISS",
+      "limit": "50000.0000000"
+     }
+    ],
+    "sub": 1
+   },
+   "UISS": {
+    "balances": [
+     {
+      "native": "41.0000000"
+     }
+    ],
+    "home_domain": "example.com",
+    "sub": 0
+   }
+  },
+  "baseReserveXlm": 0.5,
+  "feeStroops": 100,
+  "input": {
+   "amount": "10",
+   "assetCode": "USDC",
+   "assetIssuer": "ISS",
+   "destination": "DEST",
+   "memo": "",
+   "source": "SENDER"
+  },
+  "registry": {
+   "EURC": "EISS",
+   "USDC": "ISS"
+  }
+ },
+ "lockNote": "Expected verdicts and rationales were written from Stellar protocol semantics BEFORE any held-out-6 row was run and BEFORE any product change motivated by held-out #5's published misses or the heldout6-plan decisions. Fresh interaction mechanisms: clawback x SEP-8 regulated assets (opt-in dynamicIssuerVerification with mock stellar.toml fetch; approval server never contacted), W muxed-contract x batch, SEP-41 allowance x expiry (checkSep41Allowance with mock RPC; mapping ALLOWANCE_SUFFICIENT+active=GO, INSUFFICIENT/EXPIRED=WILL_FAIL, UNKNOWN/INTERFACE_MISMATCH/NOT_DEPLOYED=RISKY; expiration caller-supplied only, active iff expirationLedger > current ledger; allowance readiness does not prove from-balance, so a low-balance row is labelled RISKY scope boundary), signer threshold x fee-bump-sized fee estimates (fee payer assumed = source, declared scope: PaymentInput carries no separate fee payer), claimable balance x muxed claimant (auditBalance/claimant readiness mapping: claimable-now by named claimant=GO, predicate false now or claimant trustline missing/unauthorized/full or claimant account missing=WILL_FAIL, expiring within one hour / clawback-enabled / unknown predicate / impossible muxed-or-W claimant record=RISKY), path-payment strict-receive x trustline limit (amount = destination receives exactly), sponsor x reserve arithmetic, and fresh variants of the policy-disputed classes decided in docs/heldout6-plan.md. Declared policy labels: SEP-29 values other than '1'/'0' are RISKY malformed data; muxed address plus memo is RISKY reconciliation hazard; identical repeat payment in a batch is RISKY duplicate hazard and an intervening opposite-direction or third-party row does not reset it, while an issuer mint-burn-mint supply cycle is GO; a fee estimate above spendable is RISKY while the 100-stroop protocol minimum is certain (spendable below minimum = WILL_FAIL, zero fee estimate = RISKY unreadable); impossible/inconsistent ledger states (subentry count below trustline+data+extra-signer entries, sponsored above subentries+2, signer weight/threshold above 255, duplicate signer keys, balance above limit, muxed/W claimable claimant) are RISKY unreadable data; exponent-notation amounts are labelled by exact decimal value (1e2=100 GO, 1E-7=one stroop GO, below one stroop or above int64 WILL_FAIL) so a future exact-BigInt parser is measured against semantics, not current rejection; SEP-8 regulated with unauthorized trustline is RISKY because the approval flow can authorize per transaction, while non-regulated unauthorized is WILL_FAIL; missing SEP-29 memo is RISKY (on-chain success, crediting hazard), not WILL_FAIL. Subentry counts in fixtures count trustlines + data entries + extra signers unless a scenario deliberately models an impossible record. The runner verifies sha256 of this exact file against a constant recorded before the first run and refuses to run if it differs. No label was adjusted to code behaviour; misses are published as-is.",
+ "lockedAt": "2026-12-17T00:28:12Z",
+ "scenarios": [
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_clawback_enabled": true,
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P001",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset clawback trustline approval server advertised",
+   "rationale": "SEP-8 regulated asset needs issuer approval per transaction and the destination trustline is clawback-enabled: two independent hazards, RISKY not certain failure.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P002",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset plain trustline approval server advertised",
+   "rationale": "Regulated asset with authorized non-clawback trustline still needs SEP-8 approval before submit: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P003",
+   "inputs": [
+    {}
+   ],
+   "name": "nonregulated asset clawback trustline toml plain",
+   "rationale": "Toml proves non-regulated, but clawback-enabled destination trustline can be clawed back by issuer: RISKY.",
+   "sep8": {
+    "regulated": false
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P004",
+   "inputs": [
+    {}
+   ],
+   "name": "nonregulated asset plain trustline toml plain",
+   "rationale": "Proven non-regulated, authorized trustline, funded sender: GO.",
+   "sep8": {
+    "regulated": false
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": false,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P005",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset unauthorized trustline auth required issuer",
+   "rationale": "SEP-8 approval flow authorizes the trustline for the approved transaction, so unauthorized-yet-approvable is RISKY, not certain op_not_authorized.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": false,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P006",
+   "inputs": [
+    {}
+   ],
+   "name": "nonregulated asset unauthorized trustline auth required issuer",
+   "rationale": "Without SEP-8 approval flow, payment to unauthorized trustline of auth_required issuer fails op_not_authorized: WILL_FAIL.",
+   "sep8": {
+    "regulated": false
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P007",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset without approval server field",
+   "rationale": "Regulated=true but no approval_server advertised: approval cannot be obtained through SEP-8, hazard RISKY.",
+   "sep8": {
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P008",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset http approval server",
+   "rationale": "Approval server over plain http is not a usable SEP-8 endpoint: RISKY.",
+   "sep8": {
+    "approvalServer": "http://approve.example.com/sep8",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P009",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated status toml not found clawback trustline",
+   "rationale": "Opt-in SEP-8 check requested but stellar.toml missing: regulated status unproven plus clawback trustline, fail-closed RISKY.",
+   "sep8": {
+    "tomlStatus": 404
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P010",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated status toml malformed regulated string",
+   "rationale": "regulated as string is malformed SEP-1 data; status unproven fail-closed RISKY.",
+   "sep8": {
+    "tomlRaw": "[[CURRENCIES]]\ncode=\"USDC\"\nissuer=\"{ISS}\"\nregulated=\"true\"\n"
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P011",
+   "inputs": [
+    {}
+   ],
+   "name": "toml currency entry for other code only",
+   "rationale": "Toml lists a different currency; this asset's regulated status is unproven when check requested: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "regulated": true,
+    "tomlCode": "EURC"
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_clawback_enabled": true,
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P012",
+   "inputs": [
+    {
+     "source": "ISS"
+    }
+   ],
+   "name": "regulated mint from issuer to clawback trustline",
+   "rationale": "Issuer mint of regulated asset still passes SEP-8 approval and lands on clawback trustline: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P013",
+   "inputs": [
+    {
+     "destination": "ISS"
+    }
+   ],
+   "name": "regulated burn back to issuer from holder",
+   "rationale": "Return to issuer of regulated asset needs approval flow: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "category": "clawback-sep8-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P014",
+   "inputs": [
+    {
+     "amount": "5",
+     "assetCode": "XLM",
+     "assetIssuer": ""
+    }
+   ],
+   "name": "native payment with sep8 check requested",
+   "rationale": "Native XLM has no issuer or regulated status; SEP-8 check is inapplicable: GO.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "EURC",
+       "issuer": "EISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "EISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_clawback_enabled": true,
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "180.0000000",
+       "claw": false,
+       "code": "EURC",
+       "issuer": "EISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P015",
+   "inputs": [
+    {
+     "assetCode": "EURC",
+     "assetIssuer": "EISS"
+    }
+   ],
+   "name": "regulated eurc clawback trustline registry issuer",
+   "rationale": "Second registry asset regulated with clawback destination trustline: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "TOK",
+       "issuer": "UISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "180.0000000",
+       "claw": false,
+       "code": "TOK",
+       "issuer": "UISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "UISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_clawback_enabled": true,
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P016",
+   "inputs": [
+    {
+     "assetCode": "TOK",
+     "assetIssuer": "UISS"
+    }
+   ],
+   "name": "unknown issuer regulated token clawback trustline",
+   "rationale": "Unregistered issuer plus regulated status plus clawback trustline: RISKY (identity unproven, approval needed, clawback possible).",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_clawback_enabled": true,
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "180.0000000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P017",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset sender trustline clawback destination plain",
+   "rationale": "Clawback on sender trustline does not endanger received funds, but SEP-8 approval still required: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P018",
+   "inputs": [
+    {}
+   ],
+   "name": "clawback trustline sep8 check not requested",
+   "rationale": "No opt-in SEP-8 read: verdict makes no regulated claim, clawback trustline alone is RISKY."
+  },
+  {
+   "category": "clawback-sep8-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P019",
+   "inputs": [
+    {}
+   ],
+   "name": "plain trustline sep8 check not requested",
+   "rationale": "No opt-in read and no other hazard: GO, with no SEP-8 claim implied."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "1"
+     },
+     "sub": 2
+    },
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P020",
+   "inputs": [
+    {
+     "memo": "invoice-7"
+    }
+   ],
+   "name": "regulated asset memo required destination memo supplied",
+   "rationale": "Approval hazard remains even when SEP-29 memo is supplied: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "sub": 0
+    },
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P021",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset destination trustline missing",
+   "rationale": "No destination trustline: payment op fails op_no_trust regardless of approval: WILL_FAIL.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "5.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P022",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset sender underfunded",
+   "rationale": "Sender asset balance below amount: certain op_underfunded dominates approval hazard: WILL_FAIL.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_clawback_enabled": true,
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P023",
+   "inputs": [
+    {}
+   ],
+   "name": "issuer clawback flag plain trustline regulated asset",
+   "rationale": "Issuer clawback flag without clawback trustline cannot claw this trustline, but SEP-8 approval still required: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "KYC required",
+    "regulated": true
+   }
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "flags": {
+      "auth_required": true,
+      "auth_revocable": true
+     },
+     "home_domain": "example.com",
+     "sub": 0
+    }
+   },
+   "category": "clawback-sep8-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P024",
+   "inputs": [
+    {}
+   ],
+   "name": "regulated asset approval criteria empty server valid",
+   "rationale": "Empty criteria text does not remove approval requirement: RISKY.",
+   "sep8": {
+    "approvalServer": "https://approve.example.com/sep8",
+    "criteria": "",
+    "regulated": true
+   }
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P025",
+   "inputs": [
+    {
+     "destination": "WUX:DEST:42"
+    }
+   ],
+   "name": "classic payment to muxed contract destination",
+   "rationale": "Payment operation destination is a muxed account (G/M); a W muxed-contract address is not a classic payment destination: WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "GO",
+    "WILL_FAIL",
+    "GO"
+   ],
+   "id": "P026",
+   "inputs": [
+    {
+     "amount": "10"
+    },
+    {
+     "amount": "10",
+     "destination": "WUX:DEST:7"
+    },
+    {
+     "amount": "10",
+     "destination": "DEST2"
+    }
+   ],
+   "name": "batch good row then w destination then good row",
+   "rationale": "Sequential batch: W row certainly fails, neighbouring classic rows are unaffected and funded: GO/WILL_FAIL/GO."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P027",
+   "inputs": [
+    {
+     "source": "WUX:SENDER:1"
+    }
+   ],
+   "name": "classic payment from muxed contract source",
+   "rationale": "Operation source cannot be a muxed-contract address in a classic payment: WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P028",
+   "inputs": [
+    {
+     "assetIssuer": "WUX:ISS:9"
+    }
+   ],
+   "name": "asset issuer given as muxed contract address",
+   "rationale": "Classic asset issuer is a G account; W issuer identifies no classic asset: WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P029",
+   "inputs": [
+    {
+     "destination": "C:DEST"
+    }
+   ],
+   "name": "classic payment to contract destination",
+   "rationale": "C contract address is not a classic payment destination: WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P030",
+   "inputs": [
+    {
+     "amount": "5",
+     "assetCode": "XLM",
+     "assetIssuer": "",
+     "destination": "WUX:DEST:3"
+    }
+   ],
+   "name": "native payment to muxed contract destination",
+   "rationale": "Native payment to W is equally not a classic payment: WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL",
+    "WILL_FAIL"
+   ],
+   "id": "P031",
+   "inputs": [
+    {
+     "destination": "WUX:DEST:5"
+    },
+    {
+     "destination": "WUX:DEST:5"
+    }
+   ],
+   "name": "batch duplicate w destination same muxed id",
+   "rationale": "Both rows target W and both certainly fail; duplicate warning does not soften certain failure."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL",
+    "WILL_FAIL"
+   ],
+   "id": "P032",
+   "inputs": [
+    {
+     "destination": "WUX:DEST:5"
+    },
+    {
+     "destination": "WUX:DEST:6"
+    }
+   ],
+   "name": "batch w destination different muxed ids",
+   "rationale": "Different muxed ids on same contract are still W destinations for classic payment: both WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "GO",
+    "WILL_FAIL"
+   ],
+   "id": "P033",
+   "inputs": [
+    {
+     "destination": "MUX:DEST:11"
+    },
+    {
+     "destination": "WUX:DEST:11"
+    }
+   ],
+   "name": "batch muxed account row then w row",
+   "rationale": "M destination is a valid classic payment; following W row fails."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL",
+    "GO"
+   ],
+   "id": "P034",
+   "inputs": [
+    {
+     "amount": "180",
+     "destination": "WUX:DEST:1"
+    },
+    {
+     "amount": "180"
+    }
+   ],
+   "name": "batch w row does not consume sender funds",
+   "rationale": "Failed W row consumes no asset balance in sequential semantics, so the following full-balance row still succeeds."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P035",
+   "inputs": [
+    {
+     "destination": "WUX:DEST:8",
+     "memo": "rent"
+    }
+   ],
+   "name": "batch w destination with memo",
+   "rationale": "Memo does not make W a classic destination: WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P036",
+   "inputs": [
+    {
+     "amount": "0",
+     "destination": "WUX:DEST:8"
+    }
+   ],
+   "name": "w destination amount zero",
+   "rationale": "Zero amount is invalid and W destination invalid: WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL",
+    "GO",
+    "WILL_FAIL",
+    "WILL_FAIL"
+   ],
+   "id": "P037",
+   "inputs": [
+    {
+     "destination": "WUX:DEST:1"
+    },
+    {
+     "destination": "DEST2"
+    },
+    {
+     "destination": "WUX:DEST2:2"
+    },
+    {
+     "destination": "WUX:DEST3:3"
+    }
+   ],
+   "name": "batch three w rows interleaved destinations",
+   "rationale": "Every W row fails independently; the one G row succeeds."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "GO",
+    "WILL_FAIL"
+   ],
+   "id": "P038",
+   "inputs": [
+    {
+     "amount": "10"
+    },
+    {
+     "amount": "10",
+     "source": "WUX:SENDER:2"
+    }
+   ],
+   "name": "muxed contract source in batch second row",
+   "rationale": "First row funded and valid; W source row cannot authorize a classic payment."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P039",
+   "inputs": [
+    {
+     "assetCode": "TOK",
+     "assetIssuer": "WUX:UISS:4"
+    }
+   ],
+   "name": "w issuer with unknown asset code",
+   "rationale": "W issuer plus unknown code identifies no classic asset: WILL_FAIL."
+  },
+  {
+   "category": "w-batch-6",
+   "expected": [
+    "WILL_FAIL",
+    "GO",
+    "RISKY"
+   ],
+   "id": "P040",
+   "inputs": [
+    {
+     "destination": "WUX:DEST:1"
+    },
+    {
+     "amount": "10"
+    },
+    {
+     "amount": "10"
+    }
+   ],
+   "name": "batch duplicate classic rows after w row",
+   "rationale": "W row fails; repeated identical classic payment after it is a duplicate-disbursement hazard on the repeat: WILL_FAIL/GO/RISKY."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "expiryOffset": 100000,
+    "requiredRaw": "500"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P041",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance sufficient expiry far future",
+   "rationale": "Allowance covers required amount and caller-known expiration is far ahead: ready GO."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "expiryOffset": 1,
+    "requiredRaw": "100"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P042",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance sufficient expiry next ledger",
+   "rationale": "Expiration one ledger ahead is still active at current ledger: GO."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "expiryOffset": 0,
+    "requiredRaw": "100"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P043",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance sufficient expiry current ledger",
+   "rationale": "Allowance expiring at current ledger is no longer active for transfer_from: WILL_FAIL."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "999999",
+    "expiryOffset": -5,
+    "requiredRaw": "1"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P044",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance sufficient expiry past ledger",
+   "rationale": "Expired allowance cannot fund transfer_from however large: WILL_FAIL."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "499",
+    "expiryOffset": 1000,
+    "requiredRaw": "500"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P045",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance one unit short expiry future",
+   "rationale": "Allowance below required amount by one raw unit: transfer_from fails, WILL_FAIL."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "0",
+    "expiryOffset": 1000,
+    "requiredRaw": "1"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P046",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance zero required positive expiry future",
+   "rationale": "Zero allowance for positive required amount: WILL_FAIL."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "0",
+    "expiryOffset": 1000,
+    "requiredRaw": "0"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P047",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance zero required zero expiry future",
+   "rationale": "Zero required amount needs no allowance and expiry is active: GO."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "requiredRaw": "100"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P048",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance sufficient expiration unknown",
+   "rationale": "SEP-41 allowance() exposes no expiration; without caller-known expiry readiness is unproven: RISKY."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "requireKnownExpiration": true,
+    "requiredRaw": "100"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P049",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance sufficient expiration unknown required known",
+   "rationale": "Caller requires known expiration and none is supplied: fail-closed RISKY before any readiness claim."
+  },
+  {
+   "allowance": {
+    "expiryOffset": 1000,
+    "requiredRaw": "100",
+    "simError": "host"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P050",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance simulation host error",
+   "rationale": "Allowance simulation error leaves amount unproven: RISKY, never ready."
+  },
+  {
+   "allowance": {
+    "expiryOffset": 1000,
+    "requiredRaw": "100",
+    "simError": "auth"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P051",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance simulation auth required",
+   "rationale": "Simulation demanding auth does not prove allowance: RISKY."
+  },
+  {
+   "allowance": {
+    "expiryOffset": 1000,
+    "requiredRaw": "100",
+    "simError": "transport"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P052",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance simulation transport failure",
+   "rationale": "Transport failure is unread data: RISKY."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "-5",
+    "expiryOffset": 1000,
+    "requiredRaw": "1"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P053",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance negative raw value returned",
+   "rationale": "Negative i128 allowance is malformed token data: RISKY."
+  },
+  {
+   "allowance": {
+    "expiryOffset": 1000,
+    "requiredRaw": "1",
+    "simError": "wrongtype"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P054",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance wrong return type",
+   "rationale": "Non-i128 allowance return is interface mismatch/unproven: RISKY."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "expiryOffset": 1000,
+    "fromAddr": "WUX:SENDER:12",
+    "requiredRaw": "100"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P055",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance muxed contract from sufficient active",
+   "rationale": "W from address is a valid SEP-41 address (CAP-84); sufficient active allowance: GO."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "expiryOffset": 1000,
+    "requiredRaw": "100",
+    "spenderAddr": "WUX:SENDER2:3"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P056",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance muxed contract spender sufficient active",
+   "rationale": "W spender is valid SEP-41 address; sufficient active allowance: GO."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "expiryOffset": 1000,
+    "fromAddr": "MUX:SENDER:12",
+    "requiredRaw": "100"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P057",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance muxed account from sufficient active",
+   "rationale": "Muxed account from is a valid Soroban address; sufficient active allowance: GO."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "50",
+    "expiryOffset": 1000,
+    "requiredRaw": "100",
+    "spenderAddr": "C:SENDER2"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P058",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance contract spender insufficient",
+   "rationale": "Contract spender with allowance below required: WILL_FAIL."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "170141183460469231731687303715884105727",
+    "expiryOffset": 1000,
+    "requiredRaw": "170141183460469231731687303715884105727"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P059",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance huge i128 sufficient active",
+   "rationale": "Huge i128 allowance compared exactly without float: GO."
+  },
+  {
+   "allowance": {
+    "allowanceRaw": "500",
+    "balanceRaw": "10",
+    "expiryOffset": 1000,
+    "requiredRaw": "100"
+   },
+   "category": "allowance-expiry-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P060",
+   "inputs": [
+    {}
+   ],
+   "kind": "allowance",
+   "name": "allowance sufficient expiry future balance low",
+   "rationale": "Allowance readiness is about allowance, not from-balance; low balance is a separate transfer hazard the allowance check does not prove: RISKY declared scope."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 2
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P061",
+   "inputs": [
+    {}
+   ],
+   "name": "threshold met exactly fee estimate normal",
+   "rationale": "Signer weight meets medium threshold and fee headroom ample: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "feeStroops": 100,
+   "id": "P062",
+   "inputs": [
+    {}
+   ],
+   "name": "threshold unmet fee estimate tiny",
+   "rationale": "Cheap fee does not cure missing signer weight: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "feeStroops": 10000000,
+   "id": "P063",
+   "inputs": [
+    {}
+   ],
+   "name": "threshold unmet fee estimate huge",
+   "rationale": "Fee-bump sized estimate does not authorize the inner operation: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      },
+      {
+       "key": "SENDER2",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 2,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P064",
+   "inputs": [
+    {}
+   ],
+   "name": "two cosigners meet threshold fee normal",
+   "rationale": "Combined ed25519 weights meet medium threshold: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      },
+      {
+       "key": "SENDER2",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 2,
+     "thresholds": {
+      "high_threshold": 3,
+      "low_threshold": 0,
+      "med_threshold": 3
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P065",
+   "inputs": [
+    {}
+   ],
+   "name": "two cosigners one short threshold",
+   "rationale": "Combined weight one below threshold: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 0
+      },
+      {
+       "key": "SENDER2",
+       "type": "ed25519_public_key",
+       "weight": 2
+      }
+     ],
+     "sub": 2,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P066",
+   "inputs": [
+    {}
+   ],
+   "name": "master weight zero cosigner meets threshold",
+   "rationale": "Master locked out but co-signer alone meets threshold: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 0
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P067",
+   "inputs": [
+    {}
+   ],
+   "name": "master weight zero no cosigner fee normal",
+   "rationale": "No signer can authorize: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 0
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 0,
+      "low_threshold": 0,
+      "med_threshold": 0
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P068",
+   "inputs": [
+    {}
+   ],
+   "name": "threshold zero master weight zero",
+   "rationale": "Medium threshold zero is met by any signature weight sum including zero-weight master key present: GO declared semantics."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.5000100"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO"
+   ],
+   "feeStroops": 100,
+   "id": "P069",
+   "inputs": [
+    {}
+   ],
+   "name": "spendable exactly minimum fee threshold met",
+   "rationale": "Spendable exactly 100 stroops pays protocol minimum fee: GO for asset payment."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.5000099"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "feeStroops": 100,
+   "id": "P070",
+   "inputs": [
+    {}
+   ],
+   "name": "spendable below minimum fee threshold met",
+   "rationale": "Spendable 99 stroops cannot pay 100-stroop minimum fee: WILL_FAIL certain."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.5000100"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO"
+   ],
+   "feeStroops": 99,
+   "id": "P071",
+   "inputs": [
+    {}
+   ],
+   "name": "fee estimate below minimum spendable at minimum",
+   "rationale": "Estimate 99 is below protocol floor; actual minimum 100 is payable from spendable 100: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "2.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "RISKY"
+   ],
+   "feeStroops": 10000000,
+   "id": "P072",
+   "inputs": [
+    {}
+   ],
+   "name": "fee estimate above spendable minimum payable",
+   "rationale": "p90-style estimate above spendable is not certainty; minimum fee payable: RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "RISKY"
+   ],
+   "feeStroops": 0,
+   "id": "P073",
+   "inputs": [
+    {}
+   ],
+   "name": "fee estimate zero threshold met",
+   "rationale": "Zero fee estimate is unreadable data, not a free transaction: RISKY fail-closed."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO"
+   ],
+   "feeStroops": 10000000,
+   "id": "P074",
+   "inputs": [
+    {}
+   ],
+   "name": "fee estimate enormous spendable ample",
+   "rationale": "Estimate 1 XLM with ample spendable headroom above it: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.5100000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO"
+   ],
+   "feeStroops": 100000,
+   "id": "P075",
+   "inputs": [
+    {}
+   ],
+   "name": "threshold met spendable exactly estimate",
+   "rationale": "Spendable exactly equals fee estimate: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.5099999"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "RISKY"
+   ],
+   "feeStroops": 100000,
+   "id": "P076",
+   "inputs": [
+    {}
+   ],
+   "name": "threshold met spendable one stroop below estimate",
+   "rationale": "Estimate one stroop above spendable but minimum payable: RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.5000200"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "GO",
+    "GO",
+    "WILL_FAIL"
+   ],
+   "feeStroops": 100,
+   "id": "P077",
+   "inputs": [
+    {
+     "amount": "1"
+    },
+    {
+     "amount": "2"
+    },
+    {
+     "amount": "3"
+    }
+   ],
+   "name": "batch signer threshold met rows drain fee pool",
+   "rationale": "Sequential rows each pay fee; third row fee pool exhausted below minimum: GO/GO/WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "ISS",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 0,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P078",
+   "inputs": [
+    {
+     "source": "ISS"
+    }
+   ],
+   "name": "issuer mint threshold unmet fee normal",
+   "rationale": "Minting issuer below medium threshold cannot authorize mint: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "2.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "ISS",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 0,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "RISKY"
+   ],
+   "feeStroops": 10000000,
+   "id": "P079",
+   "inputs": [
+    {
+     "source": "ISS"
+    }
+   ],
+   "name": "issuer mint threshold met fee headroom low",
+   "rationale": "Mint authorized; fee estimate above spendable but minimum payable: RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "2.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "RISKY"
+   ],
+   "feeStroops": 10000000,
+   "id": "P080",
+   "inputs": [
+    {
+     "source": "MUX:SENDER:4"
+    }
+   ],
+   "name": "muxed source threshold met fee estimate high",
+   "rationale": "Muxed source base meets threshold; estimate above spendable, minimum payable: RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "feeStroops": 100,
+   "id": "P081",
+   "inputs": [
+    {
+     "source": "MUX:SENDER:4"
+    }
+   ],
+   "name": "muxed source threshold unmet fee estimate low",
+   "rationale": "Muxed source base below threshold: WILL_FAIL regardless of fee."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 300
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 1,
+      "low_threshold": 0,
+      "med_threshold": 1
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P082",
+   "inputs": [
+    {}
+   ],
+   "name": "signer weight above uint8 provider record fee normal",
+   "rationale": "Weight 300 cannot exist on-chain (uint8): unreadable provider data RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 300,
+      "low_threshold": 0,
+      "med_threshold": 300
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P083",
+   "inputs": [
+    {}
+   ],
+   "name": "threshold above uint8 provider record",
+   "rationale": "Threshold 300 cannot exist on-chain: RISKY unreadable."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      },
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 1
+      }
+     ],
+     "sub": 2,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "signer-feebump-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P084",
+   "inputs": [
+    {}
+   ],
+   "name": "duplicate signer key provider record threshold met",
+   "rationale": "Same signer key listed twice cannot exist on-chain: RISKY unreadable."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "GO"
+   ],
+   "id": "P085",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable unconditional claimant trustline ready",
+   "rationale": "Predicate unconditional, claimant trustline authorized with headroom: claimable now GO."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "abs_before_epoch_offset": 2592000
+    }
+   },
+   "expected": [
+    "GO"
+   ],
+   "id": "P086",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable abs before far future ready",
+   "rationale": "Predicate true until far future: GO."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "abs_before_epoch_offset": -3600
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P087",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable abs before past expired",
+   "rationale": "Predicate window closed: claim fails op_cannot_claim WILL_FAIL."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "abs_before_epoch_offset": 1800
+    }
+   },
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P088",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable abs before within one hour",
+   "rationale": "Claimable now but expiring within the hour: timing hazard RISKY."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "not": {
+      "abs_before_epoch_offset": 86400
+     }
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P089",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable not abs before future not yet",
+   "rationale": "Negated future window means not claimable until that time: WILL_FAIL now."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "or": [
+      {
+       "abs_before_epoch_offset": -10
+      },
+      {
+       "unconditional": true
+      }
+     ]
+    }
+   },
+   "expected": [
+    "GO"
+   ],
+   "id": "P090",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable or expired branch unconditional branch",
+   "rationale": "OR with unconditional branch is true now: GO."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "and": [
+      {
+       "unconditional": true
+      },
+      {
+       "abs_before_epoch_offset": 604800
+      }
+     ]
+    }
+   },
+   "expected": [
+    "GO"
+   ],
+   "id": "P091",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable and unconditional future window",
+   "rationale": "AND of unconditional and future window true now: GO."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "and": [
+      {
+       "unconditional": true
+      },
+      {
+       "abs_before_epoch_offset": -10
+      }
+     ]
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P092",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable and expired branch unconditional",
+   "rationale": "AND with expired branch is false forever: WILL_FAIL."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "rel_before_seconds": 86400
+    }
+   },
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P093",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable rel before anchor unknown",
+   "rationale": "Relative predicate anchor (creation time) not supplied: truth unproven RISKY."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "whenever": true
+    }
+   },
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P094",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable malformed predicate unknown key",
+   "rationale": "Unknown predicate shape is unreadable: RISKY fail-closed."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "claimant": "MUX:DEST:9",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P095",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable muxed claimant destination record",
+   "rationale": "Claimant destination on-chain is a G account; muxed claimant record cannot exist: RISKY unreadable."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "claimant": "WUX:DEST:9",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P096",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable muxed contract claimant record",
+   "rationale": "W claimant cannot exist in classic claimable balance: RISKY unreadable."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "claimantTrustline": "missing",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P097",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable claimant trustline missing",
+   "rationale": "Claim op needs claimant trustline for issued asset: WILL_FAIL now."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "claimantTrustline": "unauthorized",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P098",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable claimant trustline unauthorized",
+   "rationale": "Unauthorized claimant trustline blocks claim: WILL_FAIL."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "claimantTrustline": "full",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P099",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable claimant trustline limit full",
+   "rationale": "Claim amount exceeds trustline headroom: op_line_full WILL_FAIL."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "clawback": true,
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P100",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable clawback enabled unconditional",
+   "rationale": "Issuer clawback can reclaim before claim: RISKY."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "asset": "native",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "GO"
+   ],
+   "id": "P101",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable native unconditional claimant exists",
+   "rationale": "Native claimable needs no trustline: GO."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "claimantAccount": "missing",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P102",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable claimant account missing",
+   "rationale": "Claimant account does not exist to receive claim: WILL_FAIL."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "amount": "237.7500001",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P103",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable amount above trustline headroom by stroop",
+   "rationale": "Headroom one stroop short: WILL_FAIL."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "amount": "237.7500000",
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "GO"
+   ],
+   "id": "P104",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable amount exactly trustline headroom",
+   "rationale": "Amount exactly fills headroom (250 limit, 12.25 balance): GO."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "unconditional": true
+    },
+    "sponsor": "DEST"
+   },
+   "expected": [
+    "GO"
+   ],
+   "id": "P105",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable sponsor is claimant unconditional",
+   "rationale": "Sponsor-claimant recovery entry claimable now: GO."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "otherClaimantExpired": true,
+    "predicate": {
+     "unconditional": true
+    }
+   },
+   "expected": [
+    "GO"
+   ],
+   "id": "P106",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable second claimant ready first expired",
+   "rationale": "Named claimant is second entry with unconditional predicate; first claimant expired branch irrelevant: GO."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "predicate": {
+     "not": {
+      "or": [
+       {
+        "abs_before_epoch_offset": -10
+       },
+       {
+        "abs_before_epoch_offset": 86400
+       }
+      ]
+     }
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P107",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable predicate nested not or future",
+   "rationale": "NOT(OR(expired, future-window)) evaluates false now: WILL_FAIL."
+  },
+  {
+   "category": "claimable-muxed-6",
+   "claimable": {
+    "clawback": true,
+    "predicate": {
+     "abs_before_epoch_offset": -60
+    }
+   },
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P108",
+   "inputs": [
+    {}
+   ],
+   "kind": "claimable",
+   "name": "claimable clawback enabled expired predicate",
+   "rationale": "Expired predicate dominates clawback hazard: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P109",
+   "inputs": [
+    {
+     "amount": "237.75"
+    }
+   ],
+   "name": "path receive exactly trustline headroom",
+   "rationale": "Strict-receive amount exactly fills limit minus balance: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P110",
+   "inputs": [
+    {
+     "amount": "237.7500001"
+    }
+   ],
+   "name": "path receive one stroop above headroom",
+   "rationale": "One stroop above headroom: op_line_full WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "buy": "50.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P111",
+   "inputs": [
+    {
+     "amount": "200"
+    }
+   ],
+   "name": "path receive buying liabilities consume headroom",
+   "rationale": "Buying liabilities reserve headroom; amount within nominal headroom but above liability-adjusted headroom fails."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "buy": "50.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P112",
+   "inputs": [
+    {
+     "amount": "187.75"
+    }
+   ],
+   "name": "path receive buying liabilities exact adjusted headroom",
+   "rationale": "Amount exactly liability-adjusted headroom (250-12.25-50): GO."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000",
+       "sell": "12.2500000"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P113",
+   "inputs": [
+    {
+     "amount": "237.75"
+    }
+   ],
+   "name": "path receive destination selling liabilities irrelevant",
+   "rationale": "Destination selling liabilities do not consume receiving headroom: GO."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "0.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "0.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P114",
+   "inputs": [
+    {}
+   ],
+   "name": "path receive trustline limit zero balance zero",
+   "rationale": "Limit zero trustline cannot receive: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "300.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P115",
+   "inputs": [
+    {}
+   ],
+   "name": "path receive balance above limit impossible record",
+   "rationale": "Balance above limit cannot exist on-chain: RISKY unreadable, not proven line-full."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": false,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000",
+       "maintainLiabilities": true
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P116",
+   "inputs": [
+    {}
+   ],
+   "name": "path receive maintain liabilities only authorization",
+   "rationale": "Authorized-to-maintain-liabilities does not authorize receiving payment: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P117",
+   "inputs": [
+    {
+     "amount": "237.75"
+    }
+   ],
+   "name": "path receive clawback trustline exact headroom",
+   "rationale": "Exact headroom succeeds but clawback hazard: RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "180.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000",
+       "sell": "100.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P118",
+   "inputs": [
+    {
+     "amount": "100"
+    }
+   ],
+   "name": "path send sender selling liabilities block amount",
+   "rationale": "Sender balance minus selling liabilities below amount: op_underfunded WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "180.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000",
+       "sell": "100.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P119",
+   "inputs": [
+    {
+     "amount": "80"
+    }
+   ],
+   "name": "path send sender selling liabilities exact spendable",
+   "rationale": "Amount exactly balance minus selling liabilities: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO",
+    "GO",
+    "WILL_FAIL"
+   ],
+   "id": "P120",
+   "inputs": [
+    {
+     "amount": "100"
+    },
+    {
+     "amount": "137.75"
+    },
+    {
+     "amount": "0.0000001"
+    }
+   ],
+   "name": "batch path rows fill destination limit sequentially",
+   "rationale": "Two rows exactly fill headroom, third exceeds: GO/GO/WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO",
+    "GO"
+   ],
+   "id": "P121",
+   "inputs": [
+    {
+     "amount": "12.25",
+     "destination": "SENDER",
+     "source": "DEST"
+    },
+    {
+     "amount": "250"
+    }
+   ],
+   "name": "batch path outgoing row frees limit before incoming",
+   "rationale": "Destination sends out first freeing headroom, then receives full amount: GO/GO."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "EURC",
+       "issuer": "EISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "EURC",
+       "issuer": "EISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P122",
+   "inputs": [
+    {
+     "amount": "237.75",
+     "assetCode": "EURC",
+     "assetIssuer": "EISS"
+    }
+   ],
+   "name": "path receive eurc limit exact headroom",
+   "rationale": "EURC trustline exact headroom: GO."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "TOK",
+       "issuer": "UISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "180.0000000",
+       "claw": false,
+       "code": "TOK",
+       "issuer": "UISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P123",
+   "inputs": [
+    {
+     "assetCode": "TOK",
+     "assetIssuer": "UISS"
+    }
+   ],
+   "name": "path receive unknown asset limit headroom ample",
+   "rationale": "Unknown issuer identity unproven despite ample headroom: RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P124",
+   "inputs": [
+    {
+     "amount": "237.75",
+     "destination": "MUX:DEST:21"
+    }
+   ],
+   "name": "path receive destination muxed limit exact",
+   "rationale": "Muxed destination base trustline exact headroom: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "500.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P125",
+   "inputs": [
+    {
+     "amount": "237.7500001",
+     "destination": "MUX:DEST:21"
+    }
+   ],
+   "name": "path receive destination muxed above limit",
+   "rationale": "Muxed destination base trustline above headroom: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "922337203685.4775807"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P126",
+   "inputs": [
+    {}
+   ],
+   "name": "path receive limit int64 maximum amount small",
+   "rationale": "Limit at int64 stroop maximum with small amount: GO exact arithmetic."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "922337203685.4775806",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "922337203685.4775807"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "180.0000000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "50000.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P127",
+   "inputs": [
+    {
+     "amount": "0.0000001"
+    }
+   ],
+   "name": "path receive balance near int64 amount one stroop",
+   "rationale": "Balance one stroop below int64 max, limit max, amount one stroop: GO."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "922337203685.4775807",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "922337203685.4775807"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "path-trustline-limit-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P128",
+   "inputs": [
+    {
+     "amount": "0.0000001"
+    }
+   ],
+   "name": "path receive balance at int64 amount one stroop",
+   "rationale": "Balance at int64 max equals limit; one more stroop line-full: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "2.5000100"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsoring": 2,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P129",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsoring two reserve exact fee left",
+   "rationale": "Reserve (2+1+2)*0.5=2.5; native 2.50001 leaves exactly minimum fee: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "2.5000099"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsoring": 2,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P130",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsoring two reserve eats fee",
+   "rationale": "Native 2.5000099 leaves 99 stroops above reserve: WILL_FAIL fee."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.0000100"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsored": 1,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P131",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsored trustline reserve relieved",
+   "rationale": "Sponsored subentry: reserve (2+1-1)*0.5=1.0; native 1.00001 leaves minimum fee: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsored": 5,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P132",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsored exceeds subentries plus two",
+   "rationale": "num_sponsored 5 with subentry_count 1 exceeds sub+2 impossible record: RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsoring": 10,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P133",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsoring many ample balance",
+   "rationale": "Sponsoring 10 raises reserve to 6.5 XLM, balance ample: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "6.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsoring": 10,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P134",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsoring many balance below reserve",
+   "rationale": "Reserve 6.5 XLM above native balance 6.0: cannot pay fee, WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsored": 1,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P135",
+   "inputs": [
+    {}
+   ],
+   "name": "destination sponsored trustline receives normally",
+   "rationale": "Destination sponsorship does not block receiving: GO."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsoring": 3,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P136",
+   "inputs": [
+    {}
+   ],
+   "name": "destination sponsoring others receives normally",
+   "rationale": "Destination sponsoring others does not block receiving asset: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsoring": 2,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P137",
+   "inputs": [
+    {
+     "amount": "38.4999900",
+     "assetCode": "XLM",
+     "assetIssuer": ""
+    }
+   ],
+   "name": "sender native payment reserve sponsoring exact",
+   "rationale": "Native amount exactly spendable above sponsored-adjusted reserve minus fee: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsoring": 2,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P138",
+   "inputs": [
+    {
+     "amount": "38.4999901",
+     "assetCode": "XLM",
+     "assetIssuer": ""
+    }
+   ],
+   "name": "sender native payment one stroop above spendable",
+   "rationale": "One stroop above spendable after reserve and fee: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.0000200"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsored": 1,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO",
+    "GO"
+   ],
+   "id": "P139",
+   "inputs": [
+    {
+     "amount": "1"
+    },
+    {
+     "amount": "2"
+    }
+   ],
+   "name": "batch sponsored sender fee pool exact two rows",
+   "rationale": "Spendable 200 stroops covers two minimum fees exactly: GO/GO with distinct amounts."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.0000200"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsored": 1,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO",
+    "GO",
+    "WILL_FAIL"
+   ],
+   "id": "P140",
+   "inputs": [
+    {
+     "amount": "1"
+    },
+    {
+     "amount": "2"
+    },
+    {
+     "amount": "3"
+    }
+   ],
+   "name": "batch sponsored sender fee pool third row short",
+   "rationale": "Third row fee exceeds remaining spendable: GO/GO/WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "2.5000100"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "a": "1",
+      "b": "2"
+     },
+     "sub": 3
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P141",
+   "inputs": [
+    {}
+   ],
+   "name": "sender subentries data entries reserve counted",
+   "rationale": "Trustline plus two data entries sub=3 reserve 2.5; native exact fee left: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "a": "1"
+     },
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P142",
+   "inputs": [
+    {}
+   ],
+   "name": "sender subentry count below entries impossible",
+   "rationale": "Trustline plus data entry but subentry_count 1 impossible: RISKY unreadable."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "1"
+     },
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P143",
+   "inputs": [
+    {
+     "memo": "x"
+    }
+   ],
+   "name": "destination subentry count below entries impossible",
+   "rationale": "Destination trustline plus memo data but subentry_count 1 impossible: RISKY."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "1"
+     },
+     "sub": 2
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P144",
+   "inputs": [
+    {
+     "memo": "x"
+    }
+   ],
+   "name": "destination memo data subentry counted memo supplied",
+   "rationale": "Trustline plus memo-required data sub=2 consistent, memo supplied: GO."
+  },
+  {
+   "accounts": {
+    "ISS": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      }
+     ],
+     "sponsoring": 1,
+     "sub": 0
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P145",
+   "inputs": [
+    {
+     "source": "ISS"
+    }
+   ],
+   "name": "issuer sponsoring destination trustline mint",
+   "rationale": "Issuer sponsoring and minting: reserve ample, mint succeeds GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "1.5000100"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsored": 1,
+     "sponsoring": 1,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P146",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsored and sponsoring net reserve",
+   "rationale": "Sponsored 1 and sponsoring 1 net reserve (2+1-1+1)*0.5=1.5; native 1.50001 exact fee: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "3.0000100"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "baseReserveXlm": 1.0,
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P147",
+   "inputs": [
+    {}
+   ],
+   "name": "base reserve doubled sender exact fee",
+   "rationale": "Base reserve 1.0: reserve (2+1)*1=3.0; native 3.00001 leaves minimum fee: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "3.0000099"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "baseReserveXlm": 1.0,
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P148",
+   "inputs": [
+    {}
+   ],
+   "name": "base reserve doubled sender fee short",
+   "rationale": "Base reserve 1.0, native 3.0000099 leaves 99 stroops: WILL_FAIL."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsoring": "2",
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P149",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsoring count text provider record",
+   "rationale": "num_sponsoring as text is malformed provider data: RISKY."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sponsored": 0.5,
+     "sub": 1
+    }
+   },
+   "category": "sponsor-reserve-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P150",
+   "inputs": [
+    {}
+   ],
+   "name": "sender sponsored count fractional provider record",
+   "rationale": "num_sponsored fractional cannot exist: RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "GO",
+    "RISKY"
+   ],
+   "id": "P151",
+   "inputs": [
+    {
+     "amount": "10"
+    },
+    {
+     "amount": "4",
+     "destination": "SENDER",
+     "source": "DEST"
+    },
+    {
+     "amount": "10"
+    }
+   ],
+   "name": "duplicate repeat after opposite partial return",
+   "rationale": "Repeat of original payment after partial opposite return is still duplicate-disbursement hazard: GO/GO/RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "GO",
+    "RISKY"
+   ],
+   "id": "P152",
+   "inputs": [
+    {
+     "amount": "10"
+    },
+    {
+     "amount": "9",
+     "destination": "SENDER",
+     "source": "DEST"
+    },
+    {
+     "amount": "10"
+    }
+   ],
+   "name": "duplicate repeat after opposite different amount",
+   "rationale": "Opposite payment of different amount does not reset duplicate identity: GO/GO/RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "GO",
+    "RISKY"
+   ],
+   "id": "P153",
+   "inputs": [
+    {
+     "amount": "10"
+    },
+    {
+     "amount": "10",
+     "destination": "DEST2"
+    },
+    {
+     "amount": "10"
+    }
+   ],
+   "name": "duplicate repeat after third party intervening row",
+   "rationale": "Intervening payment to third party does not reset duplicate: GO/GO/RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "GO",
+    "GO"
+   ],
+   "id": "P154",
+   "inputs": [
+    {
+     "amount": "10",
+     "source": "ISS"
+    },
+    {
+     "amount": "10",
+     "destination": "ISS"
+    },
+    {
+     "amount": "10",
+     "source": "ISS"
+    }
+   ],
+   "name": "mint burn mint cycle repeat issuance",
+   "rationale": "Issuer mint, holder burn back to issuer, mint again is a supply cycle, not duplicate disbursement: GO/GO/GO."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "GO",
+    "RISKY"
+   ],
+   "id": "P155",
+   "inputs": [
+    {
+     "amount": "5",
+     "assetCode": "XLM",
+     "assetIssuer": ""
+    },
+    {
+     "amount": "5",
+     "assetCode": "XLM",
+     "assetIssuer": "",
+     "destination": "SENDER",
+     "source": "DEST"
+    },
+    {
+     "amount": "5",
+     "assetCode": "XLM",
+     "assetIssuer": ""
+    }
+   ],
+   "name": "duplicate repeat after full round trip native",
+   "rationale": "Native round trip then repeat original native payment: duplicate hazard on repeat GO/GO/RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P156",
+   "inputs": [
+    {
+     "amount": "1e2"
+    }
+   ],
+   "name": "amount exponent integer hundreds",
+   "rationale": "Exponent amount 1e2 is exactly 100 units, sender funded: GO under exact decimal semantics."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P157",
+   "inputs": [
+    {
+     "amount": "1E-7"
+    }
+   ],
+   "name": "amount exponent one stroop",
+   "rationale": "1E-7 is exactly one stroop: GO."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P158",
+   "inputs": [
+    {
+     "amount": "2.5e1"
+    }
+   ],
+   "name": "amount exponent fractional mantissa",
+   "rationale": "2.5e1 is exactly 25 units: GO."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P159",
+   "inputs": [
+    {
+     "amount": "1e-8"
+    }
+   ],
+   "name": "amount exponent below one stroop",
+   "rationale": "1e-8 is below one stroop and unrepresentable: WILL_FAIL."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P160",
+   "inputs": [
+    {
+     "amount": "1e100"
+    }
+   ],
+   "name": "amount exponent beyond int64",
+   "rationale": "1e100 exceeds int64 stroop maximum: WILL_FAIL."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "WILL_FAIL"
+   ],
+   "id": "P161",
+   "inputs": [
+    {
+     "amount": "-1e1"
+    }
+   ],
+   "name": "amount exponent negative mantissa",
+   "rationale": "Negative exponent-notation amount is invalid: WILL_FAIL."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P162",
+   "inputs": [
+    {
+     "amount": "+1e1"
+    }
+   ],
+   "name": "amount exponent plus sign mantissa",
+   "rationale": "Plus-signed exponent amount +1e1 exactly 10: GO declared canonicalization."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "yes"
+     },
+     "sub": 2
+    }
+   },
+   "category": "interaction-policy-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P163",
+   "inputs": [
+    {}
+   ],
+   "name": "sep29 memo required value yes no memo",
+   "rationale": "SEP-29 value 'yes' is garbage data; memo requirement unproven fail-closed RISKY."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "TRUE"
+     },
+     "sub": 2
+    }
+   },
+   "category": "interaction-policy-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P164",
+   "inputs": [
+    {
+     "memo": "x"
+    }
+   ],
+   "name": "sep29 memo required value uppercase true memo supplied",
+   "rationale": "Garbage SEP-29 value remains malformed data even with memo supplied: RISKY."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "00"
+     },
+     "sub": 2
+    }
+   },
+   "category": "interaction-policy-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P165",
+   "inputs": [
+    {}
+   ],
+   "name": "sep29 memo required value double zero no memo",
+   "rationale": "Value '00' is not canonical '0': malformed fail-closed RISKY."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "0"
+     },
+     "sub": 2
+    }
+   },
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P166",
+   "inputs": [
+    {}
+   ],
+   "name": "sep29 memo required value zero no memo",
+   "rationale": "Canonical '0' means memo not required: GO."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P167",
+   "inputs": [
+    {
+     "destination": "MUX:DEST:77",
+     "memo": "order-9"
+    }
+   ],
+   "name": "muxed destination memo fresh combination",
+   "rationale": "Muxed id plus memo are two reconciliation identifiers that can conflict: RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P168",
+   "inputs": [
+    {
+     "memo": "order-9",
+     "source": "MUX:SENDER:77"
+    }
+   ],
+   "name": "muxed source memo fresh combination",
+   "rationale": "Muxed source plus memo reconciliation hazard: RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO"
+   ],
+   "id": "P169",
+   "inputs": [
+    {
+     "destination": "MUX:DEST:78"
+    }
+   ],
+   "name": "muxed destination no memo fresh id",
+   "rationale": "Muxed destination alone is clean: GO."
+  },
+  {
+   "accounts": {
+    "SENDER": {
+     "balances": [
+      {
+       "native": "2.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    }
+   },
+   "category": "interaction-policy-6",
+   "expected": [
+    "RISKY"
+   ],
+   "feeStroops": 50000000,
+   "id": "P170",
+   "inputs": [
+    {}
+   ],
+   "name": "fee estimate extreme small spendable fresh",
+   "rationale": "Estimate far above spendable, minimum fee payable: RISKY not certain failure."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "RISKY"
+   ],
+   "id": "P171",
+   "inputs": [
+    {
+     "amount": "33"
+    },
+    {
+     "amount": "33"
+    }
+   ],
+   "name": "duplicate identical rows fresh amounts",
+   "rationale": "Identical repeat payment in one batch: second row duplicate hazard RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "GO"
+   ],
+   "id": "P172",
+   "inputs": [
+    {
+     "amount": "33",
+     "memo": "a"
+    },
+    {
+     "amount": "33",
+     "memo": "b"
+    }
+   ],
+   "name": "duplicate same amount different memo rows",
+   "rationale": "Different memo distinguishes payments: GO/GO."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "GO"
+   ],
+   "id": "P173",
+   "inputs": [
+    {
+     "amount": "33",
+     "destination": "MUX:DEST:1"
+    },
+    {
+     "amount": "33",
+     "destination": "MUX:DEST:2"
+    }
+   ],
+   "name": "duplicate same payment muxed id changed",
+   "rationale": "Same base destination different muxed id distinguishes recipient sub-account: GO/GO."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "1"
+     },
+     "sub": 2
+    }
+   },
+   "category": "interaction-policy-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P174",
+   "inputs": [
+    {}
+   ],
+   "name": "clawback plus memo required missing memo",
+   "rationale": "Clawback trustline plus missing required memo: RISKY (on-chain succeeds, crediting and clawback hazards)."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": true,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "sub": 1
+    },
+    "SENDER": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "signers": [
+      {
+       "key": "SENDER",
+       "type": "ed25519_public_key",
+       "weight": 2
+      }
+     ],
+     "sub": 1,
+     "thresholds": {
+      "high_threshold": 2,
+      "low_threshold": 0,
+      "med_threshold": 2
+     }
+    }
+   },
+   "category": "interaction-policy-6",
+   "expected": [
+    "RISKY"
+   ],
+   "id": "P175",
+   "inputs": [
+    {}
+   ],
+   "name": "signer threshold met clawback destination",
+   "rationale": "Authorized sender, clawback destination trustline: RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "WILL_FAIL",
+    "RISKY"
+   ],
+   "id": "P176",
+   "inputs": [
+    {
+     "amount": "10"
+    },
+    {
+     "amount": "10",
+     "destination": "WUX:DEST:1"
+    },
+    {
+     "amount": "10"
+    }
+   ],
+   "name": "batch w row between duplicate classic rows",
+   "rationale": "Duplicate identity persists across intervening failed W row: GO/WILL_FAIL/RISKY."
+  },
+  {
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "GO"
+   ],
+   "id": "P177",
+   "inputs": [
+    {
+     "amount": "5"
+    },
+    {
+     "amount": "1e1"
+    }
+   ],
+   "name": "amount exponent in batch second row",
+   "rationale": "Exponent amount row in batch exactly 10 units distinct from first: GO/GO."
+  },
+  {
+   "accounts": {
+    "DEST": {
+     "balances": [
+      {
+       "native": "41.0000000"
+      },
+      {
+       "auth": true,
+       "balance": "12.2500000",
+       "claw": false,
+       "code": "USDC",
+       "issuer": "ISS",
+       "limit": "250.0000000"
+      }
+     ],
+     "data": {
+      "config.memo_required": "maybe"
+     },
+     "sub": 2
+    }
+   },
+   "category": "interaction-policy-6",
+   "expected": [
+    "GO",
+    "RISKY",
+    "GO"
+   ],
+   "id": "P178",
+   "inputs": [
+    {
+     "amount": "1",
+     "destination": "DEST2"
+    },
+    {
+     "amount": "2"
+    },
+    {
+     "amount": "3",
+     "destination": "DEST3"
+    }
+   ],
+   "name": "sep29 garbage value batch middle row",
+   "rationale": "Garbage SEP-29 on middle destination flags that row only: GO/RISKY/GO."
+  }
+ ],
+ "schema": "stellar-gatecheck/heldout6-scenarios@1",
+ "separationNote": "Scenario names checked against data/benchmark.json and data/heldout-scenarios.json through data/heldout5-scenarios.json: zero name overlap (enforced by the runner). Held-out means: not in those suites and never used to tune verdict rules."
+}
