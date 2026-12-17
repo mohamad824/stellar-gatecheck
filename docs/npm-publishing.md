@@ -25,8 +25,8 @@ The name is now registered to maintainer mzul7734.
 
 Master at v2.1.7 carries the unscoped name, and **v2.1.7 is
 published to npm** (2026-12-17): npm serves v2.1.7 as `latest`,
-in sync with this repo. The demo video still shows v2.1.0; a new
-video is being made separately and is not uploaded yet.
+in sync with this repo. The demo video shows v2.1.7
+(https://youtu.be/klN1d2jGaEA, uploaded 2026-12-17).
 
 - `package.json` / `package-lock.json` name: `stellar-gatecheck`,
   version `2.1.7`.

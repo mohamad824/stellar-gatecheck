@@ -1,12 +1,11 @@
 # Video demo script — Stellar Gatecheck (75–90 seconds)
 
-> Status 2026-12-17: the uploaded demo video
-> (https://youtu.be/SiaqKQJXb9A) shows **v2.1.0** and was recorded
-> from this script; statements in the script below about npm
-> ("not published", "v2.1.0 on npm") describe that cut. Since then
-> v2.1.7 was published to npm (2026-12-17, maintainer mzul7734).
-> A new video is being made separately and is **not uploaded yet**
-> — do not describe the current video as showing v2.1.7.
+> Status 2026-12-17: the current uploaded demo video
+> (https://youtu.be/klN1d2jGaEA) shows **v2.1.7**. The script below
+> is the original v2.1.0 shooting script (first video
+> https://youtu.be/SiaqKQJXb9A); statements in it about npm
+> ("not published", "v2.1.0 on npm") describe that first cut.
+> v2.1.7 was published to npm 2026-12-17, maintainer mzul7734.
 
 Final shooting script for the hackathon demo video. Target runtime
 **≈85 seconds** at a normal speaking pace (~150 words/minute; the

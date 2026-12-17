@@ -299,8 +299,8 @@ selaras versi.
 - npm kini sinkron dengan repo: `stellar-gatecheck@2.1.7` terbit
   17 Des 2026 (maintainer mzul7734, terverifikasi registry),
   jadi pengguna npm mendapat pengerasan v2.1.1–v2.1.7 tanpa
-  clone. Video demo masih menampilkan v2.1.0 (video baru dibuat
-  terpisah, belum upload) — dinyatakan apa adanya.
+  clone. Video demo menampilkan v2.1.7
+  (https://youtu.be/klN1d2jGaEA, terupload 17 Des 2026).
 - Deklarasi TypeScript mencakup 36/36 ekspor, tetapi API dinamis
   dinyatakan permisif (`any`) — kontrak terdokumentasi tetap di
   `docs/api.md`, bukan di tipe.

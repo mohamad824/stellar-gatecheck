@@ -74,9 +74,10 @@ human audit, and pilot users are zero.
   exists yet; adoption gate F is "not ready" in
   [docs/quality-gates.md](docs/quality-gates.md). Nothing in this repo
   proves demand.
-- **Demo video is v2.1.0.** The uploaded demo video shows v2.1.0, not
-  v2.1.7; a new video is being made separately and is not uploaded
-  yet. npm and this repo are both v2.1.7 (published 2026-12-17).
+- **Demo video is v2.1.7.** https://youtu.be/klN1d2jGaEA
+  ("Stellar Gatecheck v2.1.7 — Payment Safety for AI Agents on
+  Stellar (85s Demo)", uploaded 2026-12-17). npm and this repo are
+  both v2.1.7 (published 2026-12-17).
 - **GO is not a guarantee.** A verdict describes ledger state at the
   checked ledger; re-run immediately before signing.
 - Accuracy numbers are mock-fixture held-out sets through the real

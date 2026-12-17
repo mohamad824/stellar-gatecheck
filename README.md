@@ -57,7 +57,7 @@ contract `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`
 with deploy/anchor transaction hashes, repo creation date (built during
 the hackathon), held-out dataset hashes, CodeQL/Scorecard, SLSA signed
 release, and the honest limitations (pilot users: zero; demo
-video still shows v2.1.0).
+demo video shows v2.1.7: https://youtu.be/klN1d2jGaEA).
 
 ## The problem (30 seconds)
 
@@ -125,7 +125,7 @@ Published on npm: [`stellar-gatecheck@2.1.7`](https://www.npmjs.com/package/stel
 (maintainer mzul7734, published 2026-12-17, registry-verified;
 `npm install stellar-gatecheck` installs v2.1.7, the `latest`
 dist-tag. v2.1.0 was the first npm publish, 2026-12-16; the demo
-video still shows v2.1.0).
+demo video shows v2.1.7: https://youtu.be/klN1d2jGaEA).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
