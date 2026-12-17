@@ -316,3 +316,17 @@ not an independent human audit; pilot users are still zero.
   tests, typecheck green. Self-merge of the integration PR is
   not code review; Code-Review remains 0 on Scorecard for the
   solo-maintainer reason stated above.
+
+
+## Sync audit addendum (2026-12-17, v2.1.7)
+
+Full-surface consistency audit on master `a6336d2`: 613 declared tests
+(runner total 642 including 29 subtests), typecheck clean,
+verify:benchmarks 144 checks 0 failures, held-out #1–#6 figures match
+`data/*.json`, mock tier 92.2%. OpenSSF Scorecard re-read 2026-12-17:
+**6.9/10** on `a6336d2` (Signed-Releases now 10, SLSA provenance on
+v2.1.3–v2.1.7; Maintained/Code-Review/Contributors/CII/Vulnerabilities
+still 0, Branch-Protection -1 inconclusive). CodeQL open alerts: 0
+(7 open Scorecard-tool alerts remain). Headline test counts now state
+"declared" with the runner total, repair is stated as 8 categories
+over 13 step kinds, and the demo hero cites held-out #6.

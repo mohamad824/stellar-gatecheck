@@ -24,7 +24,7 @@ const mcp = read("mcp.mjs");
 
 // Current-state docs: numbers here must describe master as it is now.
 const CURRENT_DOCS = [
-  "README.md", "evidence.html", "docs/product-overview.md",
+  "README.md", "evidence.html", "index.html", "docs/product-overview.md",
   "docs/deployment.md", "docs/troubleshooting.md", "docs/quality-gates.md",
   "docs/release-candidate.md", "docs/threat-model.md",
   "docs/security-reliability.md", "docs/architecture.md",

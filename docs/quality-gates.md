@@ -50,7 +50,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 613 tes lulus (`npm test` pada master v2.1.7; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm unscoped + 4 regresi akurasi v2.1.1 + 15 regresi celah v2.1.2 + 49 tes pengerasan v2.1.4 + 15 tes muxed W/SEP-8/allowance v2.1.5 + 18 tes perbaikan v2.1.6 + 12 tes ranked repair/batch intelligence+ v2.1.7), mencakup verdict, repair,
+- 613 tes declared lulus (`npm test` pada master v2.1.7; total runner 642 termasuk 29 subtest; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm unscoped + 4 regresi akurasi v2.1.1 + 15 regresi celah v2.1.2 + 49 tes pengerasan v2.1.4 + 15 tes muxed W/SEP-8/allowance v2.1.5 + 18 tes perbaikan v2.1.6 + 12 tes ranked repair/batch intelligence+ v2.1.7), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
   dan provider/registry rc.3.
