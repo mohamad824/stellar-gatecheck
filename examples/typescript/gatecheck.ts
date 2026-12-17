@@ -2,7 +2,7 @@
 // subpaths, package "exports" types conditions; dynamic APIs are
 // permissive any-typed by design). npm run typecheck verifies the
 // consumer project importing every subpath.
-//   Published on npm as stellar-gatecheck@2.1.0 (2026-12-16);
+//   Published on npm as stellar-gatecheck@2.1.7 (2026-12-17);
 //   imports below are relative clone paths so the example runs
 //   inside the repo without installing.
 //   npm run typecheck   (pinned typescript 5.9.3; checks all 35 exports)

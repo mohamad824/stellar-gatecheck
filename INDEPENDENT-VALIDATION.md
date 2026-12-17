@@ -330,3 +330,20 @@ still 0, Branch-Protection -1 inconclusive). CodeQL open alerts: 0
 (7 open Scorecard-tool alerts remain). Headline test counts now state
 "declared" with the runner total, repair is stated as 8 categories
 over 13 step kinds, and the demo hero cites held-out #6.
+
+## npm v2.1.7 publish addendum (2026-12-17)
+
+v2.1.7 was published to npm on 2026-12-17 as
+`stellar-gatecheck@2.1.7` (maintainer mzul7734), superseding the
+"npm still serves 2.1.0" statements in the dated addenda above,
+which are kept as records of their dates. Verified against the
+registry after publish: `latest` dist-tag = 2.1.7, tarball shasum
+`37d994b13651132022643a5a9e646fe0aeb8fffb` matches the packed
+tarball, maintainer mzul7734, and a clean-directory
+`npm install stellar-gatecheck` runs the CLI at `--version`
+2.1.7. First npm publish was v2.1.0 on 2026-12-16; v2.1.1–v2.1.6
+were not published individually. The uploaded demo video still
+shows v2.1.0; a new video is being made separately and is not
+uploaded yet. No code, verdict semantics, or benchmark evidence
+changed with the publish; pilot users are still zero, and this
+remains automated validation, not an independent human audit.

@@ -5,8 +5,8 @@
 > explain EN/ID di atas v2.1.6 reset duplikat/eksponen/held-out #6
 > di atas v2.1.5 muxed W/SEP-8/allowance di atas
 > v2.1.4 pengerasan teknis, v2.1.3 Scorecard, dan v2.1.2
-> perbaikan celah held-out #4; npm masih melayani v2.1.0 terbit
-> 16 Des 2026, v2.1.7 belum publish). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
+> perbaikan celah held-out #4; npm melayani v2.1.7 terbit
+> 17 Des 2026, maintainer mzul7734). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
 > gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
 > ada celah yang diketahui), **not ready** (celah menghalangi klaim
 > gerbang ini), **not verified** (repo tidak memuat bukti untuk menilai).
@@ -20,8 +20,8 @@
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit manusia eksternal (`npm audit` resmi 0 kerentanan via Actions 16 Des 2026, CodeQL produk 0 alert tersisa, Scorecard 6,3/10 — paket lengkap `INDEPENDENT-VALIDATION.md`), CI berjalan di GitHub Actions, tetapi batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
-| E. Experience | **conditional** | Quickstart 5 menit + dokumen lengkap; instalasi dari npm (`stellar-gatecheck@2.1.0`, terbit 16 Des 2026) atau clone, deklarasi TypeScript 36/36 ekspor (sebagian permisif `any`), tanpa uji pengguna. |
-| F. Adoption | **not ready** | Pilot nol; npm `stellar-gatecheck@2.1.0` terbit 16 Des 2026 dan CI berjalan hijau di GitHub Actions, tetapi tidak ada bukti pengguna/integrasi eksternal di repo. |
+| E. Experience | **conditional** | Quickstart 5 menit + dokumen lengkap; instalasi dari npm (`stellar-gatecheck@2.1.7`, terbit 17 Des 2026) atau clone, deklarasi TypeScript 36/36 ekspor (sebagian permisif `any`), tanpa uji pengguna. |
+| F. Adoption | **not ready** | Pilot nol; npm `stellar-gatecheck@2.1.7` terbit 17 Des 2026 dan CI berjalan hijau di GitHub Actions, tetapi tidak ada bukti pengguna/integrasi eksternal di repo. |
 
 Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
 dijalankan sendiri; not ready sebagai layanan hosted atau klaim
@@ -38,7 +38,7 @@ v2.1.5 menambah validasi muxed contract W
 `sep8_approval_required`, tanpa kontak approval server), dan cek
 allowance SEP-41 read-only, di atas v2.1.4 pengerasan teknis,
 v2.1.3 pengerasan Scorecard, dan v2.1.2 perbaikan celah held-out
-#4 (npm v2.1.0; v2.1.7 belum publish); gerbang F tetap gagal
+#4 (npm v2.1.7 terbit 17 Des 2026); gerbang F tetap gagal
 dan dinyatakan gagal. Rincian dan kriteria keluar ada di bawah;
 kerangka RC ada di `docs/release-candidate.md`.
 
@@ -296,10 +296,11 @@ selaras versi.
 
 **Yang gagal/kurang:**
 
-- npm melayani `stellar-gatecheck@2.1.0` (terbit 16 Des 2026);
-  v2.1.7 belum publish menunggu go-ahead Zul, jadi pengguna npm
-  belum mendapat pengerasan v2.1.1–v2.1.7 — instalasi terbaru dari
-  clone. Gesekan versi ini nyata dan dinyatakan.
+- npm kini sinkron dengan repo: `stellar-gatecheck@2.1.7` terbit
+  17 Des 2026 (maintainer mzul7734, terverifikasi registry),
+  jadi pengguna npm mendapat pengerasan v2.1.1–v2.1.7 tanpa
+  clone. Video demo masih menampilkan v2.1.0 (video baru dibuat
+  terpisah, belum upload) — dinyatakan apa adanya.
 - Deklarasi TypeScript mencakup 36/36 ekspor, tetapi API dinamis
   dinyatakan permisif (`any`) — kontrak terdokumentasi tetap di
   `docs/api.md`, bukan di tipe.
@@ -313,7 +314,7 @@ selaras versi.
   dari pengguna nyata.
 
 **Kriteria keluar ke ready:** npm diterbitkan sinkron dengan versi
-repo terbaru (menunggu go-ahead Zul), cakupan tipe yang
+repo terbaru (tercapai 17 Des 2026: v2.1.7), cakupan tipe yang
 diputuskan dan dilengkapi/dinyatakan, dokumen tertinggal di atas
 diselaraskan, dan minimal satu evaluasi pengembang eksternal tercatat.
 
@@ -331,10 +332,10 @@ pengembang / 3 batch pilot / 2 integrasi SDK / 1 pilot terdokumentasi
 **Yang gagal (gerbang ini memang belum lulus):**
 
 - Pilot: **nol**. Target program adalah tujuan, bukan hasil.
-- npm: `stellar-gatecheck@2.1.0` terbit 16 Des 2026
-  (maintainer mzul7734, terverifikasi registry; v2.1.7 belum publish,
-  menunggu go-ahead maintainer) — distribusi
-  berfungsi, tetapi unduhan/pengguna belum terbukti.
+- npm: `stellar-gatecheck@2.1.7` terbit 17 Des 2026
+  (maintainer mzul7734, terverifikasi registry, dist-tag latest
+  2.1.7) — distribusi berfungsi dan sinkron dengan repo, tetapi
+  unduhan/pengguna belum terbukti.
 - CI: berjalan hijau di GitHub Actions dengan badge README yang dapat
   dirujuk pengguna (run 49726816183).
 - Tidak ada integrasi eksternal, testimoni, atau data penggunaan yang

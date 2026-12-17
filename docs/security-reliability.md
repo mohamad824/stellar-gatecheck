@@ -34,7 +34,7 @@
   mock-tested only, not wired into core verdicts), SEP-2
   federation read-only (domain-server claim); webhook has no persistent
   outbox; anomaly thresholds are labelled assumptions; pilot zero;
-  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm v2.1.0 published 2026-12-16 (v2.1.7 not yet).
+  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm v2.1.7 published 2026-12-17 (first publish v2.1.0 2026-12-16).
 - Master Upgrade P0/P1: provider retry = exponential backoff + full
   jitter + Retry-After floor (capped 30s); circuit breaker (5 final
   failures → 30s fail-fast, half-open probe); LRU-bounded cache;

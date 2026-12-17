@@ -11,8 +11,8 @@
 
 ## Quickstart
 
-- Install: `npm install stellar-gatecheck` (npm serves 2.1.0; this repo
-  is v2.1.7, not published to npm yet — 613 tests, `npm test`).
+- Install: `npm install stellar-gatecheck` (npm serves v2.1.7,
+  published 2026-12-17, maintainer mzul7734 — 613 tests, `npm test`).
 - From source: `git clone https://github.com/mohamad824/stellar-gatecheck`
   then `npm install` inside the clone.
 - Demo: `npm run demo` (exits 1 by design: the demo includes a

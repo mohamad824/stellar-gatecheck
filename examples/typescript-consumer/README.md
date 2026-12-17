@@ -14,7 +14,9 @@ npm run typecheck   # pinned typescript 5.9.3 devDependency; also a CI step
 # (no output = pass)
 ```
 
-After the npm publish, the same imports resolve from `node_modules`
-without the `paths` mapping; delete `paths`/`baseUrl` then.
+Since the npm publish (v2.1.0 2026-12-16, v2.1.7 2026-12-17), the
+same imports also resolve from `node_modules` without the `paths`
+mapping in a consumer project; this in-repo check keeps `paths` so
+it tests the declarations in the tree.
 Declarations for dynamic APIs are permissive (`any`-typed) by design —
 the documented contract lives in `docs/api.md`.

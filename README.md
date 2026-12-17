@@ -24,9 +24,9 @@ cycles, exact-BigInt exponent amount parsing, held-out #6
 measured; v2.1.5 muxed
 contract W... CAP-84 validation, SEP-8 regulated-asset detection,
 SEP-41 allowance check; v2.1.4 tech hardening; v2.1.3 Scorecard
-hardening; v2.1.2 held-out #4 gap fixes; npm still serves
-`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.7 is not
-published to npm yet, pending maintainer go-ahead; see below). Release history lives in
+hardening; v2.1.2 held-out #4 gap fixes; published on npm as
+`stellar-gatecheck@2.1.7` on 2026-12-17, maintainer mzul7734,
+registry-verified — see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
@@ -40,8 +40,8 @@ headline claim to its evidence and the exact verification: testnet
 contract `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`
 with deploy/anchor transaction hashes, repo creation date (built during
 the hackathon), held-out dataset hashes, CodeQL/Scorecard, SLSA signed
-release, and the honest limitations (pilot users: zero; npm still
-serves v2.1.0).
+release, and the honest limitations (pilot users: zero; demo
+video still shows v2.1.0).
 
 ## The problem (30 seconds)
 
@@ -105,9 +105,11 @@ MCP server for agents (`npm run mcp`, 19 tools: `gatecheck_check`,
 imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 `src/claimable.js`, …; full list in [docs/api.md](docs/api.md)).
 
-Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
-(maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`
-installs v2.1.0 — v2.1.7 in this repo is not published to npm yet).
+Published on npm: [`stellar-gatecheck@2.1.7`](https://www.npmjs.com/package/stellar-gatecheck)
+(maintainer mzul7734, published 2026-12-17, registry-verified;
+`npm install stellar-gatecheck` installs v2.1.7, the `latest`
+dist-tag. v2.1.0 was the first npm publish, 2026-12-16; the demo
+video still shows v2.1.0).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
@@ -320,7 +322,7 @@ ledger, not that the verdict was correct;
   package (CodeQL, npm audit, OpenSSF Scorecard, blind benchmark,
   OWASP ZAP, reproducible tarball — explicitly not a human audit):
   [INDEPENDENT-VALIDATION.md](INDEPENDENT-VALIDATION.md). Adoption is honestly
-  not ready: zero pilots (npm package published 2026-12-16). CI runs on GitHub Actions
+  not ready: zero pilots (npm v2.1.7 published 2026-12-17). CI runs on GitHub Actions
   (badge above; `npm ci` + `npm test` + `npm run verify:benchmarks`), and
   all 36 exports (root + 35 subpaths) carry TypeScript declarations.
 

@@ -17,8 +17,9 @@ receipt). `analyzeBatch` also returns `failureGroups`,
 { lang: "en" | "id" })` are new exports from
 `stellar-gatecheck/intelligence`. CLI adds `--explain en|id`
 (`check`, `intelligence`) and `--export-csv` (`intelligence`).
-Details: `docs/small-impactful-features.md`. npm still serves
-v2.1.0; v2.1.7 installs from source until published.
+Details: `docs/small-impactful-features.md`. v2.1.7 was
+published to npm 2026-12-17 (`npm install stellar-gatecheck`
+installs it, `latest` dist-tag).
 
 ## 2.1.4 → 2.1.6
 
@@ -38,8 +39,9 @@ server, proven non-regulated assets are unchanged, and unproven
 status is fail-closed RISKY. New read-only SEP-41
 `checkSep41Allowance` (amount + sufficiency; expiration only from
 a caller-supplied ledger). No verdict status, REST `rest@1`,
-proposal, or approval format changes. npm still serves v2.1.0;
-v2.1.6 installs from source until published.
+proposal, or approval format changes. v2.1.5/v2.1.6 were not
+published to npm individually; the npm path from v2.1.0 is
+straight to v2.1.7 (published 2026-12-17).
 
 ## 2.1.3 → 2.1.4
 
@@ -54,8 +56,9 @@ missing) is `provider_data_malformed` RISKY instead of defaulted
 (records without `account_id` keep legacy/mock tolerance); the
 split-payment repair alternative is withheld when the 100-tranche
 cap would underpay. No verdict status, REST `rest@1`, proposal, or
-approval format changes. npm still serves v2.1.0; v2.1.4 installs
-from source until published.
+approval format changes. v2.1.4 was not published to npm
+individually; the npm path from v2.1.0 is straight to v2.1.7
+(published 2026-12-17).
 
 ## 1.0.0-rc.4 → 2.0.0
 
@@ -67,9 +70,9 @@ declarations now also for `./sep41`). MCP grows 18 → 19 tools
 optional `anchorInfo` on signing handoff, never automatic anchoring).
 CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
 UNKNOWN, never a repair step or execution guarantee). Package name is
-unscoped `stellar-gatecheck`, published on npm at v2.1.0 on
-2026-12-16 (`npm install stellar-gatecheck` installs v2.1.0;
-v2.1.7 in this repo is not published to npm yet);
+unscoped `stellar-gatecheck`, first published on npm at v2.1.0 on
+2026-12-16 (`npm install stellar-gatecheck` now installs v2.1.7,
+published 2026-12-17);
 install from source also works. Evidence added, not behaviour:
 held-out benchmarks #1 (93 rows, 90.3%), #2 (198 rows, 89.9%), and
 #3 (208 rows, exact 93.8%, hash-locked before the v2.1.1 fixes),

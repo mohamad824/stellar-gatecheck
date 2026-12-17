@@ -2,7 +2,7 @@
 
 > Pasangan `docs/threat-model.md` (ancaman) — dokumen ini menyatakan
 > prinsip, invarian, dan kontrol yang diimplementasikan repo pada versi
-> **2.1.7** (npm masih v2.1.0), plus tanggung jawab operator/host. Kebijakan pelaporan ada di
+> **2.1.7** (npm v2.1.7 terbit 17 Des 2026), plus tanggung jawab operator/host. Kebijakan pelaporan ada di
 > `SECURITY.md`; laporan audit self-audit ada di `docs/security-v091.md`
 > dan `docs/security-audit.md`. Tidak ada klaim audit eksternal atau
 > siap produksi hosted.

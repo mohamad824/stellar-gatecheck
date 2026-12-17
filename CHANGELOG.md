@@ -10,8 +10,8 @@ hardening; v2.1.3 Scorecard hardening; v2.1.2 held-out #4 gap
 fixes) (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.1.7 currently; npm serves 2.1.0, published
-2026-12-16 — 2.1.7 is not published to npm yet). Metrics below are
+`package.json` (2.1.7 currently; npm serves 2.1.7, published
+2026-12-17 — first npm publish was 2.1.0 on 2026-12-16). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
 495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression, 568 at v2.1.4 after the tech-hardening tests, 583 at v2.1.5 after the muxed-W/SEP-8/allowance tests, 601 at v2.1.6 after the duplicate-reset/exponent tests, 613 at v2.1.7 after the ranked-repair/batch-intelligence tests (642 in the runner total including subtests).
@@ -20,8 +20,9 @@ Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
 
 Operator-facing features on top of the existing verdict/repair
 core. No verdict semantics change; nothing is signed or
-executed. **v2.1.7 is not published to npm yet** — npm still
-serves 2.1.0; publish waits for explicit maintainer go-ahead.
+executed. **Published to npm 2026-12-17** as
+`stellar-gatecheck@2.1.7` (`latest` dist-tag, maintainer
+mzul7734, registry-verified).
 613 tests. See `docs/release-notes-2.1.7.md` and
 `docs/small-impactful-features.md`.
 

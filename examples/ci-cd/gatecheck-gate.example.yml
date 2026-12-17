@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Published on npm as stellar-gatecheck@2.1.0 (2026-12-16).
+      # Published on npm as stellar-gatecheck@2.1.7 (2026-12-17).
       # This example installs from a clone to pin the exact commit:
       - name: Install Stellar Gatecheck (from source)
         run: |
