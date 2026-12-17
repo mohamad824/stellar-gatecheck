@@ -24,7 +24,7 @@ const mcp = read("mcp.mjs");
 
 // Current-state docs: numbers here must describe master as it is now.
 const CURRENT_DOCS = [
-  "README.md", "evidence.html", "index.html", "docs/product-overview.md",
+  "README.md", "CLAIMS.md", "evidence.html", "index.html", "docs/product-overview.md",
   "docs/deployment.md", "docs/troubleshooting.md", "docs/quality-gates.md",
   "docs/release-candidate.md", "docs/threat-model.md",
   "docs/security-reliability.md", "docs/architecture.md",
@@ -208,3 +208,30 @@ test("ground-truth totals and named npm scripts match sources", () => {
   for (const m of readme.matchAll(/\]\(([^)]+)\)/g))
     if (!m[1].startsWith("http")) assert.ok(existsSync(new URL(m[1], root)), m[1]);
 });
+
+{ // CLAIMS.md guard, folded in so declared test count stays the headline
+  const claims = read("CLAIMS.md");
+  // On-chain proof comes from data/anchor.json, not hand-typed hashes.
+  for (const v of [anchor.contractId, anchor.deployTx, anchor.uploadTx,
+    anchor.firstAnchor.anchorTx, anchor.firstAnchor.digest])
+    assert.ok(claims.includes(v), `CLAIMS anchor ${v.slice(0, 12)}…`);
+  assert.ok(claims.includes(
+    `https://stellar.expert/explorer/testnet/contract/${anchor.contractId}`));
+  // Held-out dataset hash prefixes match the files on disk.
+  for (const f of ["heldout-scenarios.json", "heldout2-scenarios.json",
+    "heldout3-scenarios.json", "heldout4-scenarios.json",
+    "heldout5-scenarios.json", "heldout6-scenarios.json"]) {
+    const hash = createHash("sha256")
+      .update(readFileSync(new URL(`data/${f}`, root))).digest("hex");
+    assert.ok(claims.includes(hash.slice(0, 8)), `CLAIMS hash ${f}`);
+  }
+  // README + evidence link the claims page; relative CLAIMS links exist.
+  assert.ok(readme.includes("[CLAIMS.md](CLAIMS.md)"), "README links CLAIMS");
+  assert.ok(evidence.includes('href="CLAIMS.md"'), "evidence links CLAIMS");
+  for (const m of claims.matchAll(/\]\(([^)]+)\)/g))
+    if (!m[1].startsWith("http"))
+      assert.ok(existsSync(new URL(m[1], root)), `CLAIMS link ${m[1]}`);
+  // Limitations stay stated, never silently dropped.
+  assert.match(claims, /Pilot users: zero/);
+  assert.match(claims, /not on npm yet/);
+}
