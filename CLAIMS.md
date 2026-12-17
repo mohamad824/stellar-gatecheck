@@ -32,6 +32,7 @@ Repo: https://github.com/mohamad824/stellar-gatecheck
 | 613 declared tests, 642 runner tests incl. subtests, all passing | CI on master (typecheck + test + verify:benchmarks) | `npm ci && npm test` in a clone (expect `tests 642 / pass 642 / fail 0`), or the CI badge/runs: https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml |
 | MCP server exposes 19 tools | `tools/list` over stdio returns 19 | `npm run mcp` and send a JSON-RPC `tools/list`, or read `examples/mcp-agent/README.md` |
 | npm package is in sync with this repo | `stellar-gatecheck@2.1.7` published 2026-12-17 (maintainer mzul7734, `latest` dist-tag, tarball shasum `37d994b13651132022643a5a9e646fe0aeb8fffb`; first publish was v2.1.0 on 2026-12-16) | `npm view stellar-gatecheck version` → `2.1.7`; `npm view stellar-gatecheck dist.shasum`; https://www.npmjs.com/package/stellar-gatecheck |
+| Demo video shows the current release (v2.1.7, 85 s) | "Stellar Gatecheck v2.1.7 — Payment Safety for AI Agents on Stellar (85s Demo)", uploaded 2026-12-17; tags: Stellar, Stellar Gatecheck, payment safety, AI agents, MCP, XDR, trustline, Soroban, x402, SEP-8, hackathon | Watch https://youtu.be/klN1d2jGaEA — verdicts, ranked repair unsigned XDR, MCP 19 tools + x402, muxed W + SEP-8, CLAIMS verify-don't-trust, pilot zero stated on screen |
 
 ## Accuracy (held-out, hash-locked before each run)
 
@@ -74,10 +75,6 @@ human audit, and pilot users are zero.
   exists yet; adoption gate F is "not ready" in
   [docs/quality-gates.md](docs/quality-gates.md). Nothing in this repo
   proves demand.
-- **Demo video is v2.1.7.** https://youtu.be/klN1d2jGaEA
-  ("Stellar Gatecheck v2.1.7 — Payment Safety for AI Agents on
-  Stellar (85s Demo)", uploaded 2026-12-17). npm and this repo are
-  both v2.1.7 (published 2026-12-17).
 - **GO is not a guarantee.** A verdict describes ledger state at the
   checked ledger; re-run immediately before signing.
 - Accuracy numbers are mock-fixture held-out sets through the real
