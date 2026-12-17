@@ -249,7 +249,11 @@ test("sep8: verdict RISKY when regulated, unchanged when proven not, RISKY when 
   const f = r.findings.find((x) => x.code === "sep8_approval_required");
   assert.ok(f);
   assert.match(f.message, /SEP-8 regulated asset/);
-  assert.ok(f.message.includes("https://approve.example.com/sep8"));
+  const serverUrl = new URL(
+    f.message.match(/approval server (\S+)/)[1]);
+  assert.equal(serverUrl.protocol, "https:");
+  assert.equal(serverUrl.host, "approve.example.com");
+  assert.equal(serverUrl.pathname, "/sep8");
   assert.match(f.message, /KYC required/);
   assert.match(f.message, /sent nothing to that server/);
   assert.match(f.fix, /tx-approve/);
@@ -340,7 +344,9 @@ test("sep8/asset: assetIntelligence signal; W issuer routed like C", async () =>
   assert.equal(r.identity.regulatedAsset.regulated, true);
   const sig = r.riskSignals.find((s) => s.code === "sep8_regulated_asset");
   assert.ok(sig && sig.severity === "high");
-  assert.match(sig.explanation, /approve\.example\.com/);
+  const sigUrl = new URL(
+    sig.explanation.match(/https:\/\/[^\s"']+/)[0]);
+  assert.equal(sigUrl.host, "approve.example.com");
   assert.deepEqual(reg.calls,
     ["https://example.com/.well-known/stellar.toml"]);
 
