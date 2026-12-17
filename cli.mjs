@@ -48,6 +48,16 @@ async function printPlan(result, plan) {
     else if (st.xdrError) console.log(`     XDR unavailable: ${st.xdrError}`);
   }
   if (plan.executionNote) console.log(`  ${plan.executionNote}`);
+  if (plan.recommendation) {
+    console.log(`  Recommended repair: ${plan.recommendation.title}`);
+    console.log(`     why: ${plan.recommendation.why}`);
+    console.log(`     caution: ${plan.recommendation.caution}`);
+  }
+  if (plan.rankedOptions?.length) {
+    console.log("  Ranked repair options:");
+    for (const o of plan.rankedOptions)
+      console.log(`    ${o.rank}. [${o.kind}] ${o.title} — score ${o.score}, risk ${o.riskScore}, ${o.stepCount} step(s), ${o.externalSigners} external signer(s)${o.signerRoles.length ? `, signers: ${o.signerRoles.join(", ")}` : ""}, fee ${o.estimatedFeeStroops} stroops, reserve ${o.reserveLockedXlm === null ? "unknown" : o.reserveLockedXlm.toFixed(7) + " XLM"}${o.recommended ? " (recommended)" : ""}`);
+  }
   for (const o of plan.advisoryOptions || []) {
     const q = o.quote || {};
     console.log(`  advisory option [${o.kind}] accepted=${o.accepted}${o.rejectionReason ? ` (${o.rejectionReason})` : ""}: ${o.label}`);
@@ -91,6 +101,10 @@ if (cmd === "check") {
       const { freshResult: _fr, ...planPub } = plan;
       if (json) console.log(JSON.stringify({ result: pub, plan: planPub, planReceipt: await repairReceipt(plan, client.network) }, null, 2));
       else { print([pub]); await printPlan(freshResult, plan); }
+    } else if (opt("--explain")) { const { explainVerdict } = await import("./src/intelligence.js");
+      const ex = explainVerdict(pub, { lang: opt("--explain") });
+      if (json) console.log(JSON.stringify({ result: pub, explanation: ex }, null, 2));
+      else { print([pub]); console.log(`\n${ex.headline}`); for (const par of ex.paragraphs) console.log(`  ${par}`); console.log(`  next: ${ex.nextAction}`); }
     } else print([pub]);
     process.exitCode = results[0].status === "GO" || results[0].status === "RISKY" ? 0 : 1;
   } catch (e) {
@@ -237,12 +251,16 @@ if (cmd === "check") {
   console.log(JSON.stringify(await assetIntelligence(client, code, issuer || "",
     { dynamicIssuerVerification: !args.includes("--no-verify-issuer") }), null, 2));
 } else if (cmd === "intelligence") {
-  const { analyzeBatch } = await import("./src/intelligence.js");
-  if (!args[1]) { console.error("usage: node cli.mjs intelligence payments.csv [--testnet]"); process.exit(2); }
+  const { analyzeBatch, batchIntelligenceCsv, explainVerdict } = await import("./src/intelligence.js");
+  if (!args[1]) { console.error("usage: node cli.mjs intelligence payments.csv [--testnet] [--export-csv f] [--explain en|id]"); process.exit(2); }
   const inputs = parseCsv(readFileSync(args[1], "utf8"));
   const results = await gatecheckBatch(inputs, client, { includeContext: true });
   const batch = buildBatchRepairPlan(results, repairOpts());
-  console.log(JSON.stringify({ summary: summarize(results), intelligence: analyzeBatch(results, batch.plans), repairCounts: batch.counts }, null, 2));
+  const intelligence = analyzeBatch(results, batch.plans);
+  if (opt("--export-csv")) { const { writeFileSync } = await import("node:fs"); writeFileSync(opt("--export-csv"), batchIntelligenceCsv(intelligence)); console.error(`intelligence CSV written: ${opt("--export-csv")}`); }
+  const explainLang = opt("--explain");
+  console.log(JSON.stringify({ summary: summarize(results), intelligence, repairCounts: batch.counts,
+    ...(explainLang ? { explanations: results.map((r) => explainVerdict(r, { lang: explainLang })) } : {}) }, null, 2));
   process.exitCode = results.some((r) => r.status === "WILL_FAIL") ? 1 : 0;
 } else if (cmd === "optimize") {
   const { optimizeBatch, batchOptimizerCsv, batchManifest } = await import("./src/batch-optimizer.js");
@@ -279,7 +297,7 @@ if (cmd === "check") {
   node cli.mjs demo
   node cli.mjs simulate-savings [--preset measured_sample_floor|sdp_operator_illustrative|new_recipient_batch_illustrative] [--failure-rate 0.05]
   node cli.mjs sdp-gate disbursement.csv [CODE:ISSUER] [--source G...] [--manifest out.csv]
-  node cli.mjs asset CODE:ISSUER [--no-verify-issuer] | intelligence payments.csv | optimize payments.csv [--export-json f] [--export-csv f] [--manifest f] | failures | rest [port]
+  node cli.mjs asset CODE:ISSUER [--no-verify-issuer] | intelligence payments.csv [--export-csv f] [--explain en|id] | optimize payments.csv [--export-json f] [--export-csv f] [--manifest f] | failures | rest [port]
 
 CSV columns: destination,asset_code,asset_issuer,amount,memo,source (source optional)
 No keys, no signing, no custody. Ledger reads are keyless (Horizon provider; Stellar RPC via SDK).`);
