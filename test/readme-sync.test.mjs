@@ -84,6 +84,16 @@ test("version/engine agree across package, lockfile, src, README, evidence", () 
         `${rel} states ${n} tests, declared ${declared} (master = tag)`);
     if (stated.length) assert.ok(stated.includes(declared), `${rel} states current count`);
   }
+  // INDEPENDENT-VALIDATION head states current state before history.
+  const validation = read("INDEPENDENT-VALIDATION.md");
+  const vHead = validation.split("## Historical snapshot")[0];
+  assert.ok(vHead.includes("## Current state"), "validation current-state head");
+  assert.ok(vHead.includes(`v${pkg.version}`), "validation head version");
+  assert.ok(vHead.includes(`${declared} declared tests`), "validation head count");
+  assert.ok(vHead.includes("NOT an") && vHead.includes("independent human audit"),
+    "validation head not-a-human-audit");
+  assert.ok(vHead.includes("pilot users are still zero"), "validation head pilot zero");
+  assert.ok(vHead.includes("CLAIMS.md"), "validation head claims link");
   // Historical records keep the previous tag's count (479 at v2.0.1)
   // and must carry the reconciliation to the current count.
   for (const rel of ["CHANGELOG.md", `docs/release-notes-${pkg.version}.md`]) {
@@ -238,3 +248,4 @@ test("ground-truth totals and named npm scripts match sources", () => {
   assert.match(claims, /stellar-gatecheck@2\.1\.7` published 2026-12-17/);
   assert.doesNotMatch(claims, /not on npm yet/);
 }
+

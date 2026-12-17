@@ -1,4 +1,29 @@
-# Independent validation — automated package (2026-12-16)
+# Independent validation — automated package
+
+## Current state (2026-12-17)
+
+- **Version:** v2.1.7 — 613 declared tests, 642 runner total.
+- **Blind benchmark:** held-out #6 exact 93.5% (misses published in
+  `docs/heldout-benchmark-6.md`); held-out #4's 73.4% / recall 71.1%
+  remains published below as found.
+- **Security tooling:** CodeQL 0 open alerts; OpenSSF Scorecard
+  6.9/10.
+- **Distribution:** npm `stellar-gatecheck@2.1.7` live on the
+  registry (maintainer mzul7734); demo video v2.1.7:
+  https://youtu.be/klN1d2jGaEA
+- **Verify every claim:** [CLAIMS.md](CLAIMS.md) maps each headline
+  claim to its repository, transaction-hash, or demo evidence.
+- **Limits, stated plainly:** this is **automated validation, NOT an
+  independent human audit**. No external reviewer has audited this
+  code; pilot users are still zero.
+
+The table below is the historical snapshot of the first automated
+validation package run on 2026-12-16 (v2.1.2, 517 tests, Scorecard
+3.7/10 at that commit), followed by chronological addenda. Numbers
+in the snapshot describe that dated run, not the current state
+above.
+
+## Historical snapshot (2026-12-16)
 
 Free automated validation re-run on 2026-12-16 against master commit
 **`a2028a6139a326398716fe4a77e0b29f2a64d0d1`** (v2.1.2, 517 tests =
