@@ -30,6 +30,8 @@ and [`docs/integration-guide.md`](../docs/integration-guide.md).
 | `consumer-xdr-json.mjs` | CLI consumer | Runs `check --repair --xdr --json` as an external integrator, parses stdout JSON, decodes unsigned XDR (live mainnet read-only) |
 | `consumer-xdr-consistency.mjs` | CLI + MCP consumer | Same payment via CLI JSON and MCP `gatecheck_repair`; decoded XDR operations must match semantically (sequence/timebounds excluded) |
 | `host-approval.mjs` | Host approval | Host Ed25519 key signs the canonical approval payload; forged approval rejected; prints the `GATECHECK_APPROVAL_PUBLIC_KEY_B64` to configure MCP |
+| `agentic-payments-preflight.mjs` | Agentic payments (x402/MPP) | **Offline fixture, self-built — not an official x402/MPP/Stellar integration.** Preflight of x402-style payment requirements (asset/recipient/amount/facilitator) before any authorization entry is signed, plus an MPP-style session-cap check. See [`docs/agentic-payments.md`](../docs/agentic-payments.md) |
+| `sdp-mixed-addresses.mjs` + `sdp-mixed-addresses.csv` | SDP disbursement | **Offline fixture.** SDP-style CSV with mixed G/M/C/W wallet addresses checked row by row; expected verdicts below |
 
 ## Verified run commands (2026-12-17, live mainnet read-only)
 
@@ -42,6 +44,31 @@ node examples/rest-client.mjs
 # MCP: stdio server, 19 tools (tools/list verified)
 npm run mcp
 ```
+
+## Offline agentic-payments examples (fixture, no network)
+
+```bash
+node examples/agentic-payments-preflight.mjs
+node examples/sdp-mixed-addresses.mjs
+```
+
+Expected `agentic-payments-preflight.mjs` outcome (exit 0, assertions
+inside the script): good x402-style requirements →
+`PREFLIGHT_PASS_HOST_MAY_SIGN` (the host may proceed to its own signing
+step; Gatecheck signs nothing); look-alike USDC issuer, non-allowlisted
+facilitator, and amount above the per-transaction cap →
+`BLOCK_DO_NOT_SIGN`; MPP-style session charges of 0.4 USDC against a
+1 USDC session cap → `ALLOW`, `ALLOW`, `DENY` (cumulative 1.2 would
+exceed the cap).
+
+Expected `sdp-mixed-addresses.mjs` outcome (exit 0) on current master:
+
+| Row | Address kind | Expected verdict |
+|---|---|---|
+| `mixed-g` | G classic account | `GO` (fixture trustline) |
+| `mixed-m` | M muxed account | `GO` (base-account fixture, `muxed_destination` noted) |
+| `mixed-c` | C contract | `WILL_FAIL` (`contract_destination_not_classic_payment`) |
+| `mixed-w` | W muxed contract (CAP-84) | `WILL_FAIL` (`invalid_destination`) — the classic gatecheck path does not accept W destinations on current master; this is stated as-is, not GO, and changes only when W support lands in the core |
 
 These are self-built integration examples against live Horizon/fixture
 data — not third-party integrations, and no production user is claimed.
