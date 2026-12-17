@@ -243,7 +243,8 @@ test("ground-truth totals and named npm scripts match sources", () => {
       assert.ok(existsSync(new URL(m[1], root)), `CLAIMS link ${m[1]}`);
   // Limitations stay stated, never silently dropped; npm sync stated.
   assert.match(claims, /Pilot users: zero/);
-  assert.match(claims, /Demo video is v2\.1\.7/);
+  assert.match(claims, /Demo video shows the current release \(v2\.1\.7/);
+  assert.ok(claims.indexOf('Demo video shows') < claims.indexOf('## Limitations'), 'video row is a verified claim, not a limitation');
   assert.match(claims, /youtu\.be\/klN1d2jGaEA/);
   assert.match(claims, /stellar-gatecheck@2\.1\.7` published 2026-12-17/);
   assert.doesNotMatch(claims, /not on npm yet/);
