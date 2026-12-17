@@ -367,8 +367,7 @@ registry after publish: `latest` dist-tag = 2.1.7, tarball shasum
 tarball, maintainer mzul7734, and a clean-directory
 `npm install stellar-gatecheck` runs the CLI at `--version`
 2.1.7. First npm publish was v2.1.0 on 2026-12-16; v2.1.1–v2.1.6
-were not published individually. The uploaded demo video still
-shows v2.1.0; a new video is being made separately and is not
-uploaded yet. No code, verdict semantics, or benchmark evidence
+were not published individually. The uploaded demo video shows
+v2.1.7 (https://youtu.be/klN1d2jGaEA, uploaded 2026-12-17). No code, verdict semantics, or benchmark evidence
 changed with the publish; pilot users are still zero, and this
 remains automated validation, not an independent human audit.
