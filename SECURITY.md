@@ -83,9 +83,9 @@ Related: [independent validation](INDEPENDENT-VALIDATION.md),
 
 Only the latest 2.1.x release / latest commit on the default branch
 is supported. Pin a commit or tag if you embed the SDK, and re-run
-`npm test` after updating. npm serves `stellar-gatecheck@2.1.0`
-(published 2026-12-16, maintainer mzul7734); v2.1.7 is not published
-to npm yet.
+`npm test` after updating. npm serves `stellar-gatecheck@2.1.7`
+(published 2026-12-17, maintainer mzul7734, registry-verified;
+first npm publish was v2.1.0 on 2026-12-16).
 
 ## Approval & host identity (v0.8.1)
 
@@ -128,8 +128,8 @@ plan, prioritized operator actions, and a formula-injection-
 defended CSV summary; `explainVerdict` renders a verdict in
 plain English or Indonesian for the human approver (GO is
 explicitly not a guarantee). No verdict semantics change;
-nothing is signed or executed. Not published to npm yet (npm
-serves v2.1.0).
+nothing is signed or executed. Published to npm 2026-12-17
+(`stellar-gatecheck@2.1.7`, maintainer mzul7734).
 
 ## v2.1.6
 

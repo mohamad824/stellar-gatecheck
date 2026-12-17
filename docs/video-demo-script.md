@@ -1,5 +1,13 @@
 # Video demo script — Stellar Gatecheck (75–90 seconds)
 
+> Status 2026-12-17: the uploaded demo video
+> (https://youtu.be/SiaqKQJXb9A) shows **v2.1.0** and was recorded
+> from this script; statements in the script below about npm
+> ("not published", "v2.1.0 on npm") describe that cut. Since then
+> v2.1.7 was published to npm (2026-12-17, maintainer mzul7734).
+> A new video is being made separately and is **not uploaded yet**
+> — do not describe the current video as showing v2.1.7.
+
 Final shooting script for the hackathon demo video. Target runtime
 **≈85 seconds** at a normal speaking pace (~150 words/minute; the
 narration below is ~185 words ≈ 74 seconds of speech, leaving room

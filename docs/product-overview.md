@@ -6,9 +6,9 @@
 > v2.1.7 adalah fitur operator (ranked repair, batch
 > intelligence+, explain EN/ID) di atas v2.1.6 reset
 > duplikat/eksponen/held-out #6, v2.1.5 muxed W/SEP-8/allowance,
-> dan pengerasan teknis v2.1.4/v2.1.3/v2.1.2/v2.1.0 rename; npm masih
-> melayani `stellar-gatecheck@2.1.0` terbit 16 Des 2026 (maintainer
-> mzul7734), v2.1.7 belum publish,
+> dan pengerasan teknis v2.1.4/v2.1.3/v2.1.2/v2.1.0 rename; npm
+> melayani `stellar-gatecheck@2.1.7` terbit 17 Des 2026 (maintainer
+> mzul7734, terverifikasi registry),
 > belum mempunyai pilot
 > yang terdokumentasi, dan tidak diklaim siap produksi sebagai layanan
 > hosted.
@@ -78,7 +78,7 @@ ke arah mana pun); tanpa `source`, pengirim tidak diperiksa.
 |---|---|---|
 | Web statis | `index.html`, `app.js`, `styles.css`, modul `src/` | Browser memanggil Horizon langsung (keyless, CORS). XDR dibangun dengan SDK yang dimuat dari CDN jsDelivr versi 17.5.0 di `app.js`; tidak ada proxy/API key. Repo menyatakan demo di GitHub Pages; audit ini tidak memverifikasi ketersediaan live-nya. |
 | CLI | `cli.mjs` | Perintah: `check`, `path-quote`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, plus `--version`/`--help`. Exit code 1 bila ada `WILL_FAIL`/`ERROR` pada batch; `demo` keluar 1 secara desain. |
-| SDK/library | `package.json` `exports` (root + 35 subpath) | Diimpor dari npm (`stellar-gatecheck@2.1.0`, terbit 16 Des 2026, maintainer mzul7734; v2.1.7 belum publish) atau clone repo. |
+| SDK/library | `package.json` `exports` (root + 35 subpath) | Diimpor dari npm (`stellar-gatecheck@2.1.7`, terbit 17 Des 2026, maintainer mzul7734) atau clone repo. |
 | MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 19 tool; policy gate server-side opt-in (`GATECHECK_POLICY_PATH`); read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
 | REST | `src/rest.js`, skema `stellar-gatecheck/rest@1` | 10 route (`GET /health`, `GET /v1/schema`, 8 route `POST /v1/...`). Bind default loopback; bind non-loopback tanpa token ditolak. Ini server yang dijalankan operator sendiri, bukan layanan hosted yang disediakan proyek. |
 | Contoh integrasi | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Contoh SDP **bukan plugin resmi SDF** dan tidak mempunyai akses ke instans SDP produksi. |

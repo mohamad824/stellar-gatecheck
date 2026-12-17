@@ -16,7 +16,7 @@ official Stellar, x402, or MPP integration claim.
 ## Quickstart
 
 ```bash
-npm install stellar-gatecheck   # npm may lag the repo; check package.json
+npm install stellar-gatecheck   # v2.1.7, published 2026-12-17 (maintainer mzul7734)
 npm run mcp                     # MCP server, stdio JSON-RPC 2.0, 19 tools
 node examples/agentic-payments-preflight.mjs  # offline x402/MPP fixture
 node examples/sdp-mixed-addresses.mjs         # offline G/M/C/W SDP CSV

@@ -231,7 +231,9 @@ test("ground-truth totals and named npm scripts match sources", () => {
   for (const m of claims.matchAll(/\]\(([^)]+)\)/g))
     if (!m[1].startsWith("http"))
       assert.ok(existsSync(new URL(m[1], root)), `CLAIMS link ${m[1]}`);
-  // Limitations stay stated, never silently dropped.
+  // Limitations stay stated, never silently dropped; npm sync stated.
   assert.match(claims, /Pilot users: zero/);
-  assert.match(claims, /not on npm yet/);
+  assert.match(claims, /Demo video is v2\.1\.0/);
+  assert.match(claims, /stellar-gatecheck@2\.1\.7` published 2026-12-17/);
+  assert.doesNotMatch(claims, /not on npm yet/);
 }

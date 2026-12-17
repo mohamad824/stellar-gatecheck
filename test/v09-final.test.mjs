@@ -170,7 +170,7 @@ test("v09 version consistency: all surfaces at current version, framing + adopti
       "docs/security-audit.md"])
     assert.match(read(doc), /0\.9\.0/, doc);
   assert.match(read("docs/npm-publishing.md"),
-    /Published v2\.1\.0.*2026-12-16/s);
+    /Published v2\.1\.7.*2026-12-17/s);
   assert.match(read("mcp.mjs"), /GATECHECK_NONCE_STORE_PATH/);
   const { REST_DEFAULT_VERSION } = await import("../src/rest.js");
   assert.equal(REST_DEFAULT_VERSION, VERSION);

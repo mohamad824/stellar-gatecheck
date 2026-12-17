@@ -2,9 +2,10 @@
 
 Operator-facing features on top of the existing verdict/repair
 core. None of them changes verdict semantics, signs anything, or
-executes a payment. **v2.1.7 is not published to npm yet** — npm
-still serves 2.1.0 (published 2026-12-16, maintainer mzul7734);
-publish waits for explicit maintainer go-ahead. Details:
+executes a payment. **Published to npm 2026-12-17** as
+`stellar-gatecheck@2.1.7` (`latest` dist-tag, maintainer
+mzul7734, registry-verified; first npm publish was v2.1.0 on
+2026-12-16). Details:
 `docs/small-impactful-features.md`.
 
 - Ranked auto-repair suggestions (`src/repair.js`):

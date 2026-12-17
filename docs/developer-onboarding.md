@@ -28,7 +28,7 @@ node cli.mjs batch sample-payments.csv --json   # exit 1 if any row WILL FAIL
 
 | You are building… | Use | Start at |
 |---|---|---|
-| A JS/TS app or service | SDK (`npm install stellar-gatecheck`, published 2026-12-16; clone paths also work) | [integration-guide.md](integration-guide.md#javascript--typescript-sdk) |
+| A JS/TS app or service | SDK (`npm install stellar-gatecheck`, v2.1.7 published 2026-12-17; clone paths also work) | [integration-guide.md](integration-guide.md#javascript--typescript-sdk) |
 | A payment gateway / payout backend | Gateway gate example | `examples/payment-gateway.mjs` |
 | A wallet | SEP-7 link + unsigned-XDR handoff | `examples/wallet-handoff.mjs` |
 | An SDP disbursement flow | SDP gate adapter example | `examples/sdp-gate.mjs` |

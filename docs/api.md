@@ -6,9 +6,9 @@ rejected by validation).
 
 ## SDK (package exports)
 
-> Published on npm as `stellar-gatecheck@2.1.0` (2026-12-16):
-> `npm install stellar-gatecheck` installs v2.1.0; this repo is
-> v2.1.7, not published to npm yet. The examples below import from
+> Published on npm as `stellar-gatecheck@2.1.7` (2026-12-17,
+> maintainer mzul7734): `npm install stellar-gatecheck` installs
+> v2.1.7. The examples below import from
 > clone paths so they also run from a source checkout; the same
 > specifiers work as package subpaths after install.
 

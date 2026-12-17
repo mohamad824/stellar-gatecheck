@@ -10,6 +10,6 @@
   imports every subpath, in CI.
 - The example imports from relative clone paths (`../../src/core.js`)
   so it runs inside the repo without installing; the published package
-  is `stellar-gatecheck@2.1.0` on npm (2026-12-16).
+  is `stellar-gatecheck@2.1.7` on npm (2026-12-17).
 - Replace the placeholder `G...` addresses before running; the example is
   illustrative and is not executed by the test suite.

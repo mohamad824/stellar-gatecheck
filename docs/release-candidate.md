@@ -1,7 +1,7 @@
 # Kerangka Release Candidate v1.0.0-rc — Stellar Gatecheck
 
 > Dokumen ini adalah **kerangka** menuju calon rilis `v1.0.0-rc`, bukan
-> pengumuman bahwa RC itu ada. Versi repo saat ini **2.1.7** (ranked repair/batch intelligence+/explain EN/ID di atas v2.1.6 reset duplikat/eksponen/held-out #6 dan v2.1.5 muxed W/SEP-8/allowance; npm masih v2.1.0 terbit 16 Des 2026, v2.1.7 belum publish; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
+> pengumuman bahwa RC itu ada. Versi repo saat ini **2.1.7** (ranked repair/batch intelligence+/explain EN/ID di atas v2.1.6 reset duplikat/eksponen/held-out #6 dan v2.1.5 muxed W/SEP-8/allowance; npm v2.1.7 terbit 17 Des 2026; kerangka RC di bawah adalah catatan historis rc.1–rc.8); tag `v1.0.0-rc.8` terpisah dari
 > `v1.0.0-rc.4`/`v1.0.0-rc.3`/`v1.0.0-rc.2`/`v1.0.0-rc.1`/`v0.9.3` (semua preserved); tidak ada
 > publikasi npm, pilot, atau klaim siap produksi yang dibuat oleh
 > dokumen ini. Penilaian gerbang ada di
@@ -13,7 +13,7 @@
 |---|---|---|
 | Library/prototipe yang dijalankan sendiri dari clone (CLI, SDK, MCP lokal, REST loopback) | **Conditionally ready** | 613 tes lulus di master v2.1.7, ground truth seeded 54/54 + signer 3/3 + SEP-41 23/23 terpisah, benchmark per-tier (mock 92,19% run ulang 17 Des 2026/testnet 96,15% preserved) + held-out #1–#6 dengan miss diterbitkan (#4 blind 192 baris exact 73,4% (51 miss), #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan), #6 216 baris exact 93,5%, precision 97,6%, recall 94,5%, F1 96,0% (14 miss diterbitkan)), verify:benchmarks 144 checks, hardening fail-closed terdokumentasi. Syarat: operator memahami batas di `docs/threat-model.md` dan tanggung jawab host di `docs/security-model.md`. |
 | Layanan hosted multi-pengguna | **Not ready** | Tidak ada deployment hosted, manifest, TLS bawaan, multi-tenancy, SLO, uji beban/soak, observabilitas, atau CI yang berjalan dari repo. REST adalah server operator-sendiri dengan limit per-proses/per-IP. |
-| Distribusi npm | **Ready** | `stellar-gatecheck@2.1.0` terbit 16 Des 2026, maintainer mzul7734, terverifikasi registry (dist-tag latest 2.1.0; v2.1.7 belum publish, menunggu go-ahead maintainer). Unduhan/pengguna belum terbukti. |
+| Distribusi npm | **Ready** | `stellar-gatecheck@2.1.7` terbit 17 Des 2026, maintainer mzul7734, terverifikasi registry (dist-tag latest 2.1.7; terbit pertama v2.1.0 16 Des 2026). Unduhan/pengguna belum terbukti. |
 | Integrasi SDP produksi | **Not ready / not verified** | Adapter contoh, bukan plugin resmi SDF; tidak ada akses instans SDP produksi dan tidak ada pilot operator. |
 | Agen yang membayar otonom tanpa manusia | **Not ready** | Alur dirancang berhenti pada persetujuan manusia; modul tidak dapat membuktikan identitas manusia (batas host). Handoff tanpa host yang membatasi atestasi tidak aman untuk diklaim otonom. |
 | Audit claimable sebagai alat analisis | **Conditionally ready** | Klasifikasi konservatif, fuzz dan ground truth 12/12 tercatat, scan mainnet ber-provenance. `UNKNOWN` tetap mungkin; nilai aset tidak dihargai. |

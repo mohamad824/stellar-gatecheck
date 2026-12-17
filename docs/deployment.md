@@ -1,7 +1,7 @@
 # Deployment — Stellar Gatecheck
 
-> Keadaan repo pada versi **2.1.7** (npm masih v2.1.0 terbit 16 Des
-> 2026; v2.1.7 belum publish). Dokumen ini menjelaskan mode jalan
+> Keadaan repo pada versi **2.1.7** (npm v2.1.7 terbit 17 Des
+> 2026, maintainer mzul7734). Dokumen ini menjelaskan mode jalan
 > yang benar-benar ada di repo dan batasnya. **Tidak ada layanan hosted
 > yang disediakan proyek, tidak ada
 > Dockerfile/compose/manifest platform.** CI proyek berjalan di GitHub Actions (`.github/workflows/ci.yml`: typecheck + tes + verify:benchmarks).
@@ -29,7 +29,7 @@
   `https://soroban-testnet.stellar.org`) dengan SDK yang diinjeksikan
   pemanggil. Pembacaan ledger keyless; tidak ada API key produk.
 - Satu dependensi runtime `@stellar/stellar-sdk ^17.5.0` (override axios
-  1.22.0). `npm install stellar-gatecheck` (v2.1.0 terbit 16 Des 2026; v2.1.7 belum publish) atau `npm install` dari clone.
+  1.22.0). `npm install stellar-gatecheck` (v2.1.7 terbit 17 Des 2026) atau `npm install` dari clone.
 
 ```bash
 git clone https://github.com/mohamad824/stellar-gatecheck
@@ -169,7 +169,7 @@ clone sampai publikasi npm ber-scope diumumkan.
 
 Hanya rilis/commit terbaru di branch default yang didukung
 (`SECURITY.md`). Embedder sebaiknya pin tag/commit (tag yang ada di repo:
-`v0.8.1`, `v0.9.0`–`v0.9.3`, `v1.0.0-rc.1`–`v1.0.0-rc.8`, `v2.0.0`, `v2.0.1`, `v2.0.2`, `v2.0.3`, `v2.1.0`, `v2.1.1`, `v2.1.3`, `v2.1.4`, `v2.1.5`, `v2.1.6`, `v2.1.7`; v2.1.7 belum publish npm),
+`v0.8.1`, `v0.9.0`–`v0.9.3`, `v1.0.0-rc.1`–`v1.0.0-rc.8`, `v2.0.0`, `v2.0.1`, `v2.0.2`, `v2.0.3`, `v2.1.0`, `v2.1.1`, `v2.1.3`, `v2.1.4`, `v2.1.5`, `v2.1.6`, `v2.1.7`; v2.1.7 terbit di npm 17 Des 2026),
 membaca `CHANGELOG.md` dan `docs/migration-guide.md`, lalu menjalankan
 `npm test`. Rollback adalah kembali ke pin sebelumnya; tidak ada migrasi
 data produk selain format nonce store JSONL dan skema `rest@1` yang
