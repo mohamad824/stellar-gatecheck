@@ -1,4 +1,4 @@
-# Error code reference (through 2.1.4)
+# Error code reference (through 2.1.5)
 
 Stable machine-readable codes across web, CLI, SDK, MCP, and REST.
 Finding `code` values and verdict statuses are additive within a

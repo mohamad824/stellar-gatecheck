@@ -1,6 +1,6 @@
 # Integration examples
 
-Install from npm: `npm install stellar-gatecheck` (`stellar-gatecheck@2.1.0` published on npm 2026-12-16, maintainer mzul7734, registry-verified; repo v2.1.4 not on npm yet). Or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone.
+Install from npm: `npm install stellar-gatecheck` (`stellar-gatecheck@2.1.0` published on npm 2026-12-16, maintainer mzul7734, registry-verified; repo v2.1.5 not on npm yet). Or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone.
 
 ```bash
 git clone https://github.com/mohamad824/stellar-gatecheck
@@ -61,14 +61,14 @@ facilitator, and amount above the per-transaction cap →
 1 USDC session cap → `ALLOW`, `ALLOW`, `DENY` (cumulative 1.2 would
 exceed the cap).
 
-Expected `sdp-mixed-addresses.mjs` outcome (exit 0) on current master:
+Expected `sdp-mixed-addresses.mjs` outcome (exit 0) on current master (v2.1.5):
 
 | Row | Address kind | Expected verdict |
 |---|---|---|
 | `mixed-g` | G classic account | `GO` (fixture trustline) |
 | `mixed-m` | M muxed account | `GO` (base-account fixture, `muxed_destination` noted) |
 | `mixed-c` | C contract | `WILL_FAIL` (`contract_destination_not_classic_payment`) |
-| `mixed-w` | W muxed contract (CAP-84) | `WILL_FAIL` (`invalid_destination`) — the classic gatecheck path does not accept W destinations on current master; this is stated as-is, not GO, and changes only when W support lands in the core |
+| `mixed-w` | W muxed contract (CAP-84) | `WILL_FAIL` (`muxed_contract_destination_not_classic_payment`) — W is validated (StrKey checksum + muxed id preserved on the verdict/receipt), but a classic payment cannot pay a muxed contract; the SEP-41/SAC rail is the path for W destinations. Stated as-is, not GO |
 
 These are self-built integration examples against live Horizon/fixture
 data — not third-party integrations, and no production user is claimed.

@@ -17,15 +17,15 @@ The name is now registered to maintainer mzul7734.
 
 ## State of the repo
 
-Master at v2.1.4 carries the unscoped name so the package is ready to
-publish without further edits. **v2.1.4 is not published to npm
+Master at v2.1.5 carries the unscoped name so the package is ready to
+publish without further edits. **v2.1.5 is not published to npm
 yet** — publish waits for explicit maintainer go-ahead; npm still
 serves v2.1.0 as `latest`.
 
 - `package.json` / `package-lock.json` name: `stellar-gatecheck`,
-  version `2.1.4`.
+  version `2.1.5`.
 - `"publishConfig": {"access": "public"}` — unscoped packages are
-  public by default; the config is kept explicit. v2.1.4 takes the
+  public by default; the config is kept explicit. v2.1.5 takes the
   `latest` dist-tag when published.
 - The `bin` name is also `stellar-gatecheck`.
 - `files` allowlist already carries `CHANGELOG.md`, `README.md`,
@@ -36,7 +36,7 @@ serves v2.1.0 as `latest`.
 - Package page: https://www.npmjs.com/package/stellar-gatecheck
 
 **Published (v2.1.0).** `npm install stellar-gatecheck` installs
-v2.1.0; v2.1.4 installs from source until it is published.
+v2.1.0; v2.1.5 installs from source until it is published.
 
 Pre-publish evidence (16 Dec 2026): The TypeScript consumer project in
 `examples/typescript-consumer/` imports all 36 exports under

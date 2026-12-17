@@ -78,13 +78,13 @@ Related: [independent validation](INDEPENDENT-VALIDATION.md),
 
 | Version | Supported |
 |---|---|
-| 2.1.x (latest: v2.1.4) | Yes |
+| 2.1.x (latest: v2.1.5) | Yes |
 | < 2.1.0 | No |
 
 Only the latest 2.1.x release / latest commit on the default branch
 is supported. Pin a commit or tag if you embed the SDK, and re-run
 `npm test` after updating. npm serves `stellar-gatecheck@2.1.0`
-(published 2026-12-16, maintainer mzul7734); v2.1.4 is not published
+(published 2026-12-16, maintainer mzul7734); v2.1.5 is not published
 to npm yet.
 
 ## Approval & host identity (v0.8.1)
@@ -112,6 +112,20 @@ host-provided `{has, consume}` store with atomic consume) to
 server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
+
+## v2.1.5
+
+Muxed-W / SEP-8 / allowance release (583 declared tests; 612 in the
+runner total including subtests): W... muxed contract addresses
+(CAP-84) validated dependency-free, classic payment to W rejected
+explicitly (`muxed_contract_destination_not_classic_payment`, muxed
+id preserved), SEP-41 path accepts W; SEP-8 regulated-asset
+detection from stellar.toml (`regulated`/`approval_server`/
+`approval_criteria`, strict types) verdicts RISKY
+`sep8_approval_required` and sends nothing to the approval server;
+`checkSep41Allowance` read-only. Also fixes an `isMuxedAddress`
+raw-length bug that rejected every valid M... address. Not
+published to npm yet (npm serves v2.1.0).
 
 ## v2.1.4
 
