@@ -227,18 +227,61 @@ export const fmtStroops = (v) => {
 };
 // USER-INPUT amount parser, deliberately separate from toStroops:
 // toStroops is the PROVIDER-data parser (balances/limits/liabilities
-// from Horizon/RPC) and stays strict — a provider balance of "5." or
-// "+5" is malformed data, never canonicalized into trust. Operator
-// input (CLI/CSV/API/SDP amounts) additionally accepts the two
-// harmless spellings spreadsheets and humans produce — a leading
-// "+" and a trailing decimal point ("5.", "+5", "+5.", "+.5") — and
-// canonicalizes them to the plain decimal every consumer then sees.
-// Exponent notation ("1e3"), signs other than leading +, thousands
-// separators and >7 fraction digits stay rejected in both parsers.
+// from Horizon/RPC) and stays strict plain-decimal — a provider
+// balance of "5.", "+5" or "1e2" is malformed data, never
+// canonicalized into trust. Operator input (CLI/CSV/API/SDP
+// amounts) additionally accepts the spellings spreadsheets and
+// humans produce — a leading "+", a trailing decimal point
+// ("5.", "+5", "+5.", "+.5") and exponent notation ("1e2",
+// "3.21e2", "1E-7") — and canonicalizes them to the plain decimal
+// every consumer then sees, so duplicate identity and receipts are
+// representation-independent ("1e1" duplicates "10").
+// Exponent form is parsed EXACTLY with BigInt only (no Number /
+// parseFloat anywhere in the path): mantissa digits as one BigInt,
+// the decimal exponent applied as an integer power-of-ten shift,
+// and the result must be a whole number of stroops within int64.
+// Sub-stroop results ("1e-8", "1.5e-7"), results above int64
+// stroops ("1e100"), negative amounts and malformed exponents are
+// rejected. Work is bounded BEFORE any BigInt power: total length
+// <= 40, mantissa digits <= 32, exponent digits <= 4 and
+// |exponent| <= 40, so "1e1000000" is rejected by inspection and
+// never computed (no exponent DoS). Signs other than a leading +
+// and thousands separators stay rejected in both parsers; plain
+// form keeps the <=7 fraction-digit rule (exponent form may carry
+// more mantissa fraction digits only when the shifted value still
+// resolves to whole stroops, e.g. "1.00000001e1" = 100000001
+// stroops).
+const EXPONENT_AMOUNT =
+  /^\+?(?:(\d+)(?:\.(\d*))?|\.(\d+))[eE]([+-]?\d+)$/;
 export function parseInputAmountStroops(x) {
   if (typeof x !== "string" && typeof x !== "number" && typeof x !== "bigint")
     return null;
   let s = String(x).trim();
+  if (s.length > 40) return null;
+  const m = EXPONENT_AMOUNT.exec(s);
+  if (m) {
+    const whole = m[1] ?? "0";
+    const frac = m[2] ?? m[3] ?? "";
+    const digits = whole + frac;
+    if (digits.length > 32 || m[4].replace(/^[+-]/, "").length > 4)
+      return null;
+    const exponent = Number(m[4]); // <=4 digits: exact, bounded above
+    if (!Number.isInteger(exponent) || Math.abs(exponent) > 40)
+      return null;
+    const mantissa = BigInt(digits);
+    if (mantissa === 0n) return 0n;
+    // stroops = mantissa * 10^(exponent - fracDigits + 7)
+    const shift = exponent - frac.length + 7;
+    let stroops;
+    if (shift >= 0) {
+      stroops = mantissa * 10n ** BigInt(shift);
+    } else {
+      const divisor = 10n ** BigInt(-shift);
+      if (mantissa % divisor !== 0n) return null; // sub-stroop
+      stroops = mantissa / divisor;
+    }
+    return stroops > MAX_STROOPS ? null : stroops;
+  }
   if (s.startsWith("+")) s = s.slice(1);
   if (/^\d+\.$/.test(s)) s = s.slice(0, -1);
   return toStroops(s);
@@ -756,7 +799,7 @@ export function evaluatePayment(input, ctx = {}) {
     "Resolve it first (resolveFederationAddress), then gatecheck the resolved account with the federation memo if one is returned.",
     "local SEP-2 address parse (no network read)");
   else if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
-  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount ${typeof input.amount === "string" ? `"${input.amount}"` : `(${typeof input.amount})`} is not a plain positive decimal string with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount string, e.g. \"25.50\" — no exponent, thousands separators, or non-string JSON values (a leading + and a trailing decimal point are accepted and canonicalized; ASCII-space padding is tolerated).", "local validation");
+  if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount ${typeof input.amount === "string" ? `\"${input.amount}\"` : `(${typeof input.amount})`} is not a positive decimal string resolving to whole stroops within int64 (plain form: at most 7 fraction digits; exponent form: exact value, |exponent| <= 40).`, "Use a decimal amount string, e.g. \"25.50\" or \"2.55e1\" — no thousands separators or non-string JSON values (a leading + and a trailing decimal point are accepted and canonicalized; ASCII-space padding is tolerated).", "local validation");
   if (codeTypeBad || (!native && !/^[A-Za-z0-9]{1,12}$/.test(code))) add("fail", "invalid_asset_code", `Asset code ${codeTypeBad ? `(${typeof input.assetCode})` : `"${code}"`} is not a 1-12 alphanumeric character string.`, "Use the exact asset code as issued, as a string; codes are case-sensitive.", "local validation");
   const issuerMuxedContract = decodeMuxedContractAddress(issuer);
   if (issuerTypeBad || (!native && validateAddress(issuer).kind !== "account")) add("fail", "invalid_issuer",
@@ -2144,11 +2187,19 @@ export function aggregateBatchCapacity(results) {
 // NOT. Stellar has no payment idempotency, so a repeat after a
 // submitted (GO/RISKY) first copy is flagged RISKY
 // (duplicate_payment); a repeat whose earlier copy WILL_FAIL/ERROR
-// (assumed not submitted) is a retry, not a double payment, and an
-// intervening submitted opposite-direction row between the same
-// base accounts (e.g. mint -> burn -> mint) resets the identity —
-// the repeat starts a new cycle. A repeat that already WILL_FAIL
-// keeps its failure; the finding is added, never downgraded.
+// (assumed not submitted) is a retry, not a double payment. The
+// ONLY reset is an intervening submitted issuer supply cycle: the
+// first copy is a mint (issuer -> holder) or burn (holder ->
+// issuer) of a non-native asset and the intervening opposite row
+// is the matching burn/mint back through the issuer
+// (mint -> burn -> mint starts a new issuance cycle). An ordinary
+// opposite-direction round trip, a partial return, a third-party
+// row, a native round trip, or a failed (WILL_FAIL/ERROR)
+// intervening row does NOT reset duplicate identity: funds coming
+// back from an ordinary receiver do not make a repeated identical
+// disbursement intended (held-out #5 N030.3). A repeat that
+// already WILL_FAIL keeps its failure; the finding is added,
+// never downgraded.
 export function flagDuplicatePayments(results) {
   const rows = Array.isArray(results) ? results : [];
   const identityOf = (r) => {
@@ -2172,11 +2223,17 @@ export function flagDuplicatePayments(results) {
   rows.forEach((r, idx) => {
     const id = identityOf(r);
     if (!id || !r || r.status === "ERROR" || !Array.isArray(r.findings)) return;
-    // Opposite-direction submitted row resets matching identities.
+    // Issuer supply-cycle reset only: a submitted opposite row
+    // clears a matching identity only when one side of the pair is
+    // the asset issuer (mint <-> burn). Ordinary round trips keep
+    // the identity, so the repeat is still flagged duplicate.
     if (r.status === "GO" || r.status === "RISKY") {
       for (const [key, firstIdx] of [...seen.entries()]) {
         const first = identityOf(rows[firstIdx]);
-        if (first && first.srcBase !== first.destBase &&
+        if (first && first.issuer &&
+            (first.srcBase === first.issuer ||
+             first.destBase === first.issuer) &&
+            first.srcBase !== first.destBase &&
             id.srcBase !== id.destBase &&
             first.srcBase === id.destBase &&
             first.destBase === id.srcBase && first.code === id.code &&

@@ -34,8 +34,10 @@ have happened yet.
    reserve/fee, batch capacity, duplicates and input format. 128 labelled
    mock-Horizon rows + 26 real testnet rows with attempts, hashes and result
    codes (ground truth confirmed 26/26). Measured per tier (never
-   combined across provenance/dates): mock accuracy **96.1%**, recall
-   **98.5%**, FPR **6.7%** (re-run 16 Dec 2026); testnet accuracy **96.2%**, recall
+   combined across provenance/dates): mock accuracy **92.2%**, recall
+   **100.0%**, FPR **16.7%** (re-run 17 Dec 2026 on v2.1.6; down from
+   96.1%/98.5%/6.7% because the mock tier had not been re-measured
+   since before the v2.1.2 fail-closed strictness); testnet accuracy **96.2%**, recall
    **94.4%**, FPR **0/8** (small n). Native SDK build-only baseline:
    mock 56.3% accuracy / 19.1% recall, testnet 42.3% / 16.7%. Classic
    payments have no Horizon dry-run endpoint and Soroban
@@ -51,7 +53,7 @@ have happened yet.
    wild-account mainnet measurement 500 rows (GO 295 / RISKY 37 /
    WILL_FAIL 168, verdict mix not accuracy); SEP-41 transfer/admin
    testnet ground truth 23/23; `npm run verify:benchmarks` recomputes
-   stored numbers offline (125 checks, 0 failures). The benchmark found three real product gaps — exact-duplicate
+   stored numbers offline (144 checks, 0 failures). The benchmark found three real product gaps — exact-duplicate
    payments unflagged, lowercase `usdc` look-alike bypass, non-native `XLM`
    asset — all three fixed with regression tests and the mock suite re-run.
 5. **Cost calculator** — web + CLI + MCP; monthly volume, batch size,

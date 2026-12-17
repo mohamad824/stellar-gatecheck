@@ -1,10 +1,10 @@
 # Stellar Gatecheck
 
 [![CI](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.5)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 583](https://img.shields.io/badge/tests-583%2F583-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 601](https://img.shields.io/badge/tests-601%2F601-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -15,17 +15,19 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.1.5** (muxed contract W...
-CAP-84 validation, SEP-8 regulated-asset detection, SEP-41
-allowance check; v2.1.4 tech hardening; v2.1.3 Scorecard
+no execution. Current version: **v2.1.6** (duplicate-reset
+narrowed to issuer mint/burn cycles, exact-BigInt exponent amount
+parsing for user input, held-out #6 measured; v2.1.5 muxed
+contract W... CAP-84 validation, SEP-8 regulated-asset detection,
+SEP-41 allowance check; v2.1.4 tech hardening; v2.1.3 Scorecard
 hardening; v2.1.2 held-out #4 gap fixes; npm still serves
-`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.5 is not
+`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.6 is not
 published to npm yet, pending maintainer go-ahead; see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
 Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
-Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.5
+Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.6
 
 ## The problem (30 seconds)
 
@@ -91,7 +93,7 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 
 Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
 (maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`
-installs v2.1.0 — v2.1.5 in this repo is not published to npm yet).
+installs v2.1.0 — v2.1.6 in this repo is not published to npm yet).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
@@ -152,8 +154,8 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 583/583 unit tests pass (`npm test`) on master
-  (v2.1.5; 568 at v2.1.4; 519 at v2.1.3; v2.1.2 held-out #4
+  mock-tested only). 601/601 unit tests pass (`npm test`) on master
+  (v2.1.6; 583 at v2.1.5; 568 at v2.1.4; 519 at v2.1.3; v2.1.2 held-out #4
   gap fixes: signer/threshold readiness wired into the verdict,
   sequential batch chain-state simulation, provider format
   strictness, impossible-ledger-state detection, input-type and
@@ -164,8 +166,13 @@ ledger, not that the verdict was correct;
   fix, v2.0.2 the 494-test evaluation fixes, v2.0.1 the 479-test
   state).
 - **Benchmark, per tier** ([docs/benchmark.md](docs/benchmark.md)):
-  mock 128 rows accuracy 96.1%, recall 98.5%, FPR 6.7% (re-run
-  2026-12-16); preserved testnet 26 rows accuracy 96.2%, recall 94.4%,
+  mock 128 rows accuracy 92.2%, recall 100.0%, FPR 16.7% (re-run
+  2026-12-17; the mock tier had not been re-measured since before
+  the v2.1.2 strictness fixes, so this drop is mostly earlier
+  fail-closed policy meeting older mock labels — exponent row F04
+  now passes, subentry/asset-code strictness flags 7 formerly-GO
+  rows; see docs/benchmark.md misses); preserved testnet 26 rows
+  accuracy 96.2%, recall 94.4%,
   FPR 0/8 (small n, run 2026-12-15, not re-run). The two tiers are
   never combined into one headline — they differ in provenance and
   date. Misses are published, not hidden. Hash-locked held-out sets the
@@ -188,9 +195,17 @@ ledger, not that the verdict was correct;
   hash-locked 2026-12-16T12:21:20Z before the v2.1.2 gap fixes;
   first run 94.1% exact with three implementation bugs fixed
   transparently, remaining misses are policy/fixture adjudications
-  published in the doc; #4 is now in-sample for the fixed mechanisms).
+  published in the doc; #4 is now in-sample for the fixed mechanisms)
+  and #6 216 rows accuracy 95.4%, precision 97.6%, recall 94.5%,
+  F1 96.0%, exact verdict match 93.5% (14 misses,
+  [docs/heldout-benchmark-6.md](docs/heldout-benchmark-6.md); dataset
+  hash-locked 2026-12-17T00:28:12Z before the v2.1.6 general fixes;
+  first run exact 92.1% with one runner bug — milliseconds passed
+  where `auditBalance` contracts unix seconds — fixed
+  transparently, no label tuning; plan and policy decisions in
+  [docs/heldout6-plan.md](docs/heldout6-plan.md)).
   `npm run verify:benchmarks` recomputes every stored benchmark /
-  held-out number from the raw rows offline (125 checks, 0 failures;
+  held-out number from the raw rows offline (144 checks, 0 failures;
   [docs/benchmark-reproducibility.md](docs/benchmark-reproducibility.md)).
 - **Wild-account measurement** ([docs/wild-accounts.md](docs/wild-accounts.md),
   `npm run wild-accounts`): recent real mainnet payments sampled from
@@ -203,6 +218,22 @@ ledger, not that the verdict was correct;
   live-Horizon throughput run (disbursement shape, self-imposed
   20 req/s pacing cap, not an SLA): 500 rows in 27.31 s (18.3 rows/s,
   zero HTTP errors; [docs/perf-live.md](docs/perf-live.md)).
+- **Duplicate reset + exponent amounts (v2.1.6)**: the batch
+  duplicate reset is narrowed to issuer mint/burn supply cycles —
+  an ordinary opposite-direction round trip, partial return,
+  third-party row, native round trip, or failed intervening row no
+  longer clears duplicate identity (held-out #5's only FN), while
+  mint→burn→mint through the issuer stays clean. User-input amounts
+  accept exact exponent notation (`1e2`, `3.21e2`, `1E-7`) parsed
+  with BigInt only — whole stroops within int64, sub-stroop /
+  over-int64 / negative rejected, length/digit/|exponent| ≤ 40
+  caps checked before any power (no exponent DoS) — canonicalized
+  to plain decimal so duplicate identity and receipts are
+  representation-independent (`1e1` duplicates `10`). Provider-data
+  parsing stays strict plain-decimal; policy/reservation host
+  surfaces and SEP-7 keep refusing exponent form. Muxed+memo,
+  subentry-consistency, SEP-29 garbage, and extreme-fee-estimate
+  RISKY policy unchanged. 18 new tests (601 declared).
 - **Muxed W / SEP-8 / allowance (v2.1.5)**: W... muxed contract
   addresses (Protocol 30/CAP-84) are validated dependency-free
   (StrKey version byte 0xb0, verified against
@@ -221,7 +252,7 @@ ledger, not that the verdict was correct;
   `checkSep41Allowance` is read-only (amount + sufficiency;
   expiration judged only from a caller-supplied ledger, since
   SEP-41 exposes no expiration getter), mock-RPC tested.
-  15 new tests (583 declared).
+  15 new tests (583 declared at v2.1.5).
 - **Tech hardening (v2.1.4)**: property-based invariants over 5,276
   generated evaluations (insufficient spendable/capacity is never GO,
   verdict monotonicity, amount roundtrip within int64, receipt
@@ -295,14 +326,15 @@ simulation, not proven savings; measure your own failure rate first.
   [SEP coverage matrix](docs/sep-coverage.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.1.5](docs/release-notes-2.1.5.md) ·
-  [v2.1.4](docs/release-notes-2.1.4.md) ·
+  [release notes v2.1.6](docs/release-notes-2.1.6.md) ·
+  [v2.1.5](docs/release-notes-2.1.5.md) · [v2.1.4](docs/release-notes-2.1.4.md) ·
   [v2.1.3](docs/release-notes-2.1.3.md) · [v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·
   [held-out #3](docs/heldout-benchmark-3.md) ·
   [held-out #4 (blind)](docs/heldout-benchmark-4.md) ·
   [held-out #5](docs/heldout-benchmark-5.md) ·
+  [held-out #6](docs/heldout-benchmark-6.md) ·
   [benchmark reproducibility](docs/benchmark-reproducibility.md) ·
   [live throughput](docs/perf-live.md)
 - History: [CHANGELOG.md](CHANGELOG.md)

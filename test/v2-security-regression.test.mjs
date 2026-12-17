@@ -164,7 +164,7 @@ test("payment tamper: every bound payment field is digest-bound", async () => {
   const a = approvalFor(p);
   const variants = [
     { amount: "500" }, { amount: "5.0000001" }, { amount: "0.0000001" },
-    { amount: "-5" }, { amount: "5e0" }, { destination: OTHER },
+    { amount: "-5" }, { amount: "5e1" }, { destination: OTHER },
     { destination: DEST.toLowerCase() }, { assetCode: "USDC" },
     { assetCode: "XLM", assetIssuer: OTHER }, { source: OTHER },
     { memo: "attacker" }, { amount: null }, { amount: true },
@@ -186,6 +186,10 @@ test("payment tamper: every bound payment field is digest-bound", async () => {
     p.paymentDigest);
   assert.equal(await paymentDigestFor("testnet", { ...p.payment, amount: 5 }),
     p.paymentDigest, "numeric 5 is the same payment as \"5\"");
+  // Exponent spelling is canonicalized before digesting (v2.1.6):
+  // "5e0" is the same payment as "5", "5e1" (variant above) is not.
+  assert.equal(await paymentDigestFor("testnet", { ...p.payment, amount: "5e0" }),
+    p.paymentDigest, "\"5e0\" is the same payment as \"5\"");
   // Approval-side paymentDigest transplant / omission / type confusion.
   for (const over of [{ paymentDigest: "0".repeat(64) },
     { paymentDigest: undefined }, { paymentDigest: null },

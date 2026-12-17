@@ -78,13 +78,13 @@ Related: [independent validation](INDEPENDENT-VALIDATION.md),
 
 | Version | Supported |
 |---|---|
-| 2.1.x (latest: v2.1.5) | Yes |
+| 2.1.x (latest: v2.1.6) | Yes |
 | < 2.1.0 | No |
 
 Only the latest 2.1.x release / latest commit on the default branch
 is supported. Pin a commit or tag if you embed the SDK, and re-run
 `npm test` after updating. npm serves `stellar-gatecheck@2.1.0`
-(published 2026-12-16, maintainer mzul7734); v2.1.5 is not published
+(published 2026-12-16, maintainer mzul7734); v2.1.6 is not published
 to npm yet.
 
 ## Approval & host identity (v0.8.1)
@@ -112,6 +112,19 @@ host-provided `{has, consume}` store with atomic consume) to
 server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
+
+## v2.1.6
+
+Duplicate-reset / exponent-amount release (601 declared tests;
+630 in the runner total including subtests): batch duplicate
+reset narrowed to issuer mint/burn supply cycles (ordinary round
+trips no longer clear duplicate identity); user-input exponent
+amounts parsed exactly with BigInt under length/digit/
+|exponent| caps checked before any power, canonicalized to
+plain decimal; provider-data parsing stays strict plain-decimal
+and policy/reservation/SEP-7 surfaces keep refusing exponent
+form. Held-out #6 measured exact 93.5%, 14 misses published.
+Not published to npm yet (npm serves v2.1.0).
 
 ## v2.1.5
 

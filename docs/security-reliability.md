@@ -12,16 +12,21 @@
 - rc.3: host-only signed webhooks (anti-SSRF, no MCP/REST trigger),
   MCP server-side policy gate fail-closed, explicit pagination
   truncation, cached-404 provenance, Horizon/RPC error parity.
-- Tests: 583/583 unit/integration (master v2.1.5; v2.1.2 held-out #4 gap fixes), ground truth
+- Tests: 601/601 unit/integration (master v2.1.6; v2.1.2 held-out #4 gap fixes), ground truth
   54/54 + signer readiness 3/3 + SEP-41 transfer/admin 23/23
   (separate), benchmark per-tier with published misses (mock 128 rows
-  96.09% re-run 2026-12-16; testnet 26 rows 96.15% preserved),
+  92.19% re-run 2026-12-17 on v2.1.6, recall 100%, FPR 16.67% —
+  down from 96.09% because the mock tier had not been re-measured
+  since before the v2.1.2 fail-closed strictness; testnet 26 rows
+  96.15% preserved),
   held-out #1 93 rows 90.32%, #2 198 rows 89.9%, #3 208 rows
   exact 93.8% / binary 95.2% (hash-locked before the v2.1.1 fixes),
   #4 blind 192 rows exact 73.4% (51 misses; fresh mechanisms exposed
   real gaps), #5 202 rows exact 96.0% / F1 97.0% (8 misses;
-  hash-locked before the v2.1.2 gap fixes), all misses published,
-  `npm run verify:benchmarks` 125 offline checks 0 failures.
+  hash-locked before the v2.1.2 gap fixes), #6 216 rows exact
+  93.5% / precision 97.6% / recall 94.5% / F1 96.0% (14 misses;
+  hash-locked before the v2.1.6 general fixes), all misses published,
+  `npm run verify:benchmarks` 144 offline checks 0 failures.
 - Known risks: Horizon public rate limits and EOL direction (RPC migration
   planned); registry of 19 verified codes, still incomplete; SAC
   derivation only via injected SDK, SEP-41 minimal verification +
@@ -29,7 +34,7 @@
   mock-tested only, not wired into core verdicts), SEP-2
   federation read-only (domain-server claim); webhook has no persistent
   outbox; anomaly thresholds are labelled assumptions; pilot zero;
-  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm v2.1.0 published 2026-12-16 (v2.1.5 not yet).
+  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm v2.1.0 published 2026-12-16 (v2.1.6 not yet).
 - Master Upgrade P0/P1: provider retry = exponential backoff + full
   jitter + Retry-After floor (capped 30s); circuit breaker (5 final
   failures → 30s fail-fast, half-open probe); LRU-bounded cache;

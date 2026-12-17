@@ -1,6 +1,6 @@
 # Integration examples
 
-Install from npm: `npm install stellar-gatecheck` (`stellar-gatecheck@2.1.0` published on npm 2026-12-16, maintainer mzul7734, registry-verified; repo v2.1.5 not on npm yet). Or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone.
+Install from npm: `npm install stellar-gatecheck` (`stellar-gatecheck@2.1.0` published on npm 2026-12-16, maintainer mzul7734, registry-verified; repo v2.1.6 not on npm yet). Or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone.
 
 ```bash
 git clone https://github.com/mohamad824/stellar-gatecheck
@@ -61,7 +61,7 @@ facilitator, and amount above the per-transaction cap →
 1 USDC session cap → `ALLOW`, `ALLOW`, `DENY` (cumulative 1.2 would
 exceed the cap).
 
-Expected `sdp-mixed-addresses.mjs` outcome (exit 0) on current master (v2.1.5):
+Expected `sdp-mixed-addresses.mjs` outcome (exit 0) on current master (v2.1.6):
 
 | Row | Address kind | Expected verdict |
 |---|---|---|

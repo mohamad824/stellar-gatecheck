@@ -50,16 +50,20 @@ verdict ≠ `GO` (the convention documented in `docs/benchmark.md`).
   `benchmark.json`; `requestCount` must be `null`/unrecorded unless raw rows
   carry counts; repair/claimable correctness must match
   `data/repair-validation.json` / `data/claimable-validation.json`.
-- **Held-out #1, #2, #3, and #4** (`data/heldout-benchmark.json`,
+- **Held-out #1–#6** (`data/heldout-benchmark.json`,
   `data/heldout2-benchmark.json`, `data/heldout3-benchmark.json`,
-  `data/heldout4-benchmark.json`). The dataset hash lock is verified four
+  `data/heldout4-benchmark.json`, `data/heldout5-benchmark.json`,
+  `data/heldout6-benchmark.json`). The dataset hash lock is verified four
   ways: sha256 of the scenario file bytes must equal
   `LOCKED_DATASET_SHA256` in the runner script, the
   `reproducibility.datasetSha256` stored in the result file, and the hash
   printed in `docs/heldout-benchmark.md` / `docs/heldout-benchmark-2.md` /
-  `docs/heldout-benchmark-3.md` / `docs/heldout-benchmark-4.md`
+  `docs/heldout-benchmark-3.md` / `docs/heldout-benchmark-4.md` /
+  `docs/heldout-benchmark-5.md` / `docs/heldout-benchmark-6.md`
   (#3 locked 2026-12-16T11:37:26Z, before the v2.1.1 fixes; #4 locked
-  2026-12-16T11:53:07Z and committed before its single run; #1/#2 are
+  2026-12-16T11:53:07Z and committed before its single run; #5 locked
+  2026-12-16T12:21:20Z before the v2.1.2 fixes; #6 locked
+  2026-12-17T00:28:12Z before the v2.1.6 fixes; #1/#2 are
   now in-sample regression sets for the fixed mechanisms).
   Stored rows must be exactly the locked scenarios expanded in order
   (id/group/category/name/rationale/expected), scenario names must be
@@ -99,15 +103,15 @@ stored as `null`, not `0`, and the verifier expects exactly that.
   consistency, not that the numbers reflect the current code. Re-running a
   producer is a separate, deliberate act that replaces recorded evidence.
 
-## Recorded artifacts (verified 2026-12-16, package `2.1.3`)
+## Recorded artifacts (verified 2026-12-17, package `2.1.6`)
 
-125 checks, 0 failures. Headline metrics below are the recomputed values.
+144 checks, 0 failures. Headline metrics below are the recomputed values.
 
 | artifact | rows | headline (recomputed) | sha256 |
 |---|---|---|---|
-| `data/benchmark.json` | 154 (128 mock + 26 testnet) | overall accuracy 0.961, precision 0.9545, recall 0.9767, FPR 0.0588; mock 0.9609 / testnet 0.9615 | `6418d8519fedca32eadeffa1e8f377ed0cde2b0cedd64b5c99958aab869348f8` |
-| `data/benchmark-v2.json` | derived | mock recall 0.9853, testnet recall 0.9444, mainnet detectable share 39.6% of 1,292 | `3b6507a41e7ddbe191ed3274a64c3937b6b9c78e4b4a82b65d53311280a66fb8` |
-| `data/metrics.json` | derived | accuracy 0.961, exact match 0.961, median latency 0.667 ms | `4da763467610817ffc8dd8aae5e55c7fd0535a3d74ffd48aab0f8acd6f283c24` |
+| `data/benchmark.json` | 154 (128 mock + 26 testnet) | overall accuracy 0.9286, precision 0.8947, recall 0.9884, FPR 0.1471; mock 0.9219 (re-run 2026-12-17) / testnet 0.9615 (preserved) | `d9f82b906fd1a8f2743273ea4774d2ccd15a3001cbfcf479a0f845e9e3f38fb1` |
+| `data/benchmark-v2.json` | derived | mock recall 1.0, testnet recall 0.9444, mainnet detectable share 39.6% of 1,292 | `f21c14f9612dfbd1c9b5c831e7edae6fcf6fe58831f2883e2f6aa7db31888c5a` |
+| `data/metrics.json` | derived | accuracy 0.9286, exact match 0.9221, median latency 0.484 ms | `25583d9ba990405df3308391f4de4531940f41537cd6aa07604d54e7246460dc` |
 | `data/heldout-benchmark.json` | 93 (78 scenarios) | accuracy 0.9032, precision 0.8571, recall 0.9545, F1 0.9032, 9 misses | `668010d3ba2d1d8adc2921b6c003adf84191215e5560bff8e4b36ddd9bdd0fa2` |
 | `data/heldout-scenarios.json` | locked dataset | locked 2026-12-16T03:14:14Z | `d4c5b0c60330db79a2217f0def9756c77a39b5f6fd4a666041b10d5c9f230618` |
 | `data/heldout2-benchmark.json` | 198 (168 scenarios) | accuracy 0.899, precision 0.8812, recall 0.9175, F1 0.899, exact 0.8939, 21 misses | `67b917b4c8a638cdb4c8b1818a87d29df870cfb33095393d351fa6bb01ee9561` |
@@ -118,6 +122,8 @@ stored as `null`, not `0`, and the verifier expects exactly that.
 | `data/heldout4-scenarios.json` | locked dataset | locked 2026-12-16T11:53:07Z | `f00dc40814a983fa3fe5526631ddb0703720ed19037d5d07da845ab4e6f4d7bc` |
 | `data/heldout5-benchmark.json` | 202 (172 scenarios) | accuracy 0.9604, precision 0.9493, recall 0.9924, F1 0.9704, exact 0.9604, 8 misses | `af2ea92c513c44d34ae87f5185e2d8bb2c9d2adcc6ad83d73af08ecc093305e0` |
 | `data/heldout5-scenarios.json` | locked dataset | locked 2026-12-16T12:21:20Z | `2bfddbe504af6bc826946f323551b845b4e807e066d6e0a36745eb8bedc909ca` |
+| `data/heldout6-benchmark.json` | 216 (178 scenarios) | accuracy 0.9537, precision 0.9756, recall 0.9449, F1 0.96, exact 0.9352, 14 misses | `e1947a9b5d65ff6c650805a93c348cf323e062bba2139b8d9a2db94befcf6fdb` |
+| `data/heldout6-scenarios.json` | locked dataset | locked 2026-12-17T00:28:12Z | `101806cfaf52bdcb37c48c4f9c86e9d5a9249e2305635a303c86b27d553920a4` |
 | `data/failure-intelligence.json` | 1,292 sampled failures | byCode sums and shares recompute | `ed858d41556d38607f7b5311e3d04dacbf6b31fb83c8fd7d74790d15caeca7ee` |
 
 Tamper behaviour was exercised on a scratch copy (`--root`): flipping one

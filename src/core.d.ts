@@ -197,7 +197,7 @@ export function validateAddress(addr: string): { ok: boolean; kind: "account" | 
 export function muxedBaseAccount(addr: string): string | null;
 export function parseCsv(text: string): Required<PaymentInput>[];
 export function toStroops(x: unknown): bigint | null;
-/** User-input amount parser: like toStroops plus leading "+" / trailing "." canonicalization. Provider data must use toStroops. */
+/** User-input amount parser: like toStroops plus leading "+" / trailing "." and exact-BigInt exponent notation (whole stroops within int64, |exponent| <= 40, length/digit caps), canonicalized to plain decimal. Provider data must use toStroops (strict plain-decimal). */
 export function parseInputAmountStroops(x: unknown): bigint | null;
 export function canonicalInputAmount(x: unknown): string | null;
 export function fmtStroops(v: bigint): string;

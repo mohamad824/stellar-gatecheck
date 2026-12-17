@@ -352,7 +352,7 @@ test("property: amount parse/format roundtrip within int64", (t) => {
     let s;
     if (mode === 0) s = fmtStroops(MAX + 1n + BigInt(randInt(rng, 0, 1_000_000_000)));
     else if (mode === 1) s = String(MAX + 1n + BigInt(rand32()) * 10000000n);
-    else if (mode === 2) s = pick(rng, ["-1", "-0.0000001", "1e3", "1,000", "1.00000001", "", "abc", "1.2.3", "+-5", " 1 0"]);
+    else if (mode === 2) s = pick(rng, ["-1", "-0.0000001", "1e-8", "1e100", "1,000", "1.00000001", "", "abc", "1.2.3", "+-5", " 1 0"]);
     else if (mode === 3) s = "9".repeat(randInt(rng, 20, 45));
     else s = fmtStroops(MAX + BigInt(randAmount(rng)) + 1n);
     cases++;

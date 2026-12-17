@@ -1,11 +1,11 @@
 # Ringkasan Produk — Stellar Gatecheck
 
-> Status dokumen: disinkronkan terhadap repo pada versi **2.1.5**
+> Status dokumen: disinkronkan terhadap repo pada versi **2.1.6**
 > (`package.json`, `src/version.js`). Dokumen ini hanya menyatakan hal yang
 > dapat ditelusur ke kode, tes, atau data di repo. Stellar Gatecheck
-> v2.1.5 adalah pengerasan teknis di atas v2.1.3/v2.1.2/v2.1.0 rename; npm masih
+> v2.1.6 adalah pengerasan teknis di atas v2.1.3/v2.1.2/v2.1.0 rename; npm masih
 > melayani `stellar-gatecheck@2.1.0` terbit 16 Des 2026 (maintainer
-> mzul7734), v2.1.5 belum publish,
+> mzul7734), v2.1.6 belum publish,
 > belum mempunyai pilot
 > yang terdokumentasi, dan tidak diklaim siap produksi sebagai layanan
 > hosted.
@@ -75,7 +75,7 @@ ke arah mana pun); tanpa `source`, pengirim tidak diperiksa.
 |---|---|---|
 | Web statis | `index.html`, `app.js`, `styles.css`, modul `src/` | Browser memanggil Horizon langsung (keyless, CORS). XDR dibangun dengan SDK yang dimuat dari CDN jsDelivr versi 17.5.0 di `app.js`; tidak ada proxy/API key. Repo menyatakan demo di GitHub Pages; audit ini tidak memverifikasi ketersediaan live-nya. |
 | CLI | `cli.mjs` | Perintah: `check`, `path-quote`, `batch`, `audit-claimable`, `demo`, `simulate-savings`, `sdp-gate`, `asset`, `intelligence`, `optimize`, `failures`, `rest`, plus `--version`/`--help`. Exit code 1 bila ada `WILL_FAIL`/`ERROR` pada batch; `demo` keluar 1 secara desain. |
-| SDK/library | `package.json` `exports` (root + 35 subpath) | Diimpor dari npm (`stellar-gatecheck@2.1.0`, terbit 16 Des 2026, maintainer mzul7734; v2.1.5 belum publish) atau clone repo. |
+| SDK/library | `package.json` `exports` (root + 35 subpath) | Diimpor dari npm (`stellar-gatecheck@2.1.0`, terbit 16 Des 2026, maintainer mzul7734; v2.1.6 belum publish) atau clone repo. |
 | MCP | `mcp.mjs` (stdio JSON-RPC 2.0, protokol `2024-11-05`) | 19 tool; policy gate server-side opt-in (`GATECHECK_POLICY_PATH`); read-only kecuali pembuatan proposal dan signing handoff yang mensyaratkan record persetujuan manusia. Host wajib membatasi persetujuan ke manusia terautentikasi. |
 | REST | `src/rest.js`, skema `stellar-gatecheck/rest@1` | 10 route (`GET /health`, `GET /v1/schema`, 8 route `POST /v1/...`). Bind default loopback; bind non-loopback tanpa token ditolak. Ini server yang dijalankan operator sendiri, bukan layanan hosted yang disediakan proyek. |
 | Contoh integrasi | `examples/` | Gateway, wallet handoff, SDP gate, CI/CD contoh, klien MCP, TypeScript. Contoh SDP **bukan plugin resmi SDF** dan tidak mempunyai akses ke instans SDP produksi. |
@@ -110,12 +110,12 @@ lintas provenance/tanggal.
 
 | Bukti | Hasil tercatat |
 |---|---|
-| Tes otomatis | **583 tes**, lulus pada master v2.1.5 (`npm test`, `node --test`). |
+| Tes otomatis | **601 tes**, lulus pada master v2.1.6 (`npm test`, `node --test`). |
 | Signer readiness | Ground truth testnet 2-of-2 **3/3** (`data/signer-validation.json`), terpisah dari 54/54. |
-| Benchmark sebelum/sesudah rc.4 | Tier mock di-run ulang 16 Des 2026 pada kode rc.4: FPR 11,67%→6,67% (perbaikan akar sah), recall tetap 98,53%; testnet preserved verbatim, tidak di-run ulang. Verifikasi offline: `npm run verify:benchmarks` 125 checks, 0 gagal. |
+| Benchmark sebelum/sesudah rc.4 | Tier mock di-run ulang 16 Des 2026 pada kode rc.4: FPR 11,67%→6,67% (perbaikan akar sah), recall tetap 98,53%; testnet preserved verbatim, tidak di-run ulang. Verifikasi offline: `npm run verify:benchmarks` 144 checks, 0 gagal. |
 | Ground truth testnet | **54/54**: 25 skenario penerima + 5 pengirim + 12 repair + 12 claimable (`data/validation.json`, `data/sender-validation.json`, `data/repair-validation.json`, `data/claimable-validation.json`, dijalankan 15 Des 2026). Skenario seeded, bukan akurasi akun liar. |
-| Benchmark mock | 128 baris fixture terdesain (run 16 Des 2026): akurasi 96,09%, detection/recall 98,53%, FPR 6,67% (4 FP, 1 FN); median latensi 0,635 ms, p95 1,726 ms (komputasi lokal atas fixture). |
-| Held-out terkunci hash | #1 93 baris akurasi 90,32%, precision 85,71%, recall 95,45% (9 miss diterbitkan); #2 198 baris akurasi 89,9%, precision 88,12%, recall 91,75%, exact 89,39% (21 miss diterbitkan); #3 208 baris exact 93,8%, akurasi biner 95,2%, precision 96,4%, recall 94,7%, F1 95,5% (13 miss diterbitkan; hash-lock eaa8ea7a… 2026-12-16T11:37:26Z sebelum perbaikan v2.1.1); #4 blind 192 baris exact 73,4%, F1 79,8% (51 miss diterbitkan; mekanisme segar membuka celah nyata); #5 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan; hash-lock sebelum perbaikan celah v2.1.2). #1–#4 kini regresi in-sample untuk mekanisme yang diperbaiki. |
+| Benchmark mock | 128 baris fixture terdesain (run ulang 17 Des 2026 pada kode v2.1.6): akurasi 92,19%, detection/recall 100,00%, FPR 16,67% (10 FP, 0 FN); median latensi 0,469 ms, p95 0,752 ms (komputasi lokal atas fixture). Turun dari run 16 Des (96,09%/98,53%/6,67%) karena tier mock belum diukur ulang sejak sebelum pengerasan fail-closed v2.1.2: baris eksponen F04 kini lulus, keketatan subentry/kode aset menandai 7 baris yang dulu GO. |
+| Held-out terkunci hash | #1 93 baris akurasi 90,32%, precision 85,71%, recall 95,45% (9 miss diterbitkan); #2 198 baris akurasi 89,9%, precision 88,12%, recall 91,75%, exact 89,39% (21 miss diterbitkan); #3 208 baris exact 93,8%, akurasi biner 95,2%, precision 96,4%, recall 94,7%, F1 95,5% (13 miss diterbitkan; hash-lock eaa8ea7a… 2026-12-16T11:37:26Z sebelum perbaikan v2.1.1); #4 blind 192 baris exact 73,4%, F1 79,8% (51 miss diterbitkan; mekanisme segar membuka celah nyata); #5 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan; hash-lock sebelum perbaikan celah v2.1.2); #6 216 baris exact 93,5%, akurasi biner 95,4%, precision 97,6%, recall 94,5%, F1 96,0% (14 miss diterbitkan; hash-lock 101806cf… 2026-12-17T00:28:12Z sebelum perbaikan umum v2.1.6; run pertama exact 92,1%, satu bug runner ms-vs-detik diperbaiki transparan). #1–#5 kini regresi in-sample untuk mekanisme yang diperbaiki. |
 | Wild mainnet (bukan akurasi) | 500 pembayaran nyata terbaru di-re-check read-only: GO 295 / RISKY 37 / WILL_FAIL 168 / ERROR 0, 40,94 dtk (12,2 baris/dtk). Campuran verdict pada state saat ini, bukan ground truth. |
 | Throughput Horizon live | Satu run bentuk disbursement, cap pacing sendiri 20 req/dtk (bukan SLA): 50 baris 4,83 dtk, 100 baris 5,27 dtk, 500 baris 27,31 dtk (18,3 baris/dtk, nol error HTTP). |
 | SEP-41 transfer/admin | Ground truth testnet **23/23** langkah (SAC PF41; simulasi memprediksi dua kegagalan), terpisah dari 54/54; token Wasm generik hanya mock-tested. |
@@ -162,7 +162,7 @@ git clone https://github.com/mohamad824/stellar-gatecheck
 cd stellar-gatecheck
 npm install
 npm test
-node cli.mjs --version   # 2.1.5
+node cli.mjs --version   # 2.1.6
 npm run demo             # read-only mainnet; keluar 1 secara desain
 ```
 

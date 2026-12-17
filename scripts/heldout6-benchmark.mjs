@@ -412,7 +412,12 @@ export async function runHeldout6() {
       results = [{ status, findings: [{ code: r.reason ?? r.status }] }];
     } else if (sc.kind === "claimable") {
       const fx = claimableFixture(sc, mat);
-      const row = auditBalance(fx.balance, { now: FIXED_NOW_MS,
+      // auditBalance ctx.now is unix SECONDS (src/claimable.js);
+      // the first run passed FIXED_NOW_MS here, which judged every
+      // abs_before predicate against a year-~56000 "now" (see the
+      // transparency note in docs/heldout-benchmark-6.md).
+      const row = auditBalance(fx.balance, {
+        now: Math.floor(FIXED_NOW_MS / 1000),
         baseReserveXlm: mat.baseReserveXlm,
         claimantAccounts: fx.claimantAccounts });
       const readiness = claimantReadiness(fx.balance, fx.claimantAccount);
@@ -583,7 +588,21 @@ function renderDoc(out) {
       "which binary metrics count as a true positive while exact match does not.",
       "");
   }
-  lines.push("## Limitations", "",
+  lines.push("## Transparency note: first run and one runner bug", "",
+    "The first run of this set (2026-12-17, package 2.1.6) scored",
+    "exact 92.1% (199/216), binary accuracy 93.5%, precision 95.9%,",
+    "recall 92.9%, F1 94.4%, with 17 misses. Five claimable misses",
+    "(P086, P088, P089, P091, P107) traced to a clear implementation",
+    "bug in this runner, not in product code: it passed",
+    "`now: FIXED_NOW_MS` (milliseconds) to `auditBalance`, whose",
+    "documented contract is unix seconds, so every `abs_before`",
+    "predicate was judged against a year-~56000 clock. The runner",
+    "was fixed to pass seconds and the set re-run once; no product",
+    "rule, label, or fixture was changed, and the remaining misses",
+    "below are published as-is. The first-run numbers above are the",
+    "record of that run; the table at the top is the corrected run.",
+    "",
+    "## Limitations", "",
     ...out.limitations.map((l) => `- ${l}`), "");
   return lines.join("\n");
 }

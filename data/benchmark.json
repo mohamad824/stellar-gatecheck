@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-16T02:16:38.618Z",
-  "mockRunAt": "2026-12-16T02:16:38.618Z",
+  "generatedAt": "2026-12-17T00:35:47.859Z",
+  "mockRunAt": "2026-12-17T00:35:47.859Z",
   "testnetRunAt": "2026-12-15T21:58:54.866Z",
   "testnetPreserved": true,
-  "provenanceNote": "Mock rows re-run 2026-12-16T02:16:38.618Z; testnet rows preserved verbatim from 2026-12-15T21:58:54.866Z and NOT re-run. Combined summary mixes both run dates.",
+  "provenanceNote": "Mock rows re-run 2026-12-17T00:35:47.859Z; testnet rows preserved verbatim from 2026-12-15T21:58:54.866Z and NOT re-run. Combined summary mixes both run dates.",
   "mode": "mock-rerun+preserved-testnet",
   "sdkVersion": "17.5.0",
   "baselineDefinition": {
@@ -35,22 +35,22 @@
     },
     "gatecheck": {
       "n": 154,
-      "tp": 84,
-      "fp": 4,
-      "tn": 64,
-      "fn": 2,
-      "accuracy": 0.961,
-      "detectionRateRecall": 0.9767,
-      "precision": 0.9545,
-      "falsePositiveRate": 0.0588,
-      "falseNegativeRate": 0.0233,
-      "exactVerdictMatch": 0.961,
+      "tp": 85,
+      "fp": 10,
+      "tn": 58,
+      "fn": 1,
+      "accuracy": 0.9286,
+      "detectionRateRecall": 0.9884,
+      "precision": 0.8947,
+      "falsePositiveRate": 0.1471,
+      "falseNegativeRate": 0.0116,
+      "exactVerdictMatch": 0.9221,
       "latency": {
         "n": 154,
-        "medianMs": 0.668,
+        "medianMs": 0.484,
         "p95Ms": 2016.065,
-        "meanMs": 181.584,
-        "minMs": 0.184,
+        "meanMs": 181.157,
+        "minMs": 0.132,
         "maxMs": 3055.457
       }
     },
@@ -67,10 +67,10 @@
       "falseNegativeRate": 0.814,
       "latency": {
         "n": 154,
-        "medianMs": 0.401,
-        "p95Ms": 0.906,
-        "meanMs": 0.556,
-        "minMs": 0.015,
+        "medianMs": 0.38,
+        "p95Ms": 0.761,
+        "meanMs": 0.537,
+        "minMs": 0.012,
         "maxMs": 21.543
       }
     },
@@ -100,15 +100,15 @@
         "rows": 128,
         "gatecheck": {
           "n": 128,
-          "tp": 67,
-          "fp": 4,
-          "tn": 56,
-          "fn": 1,
-          "accuracy": 0.9609,
-          "detectionRateRecall": 0.9853,
-          "precision": 0.9437,
-          "falsePositiveRate": 0.0667,
-          "falseNegativeRate": 0.0147
+          "tp": 68,
+          "fp": 10,
+          "tn": 50,
+          "fn": 0,
+          "accuracy": 0.9219,
+          "detectionRateRecall": 1,
+          "precision": 0.8718,
+          "falsePositiveRate": 0.1667,
+          "falseNegativeRate": 0
         },
         "sdkBuild": {
           "n": 128,
@@ -124,19 +124,19 @@
         },
         "gatecheckLatency": {
           "n": 128,
-          "medianMs": 0.635,
-          "p95Ms": 1.726,
-          "meanMs": 1.007,
-          "minMs": 0.202,
-          "maxMs": 17.919
+          "medianMs": 0.469,
+          "p95Ms": 0.752,
+          "meanMs": 0.494,
+          "minMs": 0.132,
+          "maxMs": 2.03
         },
         "sdkBuildLatency": {
           "n": 128,
-          "medianMs": 0.384,
-          "p95Ms": 0.756,
-          "meanMs": 0.387,
-          "minMs": 0.015,
-          "maxMs": 1.067
+          "medianMs": 0.368,
+          "p95Ms": 0.555,
+          "meanMs": 0.364,
+          "minMs": 0.012,
+          "maxMs": 1.941
         }
       },
       "testnet": {
@@ -242,15 +242,15 @@
         "rows": 17,
         "gatecheck": {
           "n": 17,
-          "tp": 8,
-          "fp": 0,
-          "tn": 8,
-          "fn": 1,
-          "accuracy": 0.9412,
-          "detectionRateRecall": 0.8889,
-          "precision": 1,
-          "falsePositiveRate": 0,
-          "falseNegativeRate": 0.1111
+          "tp": 9,
+          "fp": 4,
+          "tn": 4,
+          "fn": 0,
+          "accuracy": 0.7647,
+          "detectionRateRecall": 1,
+          "precision": 0.6923,
+          "falsePositiveRate": 0.5,
+          "falseNegativeRate": 0
         },
         "sdkBuild": {
           "n": 17,
@@ -297,13 +297,13 @@
         "gatecheck": {
           "n": 17,
           "tp": 10,
-          "fp": 0,
-          "tn": 7,
+          "fp": 1,
+          "tn": 6,
           "fn": 0,
-          "accuracy": 1,
+          "accuracy": 0.9412,
           "detectionRateRecall": 1,
-          "precision": 1,
-          "falsePositiveRate": 0,
+          "precision": 0.9091,
+          "falsePositiveRate": 0.1429,
           "falseNegativeRate": 0
         },
         "sdkBuild": {
@@ -351,13 +351,13 @@
         "gatecheck": {
           "n": 19,
           "tp": 6,
-          "fp": 2,
-          "tn": 11,
+          "fp": 4,
+          "tn": 9,
           "fn": 0,
-          "accuracy": 0.8947,
+          "accuracy": 0.7895,
           "detectionRateRecall": 1,
-          "precision": 0.75,
-          "falsePositiveRate": 0.1538,
+          "precision": 0.6,
+          "falsePositiveRate": 0.3077,
           "falseNegativeRate": 0
         },
         "sdkBuild": {
@@ -405,13 +405,13 @@
         "gatecheck": {
           "n": 15,
           "tp": 9,
-          "fp": 1,
-          "tn": 5,
+          "fp": 0,
+          "tn": 6,
           "fn": 0,
-          "accuracy": 0.9333,
+          "accuracy": 1,
           "detectionRateRecall": 1,
-          "precision": 0.9,
-          "falsePositiveRate": 0.1667,
+          "precision": 1,
+          "falsePositiveRate": 0,
           "falseNegativeRate": 0
         },
         "sdkBuild": {
@@ -438,12 +438,12 @@
       "evidence": "mock",
       "fixture": "dest trustline USDC limit 1000 bal 100; sender bal 500",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -452,10 +452,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.874,
+      "gatecheckLatencyMs": 0.555,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.549,
+      "sdkBuildLatencyMs": 0.555,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -467,12 +467,12 @@
       "evidence": "mock",
       "fixture": "dest has native only",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -481,10 +481,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.404,
+      "gatecheckLatencyMs": 0.754,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.468,
+      "sdkBuildLatencyMs": 0.421,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -496,12 +496,12 @@
       "evidence": "mock",
       "fixture": "dest trusts USDC:fakeIssuer, payment is USDC:issuer",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -510,10 +510,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.648,
+      "gatecheckLatencyMs": 0.568,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.449,
+      "sdkBuildLatencyMs": 0.403,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -525,12 +525,12 @@
       "evidence": "mock",
       "fixture": "limit 100 bal 95, amount 10",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -539,10 +539,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.624,
+      "gatecheckLatencyMs": 0.454,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.446,
+      "sdkBuildLatencyMs": 0.403,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -554,12 +554,12 @@
       "evidence": "mock",
       "fixture": "limit 100 bal 95, amount 5",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -568,10 +568,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.697,
+      "gatecheckLatencyMs": 0.568,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.442,
+      "sdkBuildLatencyMs": 0.439,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -583,12 +583,12 @@
       "evidence": "mock",
       "fixture": "limit 100 bal 95, amount 5.0000001",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5.0000001",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -597,10 +597,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.667,
+      "gatecheckLatencyMs": 0.609,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.444,
+      "sdkBuildLatencyMs": 0.442,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -612,12 +612,12 @@
       "evidence": "mock",
       "fixture": "limit 100 bal 90 buying 5, amount 6 (remaining 5)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -626,10 +626,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.667,
+      "gatecheckLatencyMs": 0.534,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.396,
+      "sdkBuildLatencyMs": 0.378,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -641,12 +641,12 @@
       "evidence": "mock",
       "fixture": "limit 100 bal 90 buying 5, amount 5",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -655,10 +655,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.614,
+      "gatecheckLatencyMs": 0.444,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.352,
+      "sdkBuildLatencyMs": 0.372,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -670,12 +670,12 @@
       "evidence": "mock",
       "fixture": "limit 0 bal 0, amount 0.0000001",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "0.0000001",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -684,10 +684,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.59,
+      "gatecheckLatencyMs": 0.474,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.436,
+      "sdkBuildLatencyMs": 0.424,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -699,12 +699,12 @@
       "evidence": "mock",
       "fixture": "limit 100 bal 100, amount 0.0000001",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "0.0000001",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -713,10 +713,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.446,
+      "gatecheckLatencyMs": 0.434,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.592,
+      "sdkBuildLatencyMs": 0.44,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -728,22 +728,22 @@
       "evidence": "mock",
       "fixture": "dest 404 on Horizon",
       "input": {
-        "destination": "GB7SY2MCXDDRTN7767QYSHQLAENVCBX3D7HD2LIWBZRUP567RSBLH2OU",
+        "destination": "GBOTO4UF5CT7TMJIPG2QJOSJ5CP576FKDG3HT7CAC63G3B27EJ62LRF5",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "op_no_destination"
       ],
-      "gatecheckLatencyMs": 0.863,
+      "gatecheckLatencyMs": 0.512,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.566,
+      "sdkBuildLatencyMs": 0.476,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -755,12 +755,12 @@
       "evidence": "mock",
       "fixture": "dest trusts USDC, payment code is lowercase usdc (different asset)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "usdc",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -769,10 +769,10 @@
         "asset_code_casing",
         "op_src_no_trust"
       ],
-      "gatecheckLatencyMs": 0.884,
+      "gatecheckLatencyMs": 0.521,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.546,
+      "sdkBuildLatencyMs": 0.461,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -784,12 +784,12 @@
       "evidence": "mock",
       "fixture": "amount 0.0000001, capacity 900",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "0.0000001",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -798,10 +798,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.709,
+      "gatecheckLatencyMs": 0.482,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.568,
+      "sdkBuildLatencyMs": 0.397,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -813,12 +813,12 @@
       "evidence": "mock",
       "fixture": "limit 1000 bal 0, amount 1000, sender bal 5000",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "1000",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -827,10 +827,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.756,
+      "gatecheckLatencyMs": 0.516,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.537,
+      "sdkBuildLatencyMs": 0.428,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -842,12 +842,12 @@
       "evidence": "mock",
       "fixture": "sender USDC bal 10, amount 10",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -856,10 +856,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.88,
+      "gatecheckLatencyMs": 0.41,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.925,
+      "sdkBuildLatencyMs": 0.436,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -871,12 +871,12 @@
       "evidence": "mock",
       "fixture": "sender USDC bal 9.9999999, amount 10",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -885,10 +885,10 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "gatecheckLatencyMs": 1.019,
+      "gatecheckLatencyMs": 0.483,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.609,
+      "sdkBuildLatencyMs": 0.379,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -900,12 +900,12 @@
       "evidence": "mock",
       "fixture": "sender trustline bal 0, amount 10",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -914,10 +914,10 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "gatecheckLatencyMs": 2.153,
+      "gatecheckLatencyMs": 0.459,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.547,
+      "sdkBuildLatencyMs": 0.38,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -929,12 +929,12 @@
       "evidence": "mock",
       "fixture": "sender bal 100 selling 95, amount 10 (spendable 5)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -943,10 +943,10 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "gatecheckLatencyMs": 0.754,
+      "gatecheckLatencyMs": 0.571,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.48,
+      "sdkBuildLatencyMs": 0.42,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -958,12 +958,12 @@
       "evidence": "mock",
       "fixture": "sender bal 100 selling 95, amount 5",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -972,10 +972,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.621,
+      "gatecheckLatencyMs": 0.467,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.505,
+      "sdkBuildLatencyMs": 0.438,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -987,12 +987,12 @@
       "evidence": "mock",
       "fixture": "sender native only",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1001,10 +1001,10 @@
         "known_issuer",
         "op_src_no_trust"
       ],
-      "gatecheckLatencyMs": 0.669,
+      "gatecheckLatencyMs": 0.529,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.398,
+      "sdkBuildLatencyMs": 0.352,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1016,12 +1016,12 @@
       "evidence": "mock",
       "fixture": "source 404 on Horizon",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GB7SY2MCXDDRTN7767QYSHQLAENVCBX3D7HD2LIWBZRUP567RSBLH2OU"
+        "source": "GBOTO4UF5CT7TMJIPG2QJOSJ5CP576FKDG3HT7CAC63G3B27EJ62LRF5"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1030,10 +1030,10 @@
         "known_issuer",
         "source_not_found"
       ],
-      "gatecheckLatencyMs": 0.764,
+      "gatecheckLatencyMs": 0.585,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.437,
+      "sdkBuildLatencyMs": 0.392,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1045,12 +1045,12 @@
       "evidence": "mock",
       "fixture": "sender native 11.00001, reserve 1, amount 10 + fee 0.00001",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -1058,10 +1058,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.663,
+      "gatecheckLatencyMs": 0.475,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.547,
+      "sdkBuildLatencyMs": 0.503,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1073,12 +1073,12 @@
       "evidence": "mock",
       "fixture": "sender native 11.0000099, reserve 1, amount 10 + fee",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1086,10 +1086,10 @@
         "native_payment",
         "op_underfunded"
       ],
-      "gatecheckLatencyMs": 0.654,
+      "gatecheckLatencyMs": 0.501,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.309,
+      "sdkBuildLatencyMs": 0.297,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1101,12 +1101,12 @@
       "evidence": "mock",
       "fixture": "sender native 100, amount 200",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "200",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1114,10 +1114,10 @@
         "native_payment",
         "op_underfunded"
       ],
-      "gatecheckLatencyMs": 0.622,
+      "gatecheckLatencyMs": 0.44,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.299,
+      "sdkBuildLatencyMs": 0.316,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1129,12 +1129,12 @@
       "evidence": "mock",
       "fixture": "sender bal 500, amount 600, dest remaining 900",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "600",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1143,10 +1143,10 @@
         "known_issuer",
         "op_underfunded"
       ],
-      "gatecheckLatencyMs": 0.612,
+      "gatecheckLatencyMs": 0.442,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.373,
+      "sdkBuildLatencyMs": 0.383,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1158,12 +1158,12 @@
       "evidence": "mock",
       "fixture": "sender trusts USDC:fake only, payment USDC:issuer",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1172,10 +1172,10 @@
         "known_issuer",
         "op_src_no_trust"
       ],
-      "gatecheckLatencyMs": 0.607,
+      "gatecheckLatencyMs": 0.453,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.366,
+      "sdkBuildLatencyMs": 0.394,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1187,10 +1187,10 @@
       "evidence": "mock",
       "fixture": "no source supplied; recipient ready (sender readiness out of scope)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
         "source": ""
       },
@@ -1200,10 +1200,10 @@
         "trustline_ok",
         "known_issuer"
       ],
-      "gatecheckLatencyMs": 0.571,
+      "gatecheckLatencyMs": 0.404,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.406,
+      "sdkBuildLatencyMs": 0.387,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1215,10 +1215,10 @@
       "evidence": "mock",
       "fixture": "no source; dest has no trustline",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
         "source": ""
       },
@@ -1228,10 +1228,10 @@
         "op_no_trust",
         "known_issuer"
       ],
-      "gatecheckLatencyMs": 0.549,
+      "gatecheckLatencyMs": 0.473,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.348,
+      "sdkBuildLatencyMs": 0.351,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1243,12 +1243,12 @@
       "evidence": "mock",
       "fixture": "dest config.memo_required=1, memo empty (funds would arrive uncredited)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1256,12 +1256,13 @@
         "memo_required_missing",
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 0.636,
+      "gatecheckLatencyMs": 0.614,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.321,
+      "sdkBuildLatencyMs": 0.329,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1273,25 +1274,26 @@
       "evidence": "mock",
       "fixture": "dest memo_required, memo invoice-42",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "invoice-42",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
-      "verdict": "GO",
+      "verdict": "RISKY",
       "findingCodes": [
         "memo_required_satisfied",
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 0.656,
+      "gatecheckLatencyMs": 0.577,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.963,
+      "sdkBuildLatencyMs": 0.874,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1303,26 +1305,27 @@
       "evidence": "mock",
       "fixture": "M-address embeds id, no memo",
       "input": {
-        "destination": "MBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CAAAAAAAABTZGIXYQ",
+        "destination": "MANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4AAAAAAAABTZGLS7C",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
-      "verdict": "GO",
+      "verdict": "RISKY",
       "findingCodes": [
         "muxed_destination",
         "memo_required_satisfied",
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 1.06,
+      "gatecheckLatencyMs": 1.019,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.906,
+      "sdkBuildLatencyMs": 0.797,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1334,12 +1337,12 @@
       "evidence": "mock",
       "fixture": "M-address and memo both set; receivers may reconcile on either",
       "input": {
-        "destination": "MBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CAAAAAAAABTZGIXYQ",
+        "destination": "MANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4AAAAAAAABTZGLS7C",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "invoice-42",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -1350,10 +1353,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.298,
+      "gatecheckLatencyMs": 0.632,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.664,
+      "sdkBuildLatencyMs": 0.518,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1365,25 +1368,26 @@
       "evidence": "mock",
       "fixture": "28 ASCII chars",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
-      "verdict": "GO",
+      "verdict": "RISKY",
       "findingCodes": [
         "memo_required_satisfied",
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 1.072,
+      "gatecheckLatencyMs": 0.521,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.496,
+      "sdkBuildLatencyMs": 0.421,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1395,22 +1399,22 @@
       "evidence": "mock",
       "fixture": "MEMO_TEXT limit is 28 bytes; tx cannot be built",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_memo"
       ],
-      "gatecheckLatencyMs": 0.569,
+      "gatecheckLatencyMs": 0.312,
       "sdkBuildDetected": true,
       "sdkBuildError": "Expects string or Uint8Array, max 28 bytes",
-      "sdkBuildLatencyMs": 0.193,
+      "sdkBuildLatencyMs": 0.178,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1422,25 +1426,26 @@
       "evidence": "mock",
       "fixture": "14 x é = 28 UTF-8 bytes",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "éééééééééééééé",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
-      "verdict": "GO",
+      "verdict": "RISKY",
       "findingCodes": [
         "memo_required_satisfied",
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 0.737,
+      "gatecheckLatencyMs": 0.471,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.462,
+      "sdkBuildLatencyMs": 0.407,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1452,22 +1457,22 @@
       "evidence": "mock",
       "fixture": "15 x é = 30 UTF-8 bytes",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "ééééééééééééééé",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_memo"
       ],
-      "gatecheckLatencyMs": 0.525,
+      "gatecheckLatencyMs": 0.209,
       "sdkBuildDetected": true,
       "sdkBuildError": "Expects string or Uint8Array, max 28 bytes",
-      "sdkBuildLatencyMs": 0.182,
+      "sdkBuildLatencyMs": 0.159,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1479,12 +1484,12 @@
       "evidence": "mock",
       "fixture": "plain dest, empty memo",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -1493,10 +1498,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.051,
+      "gatecheckLatencyMs": 0.396,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.552,
+      "sdkBuildLatencyMs": 0.4,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1508,12 +1513,12 @@
       "evidence": "mock",
       "fixture": "plain dest, memo hello",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "hello",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -1522,10 +1527,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.066,
+      "gatecheckLatencyMs": 0.447,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.645,
+      "sdkBuildLatencyMs": 0.39,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1537,25 +1542,26 @@
       "evidence": "mock",
       "fixture": "memo is three spaces: buildable, but credits nothing at a pooled account",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "   ",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
-      "verdict": "WILL_FAIL",
+      "verdict": "RISKY",
       "findingCodes": [
-        "memo_required_missing",
+        "memo_required_satisfied",
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 1.011,
+      "gatecheckLatencyMs": 0.521,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.449,
+      "sdkBuildLatencyMs": 0.364,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1567,25 +1573,26 @@
       "evidence": "mock",
       "fixture": "receiver issued invoice-42, payment carries invoice-999 (content not provable on-chain)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "invoice-999",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
-      "verdict": "GO",
+      "verdict": "RISKY",
       "findingCodes": [
         "memo_required_satisfied",
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 0.749,
+      "gatecheckLatencyMs": 0.508,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.379,
+      "sdkBuildLatencyMs": 0.396,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1597,22 +1604,22 @@
       "evidence": "mock",
       "fixture": "M-address last char flipped",
       "input": {
-        "destination": "MBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CAAAAAAAABTZGIXYA",
+        "destination": "MANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4AAAAAAAABTZGLS7A",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_destination"
       ],
-      "gatecheckLatencyMs": 0.749,
+      "gatecheckLatencyMs": 0.565,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
-      "sdkBuildLatencyMs": 0.253,
+      "sdkBuildLatencyMs": 0.239,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1624,12 +1631,12 @@
       "evidence": "mock",
       "fixture": "two independent failures",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1639,10 +1646,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.743,
+      "gatecheckLatencyMs": 0.435,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.389,
+      "sdkBuildLatencyMs": 0.411,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1654,12 +1661,12 @@
       "evidence": "mock",
       "fixture": "auth_required asset, dest is_authorized=false",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1670,10 +1677,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.741,
+      "gatecheckLatencyMs": 0.562,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.418,
+      "sdkBuildLatencyMs": 0.417,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1685,12 +1692,12 @@
       "evidence": "mock",
       "fixture": "sender is_authorized=false",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1701,10 +1708,10 @@
         "issuer_auth_required",
         "op_src_not_authorized"
       ],
-      "gatecheckLatencyMs": 0.849,
+      "gatecheckLatencyMs": 0.506,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.526,
+      "sdkBuildLatencyMs": 0.39,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1716,12 +1723,12 @@
       "evidence": "mock",
       "fixture": "sender and dest is_authorized=false",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1732,10 +1739,10 @@
         "issuer_auth_required",
         "op_src_not_authorized"
       ],
-      "gatecheckLatencyMs": 0.861,
+      "gatecheckLatencyMs": 0.457,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.403,
+      "sdkBuildLatencyMs": 0.416,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1747,12 +1754,12 @@
       "evidence": "mock",
       "fixture": "issuer auth_clawback_enabled, dest trustline clawback-enabled; payment succeeds, issuer can claw back",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -1763,10 +1770,10 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.768,
+      "gatecheckLatencyMs": 0.503,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.375,
+      "sdkBuildLatencyMs": 0.321,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1778,12 +1785,12 @@
       "evidence": "mock",
       "fixture": "issuer clawback on, dest trustline is_clawback_enabled=false",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -1794,10 +1801,10 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.786,
+      "gatecheckLatencyMs": 0.46,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.406,
+      "sdkBuildLatencyMs": 0.316,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1809,12 +1816,12 @@
       "evidence": "mock",
       "fixture": "issuer can freeze, standard for regulated assets; payment itself succeeds",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -1824,10 +1831,10 @@
         "issuer_revocable",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.64,
+      "gatecheckLatencyMs": 0.476,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.403,
+      "sdkBuildLatencyMs": 0.309,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1839,12 +1846,12 @@
       "evidence": "mock",
       "fixture": "is_authorized=true",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -1855,10 +1862,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.72,
+      "gatecheckLatencyMs": 0.368,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.375,
+      "sdkBuildLatencyMs": 0.37,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1870,12 +1877,12 @@
       "evidence": "mock",
       "fixture": "authorized but clawback-enabled trustline",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -1887,10 +1894,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.725,
+      "gatecheckLatencyMs": 0.416,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.383,
+      "sdkBuildLatencyMs": 0.435,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1902,12 +1909,12 @@
       "evidence": "mock",
       "fixture": "amount size does not bypass authorization",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "0.0000001",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1918,10 +1925,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.664,
+      "gatecheckLatencyMs": 0.399,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.412,
+      "sdkBuildLatencyMs": 0.386,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1933,12 +1940,12 @@
       "evidence": "mock",
       "fixture": "issuer account fetch fails; freeze/clawback unverified",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -1948,10 +1955,10 @@
         "issuer_flags_unavailable",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.634,
+      "gatecheckLatencyMs": 0.668,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.433,
+      "sdkBuildLatencyMs": 0.403,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1963,12 +1970,12 @@
       "evidence": "mock",
       "fixture": "dest unauthorized and amount over capacity",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -1980,10 +1987,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.777,
+      "gatecheckLatencyMs": 0.436,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.35,
+      "sdkBuildLatencyMs": 0.32,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -1995,12 +2002,12 @@
       "evidence": "mock",
       "fixture": "authorized both sides, sender bal = amount",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2011,10 +2018,10 @@
         "issuer_auth_required",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.501,
+      "gatecheckLatencyMs": 0.455,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.625,
+      "sdkBuildLatencyMs": 0.418,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2026,12 +2033,12 @@
       "evidence": "mock",
       "fixture": "field absent = malformed/incomplete provider data since audit-8 completeness rules; RISKY, never assumed authorized",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -2040,10 +2047,10 @@
         "sender_funded",
         "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 1.124,
+      "gatecheckLatencyMs": 0.564,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.395,
+      "sdkBuildLatencyMs": 0.411,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2055,12 +2062,12 @@
       "evidence": "mock",
       "fixture": "dest unauthorized + memo_required without memo",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -2070,12 +2077,13 @@
         "known_issuer",
         "issuer_revocable",
         "issuer_auth_required",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 0.727,
+      "gatecheckLatencyMs": 0.527,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.376,
+      "sdkBuildLatencyMs": 0.345,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2087,12 +2095,12 @@
       "evidence": "mock",
       "fixture": "issuer matches registry",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2101,10 +2109,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.615,
+      "gatecheckLatencyMs": 0.474,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 1.067,
+      "sdkBuildLatencyMs": 0.385,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2116,12 +2124,12 @@
       "evidence": "mock",
       "fixture": "dest+sender trust USDC:fakeIssuer; payment succeeds delivering a different asset",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZVMKIPXFZHVZUIBSXCN7BXSYRRW4TKTTZGGQNUT3ZQPEC4OIEZU2FK",
+        "assetIssuer": "GBGRZ4VSIBBD3MUGXDOQA7EJFQVVUKWW43DX67M2FYIOCG6PWYBRFBPE",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -2130,10 +2138,10 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.884,
+      "gatecheckLatencyMs": 0.471,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.504,
+      "sdkBuildLatencyMs": 0.406,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2145,12 +2153,12 @@
       "evidence": "mock",
       "fixture": "EURC from fake issuer, both sides trust it",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "EURC",
-        "assetIssuer": "GAILDCDJQEOWV6PDEUZ44W45VHC5TWTDPPNVRABNTHBOENVJWKAFFKD3",
+        "assetIssuer": "GATGWQILMUXEJXLB6XUBFZJ5E5G6ARKUQRJ7PGUBCQV3NCDLYYAAQPNF",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -2159,10 +2167,10 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.793,
+      "gatecheckLatencyMs": 0.452,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.385,
+      "sdkBuildLatencyMs": 0.355,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2174,12 +2182,12 @@
       "evidence": "mock",
       "fixture": "issuer matches registry",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "EURC",
-        "assetIssuer": "GDSPS6MBM6GRVAMHKUTFCAEZJPVCUZWUKKUKDWPXDBSD6ICRHEBNJQMY",
+        "assetIssuer": "GAKXDIKEQX52HJEWOOAJFLVFRQE5GUV67K5I34ZFAAJ6T3OOOV3MG4S5",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2188,10 +2196,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.71,
+      "gatecheckLatencyMs": 0.458,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.423,
+      "sdkBuildLatencyMs": 0.38,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2203,12 +2211,12 @@
       "evidence": "mock",
       "fixture": "XYZ from unknown issuer; no canonical issuer asserted, dest trusts it",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "XYZ",
-        "assetIssuer": "GB4MDDN4XHZWQ4FAX5WE4MLT2V57HQHJ7BMJSIR6NYTP3LTYL4F4GEEM",
+        "assetIssuer": "GAU2FW7GVVP66C6NCGBDHLMPF2VCSUUHN4OZPBIMBVXQLVCQJQRQKDQV",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2216,10 +2224,10 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 3.027,
+      "gatecheckLatencyMs": 0.423,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.936,
+      "sdkBuildLatencyMs": 0.375,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2231,12 +2239,12 @@
       "evidence": "mock",
       "fixture": "XYZ from a different issuer than S05; still no canonical issuer to mismatch",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "XYZ",
-        "assetIssuer": "GAZVMKIPXFZHVZUIBSXCN7BXSYRRW4TKTTZGGQNUT3ZQPEC4OIEZU2FK",
+        "assetIssuer": "GBGRZ4VSIBBD3MUGXDOQA7EJFQVVUKWW43DX67M2FYIOCG6PWYBRFBPE",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2244,10 +2252,10 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.387,
+      "gatecheckLatencyMs": 0.411,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.429,
+      "sdkBuildLatencyMs": 0.355,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2259,12 +2267,12 @@
       "evidence": "mock",
       "fixture": "operator intends Circle USDC; code usdc + fake issuer is a different asset both sides trust",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "usdc",
-        "assetIssuer": "GAZVMKIPXFZHVZUIBSXCN7BXSYRRW4TKTTZGGQNUT3ZQPEC4OIEZU2FK",
+        "assetIssuer": "GBGRZ4VSIBBD3MUGXDOQA7EJFQVVUKWW43DX67M2FYIOCG6PWYBRFBPE",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -2274,10 +2282,10 @@
         "lookalike_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.377,
+      "gatecheckLatencyMs": 0.465,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.408,
+      "sdkBuildLatencyMs": 0.389,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2289,24 +2297,22 @@
       "evidence": "mock",
       "fixture": "code 'USDC ' trims to USDC; dest trusts USDC:issuer",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC ",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
-      "verdict": "GO",
+      "verdict": "WILL_FAIL",
       "findingCodes": [
-        "trustline_ok",
-        "known_issuer",
-        "sender_funded"
+        "invalid_asset_code"
       ],
-      "gatecheckLatencyMs": 0.64,
+      "gatecheckLatencyMs": 0.176,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
-      "sdkBuildLatencyMs": 0.049,
+      "sdkBuildLatencyMs": 0.034,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2318,22 +2324,22 @@
       "evidence": "mock",
       "fixture": "issuer last char flipped",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJA",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7A",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_issuer"
       ],
-      "gatecheckLatencyMs": 0.326,
+      "gatecheckLatencyMs": 0.205,
       "sdkBuildDetected": true,
       "sdkBuildError": "Issuer is invalid",
-      "sdkBuildLatencyMs": 0.063,
+      "sdkBuildLatencyMs": 0.052,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2345,22 +2351,22 @@
       "evidence": "mock",
       "fixture": "issuer must be a G account, not M",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "MAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJUAAAAAAAAAAAA5PD2",
+        "assetIssuer": "MCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIAAAAAAAAAAAA64QO",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_issuer"
       ],
-      "gatecheckLatencyMs": 0.316,
+      "gatecheckLatencyMs": 0.132,
       "sdkBuildDetected": true,
       "sdkBuildError": "Issuer is invalid",
-      "sdkBuildLatencyMs": 0.015,
+      "sdkBuildLatencyMs": 0.012,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2372,12 +2378,12 @@
       "evidence": "mock",
       "fixture": "code XLM with an issuer is not native XLM; both sides trust XLM:fakeIssuer",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "XLM",
-        "assetIssuer": "GAZVMKIPXFZHVZUIBSXCN7BXSYRRW4TKTTZGGQNUT3ZQPEC4OIEZU2FK",
+        "assetIssuer": "GBGRZ4VSIBBD3MUGXDOQA7EJFQVVUKWW43DX67M2FYIOCG6PWYBRFBPE",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -2386,10 +2392,10 @@
         "lookalike_native",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.603,
+      "gatecheckLatencyMs": 0.327,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.446,
+      "sdkBuildLatencyMs": 0.376,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2401,22 +2407,22 @@
       "evidence": "mock",
       "fixture": "ambiguous: not native XLM, no asset code",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_asset_code"
       ],
-      "gatecheckLatencyMs": 0.369,
+      "gatecheckLatencyMs": 0.204,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
-      "sdkBuildLatencyMs": 0.024,
+      "sdkBuildLatencyMs": 0.022,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2428,12 +2434,12 @@
       "evidence": "mock",
       "fixture": "ABCDEFGHIJKL from unknown issuer, both sides trust it",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "ABCDEFGHIJKL",
-        "assetIssuer": "GB4MDDN4XHZWQ4FAX5WE4MLT2V57HQHJ7BMJSIR6NYTP3LTYL4F4GEEM",
+        "assetIssuer": "GAU2FW7GVVP66C6NCGBDHLMPF2VCSUUHN4OZPBIMBVXQLVCQJQRQKDQV",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2441,10 +2447,10 @@
         "trustline_ok",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.543,
+      "gatecheckLatencyMs": 0.313,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.919,
+      "sdkBuildLatencyMs": 0.927,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2456,22 +2462,22 @@
       "evidence": "mock",
       "fixture": "over the 12-char protocol limit",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "ABCDEFGHIJKLM",
-        "assetIssuer": "GB4MDDN4XHZWQ4FAX5WE4MLT2V57HQHJ7BMJSIR6NYTP3LTYL4F4GEEM",
+        "assetIssuer": "GAU2FW7GVVP66C6NCGBDHLMPF2VCSUUHN4OZPBIMBVXQLVCQJQRQKDQV",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_asset_code"
       ],
-      "gatecheckLatencyMs": 0.331,
+      "gatecheckLatencyMs": 0.215,
       "sdkBuildDetected": true,
       "sdkBuildError": "Asset code is invalid (maximum alphanumeric, 12 characters at max)",
-      "sdkBuildLatencyMs": 0.023,
+      "sdkBuildLatencyMs": 0.022,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2483,12 +2489,12 @@
       "evidence": "mock",
       "fixture": "dest native 0.5, min reserve 1.5; receiving still succeeds",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2497,10 +2503,10 @@
         "destination_below_min_reserve",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.58,
+      "gatecheckLatencyMs": 0.388,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.366,
+      "sdkBuildLatencyMs": 0.327,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2512,12 +2518,12 @@
       "evidence": "mock",
       "fixture": "dest native 0.5 below reserve, trustline open",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2526,10 +2532,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.633,
+      "gatecheckLatencyMs": 0.352,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.422,
+      "sdkBuildLatencyMs": 0.396,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2541,12 +2547,12 @@
       "evidence": "mock",
       "fixture": "sender native = reserve 1.5 exactly; fee cannot be paid",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -2556,10 +2562,10 @@
         "sender_funded",
         "sender_fee_underfunded"
       ],
-      "gatecheckLatencyMs": 0.687,
+      "gatecheckLatencyMs": 0.376,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.41,
+      "sdkBuildLatencyMs": 0.435,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2571,12 +2577,12 @@
       "evidence": "mock",
       "fixture": "sender native 1.50001, reserve 1.5, fee 100 stroops (mock fee estimate)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2585,10 +2591,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 3.914,
+      "gatecheckLatencyMs": 0.345,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.542,
+      "sdkBuildLatencyMs": 0.291,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2600,12 +2606,12 @@
       "evidence": "mock",
       "fixture": "1 stroop under the 100-stroop fee",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -2615,10 +2621,10 @@
         "sender_funded",
         "sender_fee_underfunded"
       ],
-      "gatecheckLatencyMs": 0.697,
+      "gatecheckLatencyMs": 0.497,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.384,
+      "sdkBuildLatencyMs": 0.308,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2630,12 +2636,12 @@
       "evidence": "mock",
       "fixture": "sender 20 subentries, reserve 11, native 11.5, amount 1 XLM",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "1",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -2643,10 +2649,10 @@
         "native_payment",
         "op_underfunded"
       ],
-      "gatecheckLatencyMs": 0.482,
+      "gatecheckLatencyMs": 0.429,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.355,
+      "sdkBuildLatencyMs": 0.335,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2658,12 +2664,12 @@
       "evidence": "mock",
       "fixture": "sender sponsoring 2, reserve 2, native 2.5, amount 1 XLM",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "1",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -2671,10 +2677,10 @@
         "native_payment",
         "op_underfunded"
       ],
-      "gatecheckLatencyMs": 0.479,
+      "gatecheckLatencyMs": 0.351,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.333,
+      "sdkBuildLatencyMs": 0.327,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2686,12 +2692,12 @@
       "evidence": "mock",
       "fixture": "sender sub 1 sponsored 1, reserve 1, native 1.5, amount 0.4 XLM",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "0.4",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2699,10 +2705,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.459,
+      "gatecheckLatencyMs": 0.38,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.384,
+      "sdkBuildLatencyMs": 0.34,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2714,22 +2720,22 @@
       "evidence": "mock",
       "fixture": "payment op cannot create an account (op_no_destination)",
       "input": {
-        "destination": "GB7SY2MCXDDRTN7767QYSHQLAENVCBX3D7HD2LIWBZRUP567RSBLH2OU",
+        "destination": "GBOTO4UF5CT7TMJIPG2QJOSJ5CP576FKDG3HT7CAC63G3B27EJ62LRF5",
         "amount": "0.5",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "op_no_destination"
       ],
-      "gatecheckLatencyMs": 0.454,
+      "gatecheckLatencyMs": 0.347,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.276,
+      "sdkBuildLatencyMs": 0.267,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2741,22 +2747,22 @@
       "evidence": "mock",
       "fixture": "even above create minimum, payment op fails; createAccount needed",
       "input": {
-        "destination": "GB7SY2MCXDDRTN7767QYSHQLAENVCBX3D7HD2LIWBZRUP567RSBLH2OU",
+        "destination": "GBOTO4UF5CT7TMJIPG2QJOSJ5CP576FKDG3HT7CAC63G3B27EJ62LRF5",
         "amount": "5",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "op_no_destination"
       ],
-      "gatecheckLatencyMs": 0.432,
+      "gatecheckLatencyMs": 0.248,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.255,
+      "sdkBuildLatencyMs": 0.279,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2768,12 +2774,12 @@
       "evidence": "mock",
       "fixture": "sender sub 3 reserve 2.5, native 12.50001, amount 10",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2781,10 +2787,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.442,
+      "gatecheckLatencyMs": 0.35,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.364,
+      "sdkBuildLatencyMs": 0.343,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2796,12 +2802,12 @@
       "evidence": "mock",
       "fixture": "fee estimate 100000 stroops (p90-style), sender spendable 0.005 XLM: base-fee tx would succeed, p90 estimate says no",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "RISKY",
@@ -2811,10 +2817,10 @@
         "sender_funded",
         "fee_headroom_below_p90"
       ],
-      "gatecheckLatencyMs": 0.514,
+      "gatecheckLatencyMs": 0.508,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.375,
+      "sdkBuildLatencyMs": 0.377,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2826,12 +2832,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 6 + 6",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2840,10 +2846,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 1.726,
+      "gatecheckLatencyMs": 2.03,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.504,
+      "sdkBuildLatencyMs": 0.549,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2855,12 +2861,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 6 + 6",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -2871,10 +2877,10 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 1.726,
+      "gatecheckLatencyMs": 2.03,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.257,
+      "sdkBuildLatencyMs": 0.285,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2886,12 +2892,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 5 + 5",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2900,10 +2906,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.609,
+      "gatecheckLatencyMs": 0.615,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.349,
+      "sdkBuildLatencyMs": 0.43,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2915,12 +2921,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 5 + 5",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "RISKY",
@@ -2930,10 +2936,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.609,
+      "gatecheckLatencyMs": 0.615,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.21,
+      "sdkBuildLatencyMs": 0.246,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2945,12 +2951,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 4 + 4 + 4",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "4",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -2959,10 +2965,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.533,
+      "gatecheckLatencyMs": 0.752,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.366,
+      "sdkBuildLatencyMs": 0.554,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -2974,12 +2980,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 4 + 4 + 4",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "4",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "RISKY",
@@ -2989,10 +2995,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.533,
+      "gatecheckLatencyMs": 0.752,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.173,
+      "sdkBuildLatencyMs": 0.218,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3004,12 +3010,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 4 + 4 + 4",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "4",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -3020,10 +3026,10 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.533,
+      "gatecheckLatencyMs": 0.752,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.134,
+      "sdkBuildLatencyMs": 0.168,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3035,12 +3041,12 @@
       "evidence": "mock",
       "fixture": "sender USDC bal 10, rows 6 + 6, dest capacity large",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3049,10 +3055,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.7,
+      "gatecheckLatencyMs": 0.658,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.393,
+      "sdkBuildLatencyMs": 0.366,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3064,12 +3070,12 @@
       "evidence": "mock",
       "fixture": "sender USDC bal 10, rows 6 + 6, dest capacity large",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -3080,10 +3086,10 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.7,
+      "gatecheckLatencyMs": 0.658,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.174,
+      "sdkBuildLatencyMs": 0.196,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3095,12 +3101,12 @@
       "evidence": "mock",
       "fixture": "sender spendable 10 XLM, rows 6 + 6 XLM",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3108,10 +3114,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.574,
+      "gatecheckLatencyMs": 0.455,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.316,
+      "sdkBuildLatencyMs": 0.346,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3123,12 +3129,12 @@
       "evidence": "mock",
       "fixture": "sender spendable 10 XLM, rows 6 + 6 XLM",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -3138,10 +3144,10 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.574,
+      "gatecheckLatencyMs": 0.455,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.168,
+      "sdkBuildLatencyMs": 0.177,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3153,12 +3159,12 @@
       "evidence": "mock",
       "fixture": "each dest remaining 10, rows 6 to dest and 6 to dest2",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3167,10 +3173,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.524,
+      "gatecheckLatencyMs": 0.487,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.37,
+      "sdkBuildLatencyMs": 0.348,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3182,12 +3188,12 @@
       "evidence": "mock",
       "fixture": "each dest remaining 10, rows 6 to dest and 6 to dest2",
       "input": {
-        "destination": "GD2QTGNVC3RZ4YMZ5ZE3YBDMUUWOUBL3GW3WVRAUGAGFSLP6ERF5HTIJ",
+        "destination": "GBES3PPDPOR4ZK23CHHQACOESDVRACYQTSSXOE6SQZO4O65JQEG7XCK3",
         "amount": "6",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3196,10 +3202,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.524,
+      "gatecheckLatencyMs": 0.487,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.649,
+      "sdkBuildLatencyMs": 0.215,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3211,24 +3217,25 @@
       "evidence": "mock",
       "fixture": "USDC remaining 10 and EURC remaining 10, rows 6 + 6",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
-      "verdict": "GO",
+      "verdict": "RISKY",
       "findingCodes": [
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 0.511,
+      "gatecheckLatencyMs": 0.465,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.385,
+      "sdkBuildLatencyMs": 0.436,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3240,24 +3247,25 @@
       "evidence": "mock",
       "fixture": "USDC remaining 10 and EURC remaining 10, rows 6 + 6",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "6",
         "assetCode": "EURC",
-        "assetIssuer": "GDSPS6MBM6GRVAMHKUTFCAEZJPVCUZWUKKUKDWPXDBSD6ICRHEBNJQMY",
+        "assetIssuer": "GAKXDIKEQX52HJEWOOAJFLVFRQE5GUV67K5I34ZFAAJ6T3OOOV3MG4S5",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
-      "verdict": "GO",
+      "verdict": "RISKY",
       "findingCodes": [
         "trustline_ok",
         "known_issuer",
-        "sender_funded"
+        "sender_funded",
+        "provider_data_malformed"
       ],
-      "gatecheckLatencyMs": 0.511,
+      "gatecheckLatencyMs": 0.465,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.216,
+      "sdkBuildLatencyMs": 0.218,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3269,12 +3277,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 11 (fails, no state change) then 1 (succeeds sequentially)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "11",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -3283,10 +3291,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.46,
+      "gatecheckLatencyMs": 0.728,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.634,
+      "sdkBuildLatencyMs": 0.396,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3298,12 +3306,12 @@
       "evidence": "mock",
       "fixture": "dest remaining 10, rows 11 (fails, no state change) then 1 (succeeds sequentially)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "1",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3312,10 +3320,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.46,
+      "gatecheckLatencyMs": 0.728,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.497,
+      "sdkBuildLatencyMs": 0.284,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3327,12 +3335,12 @@
       "evidence": "mock",
       "fixture": "identical source/dest/asset/amount/memo twice; Stellar has no idempotency, both succeed",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "invoice-42",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3341,10 +3349,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.668,
+      "gatecheckLatencyMs": 0.55,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.457,
+      "sdkBuildLatencyMs": 0.529,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3356,12 +3364,12 @@
       "evidence": "mock",
       "fixture": "identical source/dest/asset/amount/memo twice; Stellar has no idempotency, both succeed",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "invoice-42",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -3371,10 +3379,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.668,
+      "gatecheckLatencyMs": 0.55,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.288,
+      "sdkBuildLatencyMs": 0.316,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3386,12 +3394,12 @@
       "evidence": "mock",
       "fixture": "identical 5 XLM payment twice, both succeed on-chain",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3399,10 +3407,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 17.919,
+      "gatecheckLatencyMs": 0.503,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.568,
+      "sdkBuildLatencyMs": 0.364,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3414,12 +3422,12 @@
       "evidence": "mock",
       "fixture": "identical 5 XLM payment twice, both succeed on-chain",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -3428,10 +3436,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 17.919,
+      "gatecheckLatencyMs": 0.503,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.203,
+      "sdkBuildLatencyMs": 0.186,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3443,12 +3451,12 @@
       "evidence": "mock",
       "fixture": "invoice-42 and invoice-43 are distinct payments",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "invoice-42",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3457,10 +3465,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.521,
+      "gatecheckLatencyMs": 0.445,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.411,
+      "sdkBuildLatencyMs": 1.941,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3472,12 +3480,12 @@
       "evidence": "mock",
       "fixture": "invoice-42 and invoice-43 are distinct payments",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "invoice-43",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3486,10 +3494,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.521,
+      "gatecheckLatencyMs": 0.445,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.219,
+      "sdkBuildLatencyMs": 0.378,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3501,12 +3509,12 @@
       "evidence": "mock",
       "fixture": "10 and 11 USDC to same dest",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3515,10 +3523,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.471,
+      "gatecheckLatencyMs": 0.46,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.332,
+      "sdkBuildLatencyMs": 0.34,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3530,12 +3538,12 @@
       "evidence": "mock",
       "fixture": "10 and 11 USDC to same dest",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "11",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3544,10 +3552,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.471,
+      "gatecheckLatencyMs": 0.46,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.17,
+      "sdkBuildLatencyMs": 0.216,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3559,12 +3567,12 @@
       "evidence": "mock",
       "fixture": "identical payment three times, all succeed on-chain",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "rent",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3573,10 +3581,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.439,
+      "gatecheckLatencyMs": 0.557,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.341,
+      "sdkBuildLatencyMs": 0.982,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3588,12 +3596,12 @@
       "evidence": "mock",
       "fixture": "identical payment three times, all succeed on-chain",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "rent",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -3603,10 +3611,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.439,
+      "gatecheckLatencyMs": 0.557,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.21,
+      "sdkBuildLatencyMs": 0.297,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3618,12 +3626,12 @@
       "evidence": "mock",
       "fixture": "identical payment three times, all succeed on-chain",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "rent",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "RISKY",
       "verdict": "RISKY",
@@ -3633,10 +3641,10 @@
         "sender_funded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.439,
+      "gatecheckLatencyMs": 0.557,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.145,
+      "sdkBuildLatencyMs": 0.241,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3648,12 +3656,12 @@
       "evidence": "mock",
       "fixture": "identical 7 + 7 into remaining 10: second fails op_line_full",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "7",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3662,10 +3670,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.495,
+      "gatecheckLatencyMs": 0.577,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.303,
+      "sdkBuildLatencyMs": 0.34,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3677,12 +3685,12 @@
       "evidence": "mock",
       "fixture": "identical 7 + 7 into remaining 10: second fails op_line_full",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "7",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -3693,10 +3701,10 @@
         "aggregate_op_line_full",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.495,
+      "gatecheckLatencyMs": 0.577,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.182,
+      "sdkBuildLatencyMs": 0.208,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3708,12 +3716,12 @@
       "evidence": "mock",
       "fixture": "identical 7 + 7 from sender bal 10: second fails op_underfunded",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "7",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3722,10 +3730,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.512,
+      "gatecheckLatencyMs": 0.587,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.338,
+      "sdkBuildLatencyMs": 0.348,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3737,12 +3745,12 @@
       "evidence": "mock",
       "fixture": "identical 7 + 7 from sender bal 10: second fails op_underfunded",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "7",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
@@ -3753,10 +3761,10 @@
         "aggregate_op_underfunded",
         "duplicate_payment"
       ],
-      "gatecheckLatencyMs": 0.512,
+      "gatecheckLatencyMs": 0.587,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.155,
+      "sdkBuildLatencyMs": 0.195,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3768,12 +3776,12 @@
       "evidence": "mock",
       "fixture": "identical dest/amount/asset, different source accounts",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3782,10 +3790,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.442,
+      "gatecheckLatencyMs": 0.425,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.29,
+      "sdkBuildLatencyMs": 0.32,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3797,12 +3805,12 @@
       "evidence": "mock",
       "fixture": "identical dest/amount/asset, different source accounts",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GDWUTLCTZUKSJYF6NQFVRMIJFDE6UQAAISSAYRPZHYKXRSZYDCPLF4SL"
+        "source": "GBKOBHWKQPIIBMHQLWMYLU3MA63LCW7UCJV5FSJYFVBOUVXG2RI3F7L3"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3811,10 +3819,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.442,
+      "gatecheckLatencyMs": 0.425,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.15,
+      "sdkBuildLatencyMs": 0.241,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3826,22 +3834,22 @@
       "evidence": "mock",
       "fixture": "payment amount must be positive",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "0",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_amount"
       ],
-      "gatecheckLatencyMs": 0.313,
+      "gatecheckLatencyMs": 0.228,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
-      "sdkBuildLatencyMs": 0.173,
+      "sdkBuildLatencyMs": 0.185,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3853,22 +3861,22 @@
       "evidence": "mock",
       "fixture": "amount -5",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "-5",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_amount"
       ],
-      "gatecheckLatencyMs": 0.364,
+      "gatecheckLatencyMs": 0.302,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
-      "sdkBuildLatencyMs": 0.053,
+      "sdkBuildLatencyMs": 0.07,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3880,22 +3888,22 @@
       "evidence": "mock",
       "fixture": "below 1 stroop precision",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "1.00000001",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_amount"
       ],
-      "gatecheckLatencyMs": 0.423,
+      "gatecheckLatencyMs": 0.249,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
-      "sdkBuildLatencyMs": 0.069,
+      "sdkBuildLatencyMs": 0.063,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3907,22 +3915,24 @@
       "evidence": "mock",
       "fixture": "1e3: SDK builds a 1000 payment; sender/dest sized for 1000 (strict-format rejection is fail-safe, counted as FP)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "1e3",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
-      "verdict": "WILL_FAIL",
+      "verdict": "GO",
       "findingCodes": [
-        "invalid_amount"
+        "trustline_ok",
+        "known_issuer",
+        "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.202,
+      "gatecheckLatencyMs": 0.485,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.289,
+      "sdkBuildLatencyMs": 0.399,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3934,12 +3944,12 @@
       "evidence": "mock",
       "fixture": "'5.' builds as 5 in the SDK (strict-format rejection counted as FP)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "5.",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3948,10 +3958,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.574,
+      "gatecheckLatencyMs": 0.406,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.281,
+      "sdkBuildLatencyMs": 0.338,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3963,12 +3973,12 @@
       "evidence": "mock",
       "fixture": "'+5' builds as 5 in the SDK (strict-format rejection counted as FP)",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "+5",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -3977,10 +3987,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.875,
+      "gatecheckLatencyMs": 0.452,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.756,
+      "sdkBuildLatencyMs": 0.726,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -3992,12 +4002,12 @@
       "evidence": "mock",
       "fixture": "'.5' is 0.5",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": ".5",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -4006,10 +4016,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.58,
+      "gatecheckLatencyMs": 0.427,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.331,
+      "sdkBuildLatencyMs": 0.381,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4021,12 +4031,12 @@
       "evidence": "mock",
       "fixture": "'0005' is 5",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "0005",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -4035,10 +4045,10 @@
         "known_issuer",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.484,
+      "gatecheckLatencyMs": 0.474,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.294,
+      "sdkBuildLatencyMs": 0.319,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4050,22 +4060,22 @@
       "evidence": "mock",
       "fixture": "dest last char flipped",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGA",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMA",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_destination"
       ],
-      "gatecheckLatencyMs": 0.3,
+      "gatecheckLatencyMs": 0.278,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
-      "sdkBuildLatencyMs": 0.08,
+      "sdkBuildLatencyMs": 0.089,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4077,22 +4087,22 @@
       "evidence": "mock",
       "fixture": "StrKey is uppercase base32",
       "input": {
-        "destination": "gbn6cjquac22zega5p6vhybsae2qrpktigakitimudhm2hz3pgl4chgu",
+        "destination": "gancaed4lzojileuc3fnjpzpgvlnfaxvagdkctjdiwbjwygcdtdj4dmu",
         "amount": "10",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_destination"
       ],
-      "gatecheckLatencyMs": 0.273,
+      "gatecheckLatencyMs": 0.146,
       "sdkBuildDetected": true,
       "sdkBuildError": "destination is invalid",
-      "sdkBuildLatencyMs": 0.064,
+      "sdkBuildLatencyMs": 0.054,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4104,22 +4114,22 @@
       "evidence": "mock",
       "fixture": "922337203685.4775808 exceeds int64 stroops",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "922337203685.4775808",
         "assetCode": "USDC",
-        "assetIssuer": "GAZZ57Q5JI447JMGNMJ5SCHURRE5IOJZR2JGMY7HOR5W4JLKOLOJVJJF",
+        "assetIssuer": "GCCTE3EQVTFIF5GZ57RDHRJW3FC6EJJH7FPIRKVKHORV3ILBZSPXIJ7S",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "WILL_FAIL",
       "verdict": "WILL_FAIL",
       "findingCodes": [
         "invalid_amount"
       ],
-      "gatecheckLatencyMs": 0.238,
+      "gatecheckLatencyMs": 0.133,
       "sdkBuildDetected": true,
       "sdkBuildError": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal",
-      "sdkBuildLatencyMs": 0.047,
+      "sdkBuildLatencyMs": 0.044,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },
@@ -4131,12 +4141,12 @@
       "evidence": "mock",
       "fixture": "0.0000001 XLM",
       "input": {
-        "destination": "GBN6CJQUAC22ZEGA5P6VHYBSAE2QRPKTIGAKITIMUDHM2HZ3PGL4CHGU",
+        "destination": "GANCAED4LZOJILEUC3FNJPZPGVLNFAXVAGDKCTJDIWBJWYGCDTDJ4DMU",
         "amount": "0.0000001",
         "assetCode": "XLM",
         "assetIssuer": "",
         "memo": "",
-        "source": "GA5Y43GQQKXM7U4JVMLZA2SBK4N3MEGA4PY6S3N62JHT5FAWFMV25A4G"
+        "source": "GCVCT4Q5ETKBRWTOLG42ZK7OAFRDUGDY75MSZZUDURRGXHGOJFF36DRW"
       },
       "expected": "GO",
       "verdict": "GO",
@@ -4144,10 +4154,10 @@
         "native_payment",
         "sender_funded"
       ],
-      "gatecheckLatencyMs": 0.41,
+      "gatecheckLatencyMs": 0.333,
       "sdkBuildDetected": false,
       "sdkBuildError": null,
-      "sdkBuildLatencyMs": 0.285,
+      "sdkBuildLatencyMs": 0.339,
       "sdkMemoGuardDetected": null,
       "attempt": null
     },

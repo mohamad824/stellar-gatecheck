@@ -236,3 +236,50 @@ human audit; pilot users are still zero.
   — the third signed release after v2.1.3/v2.1.4. Self-merge of
   the integration PR is not code review; Code-Review remains 0
   on Scorecard for the solo-maintainer reason stated above.
+
+## Duplicate-reset / exponent-amount / held-out #6 addendum (2026-12-17, v2.1.6)
+
+v2.1.6 (601 declared tests, 583 at v2.1.5; the `node --test`
+runner reports 630 including subtests). Behaviour changes,
+stated plainly; npm still serves 2.1.0 — v2.1.6 is not published
+to npm. This remains automated validation, not an independent
+human audit; pilot users are still zero.
+
+- **Two general fixes only**, decided in `docs/heldout6-plan.md`
+  before held-out #6 was run: (1) batch duplicate reset narrowed
+  to issuer mint/burn supply cycles (ordinary round trip, partial
+  return, third-party, native, and failed intervening rows no
+  longer clear duplicate identity); (2) exact-BigInt exponent
+  amount parsing for user input (whole stroops within int64,
+  sub-stroop/over-int64/negative rejected, length/digit/
+  |exponent| ≤ 40 caps before any power), canonicalized to plain
+  decimal. Provider-data parsing stays strict plain-decimal;
+  policy/reservation host surfaces and SEP-7 keep refusing
+  exponent form. Muxed+memo, subentry-consistency, SEP-29
+  garbage, and extreme-fee-estimate RISKY policy unchanged.
+- **Held-out #6**: 216 rows hash-locked **before** these fixes
+  (SHA-256 `101806cf…`, 2026-12-17T00:28:12Z, commit `41d9dc0`,
+  PR #16). First run: exact 92.1%, 17 misses; one clear runner
+  bug (milliseconds passed where `auditBalance` contracts unix
+  seconds) fixed transparently and re-run once, final: **exact
+  93.5% (202/216), binary accuracy 95.4%, precision 97.6%,
+  recall 94.5%, F1 96.0%, 14 misses published**
+  (`docs/heldout-benchmark-6.md`). No label tuning; #5 is now
+  in-sample for the two fixed mechanisms.
+- **Public benchmark shift, stated**: mock tier re-run
+  2026-12-17 (`--mock-only --preserve-testnet`) accuracy 92.2%,
+  recall 100.0%, FPR 16.7%, down from 96.1%/98.5%/6.7%
+  (2026-12-16) because the mock tier had not been re-measured
+  since before the v2.1.2 fail-closed strictness fixes; exponent
+  row F04 now passes, subentry/asset-code strictness flags 7
+  formerly-GO rows. Testnet tier preserved verbatim
+  (96.2%/94.4%/0.0%, run 2026-12-15).
+- **Counts, stated exactly:** 18 new tests
+  (`test/v216-heldout6-fixes.test.mjs`, incl. exponent-vs-plain
+  property test), 601/601 declared tests,
+  `npm run verify:benchmarks` extended to held-out #6 (**144
+  checks, 0 failures**), and the v2.1.6 tag triggers the
+  signed-release workflow (tarball plus SLSA provenance
+  `stellar-gatecheck-2.1.6.tgz.intoto.jsonl`). Self-merge of the
+  integration PR is not code review; Code-Review remains 0 on
+  Scorecard for the solo-maintainer reason stated above.

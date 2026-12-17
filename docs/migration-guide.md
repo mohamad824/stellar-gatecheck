@@ -1,6 +1,6 @@
 # Migration guide
 
-## 2.1.4 → 2.1.5
+## 2.1.4 → 2.1.6
 
 Additive surface, two behaviour changes stated plainly. W...
 muxed contract destinations (CAP-84) are now validated: a classic
@@ -19,7 +19,7 @@ status is fail-closed RISKY. New read-only SEP-41
 `checkSep41Allowance` (amount + sufficiency; expiration only from
 a caller-supplied ledger). No verdict status, REST `rest@1`,
 proposal, or approval format changes. npm still serves v2.1.0;
-v2.1.5 installs from source until published.
+v2.1.6 installs from source until published.
 
 ## 2.1.3 → 2.1.4
 
@@ -49,13 +49,13 @@ CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
 UNKNOWN, never a repair step or execution guarantee). Package name is
 unscoped `stellar-gatecheck`, published on npm at v2.1.0 on
 2026-12-16 (`npm install stellar-gatecheck` installs v2.1.0;
-v2.1.5 in this repo is not published to npm yet);
+v2.1.6 in this repo is not published to npm yet);
 install from source also works. Evidence added, not behaviour:
 held-out benchmarks #1 (93 rows, 90.3%), #2 (198 rows, 89.9%), and
 #3 (208 rows, exact 93.8%, hash-locked before the v2.1.1 fixes),
 wild-account mainnet measurement (500 rows, not accuracy), live
 Horizon throughput run, SEP-41 transfer/admin testnet ground truth
-23/23, and `npm run verify:benchmarks` (125 offline recomputation
+23/23, and `npm run verify:benchmarks` (144 offline recomputation
 checks). Approval tamper/security regression hardening (RC.9) makes
 malformed/reforged proposals, circular receipts, and hostile getters
 fail closed instead of throwing/passing — well-formed host flows are

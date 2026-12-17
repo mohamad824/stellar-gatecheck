@@ -2,7 +2,8 @@
 // (1) reserveUnits = 0 is a legitimate fully-sponsored account;
 // (2) aggregateBatchCapacity is sequential — WILL_FAIL rows consume 0;
 // (3) input amounts "5."/"+5" canonicalize via a separate input
-//     parser; exponent stays rejected; provider parser stays strict;
+//     parser; exponent accepted exactly since v2.1.6 (see
+//     test/v216-heldout6-fixes.test.mjs); provider parser strict;
 // (4) fee severity: below the 100-stroop minimum fails, below p90 is
 //     RISKY fee_headroom_below_p90;
 // (5) SDP: ERROR/unknown gate holds, exact hold share, duplicate
@@ -153,26 +154,26 @@ test("rc3-2 B08: sender pool sequential; cross-pool failure consumes neither", (
 });
 
 // --- (3) amount input canonicalization --------------------------------
-test("rc3-3: input parser accepts 5./+5, rejects exponent; provider parser strict", () => {
+test("rc3-3: input parser accepts 5./+5 and exact exponent; provider parser strict", () => {
   for (const [input, stroops] of [["5.", 50000000n], ["+5", 50000000n],
       ["+5.", 50000000n], ["+.5", 5000000n], [".5", 5000000n],
       ["5.50", 55000000n], [" 5 ", 50000000n]])
     assert.equal(parseInputAmountStroops(input), stroops, input);
-  for (const bad of ["1e3", "5e-1", "-5", "5,000", "+", ".", "5..0", "",
-      "5.00000001", "0x10"])
+  for (const bad of ["-5", "5,000", "+", ".", "5..0", "",
+      "5.00000001", "0x10", "1e-8", "1e1000000"])
     assert.equal(parseInputAmountStroops(bad), null, bad);
   assert.equal(canonicalInputAmount("5."), "5");
   assert.equal(canonicalInputAmount("+5.50"), "5.5");
   assert.equal(canonicalInputAmount(".5"), "0.5");
   assert.equal(canonicalInputAmount("10.0000000"), "10");
-  assert.equal(canonicalInputAmount("1e3"), null);
+  assert.equal(canonicalInputAmount("1e3"), "1000");
   // Provider-data parser is NOT loosened.
   assert.equal(toStroops("5."), null);
   assert.equal(toStroops("+5"), null);
   assert.equal(validateFeeEstimate("+100", "200", "x").malformed, true);
 });
 
-test("rc3-3: verdict canonicalizes amount; exponent still invalid; provider balance 5. malformed", () => {
+test("rc3-3: verdict canonicalizes amount incl. exponent; provider balance 5. malformed", () => {
   const dest = acct(DEST, [native("10.0000000"), tl()]);
   const src = acct(SRC, [native("10.0000000"), tl()]);
   for (const [amount, canonical] of [["5.", "5"], ["+5", "5"], ["+5.50", "5.5"]]) {
@@ -180,10 +181,14 @@ test("rc3-3: verdict canonicalizes amount; exponent still invalid; provider bala
     assert.equal(r.status, "GO", amount);
     assert.equal(r.input.amount, canonical);
   }
-  const exp = evaluatePayment(pay({ amount: "1e3" }),
+  const exp = evaluatePayment(pay({ amount: "2.5e1" }),
     ctx(dest, { sourceAccount: src }));
-  assert.equal(exp.status, "WILL_FAIL");
-  assert.ok(codes(exp).includes("invalid_amount"));
+  assert.equal(exp.status, "GO");
+  assert.equal(exp.input.amount, "25");
+  const subStroop = evaluatePayment(pay({ amount: "1e-8" }),
+    ctx(dest, { sourceAccount: src }));
+  assert.equal(subStroop.status, "WILL_FAIL");
+  assert.ok(codes(subStroop).includes("invalid_amount"));
   // A provider trustline balance spelled "5." is malformed data.
   const badDest = acct(DEST, [native("10.0000000"), tl({ balance: "5." })]);
   const bad = evaluatePayment(pay(), ctx(badDest, { sourceAccount: src }));
