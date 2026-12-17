@@ -158,7 +158,7 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 613/613 unit tests pass (`npm test`) on master
+  mock-tested only). 613/613 declared unit tests pass (`npm test`; runner total 642 including 29 subtests) on master
   (v2.1.7; 601 at v2.1.6; 583 at v2.1.5; 568 at v2.1.4; 519 at v2.1.3; v2.1.2 held-out #4
   gap fixes: signer/threshold readiness wired into the verdict,
   sequential batch chain-state simulation, provider format

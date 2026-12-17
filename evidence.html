@@ -50,7 +50,7 @@
 
   <section id="benchmark"><h2>Benchmark</h2><p class="sub" id="benchmarkBody">Benchmark per tier (never combined): mock 128 rows accuracy 92.2%, recall 100.0%, FPR 16.7% (re-run 2026-12-17; drop vs the 2026-12-16 run is mostly v2.1.2 fail-closed strictness meeting older mock labels, exponent row F04 now passes); testnet ground truth 26 rows accuracy 96.2%, recall 94.4%, FPR 0.0% (small n). Misses are published in docs/benchmark.md.</p>
   <p class="sub">Benchmark v2 (<code>npm run benchmark:v2</code> → <a href="data/benchmark-v2.json">data/benchmark-v2.json</a>,
-  schema <code>stellar-gatecheck/benchmark@2</code>, package 1.0.0-rc.4): sections keep their original run
+  schema <code>stellar-gatecheck/benchmark@2</code>, package 2.1.6): sections keep their original run
   dates and are not combined across dates — 128 designed mock rows (re-run 2026-12-17) accuracy 92.2%,
   recall 100.0%; 26 testnet ground-truth rows (run 2026-12-15, preserved) accuracy 96.2%, recall 94.4%.
   Misses are published in the JSON, not hidden.</p>
@@ -90,7 +90,7 @@
   dates and are never combined into one headline number.</p></section>
   <section id="features"><h2>Supported features</h2>
   <p class="sub">Recipient + sender readiness verdicts (GO / RISKY / WILL FAIL / ERROR) with provenance and
-  receipt digests; Repair Plan Engine (8 repair kinds, unsigned XDR per signer, batch dedupe/manifest,
+  receipt digests; Repair Plan Engine (8 repair categories over 13 step kinds, unsigned XDR per signer, batch dedupe/manifest,
   execution tracking); claimable-balance stranded audit with reclaim XDR; honest cost-saving simulation;
   agent approval flow over MCP (19 tools, optional server-side policy gate via
   <code>GATECHECK_POLICY_PATH</code>); SDP gate adapter example; opt-in host-only signed webhooks
@@ -134,7 +134,7 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (613 unit tests, offline, all passing on master at v2.1.7; 601 at v2.1.6, 583 at v2.1.5, 568 at v2.1.4, 519 at v2.1.3, 495 at the tagged v2.1.0 rename release) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (613 declared unit tests, offline, all passing on master at v2.1.7 — runner total 642 including 29 subtests; 601 at v2.1.6, 583 at v2.1.5, 568 at v2.1.4, 519 at v2.1.3, 495 at the tagged v2.1.0 rename release) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
@@ -172,8 +172,8 @@
   truncated Horizon envelope, split-payment underpay) ·
   <strong>CodeQL</strong> (security-extended): 0 open alerts after fixes ·
   <strong>npm audit</strong>: 0 vulnerabilities ·
-  <strong>OpenSSF Scorecard 6.3/10</strong> (Fuzzing 10, SAST 10, CI-Tests 10,
-  Signed-Releases 3 with SLSA provenance on v2.1.3; Maintained/Code-Review/
+  <strong>OpenSSF Scorecard 6.9/10</strong> (2026-12-17 run on v2.1.7; Fuzzing 10, SAST 10, CI-Tests 10,
+  Signed-Releases 10 with SLSA provenance on v2.1.3–v2.1.7; Maintained/Code-Review/
   Contributors 0 — new solo repo, stated honestly) ·
   <strong>ClusterFuzzLite fuzzing</strong> found and fixed a real bug
   (amounts above int64 stroops accepted, breaking format/reparse) ·
