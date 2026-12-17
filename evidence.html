@@ -48,11 +48,11 @@
   </section>
   <section id="tables"></section>
 
-  <section id="benchmark"><h2>Benchmark</h2><p class="sub" id="benchmarkBody">Benchmark per tier (never combined): mock 128 rows accuracy 96.1%, recall 98.5%, FPR 6.7%; testnet ground truth 26 rows accuracy 96.2%, recall 94.4%, FPR 0.0% (small n). Misses are published in docs/benchmark.md.</p>
+  <section id="benchmark"><h2>Benchmark</h2><p class="sub" id="benchmarkBody">Benchmark per tier (never combined): mock 128 rows accuracy 92.2%, recall 100.0%, FPR 16.7% (re-run 2026-12-17; drop vs the 2026-12-16 run is mostly v2.1.2 fail-closed strictness meeting older mock labels, exponent row F04 now passes); testnet ground truth 26 rows accuracy 96.2%, recall 94.4%, FPR 0.0% (small n). Misses are published in docs/benchmark.md.</p>
   <p class="sub">Benchmark v2 (<code>npm run benchmark:v2</code> → <a href="data/benchmark-v2.json">data/benchmark-v2.json</a>,
   schema <code>stellar-gatecheck/benchmark@2</code>, package 1.0.0-rc.4): sections keep their original run
-  dates and are not combined across dates — 128 designed mock rows (re-run 2026-12-16) accuracy 96.1%,
-  recall 98.5%; 26 testnet ground-truth rows (run 2026-12-15, preserved) accuracy 96.2%, recall 94.4%.
+  dates and are not combined across dates — 128 designed mock rows (re-run 2026-12-17) accuracy 92.2%,
+  recall 100.0%; 26 testnet ground-truth rows (run 2026-12-15, preserved) accuracy 96.2%, recall 94.4%.
   Misses are published in the JSON, not hidden.</p>
   <p class="sub">Hash-locked held-out sets (rules not tuned on them, misses
   published): #1 93 rows accuracy 90.3%, precision 85.7%, recall 95.5%
@@ -70,10 +70,16 @@
   exact verdict match 96.0% (8 misses, docs/heldout-benchmark-5.md;
   dataset hash-locked 2026-12-16T12:21:20Z before the v2.1.2 gap
   fixes; first run 94.1% exact, three implementation bugs fixed
-  transparently, remaining misses published for adjudication).
+  transparently, remaining misses published for adjudication);
+  #6 216 rows accuracy 95.4%, precision 97.6%, recall 94.5%, F1 96.0%,
+  exact verdict match 93.5% (14 misses, docs/heldout-benchmark-6.md;
+  dataset hash-locked 2026-12-17T00:28:12Z before the v2.1.6 general
+  fixes; first run exact 92.1%, one runner bug — milliseconds where
+  auditBalance contracts unix seconds — fixed transparently, no
+  label tuning).
   <code>npm run verify:benchmarks</code>
   recomputes all stored benchmark/held-out numbers from the raw rows
-  offline: 125 checks, 0 failures (docs/benchmark-reproducibility.md).</p>
+  offline: 144 checks, 0 failures (docs/benchmark-reproducibility.md).</p>
   <p class="sub">How to read the labels: <strong>mock</strong> = 128 designed rows against
   in-memory mock Horizon fixtures (expected outcomes from protocol result-code semantics,
   not live attempts); <strong>testnet ground truth</strong> = 26 real testnet payment attempts
@@ -120,7 +126,7 @@
   <code>any</code> by design, checked by <code>npm run typecheck</code>). Networks: Stellar mainnet +
   testnet behind one LedgerProvider abstraction — <code>HorizonProvider</code> (keyless Horizon) and
   <code>RpcProvider</code> (Stellar RPC via the injected SDK, capability gaps typed, never silently
-  degraded). Published on npm as <code>stellar-gatecheck@2.1.0</code> (2026-12-16, maintainer mzul7734); v2.1.5 in this repo is not published to npm yet (pending maintainer go-ahead) — clone the repo for v2.1.5. Package version 2.1.5 (pin a commit or tag).</p></section>
+  degraded). Published on npm as <code>stellar-gatecheck@2.1.0</code> (2026-12-16, maintainer mzul7734); v2.1.6 in this repo is not published to npm yet (pending maintainer go-ahead) — clone the repo for v2.1.6. Package version 2.1.6 (pin a commit or tag).</p></section>
   <section id="examples"><h2>Integration examples</h2>
   <p class="sub"><a href="examples/README.md">examples/</a>: JS SDK, TypeScript, payment-gateway gate,
   wallet handoff (SEP-7 + unsigned XDR), SDP gate adapter (example, not official SDF), CLI/CI-CD batch
@@ -128,24 +134,29 @@
   <a href="docs/developer-onboarding.md">developer onboarding</a> ·
   <a href="docs/integration-guide.md">integration guide</a>.</p></section>
   <section id="reproduce"><h2>Reproducible evidence</h2>
-  <p class="sub"><code>npm install &amp;&amp; npm test</code> (583 unit tests, offline, all passing on master at v2.1.5; 568 at v2.1.4, 519 at v2.1.3, 495 at the tagged v2.1.0 rename release) ·
+  <p class="sub"><code>npm install &amp;&amp; npm test</code> (601 unit tests, offline, all passing on master at v2.1.6; 583 at v2.1.5, 568 at v2.1.4, 519 at v2.1.3, 495 at the tagged v2.1.0 rename release) ·
   <code>npm run seed</code> (25 recipient scenarios → data/validation.json) ·
   <code>npm run validate-sender</code> (5) · <code>npm run validate-repair</code> (12) ·
   <code>npm run validate-claimable</code> (12) · <code>npm run stress</code> (mainnet consistency) ·
   <code>npm run scan-claimable</code> (mainnet stranded scan) ·
   <code>npm run validate-signer</code> (signer/multisig readiness, 3 scenarios) ·
-  <code>npm run verify:benchmarks</code> (125 offline recomputation checks). Verified totals: 25/25 + 5/5 + 12/12 +
+  <code>npm run verify:benchmarks</code> (144 offline recomputation checks). Verified totals: 25/25 + 5/5 + 12/12 +
   12/12 = <strong>54/54 ground truth</strong>; mainnet oldest-5,000 claimable scan 2,780 PROVABLY_DEAD /
   1,889.5 XLM reserve locked; 50-row mainnet stress batch 0 ERROR; signer readiness 3/3 testnet (separate from the 54/54).
-  Benchmark mock tier re-run on rc.4 code 2026-12-16: mock FPR 11.7% → 6.7% after root-cause
-  fixes (sequential batch aggregation, amount canonicalisation), recall unchanged 98.5%;
-  testnet rows preserved, not re-run. Wild-account mainnet measurement is separate
-  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm v2.1.0 published 2026-12-16 (v2.1.5 not yet); CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
+  Benchmark mock tier re-run 2026-12-17 on v2.1.6 code: accuracy 92.2%, recall 100.0%,
+  FPR 16.7% — lower than the 2026-12-16 run (96.1%/98.5%/6.7%) because the mock tier had
+  not been re-measured since before the v2.1.2 fail-closed strictness fixes; exponent row
+  F04 now passes, subentry/asset-code strictness flags 7 formerly-GO rows. Testnet rows
+  preserved, not re-run. Wild-account mainnet measurement is separate
+  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm v2.1.0 published 2026-12-16 (v2.1.6 not yet); CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
   <code>data/*.json</code> are quoted here.</p></section>
   <section id="validation"><h2>Automated validation package</h2>
   <p class="sub">Free automated validation, re-run 2026-12-16/17 — explicitly
   <strong>not</strong> an independent human audit; pilot users are still zero.
-  <strong>583/583</strong> unit tests in clean GitHub Actions CI ·
+  <strong>601/601</strong> unit tests in clean GitHub Actions CI ·
+  v2.1.6: duplicate reset narrowed to issuer mint/burn cycles, exact-BigInt exponent
+  amount parsing for user input (provider data stays strict plain-decimal), held-out #6
+  216 rows exact 93.5% / precision 97.6% / recall 94.5% / F1 96.0%, 14 misses published ·
   v2.1.5: muxed contract W... (CAP-84) validation (classic payment to W = WILL_FAIL <code>muxed_contract_destination_not_classic_payment</code>, muxed id preserved; SEP-41 path accepts W), SEP-8 regulated-asset detection (RISKY <code>sep8_approval_required</code>, approval server read from stellar.toml, nothing sent to it), SEP-41 <code>checkSep41Allowance</code> read-only ·
   v2.1.4 tech hardening: property invariants over 5,276 generated
   evaluations, Horizon resilience scenarios (timeout/429/500/broken

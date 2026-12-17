@@ -1,9 +1,9 @@
 # Stellar Gatecheck — publication metrics
 
-Recomputed 2026-12-16T02:17:02.650Z by `node scripts/metrics.mjs` from recorded
+Recomputed 2026-12-17T00:37:06.041Z by `node scripts/metrics.mjs` from recorded
 data only (`data/benchmark.json`, `data/repair-validation.json`,
 `data/claimable-validation.json`); raw output in `data/metrics.json`.
-Mock run 2026-12-16T02:16:38.618Z; testnet rows preserved from
+Mock run 2026-12-17T00:35:47.859Z; testnet rows preserved from
 2026-12-15T21:58:54.866Z (not re-run). SDK 17.5.0.
 
 > **rpc.preflightPayment:** official SDK docs document
@@ -17,13 +17,13 @@ Mock run 2026-12-16T02:16:38.618Z; testnet rows preserved from
 
 | tier | rows | accuracy | FPR | FNR | latency median ms | p95 ms | throughput rows/s (serial-equiv.) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| overall (combined tiers/dates — do not headline) | 154 | 96.10% | 5.88% | 2.33% | 0.667 | 2016.065 | 5.51 |
-| mock | 128 | 96.09% | 6.67% | 1.47% | 0.635 | 1.726 | 992.79 |
+| overall | 154 | 92.86% | 14.71% | 1.16% | 0.484 | 2016.065 | 5.52 |
+| mock | 128 | 92.19% | 16.67% | 0.00% | 0.469 | 0.752 | 2023.78 |
 | testnet | 26 | 96.15% | 0.00% | 5.56% | 664.684 | 2784.72 | 0.93 |
 
-Overall confusion: TP 84, FP 4, TN 64, FN 2;
-precision 95.45%, recall 97.67%,
-exact verdict match 96.10%.
+Overall confusion: TP 85, FP 10, TN 58, FN 1;
+precision 89.47%, recall 98.84%,
+exact verdict match 92.21%.
 
 ## Repair / claimable correctness (recorded testnet validation)
 

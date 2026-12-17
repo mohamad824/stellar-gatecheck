@@ -1,6 +1,6 @@
 # Stellar Gatecheck — public benchmark
 
-Mock rows re-run 2026-12-16T02:16:38.618Z by `node scripts/benchmark.mjs --mock-only --preserve-testnet`.
+Mock rows re-run 2026-12-17T00:35:47.859Z by `node scripts/benchmark.mjs --mock-only --preserve-testnet`.
 Testnet rows were NOT re-run: they are preserved verbatim from the
 2026-12-15T21:58:54.866Z run (verdicts, finding codes, latencies, hashes and
 attempt outcomes exactly as recorded then). Combined totals below therefore
@@ -75,15 +75,15 @@ the ground-truth attempt, made only after both detectors have spoken.
   share the group time divided by row count. These are single-run figures,
   not a latency guarantee.
 
-## Results (mock re-run 2026-12-16T02:16:38.618Z + preserved testnet 2026-12-15T21:58:54.866Z)
+## Results (mock re-run 2026-12-17T00:35:47.859Z + preserved testnet 2026-12-15T21:58:54.866Z)
 
 | detector | rows | TP | FP | TN | FN | accuracy | detection (recall) | FPR | FNR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Gatecheck (mock rows) | 128 | 67 | 4 | 56 | 1 | 96.1% | 98.5% | 6.7% | 1.5% |
+| Gatecheck (mock rows) | 128 | 68 | 10 | 50 | 0 | 92.2% | 100.0% | 16.7% | 0.0% |
 | Gatecheck (testnet rows, preserved) | 26 | 17 | 0 | 8 | 1 | 96.2% | 94.4% | 0.0% | 5.6% |
 | SDK build-only (testnet rows) | 26 | 3 | 0 | 8 | 15 | 42.3% | 16.7% | 0.0% | 83.3% |
 | SDK build + memo guard (testnet rows only) | 26 | 4 | 0 | 8 | 14 | 46.2% | 22.2% | 0.0% | 77.8% |
-| Gatecheck (all rows combined — do not headline; mixes tiers/dates) | 154 | 84 | 4 | 64 | 2 | 96.1% | 97.7% | 5.9% | 2.3% |
+| Gatecheck (all rows combined — do not headline; mixes tiers/dates) | 154 | 85 | 10 | 58 | 1 | 92.9% | 98.8% | 14.7% | 1.2% |
 | SDK build-only (all rows combined — do not headline) | 154 | 16 | 1 | 67 | 70 | 53.9% | 18.6% | 1.5% | 81.4% |
 
 Per-tier figures above are the headline. Combined rows mix mock and
@@ -93,10 +93,10 @@ Expected mix: GO 68, WILL_FAIL 68, RISKY 18.
 Testnet ground truth confirmed by the real attempt on 26/26 rows (preserved 2026-12-15T21:58:54.866Z run).
 
 Latency (median / p95, ms): Gatecheck mock
-0.635 / 1.726,
+0.469 / 0.752,
 Gatecheck testnet
 664.684 / 2784.72,
-SDK build all rows 0.401 / 0.906, SDK memo guard (testnet) 125.063 / 168.352.
+SDK build all rows 0.38 / 0.761, SDK memo guard (testnet) 125.063 / 168.352.
 Full latency distributions are in the JSON summary.
 
 ### By category
@@ -105,23 +105,28 @@ Full latency distributions are in the JSON summary.
 |---|---:|---:|---:|
 | trustline | 18 | 100.0% (18/18) | 0.0% |
 | insufficient-balance | 17 | 100.0% (17/17) | 0.0% |
-| memo | 17 | 94.1% (16/17) | 33.3% |
+| memo | 17 | 76.5% (13/17) | 33.3% |
 | authorization | 17 | 100.0% (17/17) | 0.0% |
-| issuer-identity | 17 | 100.0% (17/17) | 40.0% |
+| issuer-identity | 17 | 94.1% (16/17) | 40.0% |
 | reserve-fee | 15 | 93.3% (14/15) | 0.0% |
-| batch-capacity | 19 | 89.5% (17/19) | 0.0% |
+| batch-capacity | 19 | 79.0% (15/19) | 0.0% |
 | duplicate | 19 | 94.7% (18/19) | 0.0% |
-| input-format | 15 | 93.3% (14/15) | 100.0% |
+| input-format | 15 | 100.0% (15/15) | 100.0% |
 
 ### Gatecheck misses (fresh mock rows + preserved testnet rows, published, not hidden)
 
 | id | evidence | category | scenario | expected | verdict | type |
 |---|---|---|---|---|---|---|
-| M12 | mock | memo | memo-required, wrong memo content | RISKY | GO | FN |
+| M02 | mock | memo | memo-required with memo | GO | RISKY | FP |
+| M03 | mock | memo | muxed destination to memo-required account | GO | RISKY | FP |
+| M05 | mock | memo | memo exactly 28 bytes | GO | RISKY | FP |
+| M07 | mock | memo | unicode memo exactly 28 bytes | GO | RISKY | FP |
+| S08 | mock | issuer-identity | asset code with trailing space | GO | WILL_FAIL | FP |
 | R12 | mock | reserve-fee | conservative p90 fee estimate vs base fee | GO | RISKY | FP |
 | B02.2 | mock | batch-capacity | two rows exactly dest capacity | GO | RISKY | FP |
 | B03.2 | mock | batch-capacity | third row crosses dest capacity | GO | RISKY | FP |
-| F04 | mock | input-format | amount exponent notation | GO | WILL_FAIL | FP |
+| B07.1 | mock | batch-capacity | same dest, different assets | GO | RISKY | FP |
+| B07.2 | mock | batch-capacity | same dest, different assets | GO | RISKY | FP |
 | L21.2 | testnet | duplicate | exact duplicate payment submitted twice | RISKY | GO | FN |
 
 Known gaps behind the remaining misses: wrong memo *content* cannot be
@@ -189,7 +194,7 @@ fresh mock rows above, not re-run on testnet.
 - Verdicts describe ledger state at check time. Balances, trustlines,
   authorization and fees can change before submission; GO is not a
   guarantee. Re-run gatecheck immediately before signing.
-- Mixed run dates: mock rows are from 2026-12-16T02:16:38.618Z, testnet rows from
+- Mixed run dates: mock rows are from 2026-12-17T00:35:47.859Z, testnet rows from
   2026-12-15T21:58:54.866Z. Combined metrics average the two; testnet verdicts
   predate detector changes made after that run and were not recomputed.
 - Latencies are from the machine/conditions of each tier's own run.

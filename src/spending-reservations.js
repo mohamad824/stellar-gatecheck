@@ -57,12 +57,16 @@ const RETENTION_MS = 30 * 24 * 3600 * 1000;
 const ASSET_KEY_RE = /^[A-Za-z0-9]{1,12}(:G[A-Z2-7]{55})?$/;
 
 function parsePositive(value) {
-  if (typeof value !== "string" || value !== value.trim()) return null;
+  // Plain decimal only on this host-config surface: exponent form
+  // is for operator payment input, not reservation limits/records.
+  if (typeof value !== "string" || value !== value.trim() ||
+      /[eE]/.test(value)) return null;
   const s = parseInputAmountStroops(value);
   return s !== null && s > 0n ? s : null;
 }
 function parseNonNegative(value) {
-  if (typeof value !== "string" || value !== value.trim()) return null;
+  if (typeof value !== "string" || value !== value.trim() ||
+      /[eE]/.test(value)) return null;
   const s = parseInputAmountStroops(value);
   return s !== null && s >= 0n ? s : null;
 }

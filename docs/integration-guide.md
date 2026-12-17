@@ -4,7 +4,7 @@ One rule for every surface: **gatecheck before signing, re-check if time
 passes, never treat `ERROR` as GO, and keep signing in your own wallet /
 signer.** Gatecheck holds no keys and submits nothing.
 
-Install: `npm install stellar-gatecheck` (installs v2.1.0, published 2026-12-16; repo v2.1.5 not on npm yet), or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone. Import from the repo paths (examples use
+Install: `npm install stellar-gatecheck` (installs v2.1.0, published 2026-12-16; repo v2.1.6 not on npm yet), or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone. Import from the repo paths (examples use
 relative imports so they run from a clone unchanged).
 
 ## JavaScript / TypeScript SDK
@@ -35,7 +35,7 @@ if (result.status !== "GO") {
 }
 ```
 
-Notes: amounts are plain decimals (≤7 fraction digits); pass `source` to
+Notes: amounts are decimal strings (plain form ≤7 fraction digits; exact exponent form like `2.5e1` also accepted for user input and canonicalized to plain decimal — provider data stays strict plain-decimal); pass `source` to
 enable sender-readiness checks; `gatecheckBatch` dedupes destinations,
 caches per session, and aggregates shared trustline capacity / sender
 balance across rows. Every verdict carries `provenance` and a receipt

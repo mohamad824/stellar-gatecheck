@@ -112,7 +112,7 @@ function parseAmount(value, { allowZero = false } = {}) {
   // No surrounding whitespace: the shared input parser trims, but a
   // policy/intent amount must be exactly the decimal it claims to be.
   if (typeof value !== "string" || value.length > 40 ||
-      value !== value.trim())
+      value !== value.trim() || /[eE]/.test(value))
     return null;
   const stroops = parseInputAmountStroops(value);
   if (stroops === null || stroops > MAX_STROOPS) return null;

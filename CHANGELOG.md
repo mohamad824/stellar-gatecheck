@@ -1,16 +1,56 @@
 # Release history — Stellar Gatecheck
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.1.5 muxed W / SEP-8 detection / SEP-41 allowance (v2.1.4 tech
+v2.1.6 duplicate-reset narrowing / exact exponent amounts /
+held-out #6 (v2.1.5 muxed W / SEP-8 detection / SEP-41 allowance;
+v2.1.4 tech
 hardening; v2.1.3 Scorecard hardening; v2.1.2 held-out #4 gap
 fixes) (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.1.5 currently; npm serves 2.1.0, published
-2026-12-16 — 2.1.5 is not published to npm yet). Metrics below are
+`package.json` (2.1.6 currently; npm serves 2.1.0, published
+2026-12-16 — 2.1.6 is not published to npm yet). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
-495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression, 568 at v2.1.4 after the tech-hardening tests, 583 at v2.1.5 after the muxed-W/SEP-8/allowance tests (612 in the runner total including subtests).
+495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression, 568 at v2.1.4 after the tech-hardening tests, 583 at v2.1.5 after the muxed-W/SEP-8/allowance tests, 601 at v2.1.6 after the duplicate-reset/exponent tests (630 in the runner total including subtests).
+
+## 2.1.6 — Duplicate-reset narrowing, exact exponent amounts, held-out #6 (2026-12-17)
+
+Behaviour changes implementing exactly the two general fixes
+decided in `docs/heldout6-plan.md` (stage 1) before held-out #6
+was run. **v2.1.6 is not published to npm yet** — npm still
+serves 2.1.0; publish waits for explicit maintainer go-ahead.
+601 tests. See `docs/release-notes-2.1.6.md`.
+
+- Duplicate reset narrowed to issuer mint/burn supply cycles:
+  ordinary round trip / partial return / third-party / native /
+  failed intervening rows no longer clear duplicate identity
+  (held-out #5 N030.3, its only FN); mint→burn→mint through the
+  issuer stays clean.
+- Exact-BigInt exponent amount parsing for user input (`1e2`,
+  `3.21e2`, `1E-7`): whole stroops within int64, sub-stroop /
+  over-int64 / negative rejected, length ≤ 40 / mantissa digits
+  ≤ 32 / |exponent| ≤ 40 caps before any power (anti-DoS),
+  canonicalized to plain decimal for duplicate identity and
+  receipts. Provider-data parsing stays strict plain-decimal;
+  policy/reservation host surfaces and SEP-7 keep refusing
+  exponent form. Property test vs the plain parser.
+- Unchanged policy: muxed+memo, subentry consistency, SEP-29
+  garbage, extreme fee estimates stay RISKY.
+- Held-out #6 (216 rows, hash-locked 2026-12-17T00:28:12Z
+  before these fixes): exact 93.5% (202/216), binary accuracy
+  95.4%, precision 97.6%, recall 94.5%, F1 96.0%, 14 misses
+  published (`docs/heldout-benchmark-6.md`). First run exact
+  92.1% (17 misses); one clear runner bug (milliseconds passed
+  where `auditBalance` contracts unix seconds) fixed
+  transparently, re-run once, no label tuning.
+- Public benchmark mock tier re-run 2026-12-17: accuracy 92.2%,
+  recall 100.0%, FPR 16.7% (was 96.1%/98.5%/6.7% on 2026-12-16;
+  the mock tier had not been re-measured since before the
+  v2.1.2 strictness fixes — exponent row F04 now passes,
+  subentry/asset-code strictness flags 7 formerly-GO rows).
+  Testnet tier preserved verbatim (96.2%/94.4%/0.0%).
+  `verify:benchmarks` extended to held-out #6: 144 checks.
 
 ## 2.1.5 — Muxed W, SEP-8 detection, SEP-41 allowance (2026-12-17)
 

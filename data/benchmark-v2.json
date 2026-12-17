@@ -1,22 +1,42 @@
 {
   "schema": "stellar-gatecheck/benchmark@2",
-  "generatedAt": "2026-12-16T02:17:02.360Z",
+  "generatedAt": "2026-12-17T00:37:06.796Z",
   "reproducibility": {
-    "packageVersion": "1.0.0-rc.4",
+    "packageVersion": "2.1.6",
     "nodeVersion": "v24.22.1",
     "command": "npm run benchmark:v2",
     "sdkVersion": "17.5.0",
-    "sourceBenchmarkGeneratedAt": "2026-12-16T02:16:38.618Z",
-    "mockRunAt": "2026-12-16T02:16:38.618Z",
+    "sourceBenchmarkGeneratedAt": "2026-12-17T00:35:47.859Z",
+    "mockRunAt": "2026-12-17T00:35:47.859Z",
     "testnetRunAt": "2026-12-15T21:58:54.866Z",
     "testnetPreserved": true,
     "note": "Sections keep their original run dates; do not combine across dates without labelling."
   },
   "mockFixtures": {
     "provenance": "designed rows vs in-memory mock Horizon fixtures; ground truth = protocol result-code semantics, not a live attempt",
-    "runAt": "2026-12-16T02:16:38.618Z",
+    "runAt": "2026-12-17T00:35:47.859Z",
     "rows": 128,
     "falsePositives": [
+      {
+        "id": "M02",
+        "verdict": "RISKY"
+      },
+      {
+        "id": "M03",
+        "verdict": "RISKY"
+      },
+      {
+        "id": "M05",
+        "verdict": "RISKY"
+      },
+      {
+        "id": "M07",
+        "verdict": "RISKY"
+      },
+      {
+        "id": "S08",
+        "verdict": "WILL_FAIL"
+      },
       {
         "id": "R12",
         "verdict": "RISKY"
@@ -30,33 +50,32 @@
         "verdict": "RISKY"
       },
       {
-        "id": "F04",
-        "verdict": "WILL_FAIL"
-      }
-    ],
-    "falseNegatives": [
+        "id": "B07.1",
+        "verdict": "RISKY"
+      },
       {
-        "id": "M12",
-        "expected": "RISKY"
+        "id": "B07.2",
+        "verdict": "RISKY"
       }
     ],
+    "falseNegatives": [],
     "gatecheck": {
       "n": 128,
-      "tp": 67,
-      "fp": 4,
-      "tn": 56,
-      "fn": 1,
-      "accuracy": 0.9609,
-      "precision": 0.9437,
-      "recall": 0.9853,
-      "falsePositiveRate": 0.0667,
-      "falseNegativeRate": 0.0147,
+      "tp": 68,
+      "fp": 10,
+      "tn": 50,
+      "fn": 0,
+      "accuracy": 0.9219,
+      "precision": 0.8718,
+      "recall": 1,
+      "falsePositiveRate": 0.1667,
+      "falseNegativeRate": 0,
       "latency": {
         "n": 128,
-        "medianMs": 0.635,
-        "p95Ms": 1.726,
-        "minMs": 0.202,
-        "maxMs": 17.919
+        "medianMs": 0.469,
+        "p95Ms": 0.752,
+        "minMs": 0.132,
+        "maxMs": 2.03
       },
       "providerRequestCounts": null,
       "providerRequestNote": "null = not recorded in the source run; never estimated"
@@ -74,10 +93,10 @@
       "falseNegativeRate": 0.8088,
       "latency": {
         "n": 128,
-        "medianMs": 0.384,
-        "p95Ms": 0.756,
-        "minMs": 0.015,
-        "maxMs": 1.067
+        "medianMs": 0.368,
+        "p95Ms": 0.555,
+        "minMs": 0.012,
+        "maxMs": 1.941
       }
     }
   },
