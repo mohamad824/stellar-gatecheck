@@ -33,6 +33,16 @@ Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
 Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
 Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.7
 
+## Verify every claim
+
+Don't trust the claims — check them. [CLAIMS.md](CLAIMS.md) maps every
+headline claim to its evidence and the exact verification: testnet
+contract `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`
+with deploy/anchor transaction hashes, repo creation date (built during
+the hackathon), held-out dataset hashes, CodeQL/Scorecard, SLSA signed
+release, and the honest limitations (pilot users: zero; npm still
+serves v2.1.0).
+
 ## The problem (30 seconds)
 
 Every non-XLM Stellar payment must pass recipient-readiness checks, and
