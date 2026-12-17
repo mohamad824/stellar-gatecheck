@@ -1,20 +1,29 @@
 // Stellar Gatecheck core: pure verdict logic over normalized ledger
-// records. All network access goes through src/provider.js
-// (LedgerProvider: Horizon or Stellar RPC); this module never builds a
-// Horizon path or RPC call. Works in Node 20+ and the browser.
+// records. Ledger reads go through src/provider.js (LedgerProvider:
+// Horizon or Stellar RPC); this module never builds a Horizon path
+// or RPC call. The one other network read is opt-in: when the host
+// passes opts.dynamicIssuerVerification to gatecheckOne, the SEP-1
+// stellar.toml binding (incl. SEP-8 regulated-asset detection) is
+// read via src/issuer-verification.js — nothing is ever sent to a
+// SEP-8 approval server. Works in Node 20+ and the browser.
 // No keys, no signing, no custody.
 import { parseCsvRows } from "./csv.js";
 import { isSecretFieldName, redactSecretString, secretSubstrings }
   from "./redact.js";
 import { HorizonProvider, asProvider, assessFreshness, UNCERTAINTY, NETWORKS,
   parseLedgerSequence, parseStroopsInt, parseClosedAt,
-  isContractAddress, parseFederationAddress } from "./provider.js";
+  isContractAddress, decodeMuxedContractAddress, parseFederationAddress,
+  resolveNetworkPassphrase } from "./provider.js";
+import { verifyIssuerIdentity, unverifiedIssuerIdentity }
+  from "./issuer-verification.js";
 export { NETWORKS, UNCERTAINTY, assessFreshness, parseLedgerSequence };
 export { HorizonProvider, RpcProvider, FailoverProvider, createProvider, asProvider, ProviderError,
   PROVIDER_CAPABILITIES, PROVIDER_ERROR_CODES, normalizeProviderError,
   resolveNetworkPassphrase, RPC_NETWORKS, NETWORK_PASSPHRASES,
   parseRetryAfterMs, computeRetryDelayMs, createCircuitBreaker,
-  isContractAddress, isAccountAddress, isMuxedAddress, deriveSacContractId,
+  isContractAddress, isAccountAddress, isMuxedAddress,
+  isMuxedContractAddress, decodeMuxedContractAddress,
+  encodeMuxedContractAddress, deriveSacContractId,
   parseFederationAddress, resolveFederationAddress } from "./provider.js";
 // Back-compat alias: pre-P0 name for the Horizon provider.
 export const HorizonClient = HorizonProvider;
@@ -124,6 +133,12 @@ const validateAddressMemo = boundedMemo(4096, (a) => {
   if (a[0] === "M" && a.length === 69 && payload.length === 41 && payload[0] === 0x60) return { ok: true, kind: "muxed" };
   return { ok: false, kind: null };
 });
+// Classic-account validation ONLY (G... account / M... muxed
+// account). C... contract and W... muxed-contract addresses are
+// deliberately not "ok" here: policy allowlists, spending
+// reservations and SEP-7 destinations rely on this meaning "a
+// classic payment can pay this". Recognise W... explicitly via
+// decodeMuxedContractAddress (src/provider.js, re-exported above).
 export function validateAddress(addr) {
   if (typeof addr !== "string") return { ok: false, kind: null };
   // Frozen shared result: callers must not mutate a memoized verdict.
@@ -721,8 +736,18 @@ export function evaluatePayment(input, ctx = {}) {
   const memoLoneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(memo);
   const native = code === "XLM" && !issuer && !codeTypeBad;
   const v = validateAddress(dest);
+  // Muxed contract (W..., Protocol 30/CAP-84): checksum-valid W is
+  // recognised explicitly and routed to the SEP-41/SAC path like
+  // C..., with the muxed id preserved — never reported as a
+  // checksum failure and never silently reduced to its base
+  // contract (dropping the id would misdirect credit).
+  const destMuxedContract = decodeMuxedContractAddress(dest);
 
-  if (!v.ok && isContractAddress(dest)) add("fail", "contract_destination_not_classic_payment",
+  if (!v.ok && destMuxedContract) add("fail", "muxed_contract_destination_not_classic_payment",
+    `Destination "${dest}" is a muxed contract (W...) address for contract ${destMuxedContract.contractId} with muxed id ${destMuxedContract.muxedId}, not a classic account: a classic payment operation cannot pay it, and SEP-41/SAC transfer readiness is not verified by this gatecheck.`,
+    `Use a Soroban SEP-41 transfer invocation to the full W... address (simulate first; preserve muxed id ${destMuxedContract.muxedId} — paying the base contract ${destMuxedContract.contractId} alone would drop it), or pay a G/M account address.`,
+    "local StrKey validation (muxed-contract version byte 0xb0, CAP-84)");
+  else if (!v.ok && isContractAddress(dest)) add("fail", "contract_destination_not_classic_payment",
     `Destination "${dest}" is a Soroban contract (C...) address, not a classic account: a classic payment operation cannot pay it, and SEP-41/SAC transfer readiness is not verified by this gatecheck.`,
     "Use a Soroban SEP-41 transfer invocation for contract destinations (simulate first), or pay a G/M account address.",
     "local StrKey validation (contract version byte)");
@@ -733,11 +758,27 @@ export function evaluatePayment(input, ctx = {}) {
   else if (!v.ok) add("fail", "invalid_destination", `Destination "${dest}" is not a valid Stellar G/M address (checksum failed).`, "Fix the address; a single wrong character fails the checksum.", "local StrKey validation");
   if (amountStroops === null || amountStroops <= 0n || amountStroops > MAX_STROOPS) add("fail", "invalid_amount", `Amount ${typeof input.amount === "string" ? `"${input.amount}"` : `(${typeof input.amount})`} is not a plain positive decimal string with at most 7 fraction digits within int64 stroops.`, "Use a plain decimal amount string, e.g. \"25.50\" — no exponent, thousands separators, or non-string JSON values (a leading + and a trailing decimal point are accepted and canonicalized; ASCII-space padding is tolerated).", "local validation");
   if (codeTypeBad || (!native && !/^[A-Za-z0-9]{1,12}$/.test(code))) add("fail", "invalid_asset_code", `Asset code ${codeTypeBad ? `(${typeof input.assetCode})` : `"${code}"`} is not a 1-12 alphanumeric character string.`, "Use the exact asset code as issued, as a string; codes are case-sensitive.", "local validation");
-  if (issuerTypeBad || (!native && validateAddress(issuer).kind !== "account")) add("fail", "invalid_issuer", `Asset issuer "${issuer}" is not a valid G address.`, "Provide the full issuer G address; the code alone does not identify an asset.", "local StrKey validation");
+  const issuerMuxedContract = decodeMuxedContractAddress(issuer);
+  if (issuerTypeBad || (!native && validateAddress(issuer).kind !== "account")) add("fail", "invalid_issuer",
+    issuerMuxedContract
+      ? `Asset issuer "${issuer}" is a muxed contract (W...) address for contract ${issuerMuxedContract.contractId} with muxed id ${issuerMuxedContract.muxedId}, not a classic issuer account: this is a SEP-41/SAC-style asset, not a classic trustline asset.`
+      : isContractAddress(issuer)
+        ? `Asset issuer "${issuer}" is a Soroban contract (C...) address, not a classic issuer account: this is a SEP-41/SAC-style asset, not a classic trustline asset.`
+        : `Asset issuer "${issuer}" is not a valid G address.`,
+    "Provide the full issuer G address; the code alone does not identify an asset. For a contract-issued SEP-41 token, use the SEP-41 path (verifySep41Sac / simulateSep41TransferAdmin), not a classic payment gatecheck.",
+    "local StrKey validation");
   const sourceField = typeof input.source === "string" ? input.source.trim() : "";
   const sourceTypeBad = input.source != null && typeof input.source !== "string";
   const sourceBase = sourceField ? baseAccountOf(sourceField) : null;
-  if (sourceTypeBad || (sourceField && !sourceBase)) add("fail", "invalid_source", `Source ${sourceTypeBad ? `(${typeof input.source})` : `"${sourceField}"`} is not a valid G/M address string.`, "Provide the sender account G or muxed M address, or omit source for recipient-only checks.", "local StrKey validation");
+  const sourceMuxedContract = decodeMuxedContractAddress(sourceField);
+  if (sourceTypeBad || (sourceField && !sourceBase)) add("fail", "invalid_source",
+    sourceMuxedContract
+      ? `Source "${sourceField}" is a muxed contract (W...) address for contract ${sourceMuxedContract.contractId} with muxed id ${sourceMuxedContract.muxedId}; a classic payment source must be a G/M account (a contract cannot be the source of a classic payment operation).`
+      : isContractAddress(sourceField)
+        ? `Source "${sourceField}" is a Soroban contract (C...) address; a classic payment source must be a G/M account.`
+        : `Source ${sourceTypeBad ? `(${typeof input.source})` : `"${sourceField}"`} is not a valid G/M address string.`,
+    "Provide the sender account G or muxed M address, or omit source for recipient-only checks. For a SEP-41 transfer_from from a contract/muxed-contract address, use the SEP-41 path and check allowance first (checkSep41Allowance).",
+    "local StrKey validation");
   else if (sourceField && validateAddress(sourceField).kind === "muxed")
     add("info", "muxed_source", "Muxed (M) source: the base account funds the payment; the embedded id identifies the sender sub-account.", "None.", "local StrKey decode");
   if (memoTypeBad || memoLoneSurrogate) add("fail", "invalid_memo", memoTypeBad ? `Memo (${typeof input.memo}) is not a string; the input contract is a text memo string or null/absent.` : "Memo contains a lone surrogate code unit, which cannot encode as UTF-8 memo text.", "Provide the memo as an exact string (or omit it); do not coerce numbers/booleans into memo text.", "local validation (string input contract)");
@@ -973,6 +1014,52 @@ export function evaluatePayment(input, ctx = {}) {
   if (!native && tl && tl.is_clawback_enabled === true &&
       !findings.some((f) => f.code === "issuer_clawback"))
     add("risk", "issuer_clawback", "This trustline is clawback-enabled: the issuer can take back the balance, regardless of the issuer's current clawback flag.", "Accept only if you trust this issuer's clawback policy.", `${providerLabel} ${ctx.network} trustline is_clawback_enabled=true`);
+  // SEP-8 regulated assets: only when the host asked for the check
+  // (gatecheckOne opts.dynamicIssuerVerification, or ctx carrying
+  // issuerVerification / regulatedAsset from a SEP-1 read). A
+  // regulated asset is RISKY, never GO: the transaction needs the
+  // issuer approval server's approval (it may approve, revise,
+  // reject, or require action), and this gatecheck sent nothing to
+  // that server. approval_criteria is human-readable text, so it
+  // is quoted, never parsed into a WILL_FAIL. A proven
+  // non-regulated asset adds no finding (behaviour unchanged); a
+  // requested check that could not prove the status is RISKY
+  // (fail-closed), never silently "not regulated".
+  if (!native) {
+    const verification = isRecord(ctx.issuerVerification)
+      ? ctx.issuerVerification : null;
+    const regulatedAsset = isRecord(ctx.regulatedAsset)
+      ? ctx.regulatedAsset
+      : isRecord(verification?.regulatedAsset)
+        ? verification.regulatedAsset : null;
+    const sep8Requested = ctx.sep8CheckRequested === true ||
+      verification !== null || ctx.regulatedAsset !== undefined;
+    if (sep8Requested && regulatedAsset?.regulated === true) {
+      const server = typeof regulatedAsset.approvalServer === "string"
+        && regulatedAsset.approvalServer
+        ? regulatedAsset.approvalServer : null;
+      const serverText = server && regulatedAsset.approvalServerValid
+        ? `approval server ${server}`
+        : server
+          ? `advertised approval_server "${server.slice(0, 200)}" is not a valid https URL, so the approval path is not usable as advertised`
+          : "no approval_server is advertised in stellar.toml, so there is no advertised approval path";
+      const criteria = typeof regulatedAsset.approvalCriteria === "string"
+        && regulatedAsset.approvalCriteria
+        ? ` Approval criteria: "${regulatedAsset.approvalCriteria.slice(0, 300)}${regulatedAsset.approvalCriteria.length > 300 ? "…" : ""}".`
+        : "";
+      add("risk", "sep8_approval_required",
+        `${code} is a SEP-8 regulated asset (stellar.toml [[CURRENCIES]] regulated=true): this transaction requires approval from the issuer's ${serverText} before submission, and gatecheck sent nothing to that server.${criteria} An unapproved payment may be rejected or need revision even though the on-chain checks above pass.`,
+        server && regulatedAsset.approvalServerValid
+          ? `Submit the unsigned transaction XDR to ${server.replace(/\/$/, "")}/tx-approve per SEP-8, follow its approved/revised/action_required response, and re-gatecheck any revised transaction before signing.`
+          : "Obtain the issuer's SEP-8 approval path out-of-band (the stellar.toml advertisement is incomplete/invalid) and get the transaction approved before signing; do not submit unapproved.",
+        regulatedAsset.source || "SEP-1 stellar.toml [[CURRENCIES]] regulated/approval_server");
+    } else if (sep8Requested && regulatedAsset?.regulated !== false) {
+      add("risk", "sep8_regulated_status_unknown",
+        `SEP-8 regulated-asset status for ${code} could not be proven (${verification ? `issuer verification ${verification.status}/${verification.reason}` : "no readable regulatedAsset summary"}), so this verdict cannot rule out an approval-server requirement. Unknown is not "not regulated".`,
+        "Retry with a readable issuer home_domain stellar.toml, or confirm with the issuer whether this asset is SEP-8 regulated before sending.",
+        "SEP-1 stellar.toml [[CURRENCIES]] (regulated status unproven)");
+    }
+  }
   evaluateSender(input, ctx, add, native, code, issuer, amountStroops, findings, malformed, reserve, fee);
   // A fee read that THREW (ctx.feeEstimateUnavailable, set by
   // gatecheckOne) is a failed read, not absent fee data: it downgrades
@@ -1171,11 +1258,21 @@ function verdict(findings, input, checkedAt) {
   const status = findings.some((f) => f.severity === "fail") ? "WILL_FAIL"
     : findings.some((f) => f.severity === "risk") ? "RISKY" : "GO";
   const untrustedFields = untrustedInputFields(input);
-  return { status, input: sanitizeWithCollectedSecrets(input, secrets), findings, checkedAt,
+  // A W... destination keeps its decoded base contract + muxed id
+  // on the verdict itself (and, via receiptForSanitizedInput, on
+  // the receipt), so an agent routing to the SEP-41 path cannot
+  // lose the id by reading only the verdict summary.
+  const sanitized = sanitizeWithCollectedSecrets(input, secrets);
+  const destinationMuxedContract = isRecord(sanitized)
+    ? decodeMuxedContractAddress(strField(sanitized.destination).trim())
+    : null;
+  return { status, input: sanitized, findings, checkedAt,
+    ...(destinationMuxedContract ? { destinationMuxedContract } : {}),
     ...(untrustedFields.length ? { untrustedFields } : {}) };
 }
 
 const LOCAL_FAIL = new Set(["invalid_destination", "contract_destination_not_classic_payment",
+  "muxed_contract_destination_not_classic_payment",
   "federation_destination_unresolved", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"]);
 
 // Accuracy/transparency provenance attached to EVERY verdict on every
@@ -1434,6 +1531,49 @@ export async function gatecheckOne(input, client, opts = {}) {
   }
   const [issuerAccount, baseReserveStroops, sourceAccount, rawFee] =
     await siblingReads;
+  // Opt-in SEP-1/SEP-8 check (same opt-in shape as asset.js:
+  // opts.dynamicIssuerVerification = true | {fetchFn, cache, ttlMs,
+  // timeoutMs, now}, or opts.fetchFn). Fetching a URL derived from
+  // the issuer's home_domain is an outbound request to an
+  // attacker-influenced host, so it never happens by default and
+  // the approval server itself is never contacted. When requested
+  // for a classic asset, the result feeds evaluatePayment's SEP-8
+  // finding (regulated = RISKY, unproven = RISKY, proven
+  // non-regulated = no finding) and is attached to the verdict.
+  const dynRaw = opts.dynamicIssuerVerification;
+  const dynEnabled = dynRaw === true ||
+    (dynRaw !== null && typeof dynRaw === "object") ||
+    typeof opts.fetchFn === "function";
+  let issuerVerification = null;
+  if (dynEnabled && issuerId) {
+    const dynOpts = { ...(dynRaw && typeof dynRaw === "object" ? dynRaw : {}),
+      ...(typeof opts.fetchFn === "function" ? { fetchFn: opts.fetchFn } : {}),
+      homeDomainSource: "issuer account home_domain (on-chain)" };
+    const assetCodeField = strField(input.assetCode).trim();
+    if (issuerAccount === null)
+      issuerVerification = unverifiedIssuerIdentity({
+        assetCode: assetCodeField, assetIssuer: issuerId,
+        reason: "issuer_not_found",
+        explanation: "Issuer account does not exist on this network, so it has no home_domain to verify against; SEP-8 regulated status is unproven.",
+        checkedAt, homeDomainSource: dynOpts.homeDomainSource });
+    else if (!isRecord(issuerAccount))
+      issuerVerification = unverifiedIssuerIdentity({
+        assetCode: assetCodeField, assetIssuer: issuerId,
+        reason: "issuer_account_unreadable",
+        explanation: "Issuer account could not be read, so its home_domain is unknown; SEP-8 regulated status is unproven.",
+        checkedAt, homeDomainSource: dynOpts.homeDomainSource });
+    else {
+      let expectedNetworkPassphrase = null;
+      try {
+        expectedNetworkPassphrase =
+          resolveNetworkPassphrase(provider.network, opts);
+      } catch { /* custom network: no passphrase expectation */ }
+      issuerVerification = await verifyIssuerIdentity(
+        { assetCode: assetCodeField, assetIssuer: issuerId,
+          homeDomain: issuerAccount.home_domain || null },
+        { ...dynOpts, expectedNetworkPassphrase });
+    }
+  }
   const notFoundReads = [notFoundByRole.destination,
     notFoundByRole.issuer, notFoundByRole.source].filter(Boolean);
   let ledgerAfter = sharedWindow ? sharedWindow.after : undefined;
@@ -1503,7 +1643,13 @@ export async function gatecheckOne(input, client, opts = {}) {
       ? { from: beforeSeq, to: afterSeq }
       : accountSpan !== null && accountSpan > maxSpan
         ? { from: accountLedgerSeq, to: afterSeq } : null,
+    ...(issuerVerification
+      ? { issuerVerification, sep8CheckRequested: true } : {}),
   });
+  if (issuerVerification) {
+    result.issuerVerification = issuerVerification;
+    result.regulatedAsset = issuerVerification.regulatedAsset ?? null;
+  }
   if (opts.includeContext) result.context = { account, issuerAccount, sourceAccount,
     baseReserve: baseReserveStroops == null ? null : Number(baseReserveStroops) / 1e7,
     baseReserveStroops, feeStroops, network: provider.network };
@@ -2111,9 +2257,24 @@ export async function verdictReceipt(result, network) {
 // collect+clone+scrub walk per batch row. The exported
 // verdictReceipt above always sanitizes first.
 async function receiptForSanitizedInput(result, network, i) {
+  // W... destination: the decoded base contract + muxed id ride on
+  // the receipt (digest-bound), so the id cannot be lost between
+  // verdict and SEP-41 routing. SEP-8: a regulated verdict records
+  // the approval server it was judged against. Both fields are
+  // present only when they apply, so other receipts are unchanged.
+  const muxed = decodeMuxedContractAddress(strField(i.destination).trim());
+  const regulated = isRecord(result.regulatedAsset) &&
+    result.regulatedAsset.regulated === true
+    ? result.regulatedAsset : null;
   const body = {
     v: 1, network, checkedAt: result.checkedAt, status: result.status,
     payment: { destination: strField(i.destination), amount: String(i.amount ?? ""), assetCode: strField(i.assetCode) || "XLM", assetIssuer: strField(i.assetIssuer), memo: strField(i.memo), source: strField(i.source) },
+    ...(muxed ? { destinationMuxedContract: {
+      address: muxed.address, contractId: muxed.contractId,
+      muxedId: muxed.muxedId } } : {}),
+    ...(regulated ? { sep8: { regulated: true,
+      approvalServer: regulated.approvalServer ?? null,
+      approvalServerValid: regulated.approvalServerValid === true } } : {}),
     codes: (Array.isArray(result.findings) ? result.findings : []).map((f) => f && f.code),
     ledgerSequence: result.provenance ? parseLedgerSequence(result.provenance.ledgerSequence) : null,
     ledgerClosedAt: result.provenance ? parseClosedAt(result.provenance.ledgerClosedAt) : null,

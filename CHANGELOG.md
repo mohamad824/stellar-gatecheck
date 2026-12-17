@@ -1,14 +1,49 @@
 # Release history — Stellar Gatecheck
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.1.4 tech hardening (v2.1.3 Scorecard hardening; v2.1.2 held-out #4 gap fixes) (adoption gate still not ready — see
+v2.1.5 muxed W / SEP-8 detection / SEP-41 allowance (v2.1.4 tech
+hardening; v2.1.3 Scorecard hardening; v2.1.2 held-out #4 gap
+fixes) (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.1.4 currently; npm serves 2.1.0, published
-2026-12-16 — 2.1.4 is not published to npm yet). Metrics below are
+`package.json` (2.1.5 currently; npm serves 2.1.0, published
+2026-12-16 — 2.1.5 is not published to npm yet). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
-495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression, 568 at v2.1.4 after the tech-hardening tests (597 in the runner total including subtests).
+495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression, 568 at v2.1.4 after the tech-hardening tests, 583 at v2.1.5 after the muxed-W/SEP-8/allowance tests (612 in the runner total including subtests).
+
+## 2.1.5 — Muxed W, SEP-8 detection, SEP-41 allowance (2026-12-17)
+
+Behaviour changes plus new detection surface.
+**v2.1.5 is not published to npm yet** — npm still serves 2.1.0;
+publish waits for explicit maintainer go-ahead.
+583 tests. See `docs/release-notes-2.1.5.md`.
+
+- W... muxed contract addresses (Protocol 30/CAP-84):
+  dependency-free StrKey decode/encode (version byte 0xb0,
+  verified vs `@stellar/stellar-sdk` 17.5.0); classic verdict
+  rejects W explicitly, WILL_FAIL
+  `muxed_contract_destination_not_classic_payment` (was
+  `invalid_destination`), muxed id preserved on verdict+receipt;
+  SEP-41 path accepts W as balance/from/to/spender. Fixes an
+  `isMuxedAddress` raw-length bug (41 → 43) that rejected every
+  valid M... address.
+- SEP-8 regulated-asset detection: SEP-1 parser reads
+  `regulated`/`approval_server`/`approval_criteria` (strict
+  types, uppercase aliases); regulated asset verdicts RISKY
+  `sep8_approval_required` with approval server + criteria,
+  nothing sent to the approval server; opt-in
+  `dynamicIssuerVerification`, proven non-regulated unchanged,
+  unproven fail-closed RISKY. Detection only — the approval
+  flow itself is not run (`docs/sep-coverage.md`).
+- SEP-41 `checkSep41Allowance` read-only (amount + sufficiency;
+  expiration judged only from caller-supplied ledger, SEP-41
+  exposes no expiration getter), mock-RPC tested.
+- Also in this tag, landed on master first: SEP coverage matrix
+  expansion (SEP-8/11/14/18/23/43/46/48/53), agentic-payments
+  x402/MPP preflight example (offline fixture, not an official
+  integration), mixed G/M/C/W SDP example, `llms.txt`, `SKILL.md`.
+
 
 ## 2.1.4 — Tech hardening (2026-12-17)
 

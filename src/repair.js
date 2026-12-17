@@ -102,6 +102,17 @@ export function buildRepairPlan(result, opts = {}) {
     blockers.push("No verdict was reached (provider unavailable): retry gatecheck; there is nothing to repair yet.");
     return done("WILL_FAIL_NO_REPAIR", "Provider unavailable: retry gatecheck.");
   }
+  // Contract / muxed-contract destinations are valid addresses on
+  // the wrong rail: no classic repair transaction can pay them.
+  if (codes.has("contract_destination_not_classic_payment") ||
+      codes.has("muxed_contract_destination_not_classic_payment")) {
+    const muxed = result.destinationMuxedContract;
+    blockers.push(muxed
+      ? `Destination is a muxed contract (W...) address for contract ${muxed.contractId} with muxed id ${muxed.muxedId}; use a SEP-41 transfer to the full W... address (simulate first, preserve the muxed id) — no classic repair plan exists.`
+      : "Destination is a Soroban contract (C...) address; use a SEP-41 transfer invocation (simulate first) — no classic repair plan exists.");
+    return done("WILL_FAIL_NO_REPAIR",
+      "Contract destination: use the SEP-41 path, not a classic payment repair.");
+  }
   // Locally invalid input can never be repaired by a transaction.
   const localBad = ["invalid_destination", "invalid_amount", "invalid_asset_code", "invalid_issuer", "invalid_memo", "invalid_source"].filter((c) => codes.has(c));
   if (localBad.length) {

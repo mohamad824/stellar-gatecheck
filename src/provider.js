@@ -260,7 +260,11 @@ function strKeyPayloadValid(addr, versionByte, expectedLength = 56) {
     value = (value << 5) | idx; bits += 5;
     if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
   }
-  const rawLength = expectedLength === 69 ? 41 : 35;
+  // 69-char muxed StrKeys (M.../W...) decode to 43 raw bytes
+  // (1 version + 40 payload + 2 CRC); 56-char keys to 35
+  // (1 + 32 + 2). This previously expected 41 for muxed keys, which
+  // made isMuxedAddress reject every valid M... address.
+  const rawLength = expectedLength === 69 ? 43 : 35;
   if (out.length !== rawLength || out[0] !== versionByte) return false;
   let crc = 0;
   for (const b of out.slice(0, -2)) {
@@ -280,6 +284,89 @@ export function isAccountAddress(addr) {
 export function isMuxedAddress(addr) {
   return typeof addr === "string" && addr === addr.trim() &&
     addr.startsWith("M") && strKeyPayloadValid(addr, 0x60, 69);
+}
+// Muxed contract (W...) addresses, Protocol 30 / CAP-84: StrKey
+// version byte 0xb0 (22 << 3), 69 chars / 43 raw bytes with checksum,
+// payload = version byte + 32-byte contract id + 8-byte big-endian
+// uint64 muxed id. Verified against the installed
+// @stellar/stellar-sdk 17.5.0 (StrKey.encodeMuxedContract /
+// decodeMuxedContract / isValidMuxedContract, Address type
+// "muxedContract"); this dependency-free decode exists so the core
+// verdict path can recognise W... without importing the SDK. A W...
+// address is a Soroban (SEP-41) address like C..., never a classic
+// account: the embedded contract id is the pooled contract and the
+// muxed id identifies the sub-account at it, exactly as M... does
+// for a G... account. Dropping the id would misdirect credit, so
+// every surface that accepts W... must preserve it verbatim.
+function strKeyRawBytes(addr) {
+  let bits = 0, value = 0; const out = [];
+  for (const ch of addr) {
+    const idx = B32_ALPHABET.indexOf(ch);
+    if (idx < 0) return null;
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return Uint8Array.from(out);
+}
+function encodeStrKey(versionByte, payload) {
+  const body = new Uint8Array(1 + payload.length);
+  body[0] = versionByte; body.set(payload, 1);
+  let crc = 0;
+  for (const b of body) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  const full = new Uint8Array(body.length + 2);
+  full.set(body); full[body.length] = crc & 0xff; full[body.length + 1] = crc >> 8;
+  let bits = 0, value = 0, out = "";
+  for (const b of full) {
+    value = (value << 8) | b; bits += 8;
+    while (bits >= 5) { out += B32_ALPHABET[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += B32_ALPHABET[(value << (5 - bits)) & 31];
+  return out;
+}
+export function isMuxedContractAddress(addr) {
+  return typeof addr === "string" && addr === addr.trim() &&
+    addr.startsWith("W") && strKeyPayloadValid(addr, 0xb0, 69);
+}
+/**
+ * Decode a W... muxed contract address into its base contract id
+ * (C...) and muxed id (decimal string, uint64). Returns null for
+ * anything that is not a checksum-valid W... StrKey — a corrupted
+ * W... is invalid, never "close enough" to its base contract.
+ */
+export function decodeMuxedContractAddress(addr) {
+  if (!isMuxedContractAddress(addr)) return null;
+  const raw = strKeyRawBytes(addr);
+  if (!raw || raw.length !== 43) return null;
+  let muxedId = 0n;
+  for (let i = 33; i < 41; i++) muxedId = (muxedId << 8n) | BigInt(raw[i]);
+  return Object.freeze({ address: addr,
+    contractId: encodeStrKey(0x10, raw.slice(1, 33)),
+    muxedId: muxedId.toString() });
+}
+/**
+ * Encode a C... contract id + uint64 muxed id (bigint, decimal
+ * string, or safe integer) as a W... address, or null when either
+ * part is invalid. Inverse of decodeMuxedContractAddress.
+ */
+export function encodeMuxedContractAddress(contractId, muxedId) {
+  if (!isContractAddress(contractId)) return null;
+  let id;
+  if (typeof muxedId === "bigint") id = muxedId;
+  else if (typeof muxedId === "string" && /^\d+$/.test(muxedId.trim()))
+    id = BigInt(muxedId.trim());
+  else if (Number.isSafeInteger(muxedId) && muxedId >= 0)
+    id = BigInt(muxedId);
+  else return null;
+  if (id < 0n || id > 18446744073709551615n) return null;
+  const raw = strKeyRawBytes(contractId);
+  if (!raw || raw.length !== 35) return null;
+  const payload = new Uint8Array(40);
+  payload.set(raw.slice(1, 33), 0);
+  for (let i = 39; i >= 32; i--) { payload[i] = Number(id & 0xffn); id >>= 8n; }
+  return encodeStrKey(0xb0, payload);
 }
 // Stellar Asset Contract id for a classic asset (or native XLM),
 // derived ONLY through an injected SDK (Asset.contractId, verified

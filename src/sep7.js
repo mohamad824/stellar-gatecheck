@@ -23,8 +23,8 @@
 // is extensible) but are always flagged in `warnings` and listed
 // in `payment.unknownParams`, so nothing rides along silently.
 
-import { validateAddress, toStroops, canonicalInputAmount }
-  from "./core.js";
+import { validateAddress, toStroops, canonicalInputAmount,
+  decodeMuxedContractAddress } from "./core.js";
 
 export const SEP7_PAY_SCHEME = "web+stellar:pay";
 export const SEP7_MEMO_TYPES = Object.freeze(
@@ -60,13 +60,18 @@ function checkDestination(raw) {
       "Destination carries leading/trailing whitespace; refusing to guess the intended account."));
   const v = validateAddress(raw);
   if (!v.ok) {
-    const hint = raw.startsWith("C")
-      ? " It looks like a Soroban contract (C...) address, which a classic SEP-7 pay operation cannot pay."
-      : raw.includes("*")
-        ? " It looks like a federation address (SEP-2); resolve it first so the account and any required memo are checked."
-        : "";
+    const muxedContract = decodeMuxedContractAddress(raw);
+    const hint = muxedContract
+      ? ` It is a muxed contract (W...) address for contract ${muxedContract.contractId} with muxed id ${muxedContract.muxedId}, which a classic SEP-7 pay operation cannot pay; use a SEP-41 transfer to the full W... address instead.`
+      : raw.startsWith("C")
+        ? " It looks like a Soroban contract (C...) address, which a classic SEP-7 pay operation cannot pay."
+        : raw.includes("*")
+          ? " It looks like a federation address (SEP-2); resolve it first so the account and any required memo are checked."
+          : "";
     errors.push(issue("destination_invalid", "destination",
-      `Destination "${raw}" is not a valid G/M account address (StrKey checksum).${hint}`));
+      muxedContract
+        ? `Destination "${raw}" is not a G/M account address.${hint}`
+        : `Destination "${raw}" is not a valid G/M account address (StrKey checksum).${hint}`));
     return { value: null, kind: null, errors, warnings };
   }
   return { value: raw, kind: v.kind, errors, warnings };

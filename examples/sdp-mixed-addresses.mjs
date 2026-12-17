@@ -5,17 +5,18 @@
 //
 // Self-built example, not an official SDF/SDP plugin; no production SDP
 // access, no network, no signing. Expected behaviour on current master
-// (v2.1.4), stated as-is:
+// (v2.1.5), stated as-is:
 //   G... classic account   -> GO (fixture trustline present)
 //   M... muxed account     -> GO (base account fixture; muxed id noted)
 //   C... contract          -> WILL_FAIL contract_destination_not_classic_payment
 //                             (a classic payment cannot pay a contract;
 //                             SEP-41/SAC transfer is a different rail)
-//   W... muxed contract    -> WILL_FAIL invalid_destination on current
-//     (CAP-84)                master: the classic gatecheck path does not
-//                             accept W destinations yet. This row is
-//                             expected to change only when W support
-//                             lands in the core; do not read it as GO.
+//   W... muxed contract    -> WILL_FAIL
+//     (CAP-84)                muxed_contract_destination_not_classic_payment:
+//                             W is validated (checksum + muxed id kept
+//                             on verdict/receipt) but a classic payment
+//                             cannot pay a muxed contract — SEP-41/SAC
+//                             is the rail for W. Do not read it as GO.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { KNOWN_ISSUERS, evaluatePayment } from "../src/core.js";
@@ -58,6 +59,10 @@ const EXPECTED = {
   "mixed-c": "WILL_FAIL",
   "mixed-w": "WILL_FAIL",
 };
+const EXPECTED_CODE = {
+  "mixed-c": "contract_destination_not_classic_payment",
+  "mixed-w": "muxed_contract_destination_not_classic_payment",
+};
 
 for (const entry of entries) {
   const verdict = evaluatePayment(entry.payment, fixtureCtx);
@@ -66,7 +71,10 @@ for (const entry of entries) {
     `amount=${entry.payment.amount} verdict=${verdict.status} findings=[${codes}]`);
   assert.equal(verdict.status, EXPECTED[entry.sdp.paymentID],
     entry.sdp.paymentID);
+  const code = EXPECTED_CODE[entry.sdp.paymentID];
+  if (code) assert.ok(verdict.findings.some((f) => f.code === code),
+    `${entry.sdp.paymentID} finding ${code}`);
 }
 
 console.log("\nAll mixed-address assertions passed (offline fixture; " +
-  "W is WILL_FAIL on current master, not GO).");
+  "W is WILL_FAIL muxed_contract_destination_not_classic_payment, not GO).");

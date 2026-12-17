@@ -194,3 +194,45 @@ plainly; npm still serves 2.1.0 — v2.1.4 is not published to npm.
   tarball plus SLSA provenance
   (`stellar-gatecheck-2.1.4.tgz.intoto.jsonl`) — the second signed
   release after v2.1.3.
+
+## Muxed-W / SEP-8 / allowance addendum (2026-12-17, v2.1.5)
+
+v2.1.5 (583 declared tests, 568 at v2.1.4; the `node --test`
+runner reports 612 including 29 subtests). Behaviour changes,
+stated plainly; npm still serves 2.1.0 — v2.1.5 is not published
+to npm. This remains automated validation, not an independent
+human audit; pilot users are still zero.
+
+- **Muxed contract W... (CAP-84)** (`src/provider.js`,
+  `src/core.js`, `src/sep41.js`): dependency-free StrKey
+  decode/encode (version byte 0xb0, verified against
+  `@stellar/stellar-sdk` 17.5.0). A classic payment to W is
+  WILL_FAIL `muxed_contract_destination_not_classic_payment`
+  with the muxed id preserved on verdict + receipt (previously
+  the generic `invalid_destination`); the SEP-41 path accepts W
+  as balance/from/to/spender. The same work fixed an
+  `isMuxedAddress` raw-length bug (41 → 43) that had rejected
+  every valid M... address — valid M destinations now evaluate
+  against their base account.
+- **SEP-8 detection** (`src/issuer-verification.js`,
+  `src/core.js`): `regulated`/`approval_server`/
+  `approval_criteria` read from `[[CURRENCIES]]` with strict
+  types (non-boolean `regulated` = malformed document, never
+  half-read as not regulated). Regulated asset = RISKY
+  `sep8_approval_required` with approval server + criteria,
+  opt-in via `dynamicIssuerVerification`; proven non-regulated
+  unchanged, unproven fail-closed RISKY. Bound, stated
+  explicitly: nothing is sent to the approval server and the
+  authorize→transact→deauthorize flow is not run — detection
+  only (`docs/sep-coverage.md`).
+- **SEP-41 allowance** (`src/sep41.js`): `checkSep41Allowance`
+  read-only, mock-RPC tested (amount + sufficiency; expiration
+  only from a caller-supplied ledger — SEP-41 has no expiration
+  getter). No live allowance ground truth is claimed.
+- **Counts, stated exactly:** 15 new tests
+  (`test/muxed-w-sep8-allowance.test.mjs`), 583/583 declared
+  tests, and the v2.1.5 GitHub Release carries the tarball plus
+  SLSA provenance (`stellar-gatecheck-2.1.5.tgz.intoto.jsonl`)
+  — the third signed release after v2.1.3/v2.1.4. Self-merge of
+  the integration PR is not code review; Code-Review remains 0
+  on Scorecard for the solo-maintainer reason stated above.

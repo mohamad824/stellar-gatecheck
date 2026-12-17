@@ -1,10 +1,10 @@
 # Stellar Gatecheck
 
 [![CI](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.4)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.5)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 568](https://img.shields.io/badge/tests-568%2F568-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 583](https://img.shields.io/badge/tests-583%2F583-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -15,17 +15,17 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.1.4** (tech hardening: property
-invariants, Horizon resilience, SEP coverage matrix + SEP-7 pay-URI
-parser, three fail-closed bug fixes; v2.1.3 Scorecard hardening;
-v2.1.2 held-out #4 gap fixes; npm still serves
-`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.4 is not
+no execution. Current version: **v2.1.5** (muxed contract W...
+CAP-84 validation, SEP-8 regulated-asset detection, SEP-41
+allowance check; v2.1.4 tech hardening; v2.1.3 Scorecard
+hardening; v2.1.2 held-out #4 gap fixes; npm still serves
+`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.5 is not
 published to npm yet, pending maintainer go-ahead; see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
 Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
-Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.4
+Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.5
 
 ## The problem (30 seconds)
 
@@ -91,7 +91,7 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 
 Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
 (maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`
-installs v2.1.0 — v2.1.4 in this repo is not published to npm yet).
+installs v2.1.0 — v2.1.5 in this repo is not published to npm yet).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
@@ -152,8 +152,8 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 568/568 unit tests pass (`npm test`) on master
-  (v2.1.4; 519 at v2.1.3; v2.1.2 held-out #4
+  mock-tested only). 583/583 unit tests pass (`npm test`) on master
+  (v2.1.5; 568 at v2.1.4; 519 at v2.1.3; v2.1.2 held-out #4
   gap fixes: signer/threshold readiness wired into the verdict,
   sequential batch chain-state simulation, provider format
   strictness, impossible-ledger-state detection, input-type and
@@ -203,6 +203,25 @@ ledger, not that the verdict was correct;
   live-Horizon throughput run (disbursement shape, self-imposed
   20 req/s pacing cap, not an SLA): 500 rows in 27.31 s (18.3 rows/s,
   zero HTTP errors; [docs/perf-live.md](docs/perf-live.md)).
+- **Muxed W / SEP-8 / allowance (v2.1.5)**: W... muxed contract
+  addresses (Protocol 30/CAP-84) are validated dependency-free
+  (StrKey version byte 0xb0, verified against
+  `@stellar/stellar-sdk` 17.5.0); a classic payment to W is
+  WILL_FAIL `muxed_contract_destination_not_classic_payment` with
+  the muxed id preserved on verdict + receipt, while the SEP-41
+  path accepts W as balance/from/to/spender (this also fixed an
+  `isMuxedAddress` raw-length bug that rejected every valid M...
+  address). SEP-8 regulated-asset detection: the SEP-1 parser
+  reads `regulated`/`approval_server`/`approval_criteria`
+  (strict types); a regulated asset verdicts RISKY
+  `sep8_approval_required` with the approval server + criteria —
+  nothing is sent to the approval server, and the check is opt-in
+  via `dynamicIssuerVerification` (proven non-regulated
+  unchanged, unproven fail-closed RISKY). SEP-41
+  `checkSep41Allowance` is read-only (amount + sufficiency;
+  expiration judged only from a caller-supplied ledger, since
+  SEP-41 exposes no expiration getter), mock-RPC tested.
+  15 new tests (583 declared).
 - **Tech hardening (v2.1.4)**: property-based invariants over 5,276
   generated evaluations (insufficient spendable/capacity is never GO,
   verdict monotonicity, amount roundtrip within int64, receipt
@@ -213,7 +232,8 @@ ledger, not that the verdict was correct;
   breaker, failover) all fail closed — a failed read downgrades to
   RISKY/ERROR, never GO (`test/horizon-resilience.test.mjs`); and an
   honest SEP coverage matrix ([docs/sep-coverage.md](docs/sep-coverage.md):
-  SEP-29 supported reader-side, SEP-1/2/7/41 partial, SEP-10/24/31/45
+  SEP-29 supported reader-side, SEP-1/2/7/8/23/41 partial — SEP-8
+  detection landed in v2.1.5, approval flow not run — SEP-10/24/31/45
   not supported by design) with a new fail-closed SEP-7 pay-URI
   parser/validator (`stellar-gatecheck/sep7`; `web+stellar:tx`
   rejected as out of scope, callback/origin_domain reported, never
@@ -275,7 +295,8 @@ simulation, not proven savings; measure your own failure rate first.
   [SEP coverage matrix](docs/sep-coverage.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.1.4](docs/release-notes-2.1.4.md) ·
+  [release notes v2.1.5](docs/release-notes-2.1.5.md) ·
+  [v2.1.4](docs/release-notes-2.1.4.md) ·
   [v2.1.3](docs/release-notes-2.1.3.md) · [v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·
   [held-out #2](docs/heldout-benchmark-2.md) ·

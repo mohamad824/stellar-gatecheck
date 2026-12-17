@@ -11,3 +11,4 @@ export declare function issuerVerificationCacheSize(...args: any[]): any;
 export declare function parseStellarTomlCurrencies(...args: any[]): any;
 export declare function unverifiedIssuerIdentity(...args: any[]): any;
 export declare function verifyIssuerIdentity(...args: any[]): any;
+export declare function sep8RegulatedAssetInfo(...args: any[]): any;

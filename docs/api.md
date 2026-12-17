@@ -8,7 +8,7 @@ rejected by validation).
 
 > Published on npm as `stellar-gatecheck@2.1.0` (2026-12-16):
 > `npm install stellar-gatecheck` installs v2.1.0; this repo is
-> v2.1.4, not published to npm yet. The examples below import from
+> v2.1.5, not published to npm yet. The examples below import from
 > clone paths so they also run from a source checkout; the same
 > specifiers work as package subpaths after install.
 
@@ -97,7 +97,7 @@ to start; with a token, all routes except `GET /health` require
 `Authorization: Bearer <token>` (401 `unauthorized`).
 
 
-All package subpath exports (2.1.4): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./issuer-verification`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./spending-reservations`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`, `./ssrf`, `./redact`, `./sep41`, `./sep7`, `./anchor`, `./path-quote`. SEP-7 pay-URI parsing/validation: `stellar-gatecheck/sep7`
+All package subpath exports (2.1.5): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./issuer-verification`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./spending-reservations`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`, `./ssrf`, `./redact`, `./sep41`, `./sep7`, `./anchor`, `./path-quote`. SEP-7 pay-URI parsing/validation: `stellar-gatecheck/sep7`
 (`parseSep7PayUri`, `validateSep7Payment`) — fail-closed, only
 `web+stellar:pay`; `web+stellar:tx` is rejected as out of scope and
 callback/origin_domain/signature are reported, never trusted or

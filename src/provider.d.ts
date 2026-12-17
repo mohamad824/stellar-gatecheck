@@ -21,6 +21,17 @@ export function paginatePages(getPage: (path: string) => Promise<unknown>, first
 export function isContractAddress(addr: string): boolean;
 export function isAccountAddress(addr: string): boolean;
 export function isMuxedAddress(addr: string): boolean;
+export function isMuxedContractAddress(addr: string): boolean;
+export interface MuxedContractAddress {
+  /** Full W... StrKey, verbatim. */
+  address: string;
+  /** Base contract id (C...). */
+  contractId: string;
+  /** uint64 muxed id as a decimal string. */
+  muxedId: string;
+}
+export function decodeMuxedContractAddress(addr: string): MuxedContractAddress | null;
+export function encodeMuxedContractAddress(contractId: string, muxedId: bigint | string | number): string | null;
 export interface SacContractId {
   contractId: string; assetCode: string; assetIssuer: string | null;
   networkPassphrase: string; kind: "stellar_asset_contract";

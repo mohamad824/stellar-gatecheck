@@ -1,5 +1,26 @@
 # Migration guide
 
+## 2.1.4 → 2.1.5
+
+Additive surface, two behaviour changes stated plainly. W...
+muxed contract destinations (CAP-84) are now validated: a classic
+payment to W verdicts WILL_FAIL
+`muxed_contract_destination_not_classic_payment` (previously
+`invalid_destination`) with the muxed id preserved on verdict +
+receipt; the SEP-41 path accepts W as balance/from/to/spender.
+This also fixes an `isMuxedAddress` raw-length bug that rejected
+every valid M... address — valid M destinations now evaluate
+against their base account. SEP-8: with opt-in
+`dynamicIssuerVerification`, a regulated asset (stellar.toml
+`regulated=true`) verdicts RISKY `sep8_approval_required` with
+the approval server + criteria; nothing is sent to the approval
+server, proven non-regulated assets are unchanged, and unproven
+status is fail-closed RISKY. New read-only SEP-41
+`checkSep41Allowance` (amount + sufficiency; expiration only from
+a caller-supplied ledger). No verdict status, REST `rest@1`,
+proposal, or approval format changes. npm still serves v2.1.0;
+v2.1.5 installs from source until published.
+
 ## 2.1.3 → 2.1.4
 
 Additive surface, three fail-closed behaviour fixes. New subpath
@@ -28,7 +49,7 @@ CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
 UNKNOWN, never a repair step or execution guarantee). Package name is
 unscoped `stellar-gatecheck`, published on npm at v2.1.0 on
 2026-12-16 (`npm install stellar-gatecheck` installs v2.1.0;
-v2.1.4 in this repo is not published to npm yet);
+v2.1.5 in this repo is not published to npm yet);
 install from source also works. Evidence added, not behaviour:
 held-out benchmarks #1 (93 rows, 90.3%), #2 (198 rows, 89.9%), and
 #3 (208 rows, exact 93.8%, hash-locked before the v2.1.1 fixes),

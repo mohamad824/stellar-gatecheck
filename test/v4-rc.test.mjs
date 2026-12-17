@@ -5,8 +5,8 @@ import { VERSION } from "../src/version.js";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
-test("v2.1.4 version consistency across surfaces", () => {
-  assert.equal(VERSION, "2.1.4");
+test("v2.1.5 version consistency across surfaces", () => {
+  assert.equal(VERSION, "2.1.5");
   const pkg = JSON.parse(read("package.json"));
   const lock = JSON.parse(read("package-lock.json"));
   assert.equal(pkg.version, VERSION);

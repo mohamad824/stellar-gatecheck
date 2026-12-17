@@ -4,12 +4,13 @@
 // with timestamps. Never merges the two into one opaque score, and
 // no identity status is ever a "safe" label.
 import { KNOWN_ISSUERS, lookupKnownIssuer, validateAddress } from "./core.js";
-import { asProvider, isContractAddress, deriveSacContractId,
-  resolveNetworkPassphrase } from "./provider.js";
+import { asProvider, isContractAddress, decodeMuxedContractAddress,
+  deriveSacContractId, resolveNetworkPassphrase } from "./provider.js";
 import { verifyIssuerIdentity, unverifiedIssuerIdentity }
   from "./issuer-verification.js";
 export { verifyIssuerIdentity, unverifiedIssuerIdentity,
   parseStellarTomlCurrencies, clearIssuerVerificationCache,
+  sep8RegulatedAssetInfo,
   ISSUER_VERIFICATION_STATUSES } from "./issuer-verification.js";
 
 export async function assetIntelligence(client, assetCode, assetIssuer, opts = {}) {
@@ -19,15 +20,21 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
   const registry = opts.registry || KNOWN_ISSUERS;
   const known = lookupKnownIssuer(registry, code);
   const native = code === "XLM" && !issuer;
+  // W... (muxed contract, CAP-84) issuer: same SEP-41/SAC routing
+  // as C..., with the muxed id preserved on the identity record.
+  const issuerMuxedContract = decodeMuxedContractAddress(issuer);
   const identity = {
     assetCode: code, assetIssuer: issuer || null, native,
     registryMatch: known ? { name: known.name, knownIssuer: known.issuer, exactCase: known.exactCase,
       issuerMatches: known.issuer === issuer } : null,
     verdict: native ? "NATIVE_XLM"
-      : isContractAddress(issuer) ? "CONTRACT_ASSET_UNVERIFIED"
+      : isContractAddress(issuer) || issuerMuxedContract
+        ? "CONTRACT_ASSET_UNVERIFIED"
       : known && known.issuer === issuer && known.exactCase ? "VERIFIED_KNOWN_ISSUER"
       : known ? "LOOKALIKE_OR_CASE_VARIANT"
       : "UNREGISTERED_ISSUER",
+    ...(issuerMuxedContract ? { muxedContract: issuerMuxedContract } : {}),
+    regulatedAsset: null,
     note: "Identity verdict is about who issued it, not whether it is safe or valuable.",
   };
   // SAC / SEP-41 identity: derived only when the caller injects the
@@ -67,6 +74,9 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
   identity.dynamicVerification = native
     ? dynUnknown("native_asset",
         "Native XLM has no issuer or home_domain; dynamic issuer verification does not apply.")
+    : issuerMuxedContract
+    ? dynUnknown("muxed_contract_issuer",
+        `Issuer is a muxed contract (W...) address for contract ${issuerMuxedContract.contractId} with muxed id ${issuerMuxedContract.muxedId}, with no classic home_domain; dynamic issuer verification does not apply.`)
     : isContractAddress(issuer)
     ? dynUnknown("contract_issuer",
         "Issuer is a Soroban contract (C...) address with no classic home_domain; dynamic issuer verification does not apply.")
@@ -78,7 +88,11 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
         "Dynamic SEP-1 issuer verification was not requested (opts.dynamicIssuerVerification); identity rests on the registry and on-chain facts only.")
     : null; // classic issuer + enabled: filled after the account read
   const signals = [];
-  if (isContractAddress(issuer)) signals.push({ code: "contract_issuer_not_classic_asset",
+  if (issuerMuxedContract) signals.push({ code: "muxed_contract_issuer_not_classic_asset",
+    severity: "high",
+    explanation: `Issuer is a muxed contract (W...) address for contract ${issuerMuxedContract.contractId} with muxed id ${issuerMuxedContract.muxedId}: this is a SEP-41/SAC-style asset, not a classic trustline asset; classic readiness checks do not verify it, and the muxed id must be preserved on the SEP-41 path.`,
+    checkedAt });
+  else if (isContractAddress(issuer)) signals.push({ code: "contract_issuer_not_classic_asset",
     severity: "high",
     explanation: "Issuer is a Soroban contract (C...) address: this is a SEP-41/SAC-style asset, not a classic trustline asset; classic readiness checks do not verify it.",
     checkedAt });
@@ -139,6 +153,14 @@ export async function assetIntelligence(client, assetCode, assetIssuer, opts = {
           { ...dynOpts, expectedNetworkPassphrase });
       }
       const dyn = identity.dynamicVerification;
+      identity.regulatedAsset = dyn.regulatedAsset ?? null;
+      // SEP-8: a matched regulated=true entry means every
+      // transaction needs approval-server approval. Detection
+      // only — nothing is sent to that server here.
+      if (dyn.regulatedAsset?.regulated === true)
+        signals.push({ code: "sep8_regulated_asset", severity: "high",
+          explanation: `${code} is a SEP-8 regulated asset: transactions require approval from the issuer's approval server (${dyn.regulatedAsset.approvalServerValid ? dyn.regulatedAsset.approvalServer : "no valid https approval_server advertised"}) before submission${dyn.regulatedAsset.approvalCriteria ? `; criteria: "${String(dyn.regulatedAsset.approvalCriteria).slice(0, 300)}"` : ""}. Gatecheck sent nothing to that server.`,
+          checkedAt });
       if (dyn.status === "IDENTITY_MISMATCH")
         signals.push({ code: "dynamic_issuer_mismatch", severity: "high",
           explanation: dyn.explanation, checkedAt });
