@@ -13,7 +13,9 @@ function step(kind, signerRole, signer, title, detail, extra = {}) {
     id: `${kind}-${++seq}`,
     kind, signerRole, signer: signer || null, title, detail,
     status: "unsigned", // unsigned -> submitted -> confirmed (tracking)
-    reserveLockedXlm: extra.reserveLockedXlm || "0",
+    // Preserve an explicit null (base reserve unreadable): coercing
+    // it to "0" would claim no reserve is locked when it is unknown.
+    reserveLockedXlm: extra.reserveLockedXlm === undefined ? "0" : extra.reserveLockedXlm,
     feePayer: extra.feePayer || signerRole,
     prerequisites: extra.prerequisites || [],
     params: extra.params || {},
@@ -306,6 +308,190 @@ function claimStep(destBase) {
     { params: {}, prerequisites: ["claimable balance created", "recipient trustline open"] });
 }
 
+// --- Ranked repair options -------------------------------------------------
+// Every complete way to deliver the payment is scored on the same
+// transparent weights so the recommendation is auditable, not a black
+// box: score = 100 - 12*externalSignerRoles - 4*steps
+// - 6*reserveLockedXlm (10 when the reserve is unknown) - riskScore
+// - transactionCount. Higher is better. riskScore adds deterministic
+// penalties for step warnings (+5 each), conditional split tranches
+// (+40: later tranches only succeed after the recipient's balance
+// drops, so a split is never a certain delivery), a claimable
+// balance's public/window tradeoff (+20), issuer (+20) / recipient
+// (+10) / sponsor (+8) dependency, unknown reserve (+10), and the
+// exclusivity hazard of an alternative (+5: signing it in addition
+// to the primary delivery pays twice).
+const STEP_LABELS = {
+  create_account: "create destination account",
+  sponsored_create_trustline: "sponsored create account + trustline",
+  change_trust: "recipient opens trustline",
+  payment: "pay",
+  claimable_fallback: "claimable balance fallback",
+  claim_balance: "recipient claims balance",
+  raise_limit: "recipient raises trustline limit",
+  issuer_authorize: "issuer authorizes trustline",
+  memo_correction: "corrected payment with memo/muxed id",
+  replace_issuer: "replace look-alike asset",
+  fee_bump: "fee-bump by sponsor",
+  top_up_sender: "top up sender",
+};
+const EXTERNAL_ROLES = ["recipient", "issuer", "sponsor"];
+// Primary steps an alternative delivery bypasses rather than needs:
+// a claimable balance is created before (and without) the recipient's
+// trustline, and split tranches exist precisely to avoid raising the
+// limit. Other primary delivery steps are likewise excluded from an
+// alternative option — including them would deliver the payment twice.
+const ALTERNATIVE_BYPASSES = {
+  claimable_fallback: ["change_trust"],
+  split_payment: ["raise_limit"],
+};
+const DELIVERY_KINDS = new Set(["payment", "memo_correction",
+  "replace_issuer", "split_payment", "claimable_fallback"]);
+function stepLabel(s) {
+  if (s.kind === "split_payment")
+    return `split payment into ${(s.params.tranches || []).length || 1} tranches`;
+  return STEP_LABELS[s.kind] || s.kind.replaceAll("_", " ");
+}
+function fmtXlm(n) { return n === null ? "unknown" : n.toFixed(7); }
+function reserveText(n) {
+  return n === null ? "reserve locked unknown (base reserve unreadable)"
+    : n === 0 ? "no reserve locked" : `${fmtXlm(n)} XLM reserve locked`;
+}
+function makeOption(id, kind, title, steps) {
+  const signerRoles = [...new Set(steps.map((s) => s.signerRole))];
+  const externalRoles = EXTERNAL_ROLES.filter((r) =>
+    steps.some((s) => s.signerRole.split("+").includes(r)));
+  const txCount = steps.reduce((n, s) => n + (s.kind === "top_up_sender" ? 0
+    : s.kind === "split_payment" ? (s.params.tranches || []).length || 1 : 1), 0);
+  const estimatedFeeStroops = txCount * 100;
+  const reserveLockedXlm = steps.some((s) => s.reserveLockedXlm == null ||
+      Number.isNaN(Number(s.reserveLockedXlm))) ? null
+    : Math.round(steps.reduce((n, s) => n + Number(s.reserveLockedXlm), 0) * 1e7) / 1e7;
+
+  let riskScore = 0;
+  const riskReasons = [];
+  const addRisk = (points, reason) => {
+    riskScore += points; riskReasons.push(`${reason} (+${points} risk)`);
+  };
+  for (const s of steps) if (s.warning)
+    addRisk(5, `warning on ${s.kind}: ${s.warning}`);
+  if (steps.some((s) => s.kind === "split_payment"))
+    addRisk(40, "conditional split tranches: each later tranche only succeeds after the recipient's balance drops or the limit is raised");
+  const claimable = steps.find((s) => s.kind === "claimable_fallback");
+  if (claimable)
+    addRisk(20, `claimable window/public tradeoff: the balance is public on-chain and the recipient must claim within ${claimable.params.windowSeconds ? claimable.params.windowSeconds + " seconds" : (claimable.params.windowDays || 30) + " days"} before only the sender may reclaim`);
+  if (externalRoles.includes("issuer"))
+    addRisk(20, "issuer dependency: blocked until the issuer signs");
+  if (externalRoles.includes("recipient"))
+    addRisk(10, "recipient dependency: blocked until the recipient signs");
+  if (externalRoles.includes("sponsor"))
+    addRisk(8, "sponsor dependency: a sponsor must sign and/or lock reserve");
+  if (reserveLockedXlm === null)
+    addRisk(10, "reserve locked is unknown because the base reserve could not be read");
+  if (kind === "alternative")
+    addRisk(5, "alternative exclusivity: must be signed instead of the primary delivery step, never in addition to it");
+
+  const externalPenalty = externalRoles.length * 12;
+  const stepPenalty = steps.length * 4;
+  const reservePenalty = reserveLockedXlm === null ? 10 : reserveLockedXlm * 6;
+  const score = Math.round((100 - externalPenalty - stepPenalty -
+    reservePenalty - riskScore - txCount) * 100) / 100;
+  const reasons = [
+    steps.length === 0 ? "no signers needed"
+      : externalRoles.length
+        ? `needs ${externalRoles.length} external signer role(s): ${externalRoles.join(", ")}`
+        : "sender-only: no external signer needed",
+    steps.length === 0 ? "0 steps: payment is already ready"
+      : `${steps.length} step(s): ${steps.map((s) => s.kind).join(", ")}`,
+    `estimated fee ${estimatedFeeStroops} stroops (${txCount} transaction(s) at 100 stroops each${steps.some((s) => s.kind === "split_payment") ? ", split counted per tranche" : ""}${steps.some((s) => s.kind === "top_up_sender") ? ", top_up_sender is an instruction at 0" : ""})`,
+    reserveText(reserveLockedXlm),
+    ...riskReasons,
+    `score = 100 - ${externalPenalty} (external signers) - ${stepPenalty} (steps) - ${Math.round(reservePenalty * 100) / 100} (reserve) - ${riskScore} (risk) - ${txCount} (transactions) = ${score}`,
+  ];
+  return {
+    id, kind, title,
+    stepIds: steps.map((s) => s.id),
+    stepCount: steps.length,
+    signerRoles,
+    externalSigners: externalRoles.length,
+    estimatedFeeStroops,
+    reserveLockedXlm,
+    riskScore, score,
+    rank: null, recommended: false,
+    reasons,
+  };
+}
+function rankRepairOptions(status, steps, blockers) {
+  // A plan with blockers cannot complete the payment by any option,
+  // and a plan with no steps offers nothing to rank: no recommendation
+  // is safer than recommending an incomplete repair. GO is the one
+  // exception — "do nothing" is itself the ranked option.
+  if (status !== "GO" && (blockers.length || !steps.length))
+    return { rankedOptions: [], recommendation: null };
+  const options = status === "GO"
+    ? [makeOption("no-repair", "no_repair", "No repair needed", [])]
+    : [];
+  if (status !== "GO") {
+    const primary = steps.filter((s) => s.execution !== "alternative");
+    if (primary.length) options.push(makeOption("primary", "primary",
+      `Primary: ${primary.map(stepLabel).join(", then ")}`, primary));
+    for (const alt of steps.filter((s) => s.execution === "alternative")) {
+      const bypassed = new Set(ALTERNATIVE_BYPASSES[alt.kind] || []);
+      const optionSteps = steps.filter((s) => s === alt ||
+        (s.execution !== "alternative" &&
+          !(alt.exclusiveGroup && s.exclusiveGroup === alt.exclusiveGroup) &&
+          !bypassed.has(s.kind) && !DELIVERY_KINDS.has(s.kind)));
+      options.push(makeOption(`alternative-${alt.id}`, "alternative",
+        `Alternative: ${optionSteps.map(stepLabel).join(", then ")}`, optionSteps));
+    }
+  }
+  if (!options.length) return { rankedOptions: [], recommendation: null };
+  const kindOrder = { primary: 0, alternative: 1, no_repair: 2 };
+  options.sort((a, b) => b.score - a.score || a.riskScore - b.riskScore ||
+    a.externalSigners - b.externalSigners || a.stepCount - b.stepCount ||
+    (a.reserveLockedXlm ?? Infinity) - (b.reserveLockedXlm ?? Infinity) ||
+    kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id));
+  options.forEach((o, i) => {
+    o.rank = i + 1;
+    o.recommended = i === 0;
+    if (options.length > 1) o.reasons.push(i === 0
+      ? `ranked first of ${options.length}: highest score (${o.score}) under the stated weights`
+      : `ranked ${i + 1} of ${options.length}: score ${o.score} vs ${options[0].score} for the recommended option`);
+  });
+  const rec = options[0];
+  const runner = options[1] || null;
+  const recSteps = steps.filter((s) => rec.stepIds.includes(s.id));
+  const externalList = EXTERNAL_ROLES.filter((r) =>
+    recSteps.some((s) => s.signerRole.split("+").includes(r)));
+  const why = `${rec.title} ranks first with score ${rec.score} (risk ${rec.riskScore}): ` +
+    `${rec.externalSigners} external signer role(s)${externalList.length ? ` (${externalList.join(", ")})` : ""}, ` +
+    `${rec.stepCount} step(s), ${reserveText(rec.reserveLockedXlm)}, estimated fee ${rec.estimatedFeeStroops} stroops` +
+    (runner ? `; the next option, "${runner.title}", scores ${runner.score} (risk ${runner.riskScore}) with ` +
+      `${runner.externalSigners} external signer role(s), ${runner.stepCount} step(s), ` +
+      `${reserveText(runner.reserveLockedXlm)}, estimated fee ${runner.estimatedFeeStroops} stroops.` : ".");
+  const cautions = [];
+  if (rec.kind === "no_repair")
+    cautions.push("Re-check before sending if ledger state may have changed; this assumes the verdict is still fresh.");
+  else {
+    if (externalList.length)
+      cautions.push(`Blocked until the ${externalList.join(" and ")} signer step(s) confirm on-chain.`);
+    if (recSteps.some((s) => s.kind === "claimable_fallback"))
+      cautions.push("The claimable balance is public and time-windowed: the recipient must open a trustline and claim before the window closes, after which only the sender may reclaim.");
+    if (recSteps.some((s) => s.kind === "split_payment"))
+      cautions.push("Tranches after the first are conditional on the recipient's balance dropping between tranches; delivery of the full amount is not certain.");
+    if (options.length > 1)
+      cautions.push(rec.kind === "alternative"
+        ? "Explicitly choose this alternative instead of the primary delivery step and never sign both (that pays twice); bulk XDR issuance withholds alternative material by default."
+        : "Sign only this option's steps; do not also sign an exclusive alternative (that pays twice).");
+    cautions.push("Not GO until every step in this option confirms on-chain and a re-check passes.");
+  }
+  return {
+    rankedOptions: options,
+    recommendation: { optionId: rec.id, title: rec.title, why,
+      caution: cautions.join(" ") },
+  };
+}
+
 function finish(result, status, steps, blockers, note, extra = {}) {
   // Idempotency: identical steps (same key) collapse to one.
   const seen = new Set(); const deduped = [];
@@ -315,6 +501,8 @@ function finish(result, status, steps, blockers, note, extra = {}) {
     deduped.push(s);
   }
   const alternatives = deduped.filter((s) => s.execution === "alternative");
+  const { rankedOptions, recommendation } =
+    rankRepairOptions(status, deduped, blockers);
   return {
     status, // GO | GO_AFTER_REPAIR | BLOCKED_ON_RECIPIENT | BLOCKED_ON_ISSUER | WILL_FAIL_NO_REPAIR
     verdictStatus: result.status,
@@ -331,6 +519,10 @@ function finish(result, status, steps, blockers, note, extra = {}) {
     verdictCheckedAt: result.checkedAt || null,
     verdictLedgerSequence: result.provenance ? result.provenance.ledgerSequence : null,
     ...extra,
+    // Ranked complete delivery options (primary + each exclusive
+    // alternative, or no_repair on GO) and the recommendation among
+    // them; empty/null when blockers mean no option can complete.
+    rankedOptions, recommendation,
     createdAt: new Date().toISOString(),
   };
 }
@@ -368,6 +560,21 @@ export async function repairReceipt(plan, network) {
       execution: s.execution || "primary", exclusiveGroup: s.exclusiveGroup || null })),
     ...(plan.repairOptions && Object.keys(plan.repairOptions).length
       ? { repairOptions: plan.repairOptions } : {}),
+    // Ranked options + recommendation are digest-bound (summary
+    // fields, not the full reasons) so the recommendation shown with
+    // the plan cannot be swapped after the fact. Absent only on
+    // plans built before ranking existed, keeping their receipts
+    // byte-identical; every plan finish() builds now carries them.
+    ...(Array.isArray(plan.rankedOptions)
+      ? { rankedOptions: plan.rankedOptions.map((o) => ({
+          id: o.id, kind: o.kind, title: o.title, stepIds: o.stepIds,
+          stepCount: o.stepCount, signerRoles: o.signerRoles,
+          externalSigners: o.externalSigners,
+          estimatedFeeStroops: o.estimatedFeeStroops,
+          reserveLockedXlm: o.reserveLockedXlm,
+          riskScore: o.riskScore, score: o.score, rank: o.rank,
+          recommended: o.recommended })) } : {}),
+    ...(plan.recommendation ? { recommendation: plan.recommendation } : {}),
     // Advisory options are digest-bound when present, so a quote
     // shown with the plan cannot be swapped after the fact; absent
     // (not empty) when none, keeping old receipts byte-identical.

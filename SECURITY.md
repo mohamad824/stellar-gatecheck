@@ -78,13 +78,13 @@ Related: [independent validation](INDEPENDENT-VALIDATION.md),
 
 | Version | Supported |
 |---|---|
-| 2.1.x (latest: v2.1.6) | Yes |
+| 2.1.x (latest: v2.1.7) | Yes |
 | < 2.1.0 | No |
 
 Only the latest 2.1.x release / latest commit on the default branch
 is supported. Pin a commit or tag if you embed the SDK, and re-run
 `npm test` after updating. npm serves `stellar-gatecheck@2.1.0`
-(published 2026-12-16, maintainer mzul7734); v2.1.6 is not published
+(published 2026-12-16, maintainer mzul7734); v2.1.7 is not published
 to npm yet.
 
 ## Approval & host identity (v0.8.1)
@@ -112,6 +112,24 @@ host-provided `{has, consume}` store with atomic consume) to
 server. Store errors fail closed: handoff is refused, never treated
 as "not replayed". Full audit: `docs/security-audit.md`.
 
+
+## v2.1.7
+
+Ranked-repair / batch-intelligence+ / explain-EN/ID release
+(613 declared tests; 642 in the runner total including
+subtests): repair plans carry transparently scored
+`rankedOptions` plus a `recommendation` (exclusive alternatives
+— sign the primary path or one alternative, never both; reserve
+locked is `null`, never assumed, when unreadable; the ranked
+summary is digest-bound into the repair receipt); batch
+analysis adds per-asset failure groups / value at risk (never
+summed across assets), salvageability, a phased execution
+plan, prioritized operator actions, and a formula-injection-
+defended CSV summary; `explainVerdict` renders a verdict in
+plain English or Indonesian for the human approver (GO is
+explicitly not a guarantee). No verdict semantics change;
+nothing is signed or executed. Not published to npm yet (npm
+serves v2.1.0).
 
 ## v2.1.6
 

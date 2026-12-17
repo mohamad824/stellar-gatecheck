@@ -1,6 +1,6 @@
 # Integration examples
 
-Install from npm: `npm install stellar-gatecheck` (`stellar-gatecheck@2.1.0` published on npm 2026-12-16, maintainer mzul7734, registry-verified; repo v2.1.6 not on npm yet). Or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone.
+Install from npm: `npm install stellar-gatecheck` (`stellar-gatecheck@2.1.0` published on npm 2026-12-16, maintainer mzul7734, registry-verified; repo v2.1.7 not on npm yet). Or install from source: `git clone https://github.com/mohamad824/stellar-gatecheck` then `npm install` inside the clone.
 
 ```bash
 git clone https://github.com/mohamad824/stellar-gatecheck
@@ -32,6 +32,7 @@ and [`docs/integration-guide.md`](../docs/integration-guide.md).
 | `host-approval.mjs` | Host approval | Host Ed25519 key signs the canonical approval payload; forged approval rejected; prints the `GATECHECK_APPROVAL_PUBLIC_KEY_B64` to configure MCP |
 | `agentic-payments-preflight.mjs` | Agentic payments (x402/MPP) | **Offline fixture, self-built — not an official x402/MPP/Stellar integration.** Preflight of x402-style payment requirements (asset/recipient/amount/facilitator) before any authorization entry is signed, plus an MPP-style session-cap check. See [`docs/agentic-payments.md`](../docs/agentic-payments.md) |
 | `sdp-mixed-addresses.mjs` + `sdp-mixed-addresses.csv` | SDP disbursement | **Offline fixture.** SDP-style CSV with mixed G/M/C/W wallet addresses checked row by row; expected verdicts below |
+| `batch-intelligence.mjs` | Batch intelligence + explain | **Offline fixture.** Failure groups, per-asset value at risk, salvageability, safe execution phases, CSV summary, plain-language explain (ID). See [`docs/small-impactful-features.md`](../docs/small-impactful-features.md) |
 
 ## Verified run commands (2026-12-17, live mainnet read-only)
 
@@ -50,6 +51,7 @@ npm run mcp
 ```bash
 node examples/agentic-payments-preflight.mjs
 node examples/sdp-mixed-addresses.mjs
+node examples/batch-intelligence.mjs
 ```
 
 Expected `agentic-payments-preflight.mjs` outcome (exit 0, assertions
@@ -61,7 +63,7 @@ facilitator, and amount above the per-transaction cap →
 1 USDC session cap → `ALLOW`, `ALLOW`, `DENY` (cumulative 1.2 would
 exceed the cap).
 
-Expected `sdp-mixed-addresses.mjs` outcome (exit 0) on current master (v2.1.6):
+Expected `sdp-mixed-addresses.mjs` outcome (exit 0) on current master (v2.1.7):
 
 | Row | Address kind | Expected verdict |
 |---|---|---|

@@ -1,10 +1,12 @@
 # Gerbang Kualitas — Stellar Gatecheck
 
-> Penilaian berbasis bukti repo pada versi **2.1.6** (audit dokumentasi
-> V4, disegarkan untuk v2.1.6 di atas v2.1.5 muxed W/SEP-8/allowance di atas
+> Penilaian berbasis bukti repo pada versi **2.1.7** (audit dokumentasi
+> V4, disegarkan untuk v2.1.7 ranked repair/batch intelligence+/
+> explain EN/ID di atas v2.1.6 reset duplikat/eksponen/held-out #6
+> di atas v2.1.5 muxed W/SEP-8/allowance di atas
 > v2.1.4 pengerasan teknis, v2.1.3 Scorecard, dan v2.1.2
 > perbaikan celah held-out #4; npm masih melayani v2.1.0 terbit
-> 16 Des 2026, v2.1.6 belum publish). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
+> 16 Des 2026, v2.1.7 belum publish). Status memakai kosakata tetap: **ready** (bukti cukup untuk klaim
 > gerbang ini), **conditional** (dapat dipakai dalam batas yang dinyatakan;
 > ada celah yang diketahui), **not ready** (celah menghalangi klaim
 > gerbang ini), **not verified** (repo tidak memuat bukti untuk menilai).
@@ -14,7 +16,7 @@
 
 | Gerbang | Status | Satu kalimat alasan |
 |---|---|---|
-| A. Functionality | **conditional** | 601 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, held-out #3 208 baris akurasi 95,2%, precision 96,4%, recall 94,7%, F1 95,5%, exact 93,8% (13 miss diterbitkan), held-out #4 blind 192 baris exact 73,4% (51 miss, celah signer/batch-chain/provider-format), held-out #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan), held-out #6 216 baris exact 93,5%, precision 97,6%, recall 94,5%, F1 96,0% (14 miss diterbitkan), path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
+| A. Functionality | **conditional** | 613 tes + ground truth 54/54 + signer 3/3 terpisah + benchmark per-tier + held-out 93 baris (akurasi 90,3%, miss diterbitkan), registry 19 kode, kontrak Receipt Anchor testnet ter-deploy + SEP-41/SAC minimal terverifikasi live (native+USDC mainnet), tetapi RPC parsial, transfer/admin SEP-41 teruji testnet 23/23, held-out kedua 198 baris akurasi 89,9% miss diterbitkan, held-out #3 208 baris akurasi 95,2%, precision 96,4%, recall 94,7%, F1 95,5%, exact 93,8% (13 miss diterbitkan), held-out #4 blind 192 baris exact 73,4% (51 miss, celah signer/batch-chain/provider-format), held-out #5 sesudah perbaikan umum 202 baris exact 96,0%, precision 94,9%, recall 99,2%, F1 97,0% (8 miss diterbitkan), held-out #6 216 baris exact 93,5%, precision 97,6%, recall 94,5%, F1 96,0% (14 miss diterbitkan), path-quote advisory + throughput Horizon live terukur satu run, dan miss benchmark diterbitkan. |
 | B. Security | **conditional** (sub-item supply chain: **not verified**) | Self-audit dan hardening kuat (termasuk webhook anti-SSRF host-only + policy gate MCP server-side di rc.3), tetapi tanpa audit manusia eksternal (`npm audit` resmi 0 kerentanan via Actions 16 Des 2026, CodeQL produk 0 alert tersisa, Scorecard 6,3/10 — paket lengkap `INDEPENDENT-VALIDATION.md`), CI berjalan di GitHub Actions, tetapi batas identitas host tidak terpecahkan di modul. |
 | C. Reliability | **conditional** | Ketahanan provider teruji unit (rc.3: truncasi pagination eksplisit, provenance cache-404, paritas error Horizon/RPC), tetapi tanpa beban hosted, SLO, atau soak test; Horizon adalah ketergantungan utama. |
 | D. Performance | **conditional** | Perf batch mock, latensi per-tier, wild mainnet 500 baris (12,2 baris/dtk) dan throughput Horizon live satu run (500 baris 27,31 dtk, cap pacing sendiri) tercatat; tetapi latensi live didominasi Horizon publik dan tidak ada uji beban hosted/SLA. |
@@ -23,12 +25,20 @@
 
 Kesimpulan gerbang: **conditionally ready sebagai library/prototipe yang
 dijalankan sendiri; not ready sebagai layanan hosted atau klaim
-adopsi/produksi.** v2.1.5 menambah validasi muxed contract W
+adopsi/produksi.** v2.1.7 menambah saran repair berperingkat
+(`rankedOptions` + `recommendation`, alternatif eksklusif),
+batch intelligence+ (failure groups, value at risk per aset,
+salvageability, execution plan berfase, CSV ringkasan), dan
+explain plain-language EN/ID untuk approver manusia — tanpa
+perubahan semantik verdict, tanpa tanda tangan/eksekusi.
+v2.1.6 mempersempit reset duplikat ke siklus mint/burn issuer
+dan parser eksponen BigInt eksak (held-out #6 exact 93,5%).
+v2.1.5 menambah validasi muxed contract W
 (CAP-84), deteksi aset teregulasi SEP-8 (RISKY
 `sep8_approval_required`, tanpa kontak approval server), dan cek
 allowance SEP-41 read-only, di atas v2.1.4 pengerasan teknis,
 v2.1.3 pengerasan Scorecard, dan v2.1.2 perbaikan celah held-out
-#4 (npm v2.1.0; v2.1.6 belum publish); gerbang F tetap gagal
+#4 (npm v2.1.0; v2.1.7 belum publish); gerbang F tetap gagal
 dan dinyatakan gagal. Rincian dan kriteria keluar ada di bawah;
 kerangka RC ada di `docs/release-candidate.md`.
 
@@ -40,7 +50,7 @@ provider lengkap atau celahnya tidak menghalangi kasus pakai yang diklaim.
 
 **Bukti:**
 
-- 601 tes lulus (`npm test` pada master v2.1.6; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm unscoped + 4 regresi akurasi v2.1.1 + 15 regresi celah v2.1.2 + 49 tes pengerasan v2.1.4 + 15 tes muxed W/SEP-8/allowance v2.1.5 + 18 tes perbaikan v2.1.6), mencakup verdict, repair,
+- 613 tes lulus (`npm test` pada master v2.1.7; termasuk 18 tes regresi keamanan RC.9 + 2 tes npm unscoped + 4 regresi akurasi v2.1.1 + 15 regresi celah v2.1.2 + 49 tes pengerasan v2.1.4 + 15 tes muxed W/SEP-8/allowance v2.1.5 + 18 tes perbaikan v2.1.6 + 12 tes ranked repair/batch intelligence+ v2.1.7), mencakup verdict, repair,
   claimable, provider, Guardian/approval, REST/MCP, CSV, SDP, optimizer,
   regresi hardening v0.8–v0.9.3, webhook/policy-gate, anomaly/fee/signer,
   dan provider/registry rc.3.
@@ -287,15 +297,15 @@ selaras versi.
 **Yang gagal/kurang:**
 
 - npm melayani `stellar-gatecheck@2.1.0` (terbit 16 Des 2026);
-  v2.1.6 belum publish menunggu go-ahead Zul, jadi pengguna npm
-  belum mendapat pengerasan v2.1.1–v2.1.6 — instalasi terbaru dari
+  v2.1.7 belum publish menunggu go-ahead Zul, jadi pengguna npm
+  belum mendapat pengerasan v2.1.1–v2.1.7 — instalasi terbaru dari
   clone. Gesekan versi ini nyata dan dinyatakan.
 - Deklarasi TypeScript mencakup 36/36 ekspor, tetapi API dinamis
   dinyatakan permisif (`any`) — kontrak terdokumentasi tetap di
   `docs/api.md`, bukan di tipe.
 - `docs/metrics.md` menampilkan baris gabungan 154 di tabel utama
   (berlabel jangan-headline, tetapi mudah salah kutip melawan aturan
-  per-tier). Dokumen versi/angka disapu sinkron ke v2.1.6 pada
+  per-tier). Dokumen versi/angka disapu sinkron ke v2.1.7 pada
   17 Des 2026 (benchmark/held-out/wild/tools/tes/versi); dokumen
   historis bertanggal (release notes lama, audit v0.9.1, master-upgrade)
   sengaja mempertahankan angka zamannya.
@@ -322,7 +332,7 @@ pengembang / 3 batch pilot / 2 integrasi SDK / 1 pilot terdokumentasi
 
 - Pilot: **nol**. Target program adalah tujuan, bukan hasil.
 - npm: `stellar-gatecheck@2.1.0` terbit 16 Des 2026
-  (maintainer mzul7734, terverifikasi registry; v2.1.6 belum publish,
+  (maintainer mzul7734, terverifikasi registry; v2.1.7 belum publish,
   menunggu go-ahead maintainer) — distribusi
   berfungsi, tetapi unduhan/pengguna belum terbukti.
 - CI: berjalan hijau di GitHub Actions dengan badge README yang dapat
@@ -339,7 +349,7 @@ Sampai itu, klaim adopsi apa pun tidak didukung bukti repo.
 
 ## Cara membaca gerbang ini
 
-Status gerbang adalah penilaian pada 2.1.6, bukan janji roadmap.
+Status gerbang adalah penilaian pada 2.1.7, bukan janji roadmap.
 Adoption (gerbang F) tetap **not ready**: pilot nol — npm terbit,
 CI hijau, dan deklarasi TypeScript 36/36 ekspor adalah
 bukti rekayasa, bukan bukti adopsi. Menaikkan

@@ -1,5 +1,25 @@
 # Migration guide
 
+## 2.1.6 → 2.1.7
+
+Additive surface only; no verdict status, finding code, REST
+`rest@1`, proposal, or approval format changes, and nothing is
+signed or executed. `buildRepairPlan` also returns
+`rankedOptions` + `recommendation` (primary path and each
+exclusive alternative scored on external signers, steps/
+estimated fee, reserve locked — `null` when unreadable — and
+risk penalties; sign the primary path or one alternative,
+never both; the ranked summary is digest-bound into the repair
+receipt). `analyzeBatch` also returns `failureGroups`,
+`valueAtRiskByAsset` (never summed across assets),
+`salvageability`, `executionPlan`, and `topActions`;
+`batchIntelligenceCsv` and `explainVerdict(result,
+{ lang: "en" | "id" })` are new exports from
+`stellar-gatecheck/intelligence`. CLI adds `--explain en|id`
+(`check`, `intelligence`) and `--export-csv` (`intelligence`).
+Details: `docs/small-impactful-features.md`. npm still serves
+v2.1.0; v2.1.7 installs from source until published.
+
 ## 2.1.4 → 2.1.6
 
 Additive surface, two behaviour changes stated plainly. W...
@@ -49,7 +69,7 @@ CLI adds `path-quote` (advisory only: slippage bound + TTL, fail-closed
 UNKNOWN, never a repair step or execution guarantee). Package name is
 unscoped `stellar-gatecheck`, published on npm at v2.1.0 on
 2026-12-16 (`npm install stellar-gatecheck` installs v2.1.0;
-v2.1.6 in this repo is not published to npm yet);
+v2.1.7 in this repo is not published to npm yet);
 install from source also works. Evidence added, not behaviour:
 held-out benchmarks #1 (93 rows, 90.3%), #2 (198 rows, 89.9%), and
 #3 (208 rows, exact 93.8%, hash-locked before the v2.1.1 fixes),

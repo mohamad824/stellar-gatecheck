@@ -5,7 +5,9 @@
 
 export declare function analyzeBatch(...args: any[]): any;
 export declare function batchDependencies(...args: any[]): any;
+export declare function batchIntelligenceCsv(analysis?: any): string;
 export declare function explainableRisk(...args: any[]): any;
+export declare function explainVerdict(result?: any, opts?: { lang?: "en" | "id" } | "en" | "id"): any;
 export declare function fmtStroops(...args: any[]): any;
 export declare function orderingRecommendation(...args: any[]): any;
 export declare function repairability(...args: any[]): any;
