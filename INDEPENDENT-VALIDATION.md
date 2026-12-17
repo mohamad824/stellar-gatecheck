@@ -283,3 +283,36 @@ human audit; pilot users are still zero.
   `stellar-gatecheck-2.1.6.tgz.intoto.jsonl`). Self-merge of the
   integration PR is not code review; Code-Review remains 0 on
   Scorecard for the solo-maintainer reason stated above.
+
+## Ranked repair / batch intelligence+ / explain EN/ID addendum (2026-12-17, v2.1.7)
+
+v2.1.7 (613 declared tests, 601 at v2.1.6; the `node --test`
+runner reports 642 including subtests). Operator-facing
+features only, stated plainly; npm still serves 2.1.0 — v2.1.7
+is not published to npm. This remains automated validation,
+not an independent human audit; pilot users are still zero.
+
+- **No verdict semantics change**: ranked repair suggestions
+  (`rankedOptions` + `recommendation` on `buildRepairPlan`,
+  exclusive alternatives scored on external signers,
+  steps/estimated fee, reserve locked as `null` when
+  unreadable, and risk penalties; ranked summary digest-bound
+  into the repair receipt), batch intelligence+
+  (`failureGroups`, `valueAtRiskByAsset` never summed across
+  assets, `salvageability`, phased `executionPlan`,
+  `topActions`, formula-injection-defended
+  `batchIntelligenceCsv`), and plain-language `explainVerdict`
+  in English/Indonesian for the human approver (GO explicitly
+  not a guarantee, re-check instruction always carried).
+  Nothing is signed or executed by any of the three.
+- **Evidence unchanged**: held-out #6 and the public benchmark
+  tiers were not re-measured for this release; the v2.1.6
+  figures above stand as recorded, and
+  `npm run verify:benchmarks` still recomputes the stored
+  numbers offline (144 checks, 0 failures).
+- **Counts, stated exactly:** 12 new tests
+  (`test/repair-ranking.test.mjs` 7 +
+  `test/batch-intelligence-plus.test.mjs` 5), 613/613 declared
+  tests, typecheck green. Self-merge of the integration PR is
+  not code review; Code-Review remains 0 on Scorecard for the
+  solo-maintainer reason stated above.

@@ -1,10 +1,10 @@
 # Stellar Gatecheck
 
 [![CI](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamad824/stellar-gatecheck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.6)
+[![Release](https://img.shields.io/github/v/release/mohamad824/stellar-gatecheck)](https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.7)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](package.json)
-[![Tests 601](https://img.shields.io/badge/tests-601%2F601-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
+[![Tests 613](https://img.shields.io/badge/tests-613%2F613-brightgreen.svg)](https://mohamad824.github.io/stellar-gatecheck/evidence.html)
 
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
@@ -15,19 +15,23 @@ destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
 before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
-no execution. Current version: **v2.1.6** (duplicate-reset
-narrowed to issuer mint/burn cycles, exact-BigInt exponent amount
-parsing for user input, held-out #6 measured; v2.1.5 muxed
+no execution. Current version: **v2.1.7** (ranked repair
+suggestions with a stated recommendation, batch intelligence+
+(failure groups, per-asset value at risk, salvageability, safe
+execution phases, CSV summary), plain-language explain mode
+EN/ID; v2.1.6 duplicate-reset narrowed to issuer mint/burn
+cycles, exact-BigInt exponent amount parsing, held-out #6
+measured; v2.1.5 muxed
 contract W... CAP-84 validation, SEP-8 regulated-asset detection,
 SEP-41 allowance check; v2.1.4 tech hardening; v2.1.3 Scorecard
 hardening; v2.1.2 held-out #4 gap fixes; npm still serves
-`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.6 is not
+`stellar-gatecheck@2.1.0`, published 2026-12-16 — v2.1.7 is not
 published to npm yet, pending maintainer go-ahead; see below). Release history lives in
 [CHANGELOG.md](CHANGELOG.md), not in this README.
 
 Live demo: https://mohamad824.github.io/stellar-gatecheck/ ·
 Evidence: https://mohamad824.github.io/stellar-gatecheck/evidence.html ·
-Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.6
+Release: https://github.com/mohamad824/stellar-gatecheck/releases/tag/v2.1.7
 
 ## The problem (30 seconds)
 
@@ -93,7 +97,7 @@ imports from the clone (`src/core.js` dependency-free, `src/repair.js`,
 
 Published on npm: [`stellar-gatecheck@2.1.0`](https://www.npmjs.com/package/stellar-gatecheck)
 (maintainer mzul7734, published 2026-12-16; `npm install stellar-gatecheck`
-installs v2.1.0 — v2.1.6 in this repo is not published to npm yet).
+installs v2.1.0 — v2.1.7 in this repo is not published to npm yet).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
 pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
@@ -154,8 +158,8 @@ ledger, not that the verdict was correct;
   separate 3/3 (`data/signer-validation.json`); SEP-41 transfer/admin
   ground truth on testnet is a separate 23/23
   (`data/sep41-testnet-validation.json`; generic Wasm SEP-41 tokens are
-  mock-tested only). 601/601 unit tests pass (`npm test`) on master
-  (v2.1.6; 583 at v2.1.5; 568 at v2.1.4; 519 at v2.1.3; v2.1.2 held-out #4
+  mock-tested only). 613/613 unit tests pass (`npm test`) on master
+  (v2.1.7; 601 at v2.1.6; 583 at v2.1.5; 568 at v2.1.4; 519 at v2.1.3; v2.1.2 held-out #4
   gap fixes: signer/threshold readiness wired into the verdict,
   sequential batch chain-state simulation, provider format
   strictness, impossible-ledger-state detection, input-type and
@@ -218,6 +222,30 @@ ledger, not that the verdict was correct;
   live-Horizon throughput run (disbursement shape, self-imposed
   20 req/s pacing cap, not an SLA): 500 rows in 27.31 s (18.3 rows/s,
   zero HTTP errors; [docs/perf-live.md](docs/perf-live.md)).
+- **Ranked repair + batch intelligence+ + explain EN/ID
+  (v2.1.7)**: `buildRepairPlan` returns `rankedOptions` and a
+  `recommendation` — the primary path and each exclusive
+  alternative (claimable fallback, split tranches) scored
+  transparently on external signers, steps/estimated fee, XLM
+  reserve locked (`null`, never assumed, when unreadable), and
+  risk penalties, with `recommendation.why` stating the concrete
+  factors; alternatives stay exclusive (sign the primary path
+  **or** one alternative, never both) and the repair receipt
+  digest-binds the ranked summary. `analyzeBatch` additionally
+  returns `failureGroups` (distinct rows, responsible party,
+  affected value per asset), `valueAtRiskByAsset` (never summed
+  across assets), `salvageability`, a phased `executionPlan`,
+  and prioritized `topActions`; `batchIntelligenceCsv` exports
+  the summary (formula-injection defended). `explainVerdict`
+  (`{ lang: "en" | "id" }`) turns a verdict into a headline,
+  plain-language paragraphs, and a next action for the human
+  approver — GO is explicitly not a guarantee and always
+  carries the re-check instruction. CLI: `--explain en|id` on
+  `check`/`intelligence`, `--export-csv` on `intelligence`;
+  offline example `examples/batch-intelligence.mjs`; details
+  [docs/small-impactful-features.md](docs/small-impactful-features.md).
+  No verdict semantics change; nothing is signed or executed.
+  12 new tests (613 declared).
 - **Duplicate reset + exponent amounts (v2.1.6)**: the batch
   duplicate reset is narrowed to issuer mint/burn supply cycles —
   an ordinary opposite-direction round trip, partial return,
@@ -233,7 +261,7 @@ ledger, not that the verdict was correct;
   parsing stays strict plain-decimal; policy/reservation host
   surfaces and SEP-7 keep refusing exponent form. Muxed+memo,
   subentry-consistency, SEP-29 garbage, and extreme-fee-estimate
-  RISKY policy unchanged. 18 new tests (601 declared).
+  RISKY policy unchanged. 18 new tests (601 declared at v2.1.6).
 - **Muxed W / SEP-8 / allowance (v2.1.5)**: W... muxed contract
   addresses (Protocol 30/CAP-84) are validated dependency-free
   (StrKey version byte 0xb0, verified against
@@ -326,7 +354,8 @@ simulation, not proven savings; measure your own failure rate first.
   [SEP coverage matrix](docs/sep-coverage.md) ·
   [mainnet case study](docs/mainnet-case-study.md) ·
   [npm publishing](docs/npm-publishing.md) ·
-  [release notes v2.1.6](docs/release-notes-2.1.6.md) ·
+  [release notes v2.1.7](docs/release-notes-2.1.7.md) ·
+  [v2.1.6](docs/release-notes-2.1.6.md) ·
   [v2.1.5](docs/release-notes-2.1.5.md) · [v2.1.4](docs/release-notes-2.1.4.md) ·
   [v2.1.3](docs/release-notes-2.1.3.md) · [v2.1.1](docs/release-notes-2.1.1.md) · [v2.1.0](docs/release-notes-2.1.0.md) · [v2.0.3](docs/release-notes-2.0.3.md) · [v2.0.2](docs/release-notes-2.0.2.md) · [v2.0.1](docs/release-notes-2.0.1.md) ·
   [held-out #1](docs/heldout-benchmark.md) ·

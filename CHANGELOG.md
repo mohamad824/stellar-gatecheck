@@ -1,18 +1,67 @@
 # Release history — Stellar Gatecheck
 
 Built during Stellar Hacks: Full Orbit (Dec 2026); current release
-v2.1.6 duplicate-reset narrowing / exact exponent amounts /
-held-out #6 (v2.1.5 muxed W / SEP-8 detection / SEP-41 allowance;
+v2.1.7 ranked repair suggestions / batch intelligence+ /
+explain EN/ID (v2.1.6 duplicate-reset narrowing / exact exponent
+amounts / held-out #6; v2.1.5 muxed W / SEP-8 detection /
+SEP-41 allowance;
 v2.1.4 tech
 hardening; v2.1.3 Scorecard hardening; v2.1.2 held-out #4 gap
 fixes) (adoption gate still not ready — see
 docs/quality-gates.md). Entries are
 grouped from the public git history; package version is in
-`package.json` (2.1.6 currently; npm serves 2.1.0, published
-2026-12-16 — 2.1.6 is not published to npm yet). Metrics below are
+`package.json` (2.1.7 currently; npm serves 2.1.0, published
+2026-12-16 — 2.1.7 is not published to npm yet). Metrics below are
 the verified figures recorded in `data/*.json` at each milestone.
 Test-count reconciliation: 479 at the v2.0.1 tag, 494 at v2.0.2,
-495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression, 568 at v2.1.4 after the tech-hardening tests, 583 at v2.1.5 after the muxed-W/SEP-8/allowance tests, 601 at v2.1.6 after the duplicate-reset/exponent tests (630 in the runner total including subtests).
+495 at v2.0.3/v2.1.0, 499 at v2.1.1 accuracy fixes, 501 on master after CodeQL ReDoS regressions, 516 at v2.1.2, 517 on master after the ZAP REST security-header regression, 518 on master after the CodeQL test-alert split, 519 at v2.1.3 after the fuzz-corpus regression, 568 at v2.1.4 after the tech-hardening tests, 583 at v2.1.5 after the muxed-W/SEP-8/allowance tests, 601 at v2.1.6 after the duplicate-reset/exponent tests, 613 at v2.1.7 after the ranked-repair/batch-intelligence tests (642 in the runner total including subtests).
+
+## 2.1.7 — Ranked repair suggestions, batch intelligence+, explain EN/ID (2026-12-17)
+
+Operator-facing features on top of the existing verdict/repair
+core. No verdict semantics change; nothing is signed or
+executed. **v2.1.7 is not published to npm yet** — npm still
+serves 2.1.0; publish waits for explicit maintainer go-ahead.
+613 tests. See `docs/release-notes-2.1.7.md` and
+`docs/small-impactful-features.md`.
+
+- Ranked auto-repair suggestions: `buildRepairPlan` returns
+  `rankedOptions` and `recommendation`. The primary path and
+  each exclusive alternative (claimable fallback, split
+  tranches) are scored transparently on external signers
+  required, steps and estimated network fee (100 stroops per
+  transaction-like step), XLM reserve locked (`null` — never
+  assumed — when the base reserve could not be read), and risk
+  penalties (warnings, conditional tranches, claimable window
+  and public balance, blocked-on-other-party steps). Rank 1 is
+  `recommended` with `recommendation.why` stating the concrete
+  factors; alternatives stay exclusive — sign the primary path
+  or one alternative, never both. The CLI prints the
+  recommendation and ranked list; the repair receipt
+  digest-binds the ranked summary.
+- Batch intelligence+: `analyzeBatch` additionally returns,
+  backwards-compatibly, `failureGroups` (per finding code:
+  distinct rows, responsible party, affected value per asset,
+  no double counting), `valueAtRiskByAsset` (total / ready /
+  not-ready / salvageable / unrepairable per asset; amounts
+  never summed across assets as a headline), `salvageability`
+  counts and rows, a phased `executionPlan` (ready rows with
+  final re-check first, sender repairs then re-check,
+  recipient/issuer hold, unknown/risk review,
+  duplicates/unrepairable hold), and prioritized `topActions`.
+  `batchIntelligenceCsv(analysis)` exports the summary as CSV
+  (formula-injection defended). CLI:
+  `node cli.mjs intelligence payments.csv --export-csv summary.csv --explain id`.
+  Offline example: `node examples/batch-intelligence.mjs`.
+- Explain mode (EN/ID): `explainVerdict(result, { lang: "en" | "id" })`
+  turns a verdict into a headline, one plain-language paragraph
+  per finding, and a next action for the human approver. GO is
+  explicitly not a guarantee and always carries the re-check
+  instruction. CLI: `node cli.mjs check <dest> <amount> [CODE:ISSUER] --explain id`.
+- 12 new tests (613 declared; 642 in the runner total
+  including subtests): `test/repair-ranking.test.mjs` (7) and
+  `test/batch-intelligence-plus.test.mjs` (5). Held-out #6 and
+  benchmark figures are unchanged from v2.1.6.
 
 ## 2.1.6 — Duplicate-reset narrowing, exact exponent amounts, held-out #6 (2026-12-17)
 

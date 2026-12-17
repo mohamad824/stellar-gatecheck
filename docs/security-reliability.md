@@ -12,7 +12,7 @@
 - rc.3: host-only signed webhooks (anti-SSRF, no MCP/REST trigger),
   MCP server-side policy gate fail-closed, explicit pagination
   truncation, cached-404 provenance, Horizon/RPC error parity.
-- Tests: 601/601 unit/integration (master v2.1.6; v2.1.2 held-out #4 gap fixes), ground truth
+- Tests: 613/613 unit/integration (master v2.1.7; v2.1.6 duplicate-reset/exponent + held-out #6, v2.1.2 held-out #4 gap fixes), ground truth
   54/54 + signer readiness 3/3 + SEP-41 transfer/admin 23/23
   (separate), benchmark per-tier with published misses (mock 128 rows
   92.19% re-run 2026-12-17 on v2.1.6, recall 100%, FPR 16.67% —
@@ -34,7 +34,7 @@
   mock-tested only, not wired into core verdicts), SEP-2
   federation read-only (domain-server claim); webhook has no persistent
   outbox; anomaly thresholds are labelled assumptions; pilot zero;
-  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm v2.1.0 published 2026-12-16 (v2.1.6 not yet).
+  CI live on GitHub Actions (typecheck + tests + verify:benchmarks); npm v2.1.0 published 2026-12-16 (v2.1.7 not yet).
 - Master Upgrade P0/P1: provider retry = exponential backoff + full
   jitter + Retry-After floor (capped 30s); circuit breaker (5 final
   failures → 30s fail-fast, half-open probe); LRU-bounded cache;

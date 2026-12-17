@@ -8,7 +8,7 @@ rejected by validation).
 
 > Published on npm as `stellar-gatecheck@2.1.0` (2026-12-16):
 > `npm install stellar-gatecheck` installs v2.1.0; this repo is
-> v2.1.6, not published to npm yet. The examples below import from
+> v2.1.7, not published to npm yet. The examples below import from
 > clone paths so they also run from a source checkout; the same
 > specifiers work as package subpaths after install.
 
@@ -97,9 +97,27 @@ to start; with a token, all routes except `GET /health` require
 `Authorization: Bearer <token>` (401 `unauthorized`).
 
 
-All package subpath exports (2.1.6): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./issuer-verification`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./spending-reservations`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`, `./ssrf`, `./redact`, `./sep41`, `./sep7`, `./anchor`, `./path-quote`. SEP-7 pay-URI parsing/validation: `stellar-gatecheck/sep7`
+All package subpath exports (2.1.7): `.`, `./provider`, `./repair`, `./claimable`, `./savings`, `./approval`, `./sdp`, `./tracking`, `./xdr`, `./intelligence`, `./asset`, `./issuer-verification`, `./failure-intelligence`, `./guardian`, `./repair-simulation`, `./rest`, `./batch-optimizer`, `./metrics`, `./csv`, `./benchmark-v2`, `./version`, `./concurrency`, `./nonce-store`, `./policy`, `./spending-reservations`, `./observability`, `./webhooks`, `./anomaly`, `./fee-advice`, `./signer-readiness`, `./ssrf`, `./redact`, `./sep41`, `./sep7`, `./anchor`, `./path-quote`. SEP-7 pay-URI parsing/validation: `stellar-gatecheck/sep7`
 (`parseSep7PayUri`, `validateSep7Payment`) — fail-closed, only
 `web+stellar:pay`; `web+stellar:tx` is rejected as out of scope and
 callback/origin_domain/signature are reported, never trusted or
 verified (see `docs/sep-coverage.md` for the full SEP matrix).
 Policy/observability details: `docs/agent-risk-policies.md`, `docs/observability.md`; webhooks (host-only, no REST trigger): `docs/webhooks.md`.
+
+v2.1.7 additive surface (no verdict/REST schema change):
+`buildRepairPlan` (`stellar-gatecheck/repair`) also returns
+`rankedOptions` + `recommendation` — the primary path and each
+exclusive alternative scored on external signers, steps/estimated
+fee, reserve locked (`null` when unreadable), and risk penalties,
+rank 1 `recommended` with `recommendation.why`; sign the primary
+path or one alternative, never both. `analyzeBatch`
+(`stellar-gatecheck/intelligence`) also returns `failureGroups`,
+`valueAtRiskByAsset` (never summed across assets),
+`salvageability`, `executionPlan`, and `topActions`;
+`batchIntelligenceCsv(analysis)` exports the summary as CSV
+(formula-injection defended) and `explainVerdict(result,
+{ lang: "en" | "id" })` renders a plain-language explanation for
+the human approver (GO is not a guarantee; re-check instruction
+always included). CLI: `check … --explain en|id`,
+`intelligence payments.csv --export-csv summary.csv --explain id`.
+Details: `docs/small-impactful-features.md`.

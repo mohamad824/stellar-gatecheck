@@ -103,7 +103,7 @@ stored as `null`, not `0`, and the verifier expects exactly that.
   consistency, not that the numbers reflect the current code. Re-running a
   producer is a separate, deliberate act that replaces recorded evidence.
 
-## Recorded artifacts (verified 2026-12-17, package `2.1.6`)
+## Recorded artifacts (verified 2026-12-17, package `2.1.7`; artifacts unchanged from v2.1.6)
 
 144 checks, 0 failures. Headline metrics below are the recomputed values.
 
