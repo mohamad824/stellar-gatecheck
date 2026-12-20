@@ -11,7 +11,10 @@
 - **Built during Stellar Hacks Full Orbit** — repo created 2026-12-15,
   first commit is the Full Orbit rules research; proof in
   [CLAIMS.md](CLAIMS.md).
-- **Focus:** security infrastructure for AI agent payments on Stellar.
+- **Focus:** Most agent guardrails cap how much an agent may spend.
+  Gatecheck checks whether the recipient can actually receive it —
+  recipient-readiness infrastructure for AI agent payments on Stellar,
+  **not a spending cap**.
 - **Core:** **GO / RISKY / WILL FAIL** verdicts with exact reasons +
   **Repair Plan** — ordered steps with unsigned XDR per signer, human
   approval before anything is signed.
