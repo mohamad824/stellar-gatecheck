@@ -1,6 +1,6 @@
 # Independent validation — automated package
 
-## Current state (2026-12-17)
+## Current state (2026-12-22)
 
 - **Version:** v2.1.7 — 613 declared tests, 642 runner total.
 - **Blind benchmark:** held-out #6 exact 93.5% (misses published in
@@ -9,8 +9,8 @@
 - **Security tooling:** CodeQL 0 open alerts; OpenSSF Scorecard
   6.9/10.
 - **Distribution:** npm `stellar-gatecheck@2.1.7` live on the
-  registry (maintainer mzul7734); demo video v2.1.7:
-  https://youtu.be/klN1d2jGaEA
+  registry (maintainer mzul7734); demo video v2.1.7 (104 s, uploaded 2026-12-21):
+  https://youtu.be/Q1wrjvLM3ss
 - **Verify every claim:** [CLAIMS.md](CLAIMS.md) maps each headline
   claim to its repository, transaction-hash, or demo evidence.
 - **Limits, stated plainly:** this is **automated validation, NOT an
@@ -368,6 +368,7 @@ tarball, maintainer mzul7734, and a clean-directory
 `npm install stellar-gatecheck` runs the CLI at `--version`
 2.1.7. First npm publish was v2.1.0 on 2026-12-16; v2.1.1–v2.1.6
 were not published individually. The uploaded demo video shows
-v2.1.7 (https://youtu.be/klN1d2jGaEA, uploaded 2026-12-17). No code, verdict semantics, or benchmark evidence
+v2.1.7 (https://youtu.be/klN1d2jGaEA, uploaded 2026-12-17; superseded
+2026-12-21 by the 104 s cut https://youtu.be/Q1wrjvLM3ss). No code, verdict semantics, or benchmark evidence
 changed with the publish; pilot users are still zero, and this
 remains automated validation, not an independent human audit.

@@ -245,7 +245,8 @@ test("ground-truth totals and named npm scripts match sources", () => {
   assert.match(claims, /Pilot users: zero/);
   assert.match(claims, /Demo video shows the current release \(v2\.1\.7/);
   assert.ok(claims.indexOf('Demo video shows') < claims.indexOf('## Limitations'), 'video row is a verified claim, not a limitation');
-  assert.match(claims, /youtu\.be\/klN1d2jGaEA/);
+  assert.match(claims, /youtu\.be\/Q1wrjvLM3ss/);
+  assert.doesNotMatch(claims, /klN1d2jGaEA/);
   assert.match(claims, /stellar-gatecheck@2\.1\.7` published 2026-12-17/);
   assert.doesNotMatch(claims, /not on npm yet/);
 }
