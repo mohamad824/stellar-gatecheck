@@ -61,7 +61,7 @@
   (no install), CLI, **MCP 19 tools**, REST, SDK, batch CSV.
 - **Runs daily on live state:** an operator-run GitHub Action scans
   mainnet payment failures every day and commits the result
-  ([docs/daily-scan.md](docs/daily-scan.md)) — mechanism evidence the
+  ([latest scan](https://github.com/mohamad824/stellar-gatecheck/blob/daily-scan/docs/daily-scan.md)) — mechanism evidence the
   checker stays live, **not** user traction.
 - **No keys, no custody, no execution.**
 - **On-chain proof:** testnet contract
