@@ -62,15 +62,27 @@ const analysis = analyzeFailures(records, {
   note: "Operator-run scheduled scan. Evidence the checker runs on live state; not user traction or adoption.",
 });
 
+// Sanitize every published field: codes are allowlisted, numbers coerced.
+// Nothing from the Horizon response reaches a file verbatim.
+const safeCode = (code) => (/^[a-z][a-z0-9_]{0,40}$/.test(code) ? code : "unknown");
+const safeNum = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0);
 const summary = {
-  collectedAt, scanned, failed, classified: records.length,
-  ledgerRange: [lastLedger, firstLedger],
-  gatecheckDetectable: analysis.gatecheckDetectable,
-  byCode: analysis.byCode.slice(0, 12).map(({ code, count, sharePct }) => ({ code, count, sharePct })),
+  collectedAt,
+  scanned: safeNum(scanned), failed: safeNum(failed),
+  classified: safeNum(records.length),
+  ledgerRange: [safeNum(lastLedger), safeNum(firstLedger)],
+  gatecheckDetectable: {
+    count: safeNum(analysis.gatecheckDetectable.count),
+    sharePct: safeNum(analysis.gatecheckDetectable.sharePct),
+  },
+  byCode: analysis.byCode.slice(0, 12).map((r) => ({
+    code: safeCode(r.code), count: safeNum(r.count), sharePct: safeNum(r.sharePct),
+  })),
 };
 
 writeFileSync(new URL("../data/daily-scan.json", import.meta.url),
-  JSON.stringify({ summary, analysis }, null, 2) + "\n");
+  JSON.stringify({ summary, operatorRun: true,
+    note: "Operator-run scheduled scan; not user traction or adoption." }, null, 2) + "\n");
 
 // Append to a capped history so the run cadence itself is auditable.
 const historyPath = new URL("../data/daily-scan-history.json", import.meta.url);
@@ -88,11 +100,11 @@ const md = `# Daily mainnet failure scan — operator-run
 > (see [CLAIMS.md](../CLAIMS.md)).
 
 - Collected: ${collectedAt}
-- Transactions scanned: ${scanned} (ledgers ${lastLedger}–${firstLedger})
-- Failed transactions: ${failed}
-- Classified operation failures: ${records.length}
+- Transactions scanned: ${summary.scanned} (ledgers ${summary.ledgerRange[0]}–${summary.ledgerRange[1]})
+- Failed transactions: ${summary.failed}
+- Classified operation failures: ${summary.classified}
 - In classes Gatecheck checks before submission:
-  **${analysis.gatecheckDetectable.count} (${analysis.gatecheckDetectable.sharePct}%)**
+  **${summary.gatecheckDetectable.count} (${summary.gatecheckDetectable.sharePct}%)**
   — descriptive share of this bot/DEX-heavy sample, not a prevention
   guarantee; the majority of failures are path-payment slippage Gatecheck
   does not claim to prevent.
@@ -101,7 +113,7 @@ const md = `# Daily mainnet failure scan — operator-run
 |---|---:|---:|
 ${rows}
 
-Method: most recent ${scanned} mainnet transactions at collection time via
+Method: most recent ${summary.scanned} mainnet transactions at collection time via
 \`${BASE}/transactions?order=desc&include_failed=true\`; operation result
 codes of failed transactions, classified by
 [\`src/failure-intelligence.js\`](../src/failure-intelligence.js).
