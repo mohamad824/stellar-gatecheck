@@ -4,7 +4,7 @@
 // operation result codes, and publishes a dated summary. This is
 // operator-run evidence that the checker runs against live ledger state —
 // it is NOT user traction, adoption, or a market-size claim.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { analyzeFailures } from "../src/failure-intelligence.js";
 import * as SDK from "@stellar/stellar-sdk";
 
@@ -86,7 +86,8 @@ writeFileSync(new URL("../data/daily-scan.json", import.meta.url),
 
 // Append to a capped history so the run cadence itself is auditable.
 const historyPath = new URL("../data/daily-scan-history.json", import.meta.url);
-const history = existsSync(historyPath) ? JSON.parse(readFileSync(historyPath, "utf8")) : [];
+let history = [];
+try { history = JSON.parse(readFileSync(historyPath, "utf8")); } catch { history = []; }
 history.push(summary);
 writeFileSync(historyPath, JSON.stringify(history.slice(-90), null, 2) + "\n");
 
