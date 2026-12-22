@@ -1,7 +1,8 @@
 # Video demo script — Stellar Gatecheck (75–90 seconds)
 
-> Status 2026-12-17: the current uploaded demo video
-> (https://youtu.be/klN1d2jGaEA) shows **v2.1.7**. The script below
+> Status 2026-12-21: the current uploaded demo video
+> (https://youtu.be/Q1wrjvLM3ss, 104 s) shows **v2.1.7** and supersedes the
+> 2026-12-17 cut (https://youtu.be/klN1d2jGaEA). The script below
 > is the original v2.1.0 shooting script (first video
 > https://youtu.be/SiaqKQJXb9A); statements in it about npm
 > ("not published", "v2.1.0 on npm") describe that first cut.
