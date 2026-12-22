@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stellar Gatecheck — check a payment before you send it</title>
-<meta name="description" content="Batch recipient-readiness checks for Stellar payments: trustline, limit, memo-required, look-alike issuers. No keys, no signing.">
+<meta name="description" content="Recipient-readiness checks for builders of AI agents that pay on Stellar (x402/MPP-style flows), and for disbursement/batch operators: trustline, limit, memo-required, look-alike issuers. No keys, no signing.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%237c9cff' stroke-width='3'/%3E%3Cpath d='M10 16.5l4 4 8-9' fill='none' stroke='%232fbf71' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <!-- Critical fallback: keeps layout sane even if the stylesheet is stale/cached -->
 <style>
@@ -47,7 +47,10 @@
     <p class="lede">A Stellar payment can be perfectly formed and still fail at the recipient: no trustline, a full
     limit, a missing memo, or a look-alike asset from the wrong issuer. Gatecheck checks the recipient
     <strong>before you sign</strong> — one payment or a whole disbursement batch — so failures are caught and
-    fixed in advance, not discovered after the money should have moved.</p>
+    fixed in advance, not discovered after the money should have moved.
+    <strong>Built first for builders of AI agents that pay on Stellar (x402/MPP-style flows)</strong> — MCP/CLI/SDK in the
+    agent payment path; <strong>second, explicitly, for disbursement/batch operators</strong> gating a
+    CSV before approve/start.</p>
     <ol class="flow-strip" aria-label="How Gatecheck works in three steps">
       <li><strong>1 · Check</strong><span>Recipient, trustline, limit, memo, issuer — read-only, no keys</span></li>
       <li><strong>2 · Verdict</strong><span><span class="tag-go">GO</span> · <span class="tag-risk">RISKY</span> · <span class="tag-fail">WILL FAIL</span>, with the evidence</span></li>
@@ -60,6 +63,14 @@
     <p class="demo-preview">The demo checks 3 real mainnet payments: genuine Circle USDC (expect GO), the same
     payment in a look-alike “USDC” from another issuer (expect WILL FAIL, with a repair plan), and native XLM
     (expect GO). Live data — verdicts can change if the accounts do.</p>
+    <p class="demo-preview"><strong>Why:</strong> SDP's own backend PR #1002 added account + trustline
+    validation because raw Horizon errors were “confusing and not actionable”; our 2026-12-20 mainnet scan
+    found 210 of 1,615 classified operation failures (13.0%) in classes Gatecheck checks before submission
+    (bot/DEX-heavy sample, descriptive — not market size; the majority was path-payment slippage we do not
+    claim to prevent); and a real 2,674.81 USDC mainnet payment failed one ledger (~5 s) before its funding
+    arrived. <strong>Closed loop:</strong> repair proven 12/12 on testnet — fail → repair executed →
+    re-verdict → payment succeeded, tx hashes in the repo. <strong>Pilot users today: zero</strong> — the
+    pain is platform- and ledger-documented, adoption is not claimed.</p>
     <p class="demo-status" id="demoStatus" role="status" aria-live="polite"></p>
     <ul class="trust-strip" aria-label="Safety properties">
       <li>Read-only Horizon calls</li>
@@ -249,7 +260,7 @@
       <li><strong>Verdict.</strong> We verify the recipient: account exists, trustline present, remaining limit covers the amount, issuer authorization, memo-required flag (SEP-29), look-alike issuer, freeze/clawback flags. You get <span class="tag-go">GO</span>, <span class="tag-risk">RISKY</span>, or <span class="tag-fail">WILL FAIL</span> per row, each finding with its source and timestamp.</li>
       <li><strong>Repair.</strong> Non-GO rows get an ordered, signer-labelled Repair Plan (claimable fallback, trustline/limit, sponsored setup, issuer authorization, memo correction, look-alike replacement, split, fee-bump) with unsigned XDR per signer. GO rows include a SEP-7 link and an unsigned XDR your wallet can sign. Gatecheck never signs or submits.</li>
     </ol>
-    <p class="sub">Built for disbursement teams, payroll, NGOs, treasuries — and agents that pay: the same engine ships as a CLI and an MCP server in the repo.</p>
+    <p class="sub">Built first for builders of AI agents that pay on Stellar (x402/MPP-style flows) — the same engine ships as an MCP server, CLI, and SDK in the repo — and second for disbursement/batch operators (SDP, payroll, NGO/aid, treasuries).</p>
   </section>
 
   <section class="card" id="why" aria-labelledby="why-h">
@@ -257,17 +268,26 @@
     <p>Failures surface only when money should move: <code>op_no_trust</code>, <code>op_line_full</code>,
     <code>op_no_destination</code>, missing memos at pooled accounts, and look-alike assets. Batch executors validate
     format, not recipients. Gatecheck is the missing public layer before signing.</p>
+    <p class="sub"><strong>Versus the alternatives:</strong> SDP validation + Retry executes disbursements
+    and retries failures after they happen; Blockaid screens for scams inside wallets; the SDK's
+    <code>rpc.preflightPayment</code> is an advisory single-payment check; spending-cap guardrails
+    (including Stellar Agent Guard) cap how much an agent may spend. None of them answer, per payment and
+    per batch, whether the recipient can actually receive it — with an ordered repair plan when the answer
+    is no. Honest risk: SDF or the platforms could absorb this check; then Gatecheck's value narrows to the
+    executor-agnostic library, repair/audit depth, and this no-account public checker. Full table in the
+    repo README.</p>
     <p class="sub">Honest limits: memo <em>content</em> correctness cannot be proven on-chain; a RISKY verdict flags
     evidence, it does not prove a destination wrong; large unique batches take minutes at public Horizon rates.</p>
   </section>
   <section class="card" id="pilot" aria-labelledby="pilot-h">
     <div class="card-head">
       <h2 id="pilot-h">Pilot program — first pilot wanted</h2>
-      <span class="pill">Honest status: 0 pilots yet</span>
+      <span class="pill">First pilot wanted</span>
     </div>
-    <p class="sub">No customers, testimonials, or adoption numbers exist yet, and none are claimed. What exists is
-    seeded testnet ground truth, read-only mainnet measurement, and this demo. If you disburse on Stellar
-    (SDP, payroll, NGO/aid, gateway) or build wallets/agents that pay, the smallest useful step is one of:</p>
+    <p class="sub">What exists is seeded testnet ground truth, read-only mainnet measurement, and this demo
+    (adoption status is stated once in the hero above). If you build agents that pay on Stellar
+    (x402/MPP-style flows) or disburse in batches (SDP, payroll, NGO/aid, gateway), the smallest useful
+    step is one of:</p>
     <ol class="steps">
       <li><strong>30-minute interview</strong> — how you disburse today and which recipient failures actually cost you time.</li>
       <li><strong>1-hour developer evaluation</strong> — run Gatecheck on your own test data and return the feedback form, including “this would not work for us because…”.</li>

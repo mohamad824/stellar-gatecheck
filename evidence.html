@@ -31,6 +31,16 @@
   <a href="data/claimable-scan.json">claimable-scan.json</a>.
   Every headline claim mapped to its evidence and exact verification
   command (repo, testnet tx hashes, demo): <a href="CLAIMS.md">CLAIMS.md</a>.</p>
+  <p class="lede">Built first for builders of AI agents that pay on Stellar (x402/MPP-style flows) (MCP/CLI/SDK);
+  second, explicitly, for disbursement/batch operators. <strong>Closed loop:</strong> repair proven
+  12/12 on testnet — fail → repair executed → re-verdict → payment succeeded, tx hashes in
+  <a href="data/repair-validation.json">repair-validation.json</a> (operator-run seeded scenarios, not
+  user traction). <strong>Pain:</strong> SDP backend PR #1002 added account + trustline validation
+  because raw Horizon errors were “confusing and not actionable”; 2026-12-20 mainnet scan: 210 of 1,615
+  classified operation failures (13.0%) in classes Gatecheck checks pre-send (bot/DEX-heavy sample,
+  descriptive, not market size); one documented 2,674.81 USDC mainnet payment failed one ledger before
+  its funding arrived (fee + delay only — proves the class, not frequency). <strong>Pilot users:
+  zero</strong> — stated once here; adoption is not claimed.</p>
   <section id="summary" aria-live="polite">
     <!-- Static summary (readable without JavaScript; the script below
          re-renders the same figures from the raw JSON when it runs).
@@ -118,8 +128,7 @@
   rows in 27.31 s under a self-imposed 20 req/s pacing cap (docs/perf-live.md,
   not an SLA), while an earlier run saw ~2.2 req/s from the same environment;
   large unique batches can still take minutes. Savings figures are labelled simulation on stated
-  assumptions, never proven savings. Pilot program targets are goals, not achieved results
-  (see <a href="docs/pilot-validation.md">docs/pilot-validation.md</a>).</p></section>
+  assumptions, never proven savings.</p></section>
   <section id="compatibility"><h2>SDK compatibility</h2>
   <p class="sub">Node ≥22.12; core is dependency-free ESM and also runs in the browser. Only runtime
   dependency: <code>@stellar/stellar-sdk</code> ^17.5.0 (unsigned-XDR building, injected). TypeScript
@@ -150,11 +159,11 @@
   not been re-measured since before the v2.1.2 fail-closed strictness fixes; exponent row
   F04 now passes, subentry/asset-code strictness flags 7 formerly-GO rows. Testnet rows
   preserved, not re-run. Wild-account mainnet measurement is separate
-  (docs/wild-accounts.md), not ground truth. Adoption: pilot none, npm v2.1.7 published 2026-12-17; CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
+  (docs/wild-accounts.md), not ground truth. npm v2.1.7 published 2026-12-17; CI live on GitHub Actions (engineering evidence, not adoption). Only metrics recorded in
   <code>data/*.json</code> are quoted here.</p></section>
   <section id="validation"><h2>Automated validation package</h2>
   <p class="sub">Free automated validation, re-run 2026-12-16/17 — explicitly
-  <strong>not</strong> an independent human audit; pilot users are still zero.
+  <strong>not</strong> an independent human audit.
   <strong>613/613</strong> unit tests in clean GitHub Actions CI ·
   v2.1.7: ranked repair suggestions with a stated recommendation
   (exclusive alternatives scored on signers/steps/fee/reserve/risk),

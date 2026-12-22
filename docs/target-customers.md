@@ -5,6 +5,14 @@ named companies: no customer, pilot, or testimonial is claimed for
 Stellar Gatecheck. [Verified fact] = sourced; [Inference] = our reasoning.
 Willingness to pay is labelled inference throughout and is unproven.*
 
+> **Update 2026-12-23 — ordering superseded for positioning.** The
+> primary user on every judge surface is now locked as builders of AI agents that pay on Stellar (x402/MPP-style flows);
+> disbursement/batch operators are the explicit second user. The
+> beachhead ordering below (SDP operators first, agent builders third)
+> is the 2026-12-16 research record and no longer describes how the
+> product is positioned; the per-segment workflow/problem analysis
+> still stands as research.
+
 ## Beachhead logic
 
 **[Inference]** Gatecheck is worth most where three conditions coincide:

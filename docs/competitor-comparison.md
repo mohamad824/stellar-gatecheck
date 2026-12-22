@@ -1,6 +1,9 @@
 # Competitor Comparison — Stellar Gatecheck
 
-*Researched 16 December 2026. [Verified fact] = sourced below;
+*Researched 16 December 2026; judge-surface update 23 December 2026
+(`rpc.preflightPayment` + spending-cap/Stellar Agent Guard rows added,
+SEP-41 wording corrected to the current minimal opt-in state).
+[Verified fact] = sourced below;
 [Inference] = our assessment. This comparison is deliberately honest about
 where alternatives are stronger. "Competitor" includes substitutes:
 platforms that absorb the check, wallets that screen, and tools a developer
@@ -17,6 +20,8 @@ would reach for instead.*
 | Explorers (Stellar Expert etc.) | Post-hoc account/asset/tx inspection | No | No | Partial (manual issuer inspection) | Manual only | No | Trusted, indexed history, directory labels |
 | Stellar Lab | Build/simulate/sign/submit single transactions, XDR tools | No | Manual construction | No | No | No | Official, simulation for Soroban, full tx lifecycle |
 | Anchor Platform | SEP-6/24/31 on/off-ramp server | N/A (interactive flows) | No | Memo handled in-flow | No | No | Production ramp infrastructure; Gatecheck is not a ramp |
+| SDK `rpc.preflightPayment` | Official advisory single-payment preflight (documented; not exported by SDK 17.5.0 at 2026-12-16 audit) | Single payment only | No | Not reported | No | No | Official, simplest path for one payment; absorption channel if SDF extends it |
+| Spending-cap guardrails, incl. Stellar Agent Guard | Cap agent authority: per-transaction + rolling limits, destination allowlists, human-approval thresholds, audit log (Agent Guard demo settled on testnet) | No (sender authority, not recipient readiness) | No | Memo only as audit binding, not SEP-29 readiness | No | Yes (agent-facing) | Enforceable in the signing path, in some designs on-chain; Gatecheck is advisory pre-sign and complements caps |
 | In-house checks (Batch-Pay, Fystack, Kinlock, x402-doctor) | Each platform checks its own recipients | Within own product | Claimable conversion proposed (Batch-Pay) | Varies | No | x402-doctor: yes (paid API/MCP) | Zero integration cost for their own users; context-specific |
 
 ## 1. SDP validation + Retry — the incumbent workflow
@@ -56,8 +61,12 @@ would reach for instead.*
   is shipping on npm."
   [Rise In, October Instawards](https://www.risein.com/blog/15-projects-from-trkiye-received-75000-in-stellar-instawards-grants-in-october)
 - **Honest comparison.** That project is ahead on asset coverage: SAC and
-  SEP-41 tokens, federation addresses, archived Soroban state — none of
-  which this repo checks today (classic assets + native XLM only). It also
+  SEP-41 tokens, federation addresses, archived Soroban state. Of
+  those, this repo checks none fully today: federation is read-only
+  resolution, archived state is not detected, and SEP-41/SAC coverage
+  is minimal and opt-in (interface verification + transfer/admin
+  testnet ground truth 23/23, not wired into core verdicts; see §9) —
+  core verdicts cover classic assets + native XLM. It also
   has grant funding and a head start. This repo is ahead, on public
   evidence, on: repair plans with unsigned XDR per signer, batch aggregate
   capacity + deduped signer-grouped manifests, claimable-balance stranded

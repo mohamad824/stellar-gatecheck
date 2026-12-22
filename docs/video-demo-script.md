@@ -1,5 +1,11 @@
 # Video demo script — Stellar Gatecheck (75–90 seconds)
 
+> **SUPERSEDED shooting script — do not record from this.** Every
+> "npm not published" / version statement in the script body describes
+> the first cut's era and is false today: v2.1.7 was published to npm
+> 2026-12-17 and the current video (below) shows v2.1.7. Kept only as
+> the dated production record.
+>
 > Status 2026-12-21: the current uploaded demo video
 > (https://youtu.be/Q1wrjvLM3ss, 104 s) shows **v2.1.7** and supersedes the
 > 2026-12-17 cut (https://youtu.be/klN1d2jGaEA). The script below
@@ -18,7 +24,8 @@ judges watch muted.
 > Honesty rules for this video (do not cut them for time): the demo is
 > **live mainnet read-only** — nothing is signed or sent. **GO is not a
 > guarantee.** Adoption is **not ready**: zero pilots, npm not
-> published. If a number is shown on screen, it must be the number the
+> published *(superseded — npm v2.1.7 published 2026-12-17; see status
+> above)*. If a number is shown on screen, it must be the number the
 > command actually printed in that take.
 
 ## Before recording
@@ -48,7 +55,8 @@ npm run demo   # rehearse once; exits 1 by design (a WILL_FAIL row is included)
   back to `npm test` (offline) plus the evidence page — never fake a
   verdict or reuse an old screenshot as if it were live.
 - Do **not** show `npm install stellar-gatecheck`: this project is not
-  published to npm yet (see [npm-publishing.md](npm-publishing.md)).
+  published to npm yet *(superseded — published 2026-12-17, now
+  v2.1.7; see status above)* (see [npm-publishing.md](npm-publishing.md)).
 
 ## Shot list + narration (85 s)
 
