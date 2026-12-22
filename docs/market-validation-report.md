@@ -1,5 +1,19 @@
 # Market Validation Improvement Report — Stellar Gatecheck
 
+> **Update 2026-12-23 — parts below are superseded.** Current status:
+> npm `stellar-gatecheck@2.1.7` published 2026-12-17 (maintainer
+> mzul7734) and the v2.1.7 demo video uploaded 2026-12-21
+> (https://youtu.be/Q1wrjvLM3ss), so every "npm publish / demo video
+> remain planned" statement below describes 2026-12-16, not today.
+> Primary user is now locked for all judge surfaces: builders of AI agents that pay on Stellar (x402/MPP-style flows);
+> disbursement/batch operators are the explicit second user — the
+> segment ordering in item 3 below (SDP operators first) is superseded
+> for positioning, kept as the 2026-12-16 research record. Pain
+> evidence (SDP PR #1002, 2026-12-20 scan 210/1,615 = 13.0%, the
+> 2,674.81 USDC case) and the 12/12 testnet repair closed loop are on
+> the README judge block and in CLAIMS.md. Adoption status is stated
+> once on those surfaces.
+
 Date: 16 December 2026. Baseline assessment given by the project owner: **5/10**.
 This report separates what is now **implemented and verified** from what is
 **planned and not yet evidenced**. No customers, interviews, pilots,

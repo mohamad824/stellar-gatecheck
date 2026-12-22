@@ -15,6 +15,41 @@
   Gatecheck checks whether the recipient can actually receive it —
   recipient-readiness infrastructure for AI agent payments on Stellar,
   **not a spending cap**.
+- **Who it is for:** primary user — builders of AI agents that pay on Stellar (x402/MPP-style flows),
+  via MCP/CLI/SDK in the agent's payment path; second user, explicitly —
+  disbursement/batch operators (SDP/payroll/NGO batches) gating a CSV
+  before approve/start. Same engine, that order, on every surface.
+- **Why — pain evidence, with limits:** SDP's own backend
+  [PR #1002](https://github.com/stellar/stellar-disbursement-platform-backend/pull/1002)
+  (2026-01-09) added account + trustline validation before registration
+  completes because raw Horizon errors were "confusing and not
+  actionable" and the top problems were missing accounts and missing
+  trustlines — pre-send checking is a platform-acknowledged need
+  ([docs/mainnet-case-study.md](docs/mainnet-case-study.md)). Our
+  2026-12-20 mainnet scan: **210 of 1,615 classified operation failures
+  (13.0%)** were in classes Gatecheck checks before submission
+  (`op_underfunded` 115, `op_no_trust` 32, `op_src_no_trust` 19,
+  `op_invalid_limit` 20, `op_line_full` 14, `op_low_reserve` 8,
+  `op_no_destination` 1, `op_cannot_claim` 1); bot/DEX-heavy sample, the
+  majority was path-payment slippage we do **not** claim to prevent —
+  descriptive, not a market-size claim ([CLAIMS.md](CLAIMS.md)). One
+  documented mainnet case (2026-12-16): a real **2,674.81 USDC** payment
+  failed `paymentUnderfunded` one ledger (~5 s) before its funding
+  arrived; fee burned, funds unmoved — one case proves the failure
+  class, not its frequency or anyone's willingness to pay.
+  **Pilot users today: zero** — no external user, integration, or human
+  audit yet. The pain above is platform- and ledger-documented;
+  adoption is not claimed. (Stated once here, beside the pain evidence,
+  not repeated through this README.)
+- **Closed loop, proven on testnet:** repair is not advice-only —
+  **12/12** seeded testnet repair scenarios ran fail → repair executed
+  → re-verdict → payment succeeded, tx hashes in
+  [`data/repair-validation.json`](data/repair-validation.json)
+  (e.g. missing trustline: WILL_FAIL → recipient `changeTrust`
+  `1e70021cf933c37ce03acdc3cb0caa951ead101c72c54467bc2e3be8fce1dde3` →
+  re-verdict GO → payment
+  `5fc8b27279a127a7f2d420be0841d44b143815c035d786f9ff35e5a5192cd8ff`).
+  Operator-run seeded scenarios — mechanism evidence, not user traction.
 - **Core:** **GO / RISKY / WILL FAIL** verdicts with exact reasons +
   **Repair Plan** — ordered steps with unsigned XDR per signer, human
   approval before anything is signed.
@@ -32,7 +67,9 @@
 **The check a Stellar payment should pass before it is sent.** Paste a
 destination + asset + amount, or upload a disbursement CSV, and get a
 per-row verdict — **GO / RISKY / WILL FAIL** — with the exact reason,
-before anything is signed. Non-GO rows get a **Repair Plan**: ordered,
+before anything is signed. Built first for builders of AI agents that pay on Stellar (x402/MPP-style flows)
+(MCP/CLI/SDK in the agent payment path); second, explicitly, for
+disbursement/batch operators gating a CSV before approve/start. Non-GO rows get a **Repair Plan**: ordered,
 signer-labelled steps with unsigned XDR per signer. No keys, no custody,
 no execution. Current version: **v2.1.7** (ranked repair
 suggestions with a stated recommendation, batch intelligence+
@@ -59,7 +96,8 @@ headline claim to its evidence and the exact verification: testnet
 contract `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC`
 with deploy/anchor transaction hashes, repo creation date (built during
 the hackathon), held-out dataset hashes, CodeQL/Scorecard, SLSA signed
-release, and the honest limitations (pilot users: zero; demo video shows v2.1.7 (104 s, uploaded 2026-12-21): https://youtu.be/Q1wrjvLM3ss).
+release, and the honest limitations (adoption status is stated once in
+the judge block above; demo video shows v2.1.7 (104 s, uploaded 2026-12-21): https://youtu.be/Q1wrjvLM3ss).
 
 ## The problem (30 seconds)
 
@@ -74,6 +112,28 @@ wrong asset). Batch executors validate CSV format, not recipients.
 Gatecheck is the missing layer: batch recipient + sender gatecheck
 with ordered repair plans, independent of any wallet or executor, and
 it never touches keys.
+
+## How this differs from the alternatives judges already know
+
+Full sourced comparison: [docs/competitor-comparison.md](docs/competitor-comparison.md).
+Short version, honestly:
+
+| Alternative | What it already does well | What it does not do (Gatecheck does) | Where Gatecheck honestly loses |
+|---|---|---|---|
+| SDP validation + Retry (incl. PR #1002 pre-registration checks) | Executes disbursements end-to-end: recipient registration, payment states, manual Retry of `FAILED` rows; PR #1002 validates account/trustline before registration completes | Readiness verdict at send time per payment **and per batch** (remaining capacity, memo-required, look-alike issuer, sender funding/fee), ordered repair plan with unsigned XDR per signer, executor-agnostic (non-SDP executors too) | SDP is SDF-maintained production software with real volume; Gatecheck executes nothing and is not an official SDP plugin |
+| Blockaid (in LOBSTR / Varial wallets) | In-wallet transaction/token scam screening in the signing path, threat intelligence | Batch/agent recipient-readiness: aggregate capacity across rows, SEP-29 memo, repair coordination across signers, claimable audit | Distribution and threat intel; Gatecheck's RISKY is known-issuer registry evidence, not anti-scam protection |
+| SDK `rpc.preflightPayment` | Official advisory single-payment preflight (documented; not exported by SDK 17.5.0 at the 2026-12-16 audit) | Batch verdicts, RISKY hazards (memo, look-alike), repair plans, verdict receipts/provenance, claimable stranded audit, MCP agent surface | Official and simpler for one payment; our published benchmark baseline predates it and must add it next run (stated limitation below) |
+| Spending-cap guardrails, incl. [Stellar Agent Guard](https://github.com/wuliwaji-dev/stellar-agent-guard) | Cap the agent's authority: per-transaction and rolling limits, destination allowlists, human-approval thresholds, audit log (Agent Guard demo settled on testnet) | Whether the **recipient can receive it**: trustline, remaining capacity, memo, look-alike issuer, sender readiness — plus the repair when the answer is no | Caps can be enforced in the signing path (in some designs on-chain); Gatecheck is advisory pre-sign and **complements** caps, it does not replace them |
+
+**Absorption risk, stated by us:** SDF could absorb readiness checks
+into SDP or the SDK, wallets already screen in-path, and payout
+platforms embed trustline pre-checks in-house
+([docs/competitor-comparison.md](docs/competitor-comparison.md) §7).
+If that happens, Gatecheck's standalone value narrows to the
+executor-agnostic library other tools embed, the repair/audit depth
+none of them report, and the no-account public checker. The claim is
+not "the only checker" — it is verdict + repair + evidence, for agent
+builders first and batch operators second, today.
 
 ## Quickstart (60 seconds)
 
@@ -128,7 +188,7 @@ Published on npm: [`stellar-gatecheck@2.1.7`](https://www.npmjs.com/package/stel
 `npm install stellar-gatecheck` installs v2.1.7, the `latest`
 dist-tag. v2.1.0 was the first npm publish, 2026-12-16; the demo video shows v2.1.7 (104 s, uploaded 2026-12-21): https://youtu.be/Q1wrjvLM3ss).
 Install from source as above also works and tracks master. Developer path: [docs/developer-quickstart.md](docs/developer-quickstart.md);
-pilot program (0 pilots so far, stated honestly): [docs/pilot-program.md](docs/pilot-program.md);
+pilot program: [docs/pilot-program.md](docs/pilot-program.md);
 video script: [docs/video-demo-script.md](docs/video-demo-script.md).
 
 ## What it checks
@@ -339,7 +399,7 @@ ledger, not that the verdict was correct;
   package (CodeQL, npm audit, OpenSSF Scorecard, blind benchmark,
   OWASP ZAP, reproducible tarball — explicitly not a human audit):
   [INDEPENDENT-VALIDATION.md](INDEPENDENT-VALIDATION.md). Adoption is honestly
-  not ready: zero pilots (npm v2.1.7 published 2026-12-17). CI runs on GitHub Actions
+  not ready (status stated once in the judge block above; npm v2.1.7 published 2026-12-17). CI runs on GitHub Actions
   (badge above; `npm ci` + `npm test` + `npm run verify:benchmarks`), and
   all 36 exports (root + 35 subpaths) carry TypeScript declarations.
 
@@ -377,7 +437,7 @@ simulation, not proven savings; measure your own failure rate first.
 - Evidence & market: [benchmark](docs/benchmark.md) ·
   [wild accounts](docs/wild-accounts.md) ·
   [market validation](docs/market-validation-report.md) ·
-  [pilot program](docs/pilot-program.md) (targets, zero completed) ·
+  [pilot program](docs/pilot-program.md) (targets + intake) ·
   [receipt anchor](docs/receipt-anchor.md) ·
   [SEP-41/SAC verification](docs/sep41-sac-verification.md) ·
   [SEP coverage matrix](docs/sep-coverage.md) ·
