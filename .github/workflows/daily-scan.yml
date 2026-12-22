@@ -1,0 +1,34 @@
+name: Daily mainnet scan (operator-run)
+# Operator-run evidence the checker runs daily on live mainnet state.
+# Read-only Horizon scan, no keys, no funds. Not user traction.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: daily-scan
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/daily-scan.mjs 25
+      - name: Commit scan result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/daily-scan.json data/daily-scan-history.json docs/daily-scan.md
+          if git diff --cached --quiet; then
+            echo "No scan changes to commit."
+          else
+            git commit -m "data: daily operator-run mainnet failure scan $(date -u +%F)"
+            git push
+          fi

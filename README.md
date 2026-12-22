@@ -8,6 +8,10 @@
 
 ## For judges — Stellar Hacks Full Orbit
 
+**60-second judge path:** [live demo](https://mohamad824.github.io/stellar-gatecheck/)
+→ [video (104 s)](https://youtu.be/Q1wrjvLM3ss) → [CLAIMS.md](CLAIMS.md)
+→ `npx stellar-gatecheck demo`
+
 - **Built during Stellar Hacks Full Orbit** — repo created 2026-12-15,
   first commit is the Full Orbit rules research; proof in
   [CLAIMS.md](CLAIMS.md).
@@ -55,6 +59,10 @@
   approval before anything is signed.
 - **Surfaces:** [live demo](https://mohamad824.github.io/stellar-gatecheck/)
   (no install), CLI, **MCP 19 tools**, REST, SDK, batch CSV.
+- **Runs daily on live state:** an operator-run GitHub Action scans
+  mainnet payment failures every day and commits the result
+  ([docs/daily-scan.md](docs/daily-scan.md)) — mechanism evidence the
+  checker stays live, **not** user traction.
 - **No keys, no custody, no execution.**
 - **On-chain proof:** testnet contract
   `CDOVYVW55L2LN2CGDDLBKI2YMK34R7ASFLHDPANUGSD7PCLIFUYGG2KC` —
@@ -63,6 +71,8 @@
 **Security Infrastructure for AI-Powered Stellar Payments.**
 
 **Try it now, no install:** https://mohamad824.github.io/stellar-gatecheck/ — one click runs a live mainnet demo (genuine USDC → GO, look-alike USDC → WILL FAIL with repair plan).
+Or from any empty folder: `npx stellar-gatecheck demo` (v2.1.7, verified
+2026-12-23; exits 1 by design because one demo row WILL_FAILs).
 
 **The check a Stellar payment should pass before it is sent.** Paste a
 destination + asset + amount, or upload a disbursement CSV, and get a
@@ -137,7 +147,14 @@ builders first and batch operators second, today.
 
 ## Quickstart (60 seconds)
 
-Requires Node.js **>= 22.12.0**. One command, clone to first verdicts:
+Requires Node.js **>= 22.12.0**. Fastest, no clone — one line from any
+empty folder (published v2.1.7):
+
+```bash
+npx stellar-gatecheck demo
+```
+
+Or from source, clone to first verdicts:
 
 ```bash
 git clone https://github.com/mohamad824/stellar-gatecheck && cd stellar-gatecheck && npm ci && npm run demo
