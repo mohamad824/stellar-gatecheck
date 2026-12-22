@@ -1,0 +1,80 @@
+{
+  "summary": {
+    "collectedAt": "2026-12-22T22:25:27.565Z",
+    "scanned": 5000,
+    "failed": 2371,
+    "classified": 2566,
+    "ledgerRange": [
+      66137373,
+      66137384
+    ],
+    "gatecheckDetectable": {
+      "count": 556,
+      "sharePct": 21.7
+    },
+    "byCode": [
+      {
+        "code": "op_under_destmin",
+        "count": 1210,
+        "sharePct": 47.2
+      },
+      {
+        "code": "op_underfunded",
+        "count": 456,
+        "sharePct": 17.8
+      },
+      {
+        "code": "op_over_sendmax",
+        "count": 435,
+        "sharePct": 17
+      },
+      {
+        "code": "op_not_found",
+        "count": 234,
+        "sharePct": 9.1
+      },
+      {
+        "code": "op_trapped",
+        "count": 99,
+        "sharePct": 3.9
+      },
+      {
+        "code": "op_invalid_limit",
+        "count": 86,
+        "sharePct": 3.4
+      },
+      {
+        "code": "op_too_few_offers",
+        "count": 22,
+        "sharePct": 0.9
+      },
+      {
+        "code": "op_low_reserve",
+        "count": 11,
+        "sharePct": 0.4
+      },
+      {
+        "code": "op_cross_self",
+        "count": 8,
+        "sharePct": 0.3
+      },
+      {
+        "code": "op_no_trust",
+        "count": 2,
+        "sharePct": 0.1
+      },
+      {
+        "code": "op_o",
+        "count": 1,
+        "sharePct": 0
+      },
+      {
+        "code": "op_resource_limit_exceeded",
+        "count": 1,
+        "sharePct": 0
+      }
+    ]
+  },
+  "operatorRun": true,
+  "note": "Operator-run scheduled scan; not user traction or adoption."
+}
