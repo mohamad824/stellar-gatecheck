@@ -1,0 +1,247 @@
+{
+  "summary": {
+    "collectedAt": "2026-12-22T22:15:20.501Z",
+    "scanned": 5000,
+    "failed": 1645,
+    "classified": 1996,
+    "ledgerRange": [
+      66137247,
+      66137262
+    ],
+    "gatecheckDetectable": {
+      "count": 578,
+      "sharePct": 29,
+      "note": "Share of sampled failures whose class Gatecheck checks before submission; not a prevention guarantee."
+    },
+    "byCode": [
+      {
+        "code": "op_under_destmin",
+        "count": 782,
+        "sharePct": 39.2
+      },
+      {
+        "code": "op_underfunded",
+        "count": 419,
+        "sharePct": 21
+      },
+      {
+        "code": "op_over_sendmax",
+        "count": 242,
+        "sharePct": 12.1
+      },
+      {
+        "code": "op_not_found",
+        "count": 209,
+        "sharePct": 10.5
+      },
+      {
+        "code": "op_invalid_limit",
+        "count": 127,
+        "sharePct": 6.4
+      },
+      {
+        "code": "op_trapped",
+        "count": 112,
+        "sharePct": 5.6
+      },
+      {
+        "code": "op_too_few_offers",
+        "count": 63,
+        "sharePct": 3.2
+      },
+      {
+        "code": "op_low_reserve",
+        "count": 25,
+        "sharePct": 1.3
+      },
+      {
+        "code": "op_cross_self",
+        "count": 9,
+        "sharePct": 0.5
+      },
+      {
+        "code": "op_no_trust",
+        "count": 6,
+        "sharePct": 0.3
+      },
+      {
+        "code": "op_o",
+        "count": 1,
+        "sharePct": 0.1
+      },
+      {
+        "code": "op_sell_no_trust",
+        "count": 1,
+        "sharePct": 0.1
+      }
+    ]
+  },
+  "analysis": {
+    "sampleSize": 1996,
+    "byCode": [
+      {
+        "code": "op_under_destmin",
+        "known": true,
+        "rootCause": "Path payment below destinationMin (slippage)",
+        "responsibleParty": "unknown",
+        "repairability": "market_dependent",
+        "gatecheckDetectable": false,
+        "count": 782,
+        "sharePct": 39.2
+      },
+      {
+        "code": "op_underfunded",
+        "known": true,
+        "rootCause": "Sender spendable balance below amount",
+        "responsibleParty": "sender",
+        "repairability": "sender_repairable",
+        "gatecheckDetectable": true,
+        "count": 419,
+        "sharePct": 21
+      },
+      {
+        "code": "op_over_sendmax",
+        "known": true,
+        "rootCause": "Path payment exceeded sendMax (slippage)",
+        "responsibleParty": "unknown",
+        "repairability": "market_dependent",
+        "gatecheckDetectable": false,
+        "count": 242,
+        "sharePct": 12.1
+      },
+      {
+        "code": "op_not_found",
+        "known": true,
+        "rootCause": "Referenced offer/entry not found (often stale DEX state)",
+        "responsibleParty": "unknown",
+        "repairability": "market_dependent",
+        "gatecheckDetectable": false,
+        "count": 209,
+        "sharePct": 10.5
+      },
+      {
+        "code": "op_invalid_limit",
+        "known": true,
+        "rootCause": "Trustline limit invalid (below balance or malformed)",
+        "responsibleParty": "unknown",
+        "repairability": "recipient_blocked",
+        "gatecheckDetectable": true,
+        "count": 127,
+        "sharePct": 6.4
+      },
+      {
+        "code": "op_trapped",
+        "known": false,
+        "rootCause": "Unclassified; inspect operation result codes",
+        "responsibleParty": "unknown",
+        "repairability": "unknown",
+        "gatecheckDetectable": null,
+        "count": 112,
+        "sharePct": 5.6
+      },
+      {
+        "code": "op_too_few_offers",
+        "known": true,
+        "rootCause": "Path payment found insufficient offers",
+        "responsibleParty": "unknown",
+        "repairability": "market_dependent",
+        "gatecheckDetectable": false,
+        "count": 63,
+        "sharePct": 3.2
+      },
+      {
+        "code": "op_low_reserve",
+        "known": true,
+        "rootCause": "Account would fall below minimum reserve",
+        "responsibleParty": "unknown",
+        "repairability": "sender_repairable",
+        "gatecheckDetectable": true,
+        "count": 25,
+        "sharePct": 1.3
+      },
+      {
+        "code": "op_cross_self",
+        "known": true,
+        "rootCause": "Offer would cross the same account's own offer",
+        "responsibleParty": "unknown",
+        "repairability": "operator_fixable",
+        "gatecheckDetectable": false,
+        "count": 9,
+        "sharePct": 0.5
+      },
+      {
+        "code": "op_no_trust",
+        "known": true,
+        "rootCause": "Recipient has no trustline for the asset",
+        "responsibleParty": "recipient",
+        "repairability": "recipient_blocked",
+        "gatecheckDetectable": true,
+        "count": 6,
+        "sharePct": 0.3
+      },
+      {
+        "code": "op_o",
+        "known": false,
+        "rootCause": "Unclassified; inspect operation result codes",
+        "responsibleParty": "unknown",
+        "repairability": "unknown",
+        "gatecheckDetectable": null,
+        "count": 1,
+        "sharePct": 0.1
+      },
+      {
+        "code": "op_sell_no_trust",
+        "known": true,
+        "rootCause": "Seller has no trustline for the asset being sold",
+        "responsibleParty": "unknown",
+        "repairability": "sender_repairable",
+        "gatecheckDetectable": true,
+        "count": 1,
+        "sharePct": 0.1
+      }
+    ],
+    "byResponsibleParty": {
+      "unknown": 1571,
+      "sender": 419,
+      "recipient": 6
+    },
+    "byRepairability": {
+      "unknown": 113,
+      "market_dependent": 1296,
+      "sender_repairable": 445,
+      "recipient_blocked": 133,
+      "operator_fixable": 9
+    },
+    "gatecheckDetectable": {
+      "count": 578,
+      "sharePct": 29,
+      "note": "Share of sampled failures whose class Gatecheck checks before submission; not a prevention guarantee."
+    },
+    "byDay": {
+      "2026-12-22": 1996
+    },
+    "provenance": {
+      "source": "https://horizon.stellar.org/transactions?order=desc&include_failed=true",
+      "collectedAt": "2026-12-22T22:15:20.501Z",
+      "transactionsScanned": 5000,
+      "failedTransactions": 1645,
+      "ledgerRange": [
+        66137247,
+        66137262
+      ],
+      "method": "Most recent transactions at collection time; operation result codes of failed txs. Bot/DEX-heavy mainnet mix; client-side prevented failures invisible.",
+      "operatorRun": true,
+      "note": "Operator-run scheduled scan. Evidence the checker runs on live state; not user traction or adoption."
+    },
+    "observedVsPrediction": {
+      "observed": "counts/shares above describe the sampled records only",
+      "prediction": "not modeled: no per-payment failure probability is derived from this sample"
+    },
+    "confidence": "descriptive sample >=1000; still not a population census",
+    "limitations": [
+      "Horizon only sees failures that reached a ledger; failures prevented client-side are invisible, so on-chain failure share understates operator pain.",
+      "Bot/DEX traffic dominates mainnet samples; disbursement failure mix differs.",
+      "No predictive claim: historical shares do not forecast a specific batch without benchmark validation."
+    ]
+  }
+}
