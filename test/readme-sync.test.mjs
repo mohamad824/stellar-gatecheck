@@ -112,6 +112,16 @@ test("README/evidence state the deployed anchor and registry size", () => {
   const gap = read("docs/competitive-gap-analysis.md");
   assert.ok(gap.includes(`${codes}-code`), "gap analysis registry size");
   assert.ok(!/\b7-code\b|Registry of 7\b/.test(gap), "no stale 7-code registry claim");
+  // 60-second closed-loop demo: judge path leads with it, page + script
+  // exist, and the recorded testnet loop hashes match repair-validation.
+  assert.ok(readme.includes("demo60.html"), "README judge path links demo60");
+  assert.ok(read("index.html").includes('href="demo60.html"'), "demo hero links demo60");
+  const demo60 = read("demo60.js");
+  const repair = readJson("data/repair-validation.json");
+  const loop = repair.results.find((r) => r.name === "no_trustline_change_trust");
+  for (const hash of loop.detail.match(/[0-9a-f]{64}/g))
+    assert.ok(demo60.includes(hash), `demo60 carries recorded loop hash ${hash.slice(0, 8)}`);
+  assert.ok(read("demo60.html").includes("operator-run"), "demo60 honest label");
 });
 
 test("README lists every MCP tool; CI workflow runs the full gate", () => {

@@ -8,7 +8,9 @@
 
 ## For judges — Stellar Hacks Full Orbit
 
-**60-second judge path:** [live demo](https://mohamad824.github.io/stellar-gatecheck/)
+**60-second judge path:** [60-second closed-loop demo](https://mohamad824.github.io/stellar-gatecheck/demo60.html)
+(one click, no install: look-alike WILL FAIL → repair unsigned XDR per signer
+→ corrected GO → recorded testnet loop re-verified live)
 → [video (104 s)](https://youtu.be/Q1wrjvLM3ss) → [CLAIMS.md](CLAIMS.md)
 → `npx stellar-gatecheck demo`
 
