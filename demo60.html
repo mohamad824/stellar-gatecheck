@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stellar Gatecheck — 60-second closed-loop demo</title>
+<meta name="description" content="One click: a look-alike USDC payment verdicts WILL FAIL on live mainnet, Gatecheck builds the ordered repair plan with unsigned XDR per signer, the corrected payment verdicts GO, and the recorded testnet repair loop is re-verified live. No install, no keys, read-only.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%237c9cff' stroke-width='3'/%3E%3Cpath d='M10 16.5l4 4 8-9' fill='none' stroke='%232fbf71' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261216demo">
+<style>
+.demo60-steps{display:grid;gap:14px;margin:22px 0}
+.demo60-step{opacity:.45;transition:opacity .3s}
+.demo60-step.active,.demo60-step.done{opacity:1}
+.demo60-step h2{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.demo60-out{margin-top:10px}
+.demo60-out ul{margin:8px 0;padding-left:20px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em;word-break:break-all}
+.xdr-box{background:rgba(0,0,0,.25);border:1px solid var(--line-soft);border-radius:8px;padding:10px 12px;margin:8px 0}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="./" aria-label="Stellar Gatecheck home"><span>Stellar <strong>Gatecheck</strong></span></a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="./">Checker</a>
+      <a href="evidence.html">Evidence</a>
+      <a href="https://youtu.be/Q1wrjvLM3ss">Video (104 s)</a>
+      <a href="https://github.com/mohamad824/stellar-gatecheck/blob/master/CLAIMS.md">CLAIMS</a>
+      <a href="https://github.com/mohamad824/stellar-gatecheck">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero-in">
+    <p class="eyebrow">60-second demo · no install · no keys · read-only</p>
+    <h1>Verdict → repair XDR → payment passes.</h1>
+    <p class="lede">Most agent guardrails cap how much an agent may spend. Gatecheck checks whether the
+    recipient can actually receive it. One click runs the whole loop: a look-alike “USDC” payment
+    verdicts <strong>WILL FAIL</strong> against live mainnet, Gatecheck builds the ordered repair plan
+    with <strong>unsigned XDR per signer</strong>, the corrected payment verdicts <strong>GO</strong>,
+    and the recorded testnet repair loop — fail → repair executed → re-verdict → payment succeeded —
+    is re-verified live from Horizon with clickable transaction hashes.</p>
+    <div class="hero-actions">
+      <button type="button" id="run60" class="btn btn-primary">Run the 60-second demo</button>
+      <a class="btn btn-ghost" href="./">Check my own payment</a>
+    </div>
+    <p class="demo-preview">Honest labels: steps 1–3 are live mainnet reads happening in your browser
+    right now (nothing is signed or sent; the demo sender is a real mainnet account used read-only so
+    sender-side XDR can be built). Step 4 is an operator-run seeded <strong>testnet</strong> loop
+    recorded 2026-12-15 — mechanism evidence, not user traction, not mainnet money. Pilot users
+    today: zero.</p>
+    <p class="demo-status" id="status60" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<main class="wrap">
+  <div class="demo60-steps">
+    <section class="card demo60-step" id="step1" aria-labelledby="step1-h">
+      <h2 id="step1-h">1 · Verdict <span class="sub">live mainnet, read-only</span></h2>
+      <p class="sub">Pay 25 “USDC” from a look-alike issuer
+      (<span class="mono">GAVU7F5J…NX5Y</span>) to a real mainnet recipient who holds genuine Circle USDC.</p>
+      <div class="demo60-out" id="out1"></div>
+    </section>
+    <section class="card demo60-step" id="step2" aria-labelledby="step2-h">
+      <h2 id="step2-h">2 · Repair plan <span class="sub">ordered, unsigned XDR per signer</span></h2>
+      <p class="sub">Not a bare block: who signs what, in which order. Exclusive alternatives are
+      withheld beside the primary payment so nobody pays twice. Human approval before anything is signed.</p>
+      <div class="demo60-out" id="out2"></div>
+    </section>
+    <section class="card demo60-step" id="step3" aria-labelledby="step3-h">
+      <h2 id="step3-h">3 · Corrected payment <span class="sub">live mainnet re-check</span></h2>
+      <p class="sub">Same recipient, same amount, genuine Circle USDC issuer
+      (<span class="mono">GA5ZSEJY…KZVN</span>) — the repair the plan names.</p>
+      <div class="demo60-out" id="out3"></div>
+    </section>
+    <section class="card demo60-step" id="step4" aria-labelledby="step4-h">
+      <h2 id="step4-h">4 · Closed loop on testnet <span class="sub">recorded 2026-12-15, re-verified live now</span></h2>
+      <p class="sub">Missing-trustline scenario from the 12/12 seeded testnet repair validation:
+      WILL_FAIL → recipient <code>changeTrust</code> executed → re-verdict GO → payment succeeded.
+      Each hash below is fetched from Horizon testnet when you run this demo and links to the explorer.</p>
+      <div class="demo60-out" id="out4"></div>
+    </section>
+  </div>
+  <p class="sub">Verify, don't trust: every claim maps to evidence in
+  <a href="https://github.com/mohamad824/stellar-gatecheck/blob/master/CLAIMS.md">CLAIMS.md</a> ·
+  full checker, batch CSV and claimable audit on the <a href="./">main demo</a> ·
+  <code>npx stellar-gatecheck demo</code> from any empty folder.</p>
+</main>
+
+<script type="module" src="demo60.js?v=20261223"></script>
+</body>
+</html>
