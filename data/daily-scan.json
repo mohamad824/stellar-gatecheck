@@ -1,77 +1,67 @@
 {
   "summary": {
-    "collectedAt": "2026-12-22T22:25:27.565Z",
+    "collectedAt": "2026-12-24T08:56:58.513Z",
     "scanned": 5000,
-    "failed": 2371,
-    "classified": 2566,
+    "failed": 1665,
+    "classified": 1931,
     "ledgerRange": [
-      66137373,
-      66137384
+      66162223,
+      66162238
     ],
     "gatecheckDetectable": {
-      "count": 556,
-      "sharePct": 21.7
+      "count": 304,
+      "sharePct": 15.7
     },
     "byCode": [
       {
-        "code": "op_under_destmin",
-        "count": 1210,
-        "sharePct": 47.2
-      },
-      {
-        "code": "op_underfunded",
-        "count": 456,
-        "sharePct": 17.8
-      },
-      {
-        "code": "op_over_sendmax",
-        "count": 435,
-        "sharePct": 17
-      },
-      {
         "code": "op_not_found",
-        "count": 234,
-        "sharePct": 9.1
-      },
-      {
-        "code": "op_trapped",
-        "count": 99,
-        "sharePct": 3.9
-      },
-      {
-        "code": "op_invalid_limit",
-        "count": 86,
-        "sharePct": 3.4
-      },
-      {
-        "code": "op_too_few_offers",
-        "count": 22,
-        "sharePct": 0.9
-      },
-      {
-        "code": "op_low_reserve",
-        "count": 11,
-        "sharePct": 0.4
+        "count": 857,
+        "sharePct": 44.4
       },
       {
         "code": "op_cross_self",
-        "count": 8,
+        "count": 266,
+        "sharePct": 13.8
+      },
+      {
+        "code": "op_underfunded",
+        "count": 238,
+        "sharePct": 12.3
+      },
+      {
+        "code": "op_over_sendmax",
+        "count": 216,
+        "sharePct": 11.2
+      },
+      {
+        "code": "op_under_destmin",
+        "count": 211,
+        "sharePct": 10.9
+      },
+      {
+        "code": "op_trapped",
+        "count": 65,
+        "sharePct": 3.4
+      },
+      {
+        "code": "op_low_reserve",
+        "count": 51,
+        "sharePct": 2.6
+      },
+      {
+        "code": "op_not_authorized",
+        "count": 15,
+        "sharePct": 0.8
+      },
+      {
+        "code": "op_too_few_offers",
+        "count": 6,
         "sharePct": 0.3
       },
       {
-        "code": "op_no_trust",
-        "count": 2,
-        "sharePct": 0.1
-      },
-      {
         "code": "op_o",
-        "count": 1,
-        "sharePct": 0
-      },
-      {
-        "code": "op_resource_limit_exceeded",
-        "count": 1,
-        "sharePct": 0
+        "count": 6,
+        "sharePct": 0.3
       }
     ]
   },
