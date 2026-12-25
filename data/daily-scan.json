@@ -1,67 +1,77 @@
 {
   "summary": {
-    "collectedAt": "2026-12-24T08:56:58.513Z",
+    "collectedAt": "2026-12-25T09:07:39.244Z",
     "scanned": 5000,
-    "failed": 1665,
-    "classified": 1931,
+    "failed": 1796,
+    "classified": 2037,
     "ledgerRange": [
-      66162223,
-      66162238
+      66179629,
+      66179643
     ],
     "gatecheckDetectable": {
-      "count": 304,
-      "sharePct": 15.7
+      "count": 346,
+      "sharePct": 17
     },
     "byCode": [
       {
         "code": "op_not_found",
-        "count": 857,
-        "sharePct": 44.4
-      },
-      {
-        "code": "op_cross_self",
-        "count": 266,
-        "sharePct": 13.8
-      },
-      {
-        "code": "op_underfunded",
-        "count": 238,
-        "sharePct": 12.3
-      },
-      {
-        "code": "op_over_sendmax",
-        "count": 216,
-        "sharePct": 11.2
+        "count": 667,
+        "sharePct": 32.7
       },
       {
         "code": "op_under_destmin",
-        "count": 211,
-        "sharePct": 10.9
+        "count": 429,
+        "sharePct": 21.1
+      },
+      {
+        "code": "op_cross_self",
+        "count": 289,
+        "sharePct": 14.2
+      },
+      {
+        "code": "op_underfunded",
+        "count": 245,
+        "sharePct": 12
+      },
+      {
+        "code": "op_over_sendmax",
+        "count": 180,
+        "sharePct": 8.8
       },
       {
         "code": "op_trapped",
-        "count": 65,
-        "sharePct": 3.4
-      },
-      {
-        "code": "op_low_reserve",
-        "count": 51,
-        "sharePct": 2.6
-      },
-      {
-        "code": "op_not_authorized",
-        "count": 15,
-        "sharePct": 0.8
+        "count": 64,
+        "sharePct": 3.1
       },
       {
         "code": "op_too_few_offers",
-        "count": 6,
-        "sharePct": 0.3
+        "count": 62,
+        "sharePct": 3
       },
       {
-        "code": "op_o",
-        "count": 6,
-        "sharePct": 0.3
+        "code": "op_invalid_limit",
+        "count": 51,
+        "sharePct": 2.5
+      },
+      {
+        "code": "op_low_reserve",
+        "count": 26,
+        "sharePct": 1.3
+      },
+      {
+        "code": "op_line_full",
+        "count": 13,
+        "sharePct": 0.6
+      },
+      {
+        "code": "op_no_trust",
+        "count": 10,
+        "sharePct": 0.5
+      },
+      {
+        "code": "op_cannot_claim",
+        "count": 1,
+        "sharePct": 0
       }
     ]
   },

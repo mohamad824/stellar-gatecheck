@@ -283,5 +283,81 @@
         "sharePct": 0.3
       }
     ]
+  },
+  {
+    "collectedAt": "2026-12-25T09:07:39.244Z",
+    "scanned": 5000,
+    "failed": 1796,
+    "classified": 2037,
+    "ledgerRange": [
+      66179629,
+      66179643
+    ],
+    "gatecheckDetectable": {
+      "count": 346,
+      "sharePct": 17
+    },
+    "byCode": [
+      {
+        "code": "op_not_found",
+        "count": 667,
+        "sharePct": 32.7
+      },
+      {
+        "code": "op_under_destmin",
+        "count": 429,
+        "sharePct": 21.1
+      },
+      {
+        "code": "op_cross_self",
+        "count": 289,
+        "sharePct": 14.2
+      },
+      {
+        "code": "op_underfunded",
+        "count": 245,
+        "sharePct": 12
+      },
+      {
+        "code": "op_over_sendmax",
+        "count": 180,
+        "sharePct": 8.8
+      },
+      {
+        "code": "op_trapped",
+        "count": 64,
+        "sharePct": 3.1
+      },
+      {
+        "code": "op_too_few_offers",
+        "count": 62,
+        "sharePct": 3
+      },
+      {
+        "code": "op_invalid_limit",
+        "count": 51,
+        "sharePct": 2.5
+      },
+      {
+        "code": "op_low_reserve",
+        "count": 26,
+        "sharePct": 1.3
+      },
+      {
+        "code": "op_line_full",
+        "count": 13,
+        "sharePct": 0.6
+      },
+      {
+        "code": "op_no_trust",
+        "count": 10,
+        "sharePct": 0.5
+      },
+      {
+        "code": "op_cannot_claim",
+        "count": 1,
+        "sharePct": 0
+      }
+    ]
   }
 ]
