@@ -6,30 +6,29 @@
 > does not claim users, adoption, or market size. Pilot users today: zero
 > (see [CLAIMS.md](../CLAIMS.md)).
 
-- Collected: 2026-12-25T09:07:39.244Z
-- Transactions scanned: 5000 (ledgers 66179629–66179643)
-- Failed transactions: 1796
-- Classified operation failures: 2037
+- Collected: 2026-12-26T08:45:50.425Z
+- Transactions scanned: 5000 (ledgers 66196645–66196657)
+- Failed transactions: 2180
+- Classified operation failures: 2366
 - In classes Gatecheck checks before submission:
-  **346 (17%)**
+  **409 (17.3%)**
   — descriptive share of this bot/DEX-heavy sample, not a prevention
   guarantee; the majority of failures are path-payment slippage Gatecheck
   does not claim to prevent.
 
 | Operation result code | Count | Share |
 |---|---:|---:|
-| `op_not_found` | 667 | 32.7% |
-| `op_under_destmin` | 429 | 21.1% |
-| `op_cross_self` | 289 | 14.2% |
-| `op_underfunded` | 245 | 12% |
-| `op_over_sendmax` | 180 | 8.8% |
-| `op_trapped` | 64 | 3.1% |
-| `op_too_few_offers` | 62 | 3% |
-| `op_invalid_limit` | 51 | 2.5% |
-| `op_low_reserve` | 26 | 1.3% |
-| `op_line_full` | 13 | 0.6% |
-| `op_no_trust` | 10 | 0.5% |
-| `op_cannot_claim` | 1 | 0% |
+| `op_under_destmin` | 940 | 39.7% |
+| `op_over_sendmax` | 588 | 24.9% |
+| `op_underfunded` | 368 | 15.6% |
+| `op_cross_self` | 286 | 12.1% |
+| `op_not_found` | 102 | 4.3% |
+| `op_trapped` | 24 | 1% |
+| `op_invalid_limit` | 23 | 1% |
+| `op_too_few_offers` | 15 | 0.6% |
+| `op_low_reserve` | 14 | 0.6% |
+| `op_line_full` | 4 | 0.2% |
+| `op_o` | 2 | 0.1% |
 
 Method: most recent 5000 mainnet transactions at collection time via
 `https://horizon.stellar.org/transactions?order=desc&include_failed=true`; operation result
