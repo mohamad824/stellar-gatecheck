@@ -876,5 +876,81 @@
         "sharePct": 0.3
       }
     ]
+  },
+  {
+    "collectedAt": "2027-01-02T09:15:56.262Z",
+    "scanned": 5000,
+    "failed": 2224,
+    "classified": 2573,
+    "ledgerRange": [
+      66317947,
+      66317961
+    ],
+    "gatecheckDetectable": {
+      "count": 554,
+      "sharePct": 21.5
+    },
+    "byCode": [
+      {
+        "code": "op_under_destmin",
+        "count": 1076,
+        "sharePct": 41.8
+      },
+      {
+        "code": "op_over_sendmax",
+        "count": 815,
+        "sharePct": 31.7
+      },
+      {
+        "code": "op_underfunded",
+        "count": 287,
+        "sharePct": 11.2
+      },
+      {
+        "code": "op_src_no_trust",
+        "count": 190,
+        "sharePct": 7.4
+      },
+      {
+        "code": "op_invalid_limit",
+        "count": 72,
+        "sharePct": 2.8
+      },
+      {
+        "code": "op_trapped",
+        "count": 69,
+        "sharePct": 2.7
+      },
+      {
+        "code": "op_not_found",
+        "count": 24,
+        "sharePct": 0.9
+      },
+      {
+        "code": "op_too_few_offers",
+        "count": 17,
+        "sharePct": 0.7
+      },
+      {
+        "code": "op_name_not_found",
+        "count": 9,
+        "sharePct": 0.3
+      },
+      {
+        "code": "op_cross_self",
+        "count": 8,
+        "sharePct": 0.3
+      },
+      {
+        "code": "op_line_full",
+        "count": 5,
+        "sharePct": 0.2
+      },
+      {
+        "code": "op_sell_not_authorized",
+        "count": 1,
+        "sharePct": 0
+      }
+    ]
   }
 ]
